@@ -30,9 +30,9 @@ class ProductItem(scrapy.Item):
 class ValidatePipeline:
     def process_item(self, item, spider=None):
         try:
-            price = float(item["price"].lstrip("$"))
+            price = float((item.get("price") or "").lstrip("$"))
         except ValueError:
-            raise DropItem(f"bad price: {item['price']!r}")
+            raise DropItem(f"bad price: {item.get('price')!r}")
         if not 0 < price < 10_000:
             raise DropItem(f"price out of range: {price}")
         item["price"] = price

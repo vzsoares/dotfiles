@@ -17,9 +17,12 @@ def structured(soup):
     out = []
     for tag in soup.select('script[type="application/ld+json"]'):
         try:
-            out.append(json.loads(tag.string or ""))
+            data = json.loads(tag.string or "")
         except json.JSONDecodeError:
             continue
+        for d in data if isinstance(data, list) else [data]:
+            if isinstance(d, dict):
+                out.extend(d.get("@graph", [d]))
     return out
 
 
