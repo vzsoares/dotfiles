@@ -1,0 +1,24 @@
+{
+  "fetched": "2026-11-27",
+  "library": {
+    "scrapy": "2.20.0",
+    "parsel": "bundled",
+    "pypi": "https://pypi.org/project/Scrapy/"
+  },
+  "pages": {
+    "docs": "https://docs.scrapy.org/en/latest/",
+    "settings": "https://docs.scrapy.org/en/latest/topics/settings.html",
+    "selectors": "https://docs.scrapy.org/en/latest/topics/selectors.html",
+    "items": "https://docs.scrapy.org/en/latest/topics/items.html",
+    "loaders": "https://docs.scrapy.org/en/latest/topics/loaders.html",
+    "feed-exports": "https://docs.scrapy.org/en/latest/topics/feed-exports.html",
+    "autothrottle": "https://docs.scrapy.org/en/latest/topics/autothrottle.html",
+    "downloader-middleware": "https://docs.scrapy.org/en/latest/topics/downloader-middleware.html",
+    "extensions": "https://docs.scrapy.org/en/latest/topics/extensions.html",
+    "jobs": "https://docs.scrapy.org/en/latest/topics/jobs.html",
+    "contracts": "https://docs.scrapy.org/en/latest/topics/contracts.html",
+    "shell": "https://docs.scrapy.org/en/latest/topics/shell.html"
+  },
+  "checked_in_source": "Retry-After: no match in scrapy 2.20.0 package; defaults read from scrapy/settings/default_settings.py",
+  "inspiration": "https://www.mindstudio.ai/blog/build-web-scraping-skill-ai-agents-token-reduction (paraphrased, no text copied)"
+}

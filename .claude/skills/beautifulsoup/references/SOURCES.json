@@ -1,0 +1,15 @@
+{
+  "fetched": "2026-11-27",
+  "library": {
+    "beautifulsoup4": "4.15.0",
+    "lxml": "6.2.0",
+    "pypi": "https://pypi.org/project/beautifulsoup4/"
+  },
+  "pages": {
+    "bs4-docs": "https://www.crummy.com/software/BeautifulSoup/bs4/doc/",
+    "soupsieve-selectors": "https://facelessuser.github.io/soupsieve/selectors/",
+    "lxml-parsing": "https://lxml.de/parsing.html"
+  },
+  "checked_in_source": "Parser outputs, encoding behaviour and pitfalls verified by scripts/smoke.py on the versions above",
+  "inspiration": "https://www.mindstudio.ai/blog/build-web-scraping-skill-ai-agents-token-reduction (paraphrased, no text copied)"
+}

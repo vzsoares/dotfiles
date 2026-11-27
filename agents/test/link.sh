@@ -103,6 +103,12 @@ check "skills link into all three tools" $?
   [ "$(readlink "$HOME/.codex/skills/pi")" = "$REPO/.claude/skills/pi" ] &&
   [ "$(readlink "$HOME/.gemini/config/skills/pi")" = "$REPO/.claude/skills/pi" ]
 check "pi skill links into all three tools" $?
+for sk in scrapy beautifulsoup; do
+  [ "$(readlink "$HOME/.agents/skills/$sk")" = "$REPO/.claude/skills/$sk" ] &&
+    [ "$(readlink "$HOME/.codex/skills/$sk")" = "$REPO/.claude/skills/$sk" ] &&
+    [ "$(readlink "$HOME/.gemini/config/skills/$sk")" = "$REPO/.claude/skills/$sk" ]
+  check "$sk skill links into all three tools" $?
+done
 [ "$(readlink "$HOME/.pi/agent/mcp.json")" = "$REPO/agents/mcp.json" ]
 check "pi mcp.json still links" $?
 [ "$(grep -c '^codex mcp add' "$FAKE_LOG")" = 2 ] &&
