@@ -140,3 +140,12 @@ Proactive triggers (suggest the relevant `ingest`):
 - When knowledge has cross-session or cross-project value worth persisting
 
 Before answering project questions, check the project wiki first; before answering cross-project questions, query the second brain.
+
+## Search them with qmd
+
+Both are indexed by qmd (MCP `mcp__qmd__*`, CLI `qmd`): the vault is collection `valt`, each project wiki is `<repo-dir>-wiki`. qmd is the default way to find anything in them, not Grep/Read across vault paths.
+
+- **Before a spec, bug fix, or design**, query qmd for prior work (session logs, specs, decisions) in `valt` and the project's `-wiki` collection.
+- **Before answering** "what do I know about X / did we do Y / how does Z work", query qmd first; no skill load needed.
+- Write typed sub-queries (`lex` for names/IDs, `vec` for meaning) and read hits with `get`. Grep only for a literal string in a known file.
+- After a write: `zen-doc reindex` for the vault, `qmd update && qmd embed -c <repo-dir>-wiki` for a project wiki.

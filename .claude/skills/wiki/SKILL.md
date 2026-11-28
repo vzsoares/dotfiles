@@ -34,12 +34,13 @@ Read the relevant source code and create/update wiki pages about the topic.
 3. Update cross-references in related pages (add `See also:` links)
 4. Update `index.md` with the new/updated page
 5. Append an entry to `log.md`
+6. Reindex: `qmd update && qmd embed -c <repo-dir>-wiki`
 
 ### `/wiki query <question>`
 Answer a question using the wiki, then optionally file the answer as a new page.
 
-1. Read `index.md` to find relevant pages
-2. Read those pages
+1. Search the qmd collection `<repo-dir>-wiki` (typed `lex`/`vec` sub-queries); without one, read `index.md`
+2. Read the top hits
 3. Synthesize an answer with `[[wiki-links]]` citations
 4. Ask the user if the answer should be filed as a new wiki page
 
@@ -58,10 +59,12 @@ Wire the project's `CLAUDE.md` to the wiki so future sessions use it proactively
 
 1. Check whether `docs/wiki/` exists at the project root:
    - If not, run the **Bootstrap** flow (see below) to create `index.md`, `log.md`, and `overview.md`
-2. Read the project root `CLAUDE.md` (create it if missing)
-3. If a `# Project Wiki` section is already present, report and exit (idempotent)
-4. Otherwise append the section below verbatim to `CLAUDE.md`
-5. Append a `[YYYY-MM-DD] connect | CLAUDE.md` entry to `docs/wiki/log.md`
+2. If `qmd collection list` lacks `<repo-dir>-wiki` (`<repo-dir>` = repo root basename), register it; the index is per machine, so do this on each one:
+   `cd docs/wiki && qmd collection add . --name <repo-dir>-wiki --mask '**/*.md' && qmd embed -c <repo-dir>-wiki`
+3. Read the project root `CLAUDE.md` (create it if missing)
+4. If a `# Project Wiki` section is already present, report and exit (idempotent)
+5. Otherwise append the section below verbatim to `CLAUDE.md`
+6. Append a `[YYYY-MM-DD] connect | CLAUDE.md` entry to `docs/wiki/log.md`
 
 Section to append (substitute nothing — paths are relative on purpose):
 
@@ -81,7 +84,7 @@ This project has an LLM-maintained wiki at `docs/wiki/`. It is the long-term mem
 
 ## How to use the wiki
 
-- **Before answering questions about the project**, check `docs/wiki/index.md` and read relevant pages — the wiki is more reliable than re-deriving from source
+- **Before answering questions about the project**, search the qmd collection `<repo-dir>-wiki` (or check `docs/wiki/index.md`) and read relevant pages — the wiki is more reliable than re-deriving from source
 - **Before making non-trivial changes**, read the wiki page(s) for the affected module/feature so the change matches existing conventions and decisions
 - **Cite the wiki** in answers using `[[page-name]]` so the user can navigate
 - **When the wiki is wrong or stale**, update it in place — don't just answer correctly and move on
