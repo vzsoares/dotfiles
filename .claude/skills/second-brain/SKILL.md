@@ -140,6 +140,8 @@ Store documents as notebook sources (NotebookLM-style).
 3. Log `## [date] add | <notebook>` with the files to `log.md`.
 4. Offer `/second-brain ingest` to distill the source into wiki pages — optional; a notebook source is searchable without it.
 
+Web pages: `zen-doc fetch "<url>" --name <slug> --notebook <notebook>` saves `<slug>-<date>.html|pdf` + its `.md` twin with `url:` frontmatter (a dated copy per fetch, so changed terms can be diffed). A page curl can't fetch: save it from the browser under the final name, then `zen-doc add <file> --url "<url>"`.
+
 ### `/second-brain notebook <name> [question]`
 
 Answer from one notebook's sources only, with citations.
