@@ -93,7 +93,8 @@ check "fresh run exits 0" $?
 src="$REPO/.claude/CLAUDE.md"
 [ "$(readlink "$HOME/.pi/agent/AGENTS.md")" = "$src" ] &&
   [ "$(readlink "$HOME/.codex/AGENTS.md")" = "$src" ] &&
-  [ "$(readlink "$HOME/.gemini/config/AGENTS.md")" = "$src" ]
+  [ "$(readlink "$HOME/.gemini/config/AGENTS.md")" = "$src" ] &&
+  [ "$(readlink "$HOME/.config/opencode/AGENTS.md")" = "$src" ]
 check "AGENTS.md links point at .claude/CLAUDE.md" $?
 [ "$(readlink "$HOME/.agents/skills/wiki")" = "$REPO/.claude/skills/wiki" ] &&
   [ "$(readlink "$HOME/.codex/skills/second-brain")" = "$REPO/.claude/skills/second-brain" ] &&
@@ -111,6 +112,9 @@ for sk in scrapy beautifulsoup; do
 done
 [ "$(readlink "$HOME/.pi/agent/mcp.json")" = "$REPO/agents/mcp.json" ]
 check "pi mcp.json still links" $?
+[ "$(readlink "$HOME/.config/opencode/opencode.json")" = "$REPO/agents/opencode.json" ] &&
+  [ ! -e "$HOME/.config/opencode/skills" ]
+check "OpenCode config links into the repo" $?
 [ "$(grep -c '^codex mcp add' "$FAKE_LOG")" = 2 ] &&
   [ "$(grep -c '^agy mcp add' "$FAKE_LOG")" = 2 ]
 check "one mcp add per server per CLI, remote server skipped" $?

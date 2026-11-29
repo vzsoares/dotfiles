@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Links agent-neutral config into pi, Codex and Antigravity (agy).
+# Links agent-neutral config into pi, Codex, Antigravity (agy) and OpenCode.
 # File by file, never whole dirs: each tool keeps auth and state in its own dir.
 # Existing files are moved to <target>.bak.<epoch>; --dry-run changes nothing.
 # PI_CODING_AGENT_DIR / CODEX_HOME override the pi and Codex dirs;
@@ -12,6 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$SCRIPT_DIR")"
 PI_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
+OPENCODE_DIR="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
 AGY_DIR="$HOME/.gemini/config"
 AGY_MCP="$AGY_DIR/mcp_config.json"
 MCP_JSON="${AGENTS_MCP_JSON:-$SCRIPT_DIR/mcp.json}"
@@ -22,7 +23,7 @@ SERVERS=()
 HAVE_JQ=1
 
 usage() {
-  echo "usage: agents/link [--dry-run] [pi] [codex] [agy]"
+  echo "usage: agents/link [--dry-run] [pi] [codex] [agy] [opencode]"
   echo "  no target links all three; --dry-run prints 'would ...' and changes nothing"
 }
 
@@ -196,6 +197,11 @@ do_agy() {
   run_mcp agy
 }
 
+do_opencode() {
+  link_one "$REPO/.claude/CLAUDE.md" "$OPENCODE_DIR/AGENTS.md"
+  link_one "$SCRIPT_DIR/opencode.json" "$OPENCODE_DIR/opencode.json"
+}
+
 has_target() {
   local t
   for t in "${TARGETS[@]}"; do
@@ -211,7 +217,7 @@ for arg in "$@"; do
       exit 0
       ;;
     --dry-run) DRY=1 ;;
-    pi | codex | agy)
+    pi | codex | agy | opencode)
       if ! has_target "$arg"; then TARGETS+=("$arg"); fi
       ;;
     *)
@@ -221,7 +227,7 @@ for arg in "$@"; do
       ;;
   esac
 done
-if [ "${#TARGETS[@]}" = 0 ]; then TARGETS=(pi codex agy); fi
+if [ "${#TARGETS[@]}" = 0 ]; then TARGETS=(pi codex agy opencode); fi
 
 if command -v jq >/dev/null 2>&1; then
   if ! jq -e '.mcpServers' "$MCP_JSON" >/dev/null 2>&1; then

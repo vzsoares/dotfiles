@@ -63,10 +63,14 @@ It also links the `wiki`, `second-brain` and `pi` skills from `.claude/skills/` 
 `~/.agents/skills/`, the Agent Skills dir pi reads by default.
 
 `agents/link` also sets up Codex (`~/.codex`) and Antigravity (`agy`,
-`~/.gemini/config`) the same way: `AGENTS.md`, the three skills, and the
-`agents/mcp.json` servers added with `codex mcp add` / `agy mcp add`.
-Pick targets with `agents/link [--dry-run] [pi] [codex] [agy]`; `--dry-run`
-prints what would change. Existing files are moved to `<name>.bak.<epoch>`.
+`~/.gemini/config`) with the same instructions, shared skills and MCP servers.
+OpenCode uses `~/.config/opencode/AGENTS.md`, links the same global instructions,
+and loads MCP servers from `agents/opencode.json`. It discovers shared skills
+from `~/.claude/skills` and `~/.agents/skills` automatically.
+
+Pick targets with `agents/link [--dry-run] [pi] [codex] [agy] [opencode]`;
+`--dry-run` prints what would change. Existing files are moved to
+`<name>.bak.<epoch>`.
 
 Models are abliterated API models in `agents/models.json` (Featherless and
 abliteration.ai). Keys come from env vars set in `~/.zshrc.local`:

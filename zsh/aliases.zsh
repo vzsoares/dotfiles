@@ -37,6 +37,12 @@ alias sourcepy="source .venv/bin/activate"
 # Scripts
 alias run="$HOME/code/personal/dotfiles/scripts/run.sh"
 
+# Codex
+alias codex-yolo='codex --dangerously-bypass-approvals-and-sandbox'
+
+# OpenCode
+alias opencode-yolo='opencode --auto'
+
 # Claude
 alias claude-yolo='ENABLE_BACKGROUND_TASKS=1 claude --dangerously-skip-permissions --allowedTools "*"'
 alias c='claude'

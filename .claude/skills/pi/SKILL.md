@@ -209,12 +209,14 @@ Source: https://docs.pi.dev/latest/security, https://docs.pi.dev/latest/containe
 
 - `agents/settings.json`, `agents/models.json`, `agents/mcp.json` →
   linked into `~/.pi/agent` by `agents/link pi` (with `.claude/CLAUDE.md` as
-  `AGENTS.md`). `agents/mcp.json` is the one MCP list for every agent.
+  `AGENTS.md`). Each agent gets MCP config in its native format; OpenCode uses
+  `agents/opencode.json`, while `agents/mcp.json` feeds pi, Codex and agy.
 - pi runs in `tuiMode: "regular"` (host and pi-box) so tmux copy-mode handles
   scrolling; `/settings` or `"tuiMode": "fullscreen"` switches back.
 - Shared skills (this one, `wiki`, `second-brain`) are linked into
   `~/.agents/skills`, `~/.codex/skills` and `~/.gemini/config/skills` by
-  `agents/link`; Claude Code gets them through `./link-claude`.
+  `agents/link`; OpenCode discovers `~/.claude/skills` and `~/.agents/skills`;
+  Claude Code gets them through `./link-claude`.
 
 ## pi-box (how this repo runs pi)
 
