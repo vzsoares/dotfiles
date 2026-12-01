@@ -15,7 +15,6 @@ const (
 	SendLimit  = 8000
 	SendMargin = 200
 	Header     = "[zen-inbox] Answers to your decisions:"
-	NoteHeader = "[zen-inbox] A note on your open decisions:"
 	LeftOpen   = "Left open: "
 )
 
@@ -402,6 +401,9 @@ func (ib *Inbox) closeOne(id string, a closeArgs) (Decision, error) {
 		if a.status == "answered" && !ib.User && d.Prod != nil {
 			return errf(1, "%s is a prod-action ask; answer it in the decisions panel", id)
 		}
+		if a.kind == AnswerNote && !d.NoteCloses() {
+			return errf(1, "%s needs an explicit Approve or Done, not a note", id)
+		}
 		if a.kind == "pick" && d.OptionText(a.option) == "" {
 			return errf(2, "%s has no option %s", id, pyfmt.Repr(a.option))
 		}
@@ -470,6 +472,16 @@ func (ib *Inbox) Record(id string, letter, text *string, note string, rev *int64
 	}
 	return ib.closeOne(id, closeArgs{status: "answered", kind: kind, option: deref(letter),
 		text: deref(text), note: note, delivery: "held", rev: rev})
+}
+
+// NoteCloses reports whether a send with a note may close the ask; prod and
+// manual asks need the panel's explicit Approve or Done.
+func (d Decision) NoteCloses() bool { return d.Prod == nil && d.Kind != KindManual }
+
+// CloseByNote closes an open ask without picking an option, held to go out
+// with the note; rev, when given, refuses it as Amended if the ask changed.
+func (ib *Inbox) CloseByNote(id, note string, rev *int64) (Decision, error) {
+	return ib.closeOne(id, closeArgs{status: "answered", kind: AnswerNote, note: note, delivery: "held", rev: rev})
 }
 
 func (ib *Inbox) Resolve(id, note string) (*Delivery, error) {
@@ -697,7 +709,8 @@ func (ib *Inbox) sendGroup(t target, sid string, batch []Decision, open []string
 
 // FlushSession sends a session's held answers, across tasks, as one message
 // (more only when they exceed SendLimit); a task with an open non-prod ask
-// keeps its answers held unless now is set (a send with a note).
+// keeps its answers held unless now is set (a send with a note, which has
+// closed the skipped asks it may close).
 func (ib *Inbox) FlushSession(sid string, now bool) (*Delivery, error) {
 	ib.mu.Lock()
 	var held []string
@@ -785,45 +798,6 @@ func (ib *Inbox) handBack(sid string, ids, open []string) (*Delivery, error) {
 		return nil, err
 	}
 	return &Delivery{SessionID: sid, IDs: ids, OK: true, Message: msg, LeftOpen: open}, nil
-}
-
-// SendNote sends a review note that answers none of open, the asks it is
-// about; they stay open. Nothing is stored, so a failed send is only logged.
-func (ib *Inbox) SendNote(sid string, open []string, note string) (*Delivery, error) {
-	ds, err := ib.batch(open)
-	if err != nil {
-		return nil, err
-	}
-	msg := NoteMessage(note, open, SendLimit)
-	res := &Delivery{SessionID: sid, LeftOpen: open}
-	t := answerTarget(ib.AM.Sessions(), sid, ds[0].SessionName)
-	if ib.Self != "" && (sid == ib.Self || t.id == ib.Self) {
-		res.OK, res.Message = true, msg
-		return res, nil
-	}
-	res.Target, res.Error = t.id, t.reason
-	if t.id != "" {
-		var deferred bool
-		res.OK, res.MessageID, res.Error, deferred, err = ib.attempt(t.id, outgoing{name: ds[0].SessionName, body: msg, key: "note:" + sid + ":" + open[0]}, func() (bool, string, string) {
-			return ib.AM.Send(t.id, msg)
-		})
-		if err != nil {
-			return nil, err
-		}
-		if deferred {
-			res.Error = "not retried: " + res.Error
-		}
-	}
-	if res.OK {
-		res.Followup = ib.AM.Followup(t.id)
-		// A failed close is retried by the next clean send.
-		_ = ib.closeRefusals("note:" + sid + ":")
-		return res, nil
-	}
-	if strings.HasPrefix(res.Error, GaveUp) {
-		return res, nil
-	}
-	return res, ib.NoteRefusal("note:"+sid+":"+open[0], t.id, ds[0].SessionName, msg, res.Error)
 }
 
 // Failed, crashed mid-send, or held with nothing left open in its session and
@@ -1023,8 +997,11 @@ func AnswerLine(d Decision, width int) string { return answerLine(d, width) }
 
 func answerLine(d Decision, width int) string {
 	answer := "free text: " + d.AnswerText
-	if d.AnswerKind == "pick" {
+	switch d.AnswerKind {
+	case "pick":
 		answer = d.AnswerOption + ": " + d.OptionText(d.AnswerOption)
+	case AnswerNote:
+		answer = "closed by your note (no option picked)"
 	}
 	answer += ConfirmNote(d)
 	question := d.Question
@@ -1109,16 +1086,6 @@ func leftOpenLine(open []string) string {
 		return ""
 	}
 	return LeftOpen + strings.Join(open, ", ")
-}
-
-// NoteMessage is a review note sent with no answers, about the asks it leaves open.
-func NoteMessage(note string, open []string, limit int) string {
-	tail := "\n" + leftOpenLine(open)
-	budget := limit - SendMargin - len(NoteHeader) - len("\nNote: ") - len(tail)
-	if len(note) > budget {
-		note = strings.ToValidUTF8(note[:max(budget, 0)], "")
-	}
-	return NoteHeader + "\nNote: " + note + tail
 }
 
 func buildMessage(answers []Decision, open []string, limit int) string {

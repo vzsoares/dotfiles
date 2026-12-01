@@ -102,6 +102,9 @@ ALTER TABLE decisions ADD COLUMN kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE decisions ADD COLUMN confirmed_at TEXT NOT NULL DEFAULT '';
 `
 
+// AnswerNote is the answer_kind of an ask a send with a note closed.
+const AnswerNote = "note"
+
 // KindManual is an ask for a step the user runs by hand: its options are
 // ManualOptions, and only the panel's confirm may pick Done.
 const KindManual = "manual"

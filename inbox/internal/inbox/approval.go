@@ -154,6 +154,8 @@ func approveError(d Decision) string {
 		return d.Status
 	case d.AnswerKind == "talk":
 		return "resolved in talk, not Approve"
+	case d.AnswerKind == AnswerNote:
+		return "closed by note, not Approve"
 	case d.AnswerKind != "pick":
 		return "answered with free text, not Approve"
 	case d.OptionText(d.AnswerOption) != "Approve":

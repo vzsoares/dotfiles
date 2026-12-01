@@ -268,7 +268,7 @@ func (m *Model) frame() frame {
 	case scDeliveryEntry:
 		return m.viewDeliveryEntry()
 	case scReviewNote:
-		return frame{s: scReviewNote, top: []section{{lines: []string{"note for all " + strconv.Itoa(m.p.answers()) + " answers (optional)"}}},
+		return frame{s: scReviewNote, top: []section{{lines: []string{m.notePrompt()}}},
 			body: []section{{lines: strings.Split(m.ti.View(), "\n")}}, cur: -1, help: true}
 	case scTalkNote:
 		return frame{s: scTalkNote, top: []section{{lines: []string{"note (optional)"}}},
@@ -777,4 +777,19 @@ func plural(n int, noun string) string {
 		return "1 " + noun
 	}
 	return strconv.Itoa(n) + " " + noun + "s"
+}
+
+// notePrompt names the answers the note covers and the skipped asks it closes.
+func (m *Model) notePrompt() string {
+	var closes []string
+	for _, d := range m.sessionOpen() {
+		if s, ok := m.p.staged[d.ID]; ok && s.Kind == "skip" && d.NoteCloses() {
+			closes = append(closes, d.ID)
+		}
+	}
+	if len(closes) == 0 {
+		return "note for all " + strconv.Itoa(m.p.answers()) + " answers (optional)"
+	}
+	inbox.SortIDs(closes)
+	return "note for " + plural(m.p.answers(), "answer") + "; closes skipped " + strings.Join(closes, ", ") + " (optional)"
 }

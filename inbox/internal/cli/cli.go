@@ -482,6 +482,8 @@ func (a *App) show() *cobra.Command {
 			if d.Status == "answered" {
 				if d.AnswerKind == "talk" {
 					a.out("resolved in talk " + d.Note)
+				} else if d.AnswerKind == inbox.AnswerNote {
+					a.out("closed by note: " + d.Note)
 				} else {
 					a.out(inbox.AnswerLine(d, -1))
 				}

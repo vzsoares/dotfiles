@@ -744,6 +744,8 @@ func DecisionState(d inbox.Decision) string {
 		return "withdrawn"
 	case d.AnswerKind == "talk":
 		state = "talk"
+	case d.AnswerKind == inbox.AnswerNote:
+		state = "note"
 	case d.AnswerKind == "pick":
 		state = "→ " + d.AnswerOption + ": " + d.OptionText(d.AnswerOption)
 		state += inbox.ConfirmNote(d)

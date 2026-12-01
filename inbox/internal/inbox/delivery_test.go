@@ -575,32 +575,6 @@ func TestGivenUpRetryEntryIsNotClosedByAChat(t *testing.T) {
 	}
 }
 
-func TestSuccessfulNoteClosesThatSessionsNoteRefusals(t *testing.T) {
-	at(t, t0)
-	deliveryEnv(t)
-	ib, fake, _ := open(t)
-	fake.sessions = am.Sessions{session("s1", "spec-s1", "idle"), session("s2", "spec-s2", "idle")}
-	fake.fail = "bad request"
-	a1, a2 := ask(t, ib, "7", "s1", false, "Q?"), ask(t, ib, "8", "s2", false, "Q?")
-	for sid, id := range map[string]string{"s1": a1, "s2": a2} {
-		if _, err := ib.SendNote(sid, []string{id}, "note"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if es := sendEntries(t, ib, "note:"); len(es) != 2 {
-		t.Fatalf("%+v", es)
-	}
-	fake.fail = ""
-	if _, err := ib.SendNote("s1", []string{a1}, "note"); err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range sendEntries(t, ib, "note:") {
-		if got := e.Open(); got != (e.RecipientID == "s2") {
-			t.Errorf("%s open=%v", e.SourceID, got)
-		}
-	}
-}
-
 func TestTwoMessagesRefusedInOneChainKeepTheirOwnEntries(t *testing.T) {
 	at(t, t0)
 	deliveryEnv(t)

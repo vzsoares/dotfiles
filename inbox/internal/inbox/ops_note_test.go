@@ -58,3 +58,26 @@ func TestBuildMessageTruncationKeepsLeftOpen(t *testing.T) {
 		t.Fatalf("left-open line lost:\n…%s", msg[len(msg)-120:])
 	}
 }
+
+func TestAnswerLineForNoteClosure(t *testing.T) {
+	d := Decision{ID: "7.2", Question: "Which way?", Status: "answered", AnswerKind: AnswerNote}
+	if got, want := answerLine(d, -1), "7.2 Which way? → closed by your note (no option picked)"; got != want {
+		t.Fatalf("%q, want %q", got, want)
+	}
+}
+
+func TestBuildMessageClosuresShareOneNote(t *testing.T) {
+	mk := func(id string) Decision {
+		return Decision{ID: id, Question: "Q", AnswerKind: AnswerNote, Note: "go ahead"}
+	}
+	picked := Decision{ID: "7.1", Question: "Q", AnswerKind: "pick", AnswerOption: "a", Note: "go ahead",
+		Options: []Option{{Letter: "a", Text: "left"}}}
+	msg := BuildMessage([]Decision{picked, mk("7.2"), mk("7.3")}, 10000)
+	if strings.Count(msg, "go ahead") != 1 || !strings.Contains(msg, "\nNote: go ahead") || strings.Contains(msg, "Left open") {
+		t.Fatalf("message:\n%s", msg)
+	}
+	only := BuildMessage([]Decision{mk("7.2"), mk("7.3")}, 10000)
+	if !strings.HasPrefix(only, Header+"\n") || strings.Count(only, "go ahead") != 1 || strings.Contains(only, "Left open") {
+		t.Fatalf("closures only:\n%s", only)
+	}
+}

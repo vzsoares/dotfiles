@@ -107,10 +107,10 @@ type loadedMsg struct {
 	quota quota
 }
 type sentMsg struct {
-	recorded, amended, notes []string
-	res                      *inbox.Delivery
-	flash                    string
-	snap                     snapshot
+	recorded, closed, amended, notes []string
+	res                              *inbox.Delivery
+	flash                            string
+	snap                             snapshot
 }
 type talkMsg struct {
 	// err is why the popup could not open; the settle pick is skipped.
@@ -618,6 +618,8 @@ func closedMarker(d inbox.Decision) string {
 		return d.ID + " withdrawn by " + d.SessionName
 	case d.AnswerKind == "talk":
 		return d.ID + " resolved in talk elsewhere"
+	case d.AnswerKind == inbox.AnswerNote:
+		return d.ID + " closed by a note elsewhere"
 	case d.AnswerKind == "pick":
 		return d.ID + " answered elsewhere: " + d.AnswerOption + ": " + d.OptionText(d.AnswerOption)
 	}
@@ -1018,9 +1020,7 @@ func (m *Model) sendCmd(note string) tea.Cmd {
 		for _, id := range ids {
 			s := byID[id]
 			if s.Kind == "skip" {
-				if d, err := ib.Get(id); err == nil && d.Status == "open" {
-					skipped = append(skipped, id)
-				}
+				skipped = append(skipped, id)
 				continue
 			}
 			var letter, text *string
@@ -1046,13 +1046,30 @@ func (m *Model) sendCmd(note string) tea.Cmd {
 				msg.notes = append(msg.notes, id+" already "+status)
 			}
 		}
+		for _, id := range skipped {
+			if note == "" {
+				break
+			}
+			if d, err := ib.Get(id); err != nil || d.Status != "open" || !d.NoteCloses() {
+				continue
+			}
+			rev := byID[id].Rev
+			d, err := ib.CloseByNote(id, note, &rev)
+			var ie *inbox.Error
+			switch {
+			case err == nil:
+				msg.closed = append(msg.closed, id)
+				task = d.Task
+			case errors.As(err, &ie) && ie.Amended:
+				msg.amended = append(msg.amended, id)
+			default:
+				msg.notes = append(msg.notes, id+": "+err.Error())
+			}
+		}
 		var res *inbox.Delivery
 		var err error
-		switch {
-		case len(msg.recorded) > 0:
+		if len(msg.recorded)+len(msg.closed) > 0 {
 			res, err = ib.FlushSession(sid, note != "")
-		case note != "" && len(msg.amended) == 0 && len(skipped) > 0:
-			res, err = ib.SendNote(sid, skipped, note)
 		}
 		if err != nil {
 			msg.flash = err.Error()
@@ -1062,7 +1079,7 @@ func (m *Model) sendCmd(note string) tea.Cmd {
 		if res != nil {
 			msg.res = res
 		}
-		if flash, ok := noteFlash(res, note, name); ok {
+		if flash, ok := noteFlash(res, len(msg.closed), name); ok {
 			msg.flash = flash
 		} else if flash, err := ib.Describe(msg.res, sid, task, name); err == nil {
 			msg.flash = flash
@@ -1074,25 +1091,21 @@ func (m *Model) sendCmd(note string) tea.Cmd {
 	}
 }
 
-// noteFlash is the outcome of a send with a note that went out ahead of open
-// asks; ok is false when Describe says it.
-func noteFlash(res *inbox.Delivery, note, name string) (string, bool) {
-	if res == nil || note == "" || len(res.LeftOpen) == 0 || res.Waiting {
+// noteFlash is the outcome of a send with a note that closed asks; ok is
+// false when Describe says it (a failure, a wait, a hand-back).
+func noteFlash(res *inbox.Delivery, closed int, name string) (string, bool) {
+	if res == nil || closed == 0 || !res.OK || res.Message != "" {
 		return "", false
 	}
-	left := "; " + strconv.Itoa(len(res.LeftOpen)) + " left open"
-	switch {
-	case !res.OK && len(res.IDs) == 0:
-		return "note not sent: " + res.Error, true
-	case res.Message != "" && len(res.IDs) == 0:
-		return "note kept: nothing sent to your own session", true
-	case !res.OK || res.Message != "":
-		return "", false
-	case len(res.IDs) == 0:
-		return "sent your note to " + name + left + inbox.FollowupText(res.Followup, res.Target), true
+	out := "sent your note to " + name
+	if answers := len(res.IDs) - closed; answers > 0 {
+		out = "sent " + plural(answers, "answer") + " + your note to " + name
 	}
-	return "sent " + plural(len(res.IDs), "answer") + " + your note to " + name + left +
-		inbox.FollowupText(res.Followup, res.Target), true
+	out += "; " + strconv.Itoa(closed) + " closed by note"
+	if n := len(res.LeftOpen); n > 0 {
+		out += "; " + strconv.Itoa(n) + " left open"
+	}
+	return out + inbox.FollowupText(res.Followup, res.Target), true
 }
 
 func (m *Model) onSent(msg sentMsg) tea.Cmd {
@@ -1111,12 +1124,17 @@ func (m *Model) onSent(msg sentMsg) tea.Cmd {
 		}
 	}
 	p.recorded = append(p.recorded, msg.recorded...)
+	p.recorded = append(p.recorded, msg.closed...)
 	p.notes = append(p.notes, msg.notes...)
 	p.result = msg.res
-	for _, id := range msg.recorded {
+	for _, id := range slices.Concat(msg.recorded, msg.closed) {
 		p.gone[id] = true
+		delete(p.staged, id)
 	}
 	if len(msg.amended) > 0 {
+		for _, id := range msg.amended {
+			delete(p.staged, id)
+		}
 		p.notes = append(p.notes, strings.Join(msg.amended, ", ")+" amended; shown again")
 		m.advance()
 		return nil
@@ -2087,6 +2105,8 @@ func closedState(d inbox.Decision) string {
 		return "withdrawn"
 	case d.AnswerKind == "talk":
 		return "resolved in talk"
+	case d.AnswerKind == inbox.AnswerNote:
+		return "closed by note"
 	case d.AnswerKind == "pick":
 		return "answered: " + d.AnswerOption
 	}

@@ -215,3 +215,25 @@ func TestManualDoneNeverPersistedAsDraft(t *testing.T) {
 		t.Fatalf("Done persisted, or the stale Later kept: %v", got)
 	}
 }
+
+func TestCloseByNoteRefusesProdAndManual(t *testing.T) {
+	at(t, t0)
+	ib, _, _ := open(t)
+	man, err := ib.Ask(AskInput{Task: "7", Question: "Run it?", Body: "by hand", Manual: true, SessionID: "s1", Name: "spec-s1", Title: "T"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prod, err := ib.AskProd(AskInput{Task: "7", SessionID: "s1", Name: "spec-s1"},
+		ProdAction{Action: "release", Repo: "dotfiles", Branch: "prod", Sha: strings.Repeat("a", 40)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{man.ID, prod.ID} {
+		if _, err := ib.CloseByNote(id, "later", nil); err == nil {
+			t.Errorf("%s closed by a note", id)
+		}
+		if d, _ := ib.Get(id); d.Status != "open" {
+			t.Errorf("%s = %+v", id, d)
+		}
+	}
+}
