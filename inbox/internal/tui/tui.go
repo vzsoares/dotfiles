@@ -1050,16 +1050,21 @@ func (m *Model) sendCmd(note string) tea.Cmd {
 			if note == "" {
 				break
 			}
-			if d, err := ib.Get(id); err != nil || d.Status != "open" || !d.NoteCloses() {
+			d, err := ib.Get(id)
+			if err != nil || d.Status != "open" {
+				continue
+			}
+			if !d.NoteCloses() {
+				msg.notes = append(msg.notes, id+" left open; it needs Approve or Done, not a note")
 				continue
 			}
 			rev := byID[id].Rev
-			d, err := ib.CloseByNote(id, note, &rev)
+			closedAsk, err := ib.CloseByNote(id, note, &rev)
 			var ie *inbox.Error
 			switch {
 			case err == nil:
 				msg.closed = append(msg.closed, id)
-				task = d.Task
+				task = closedAsk.Task
 			case errors.As(err, &ie) && ie.Amended:
 				msg.amended = append(msg.amended, id)
 			default:

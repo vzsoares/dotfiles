@@ -217,3 +217,17 @@ func TestNotePromptNamesClosures(t *testing.T) {
 		t.Fatalf("prompt:\n%s", v)
 	}
 }
+
+func TestNoteWithOnlyProdSkippedSaysItStayedOpen(t *testing.T) {
+	d := newDrvWith(t, 92, 29, userPanel)
+	prod := d.askProd("s1")
+	d.openWalk()
+	d.keys("s")
+	d.sendNote("later")
+	if len(d.am.sends) != 0 || d.get(prod).Status != "open" {
+		t.Fatalf("sends %v, ask %+v", d.am.sends, d.get(prod))
+	}
+	if !strings.Contains(d.m.flash, prod+" left open") {
+		t.Errorf("flash %q", d.m.flash)
+	}
+}
