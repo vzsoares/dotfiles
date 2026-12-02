@@ -143,6 +143,29 @@
                 }
             ]
         },
+        "nanogpt": {
+            "name": "NanoGPT",
+            "baseUrl": "https://api.nano-gpt.com/api/v1",
+            "api": "openai-completions",
+            "apiKey": "!zsh -c 'source ~/.zshrc.local >/dev/null 2>&1; print -rn -- $NANOGPT_API_KEY'",
+            "compat": { "thinkingFormat": "openai" },
+            "models": [
+                {
+                    "id": "pqhaz/DeepSeek-V4.1-Flash-1017-heretic",
+                    "name": "DeepSeek V4.1 Flash Heretic (NanoGPT)",
+                    "reasoning": true,
+                    "input": ["text", "image"],
+                    "contextWindow": 512000,
+                    "maxTokens": 32768,
+                    "cost": {
+                        "input": 0.198,
+                        "output": 0.792,
+                        "cacheRead": 0.0132,
+                        "cacheWrite": 0.198
+                    }
+                }
+            ]
+        },
         "abliteration": {
             "name": "abliteration.ai",
             "baseUrl": "https://api.abliteration.ai/v1",
