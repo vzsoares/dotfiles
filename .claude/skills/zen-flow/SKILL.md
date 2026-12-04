@@ -348,7 +348,7 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
   (base `dev` only; a single-branch repo lands locally as `push pending`),
   archive, worktree and branch cleanup, then marks the task Done via `zen-board`
   with the tag and shas in a note (`--phase N/M` on a non-final phase only appends
-  the note and leaves the task open; `--task <id>` overrides the recovered ID; `<id>-P<n>` is reduced to `<id>`);
+  the note and leaves the task open; `--task <id>` overrides the recovered ID; `MB-<id>` and `<id>-P<n>` are reduced to `<id>`);
   2 gate, 3 not ff, 4 dirty, 5 release, 6 refused (see Branch model), 7 board.
 - `zen-board` (everyone): the routine board ops above, over REST.
 - `zen-sweep` (chief, at start and after a restart): read-only report of dirty

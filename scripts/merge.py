@@ -32,8 +32,8 @@
 #                     phase appends a note and leaves the task open; only
 #                     N == M (or no flag) marks it Done.
 #      --task ID      Board task ID. Wins over the Task: trailer (stderr
-#                     warning on a mismatch). `<id>-P<n>` (here, in the
-#                     trailer or in saved state) is reduced to `<id>`.
+#                     warning on a mismatch). `MB-<id>` and `<id>-P<n>` (here,
+#                     in the trailer or in saved state) are reduced to `<id>`.
 #      --dry-run      Run the checks, echo the mutating commands, save nothing.
 #      --restart      Discard the saved state for this session and start over.
 #      --json         Print the outcome as JSON.
@@ -254,10 +254,10 @@ def worker_range(main: str, base: str, branch: str) -> str:
 
 
 def normalize_task(raw: str) -> tuple[str, str]:
-    """Split a board ID into (bare id, phase suffix); `1168-P2` -> ("1168", "P2")."""
+    """Split a board ID into (bare id, phase suffix); drops `#` and `MB-`."""
     ident = raw.strip().lstrip("#")
-    m = re.fullmatch(r"(\d+)-(P\d+)", ident, re.IGNORECASE)
-    return (m.group(1), m.group(2)) if m else (ident, "")
+    m = re.fullmatch(r"(?:MB-)?(\d+)(?:-(P\d+))?", ident, re.IGNORECASE)
+    return (m.group(1), m.group(2) or "") if m else (ident, "")
 
 
 def task_from_trailers(main: str, rng: str) -> str:

@@ -700,6 +700,11 @@ SUFFIX_WARNING = "has a phase suffix but no --phase"
         ("1168-P2", ("1168", "P2")),
         ("#1168-P12", ("1168", "P12")),
         ("1168-p2", ("1168", "p2")),
+        ("MB-1159", ("1159", "")),
+        ("mb-1159", ("1159", "")),
+        ("#MB-1168-P2", ("1168", "P2")),
+        ("MB-", ("MB-", "")),
+        ("MB-abc", ("MB-abc", "")),
         ("1168-P", ("1168-P", "")),
         ("abc", ("abc", "")),
         ("", ("", "")),
@@ -748,6 +753,15 @@ def test_suffixed_trailer_without_phase_warns_and_closes(
         in capsys.readouterr().err
     )
     assert "1168-P2" not in merge.summary_line(state)
+
+
+def test_mb_prefixed_trailer_closes_bare_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _make(tmp_path, monkeypatch, trailer="\n\nTask: MB-1159")
+    state = merge.land("task", "dev")
+    assert (state.task_id, state.board) == ("1159", "done")
+    assert s.fake.boards[0][0] == "1159"
 
 
 def test_task_flag_suffix_is_reduced(
