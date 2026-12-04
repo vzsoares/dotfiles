@@ -12,6 +12,7 @@ export interface EditorLike {
     getLines(): string[];
     getCursor(): Pos;
     insertTextAtCursor(text: string): void;
+    isShowingAutocomplete(): boolean;
 }
 
 interface Change {
@@ -102,6 +103,10 @@ export class EditorPort implements BufferPort {
     resetHistory(): void {
         this.changes = [];
         this.open = undefined;
+    }
+
+    isShowingAutocomplete(): boolean {
+        return this.editor.isShowingAutocomplete();
     }
 
     passthrough(data: string): void {

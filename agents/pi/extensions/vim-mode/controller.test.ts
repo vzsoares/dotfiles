@@ -239,3 +239,18 @@ describe('kitty keyboard protocol', () => {
         expect(h.port.passed).toEqual(['\x1b[100;5u']);
     });
 });
+
+describe('review fixes', () => {
+    test('dw on a last word keeps the next line and its indent', () => {
+        const h = harness('foo bar\n  baz', { line: 0, col: 4 });
+        h.keys('dw');
+        expect(h.text()).toBe('foo \n  baz');
+    });
+    test('Esc closes an open autocomplete without leaving INSERT', () => {
+        const h = harness('/he', undefined, 'insert');
+        h.port.autocomplete = true;
+        h.keys('<Esc>');
+        expect(h.vim.mode).toBe('insert');
+        expect(h.port.passed).toEqual(['\x1b']);
+    });
+});

@@ -37,4 +37,5 @@ export interface BufferPort {
     undoChange(): void;
     resetHistory(): void;
     passthrough(data: string): void;
+    isShowingAutocomplete(): boolean;
 }

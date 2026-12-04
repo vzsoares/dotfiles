@@ -58,6 +58,12 @@ export class FakePort implements BufferPort {
         this.history = [];
     }
 
+    autocomplete = false;
+
+    isShowingAutocomplete(): boolean {
+        return this.autocomplete;
+    }
+
     passthrough(raw: string): void {
         const data = decodeKittyPrintable(raw) ?? raw;
         const { line, col } = this.cursor;

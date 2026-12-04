@@ -1,6 +1,6 @@
 import { decodeKittyPrintable, matchesKey } from '@earendil-works/pi-tui';
 
-import { motion } from './motions.ts';
+import { type Motion, motion } from './motions.ts';
 import {
     lineRange,
     motionRange,
@@ -61,6 +61,15 @@ function printable(data: string): string | undefined {
     return graphemeStarts(data).length === 1 ? data : undefined;
 }
 
+/** `dw` on a line's last word stops at the line end instead of joining the next line. */
+function wordStop(lines: string[], cur: Pos, key: string, m: Motion): Motion {
+    if ((key !== 'w' && key !== 'W') || m.pos.line <= cur.line) return m;
+    const text = lines[m.pos.line] ?? '';
+    if (text.slice(0, m.pos.col).trim() !== '') return m;
+    const line = m.pos.line - 1;
+    return { ...m, pos: { line, col: (lines[line] ?? '').length } };
+}
+
 export class VimController {
     mode: Mode = 'insert';
     private pending: string[] = [];
@@ -87,7 +96,8 @@ export class VimController {
 
     private insertKey(data: string): void {
         if (isEscape(data)) {
-            this.leaveInsert();
+            if (this.port.isShowingAutocomplete()) this.port.passthrough(data);
+            else this.leaveInsert();
             return;
         }
         if (!this.replaying) this.insertLog.push(data);
@@ -173,7 +183,12 @@ export class VimController {
                 op === 'c',
             );
             if (m?.find) this.lastFind = m.find;
-            if (m) range = motionRange(lines, cur, m);
+            if (m)
+                range = motionRange(
+                    lines,
+                    cur,
+                    wordStop(lines, cur, cmd.key, m),
+                );
             else if (op === 'c' && (lines[cur.line] ?? '') === '')
                 range = { start: cur, end: cur, linewise: false };
         }
