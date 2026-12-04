@@ -10,7 +10,10 @@
           "@playwright/mcp@latest",
           "--output-dir",
           "/tmp/playwright-mcp"
-        ]
+        ],
+        "environment": {
+          "NPM_CONFIG_REGISTRY": "https://registry.npmjs.org/"
+        }
       },
       "qmd": {
         "type": "local",

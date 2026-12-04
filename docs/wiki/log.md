@@ -194,3 +194,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-11-27] fix | zen-inbox delivery log (#1012)
 `am.Transcripts` skips cwd-dir jsonl files claimed by another session (a sibling in the same cwd no longer turns a lost message into `false_drop`). A clean chat or note send closes the open `chat:*` / `note:SID:*` refusals as `retried`. Retry entries carry a per-message key (`retry:TARGET:FIRST:MSGKEY`) so two refused messages in one chain no longer overwrite each other. No schema change.
 Pages updated: architecture/decision-inbox.md
+
+## [2026-12-04] fix | CodeArtifact npm login stays scoped (#1172)
+`zsh/codeartifact.zsh` wraps `aws codeartifact login --tool npm` to add `--namespace @approva` and runs `scripts/npmrc-unscope.sh` afterwards to drop a CodeArtifact default `registry=`; `agents/mcp.json` and `opencode.json` pin `NPM_CONFIG_REGISTRY` on their npx servers.
+Pages created: architecture/npm-registry-guard.md. Pages updated: index.md

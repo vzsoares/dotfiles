@@ -74,7 +74,8 @@ tmux/         # tmux config
 typst/        # long-form writing (books, TCC): tinymist LSP in nvim +
               #   a book template with citations, figures and quotes.
               #   `cp -r typst/template ~/my-book && just` -- see its README
-zsh/          # zsh aliases, plugins, themes
+zsh/          # zsh aliases, plugins, themes; codeartifact.zsh wraps `aws`
+              #   so npm CodeArtifact logins stay scoped (scripts/npmrc-unscope.sh)
 .claude/      # Claude Code settings & skills
               #   agents/Explore.md — user-level Explore subagent on Haiku
               #   (shadows the built-in; read-only)

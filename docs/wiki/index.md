@@ -7,6 +7,7 @@
 - [[agent-telemetry]] — zen-telemetry: Go hook logging agent tool calls to zen-flow.db, transcript import, weekly time-sink report
 - [[agent-roles]] — zen-role: per-role Claude Code config (roles.json, role-<name> env profiles, the claude shim), overlay mode, reverting a cut
 - [[agent-rotation]] — zen-rotate: chief and the orchestrator restart in place every 6 h from their own handoff note; the cycle, guards, live probe
+- [[npm-registry-guard]] — aws wrapper scoping CodeArtifact npm logins to @approva, the npmrc cleaner, per-server NPM_CONFIG_REGISTRY for agent npx
 
 ## Manjaro i3
 - [[fresh-install]] — Step-by-step bring-up on a new Manjaro i3 machine
