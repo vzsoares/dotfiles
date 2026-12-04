@@ -6,6 +6,7 @@
 - [[decision-inbox]] — zen-inbox (Go): SQLite decision inbox, batched delivery, Bubble Tea watcher with tmux talk
 - [[agent-telemetry]] — zen-telemetry: Go hook logging agent tool calls to zen-flow.db, transcript import, weekly time-sink report
 - [[agent-roles]] — zen-role: per-role Claude Code config (roles.json, role-<name> env profiles, the claude shim), overlay mode, reverting a cut
+- [[pi-vim-mode]] — vim NORMAL/INSERT modes in pi's prompt editor: pure core, controller, public-API-only Editor adapter
 - [[agent-rotation]] — zen-rotate: chief and the orchestrator restart in place every 6 h from their own handoff note; the cycle, guards, live probe
 - [[npm-registry-guard]] — aws wrapper scoping CodeArtifact npm logins to @approva, the npmrc cleaner, per-server NPM_CONFIG_REGISTRY for agent npx
 

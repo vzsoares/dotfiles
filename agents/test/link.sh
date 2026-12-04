@@ -112,6 +112,9 @@ for sk in scrapy beautifulsoup; do
 done
 [ "$(readlink "$HOME/.pi/agent/mcp.json")" = "$REPO/agents/mcp.json" ]
 check "pi mcp.json still links" $?
+[ "$(readlink "$HOME/.pi/agent/extensions/vim-mode")" = "$REPO/agents/pi/extensions/vim-mode" ] &&
+  [ -f "$HOME/.pi/agent/extensions/vim-mode/index.ts" ]
+check "pi vim-mode extension links as a directory" $?
 [ "$(readlink "$HOME/.config/opencode/opencode.json")" = "$REPO/agents/opencode.json" ] &&
   [ ! -e "$HOME/.config/opencode/skills" ]
 check "OpenCode config links into the repo" $?
@@ -135,6 +138,8 @@ check "rerun prints unchanged only" $?
 check "rerun runs no add or remove" $?
 ! find "$HOME" -name '*.bak.*' | grep -q .
 check "rerun makes no backup" $?
+grep -qx "unchanged $HOME/.pi/agent/extensions/vim-mode" <<<"$out"
+check "rerun leaves the vim-mode link unchanged" $?
 
 # 3. backups
 newhome
@@ -152,6 +157,14 @@ check "a real file moves to .bak.<epoch>, content kept, move printed" $?
 check "a foreign symlink is replaced and its old target printed" $?
 ! find "$HOME/.gemini" -name '*.bak.*' | grep -q .
 check "a foreign symlink gets no backup" $?
+newhome
+mkdir -p "$HOME/.pi/agent/extensions/vim-mode"
+echo mine >"$HOME/.pi/agent/extensions/vim-mode/index.ts"
+out="$(run pi)"
+bak="$(find "$HOME/.pi/agent/extensions" -maxdepth 1 -name 'vim-mode.bak.*')"
+[ -n "$bak" ] && [ "$(cat "$bak/index.ts")" = mine ] &&
+  [ "$(readlink "$HOME/.pi/agent/extensions/vim-mode")" = "$REPO/agents/pi/extensions/vim-mode" ]
+check "an existing vim-mode directory is backed up, then linked" $?
 
 # 4. dry run
 newhome
@@ -167,8 +180,11 @@ check "dry run runs no mutating CLI call" $?
 grep -q "would move $HOME/.codex/AGENTS.md to $HOME/.codex/AGENTS.md.bak\." <<<"$out" &&
   grep -q "would link $HOME/.gemini/config/AGENTS.md -> $src" <<<"$out" &&
   grep -q 'would add codex mcp qmd' <<<"$out" &&
-  grep -q 'would add agy mcp pw' <<<"$out"
+  grep -q 'would add agy mcp pw' <<<"$out" &&
+  grep -q "would link $HOME/.pi/agent/extensions/vim-mode -> $REPO/agents/pi/extensions/vim-mode" <<<"$out"
 check "dry run prints every planned change with its backup path" $?
+[ ! -e "$HOME/.pi" ]
+check "dry run creates no pi extension dir" $?
 
 # 5. changed server
 newhome

@@ -213,6 +213,9 @@ Source: https://docs.pi.dev/latest/security, https://docs.pi.dev/latest/containe
   `agents/opencode.json`, while `agents/mcp.json` feeds pi, Codex and agy.
 - pi runs in `tuiMode: "regular"` (host and pi-box) so tmux copy-mode handles
   scrolling; `/settings` or `"tuiMode": "fullscreen"` switches back.
+- `agents/pi/extensions/vim-mode/` → linked into `~/.pi/agent/extensions/` by
+  `agents/link pi`: vim NORMAL/INSERT keys in the prompt editor (`/vim` toggles,
+  `PI_VIM=0` opts out); see `docs/wiki/architecture/pi-vim-mode.md`.
 - Shared skills (this one, `wiki`, `second-brain`) are linked into
   `~/.agents/skills`, `~/.codex/skills` and `~/.gemini/config/skills` by
   `agents/link`; OpenCode discovers `~/.claude/skills` and `~/.agents/skills`;

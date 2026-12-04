@@ -5,3 +5,4 @@ tmp
 .DS_Store
 scripts/telemetry/bin/
 scripts/telemetry/telemetry
+agents/pi/extensions/vim-mode/node_modules

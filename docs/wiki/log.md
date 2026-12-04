@@ -198,3 +198,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-12-04] fix | CodeArtifact npm login stays scoped (#1172)
 `zsh/codeartifact.zsh` wraps `aws codeartifact login --tool npm` to add `--namespace @approva` and runs `scripts/npmrc-unscope.sh` afterwards to drop a CodeArtifact default `registry=`; `agents/mcp.json` and `opencode.json` pin `NPM_CONFIG_REGISTRY` on their npx servers.
 Pages created: architecture/npm-registry-guard.md. Pages updated: index.md
+
+## [2026-12-04] feat | pi vim mode (#1127)
+`agents/pi/extensions/vim-mode/`: setEditorComponent + CustomEditor extension with Claude Code's vim command set (visual mode deferred). Pure core, controller over a BufferPort, adapter on the public Editor API; unit tests include the real pi-tui Editor. `agents/link pi` links the directory.
+Pages updated: architecture/pi-vim-mode.md

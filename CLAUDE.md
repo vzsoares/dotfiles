@@ -38,6 +38,8 @@ agents/       # agent-neutral config for Claude, pi, Codex and agy (not
               #   mcp.json servers via `codex mcp add` / `agy mcp add`.
               #   File by file, existing files backed up to .bak.<epoch>;
               #   test: `bash agents/test/link.sh`
+              #   pi/extensions/vim-mode/: vim modes for pi's prompt editor
+              #   (linked by `agents/link pi`; `bun test` there)
 aerospace/    # AeroSpace window manager config (macOS); mirrors i3/'s
               #   keybindings and workflow — mod is alt, not i3's Mod4/Super
 cava/         # console audio visualizer (Rose Piné, tuned for a narrow pane)
