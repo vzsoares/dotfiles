@@ -17,7 +17,7 @@ aws-use() {
 
 alias aws-approva-dev="aws-use approva-dev"
 alias aws-approva-prod="aws-use approva-prod"
-alias aws-zenhalab-prod="aws-use zenhalab-prod-go"
+alias aws-zenhalab-prod="aws-use zenhalab-prod"
 
 alias aws-approva-dev-go="aws login --profile approva-dev-login && aws-use approva-dev"
 alias aws-approva-prod-go="aws login --profile approva-prod-login && aws-use approva-prod"
