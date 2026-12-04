@@ -202,3 +202,7 @@ Pages created: architecture/npm-registry-guard.md. Pages updated: index.md
 ## [2026-12-04] feat | pi vim mode (#1127)
 `agents/pi/extensions/vim-mode/`: setEditorComponent + CustomEditor extension with Claude Code's vim command set (visual mode deferred). Pure core, controller over a BufferPort, adapter on the public Editor API; unit tests include the real pi-tui Editor. `agents/link pi` links the directory.
 Pages updated: architecture/pi-vim-mode.md
+
+## [2026-12-04] fix | clawd-status quota temp leak (#1173)
+statusline.sh's quota write now has an EXIT trap, and the 10 s-gated block sweeps `claude-quota.json.*` older than 5 min (SIGKILL cover). Tests in test_statusline.sh.
+Pages updated: none

@@ -46,6 +46,8 @@ if [[ -n ${quota_json:-} ]]; then
   quota_file="$HOME/.cache/zen/claude-quota.json"
   if (( $(date +%s) - $(mtime "$quota_file") >= 10 )); then
     mkdir -p "${quota_file%/*}" 2>/dev/null
+    # SIGKILL skips the EXIT trap; sweep temp files a dead writer left.
+    find "${quota_file%/*}" -maxdepth 1 -type f -name 'claude-quota.json.*' -mmin +5 -delete 2>/dev/null
     # A window with a null percentage keeps the previous file's whole window.
     old=$(cat "$quota_file" 2>/dev/null)
     # shellcheck disable=SC2016 # jq variables
@@ -56,9 +58,12 @@ if [[ -n ${quota_json:-} ]]; then
           if .key == "updated_at" or .value.used_percentage != null then .
           else .value = (($o[.key] | select(type == "object")) // .value)
           end)' 2>/dev/null)
-    [[ -n $merged ]] &&
-      { { printf '%s\n' "$merged" >"$quota_file.$$" && mv -f "$quota_file.$$" "$quota_file"; } 2>/dev/null ||
-        rm -f "$quota_file.$$"; }
+    if [[ -n $merged ]]; then
+      tmp="$quota_file.$$"
+      trap 'rm -f "$tmp"' EXIT
+      { printf '%s\n' "$merged" >"$tmp" && mv -f "$tmp" "$quota_file"; } 2>/dev/null || rm -f "$tmp"
+      trap - EXIT
+    fi
   fi
 fi
 

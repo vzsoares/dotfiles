@@ -76,6 +76,47 @@ line "$FULL"
 [ "$(jq -c 'del(.updated_at)' "$QUOTA")" = "$want" ]
 check "a corrupt previous file is replaced" $?
 
+# A signal during the write must not leave a temp file. The fake mv signals
+# the script (its parent), then outlives the delivery.
+ZD="$HOME/.cache/zen"
+mkdir -p "$TMP/fakebin"
+for sig in TERM HUP; do
+    # shellcheck disable=SC2016 # $PPID expands in the fake mv
+    printf '#!/bin/sh\nkill -%s $PPID\nsleep 1\n' "$sig" >"$TMP/fakebin/mv"
+    chmod +x "$TMP/fakebin/mv"
+    echo '{"old":true}' >"$QUOTA"
+    touch -t 202001010000 "$QUOTA"
+    (printf '%s' "$FULL" | PATH="$TMP/fakebin:$PATH" bash "$HERE/statusline.sh" >/dev/null 2>&1) 2>/dev/null
+    [ -z "$(find "$ZD" -name 'claude-quota.json.*')" ]
+    check "SIG$sig during the write leaves no temp file" $?
+done
+rm -f "$TMP/fakebin/mv"
+
+# A failing write leaves no temp file and stays silent.
+printf '#!/bin/sh\nexit 1\n' >"$TMP/fakebin/mv"
+chmod +x "$TMP/fakebin/mv"
+touch -t 202001010000 "$QUOTA"
+printf '%s' "$FULL" | PATH="$TMP/fakebin:$PATH" bash "$HERE/statusline.sh" >/dev/null 2>"$TMP/err"
+[ -z "$(find "$ZD" -name 'claude-quota.json.*')" ] && [ ! -s "$TMP/err" ]
+check "a failed write leaves no temp file and no stderr" $?
+rm -f "$TMP/fakebin/mv"
+
+# Sweep: stale temp files go; fresh ones (a live writer's) and others stay.
+touch -t 202001010000 "$ZD/claude-quota.json.111" "$ZD/other.json.333"
+touch "$ZD/claude-quota.json.222"
+echo '{"old":true}' >"$QUOTA"
+touch -t 202001010000 "$QUOTA"
+line "$FULL"
+[ ! -e "$ZD/claude-quota.json.111" ]
+check "sweep deletes a stale claude-quota.json.* file" $?
+[ -e "$ZD/claude-quota.json.222" ]
+check "sweep keeps a fresh claude-quota.json.* file" $?
+[ -e "$ZD/other.json.333" ]
+check "sweep ignores other files" $?
+[ "$(jq -r '.five_hour.used_percentage' "$QUOTA")" = 42.5 ]
+check "sweep run still rewrites the quota file" $?
+rm -f "$ZD/claude-quota.json.222" "$ZD/other.json.333"
+
 if [ "$FAILS" != 0 ]; then
     echo "$FAILS failed"
     exit 1
