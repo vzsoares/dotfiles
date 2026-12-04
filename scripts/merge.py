@@ -32,7 +32,8 @@
 #                     phase appends a note and leaves the task open; only
 #                     N == M (or no flag) marks it Done.
 #      --task ID      Board task ID. Wins over the Task: trailer (stderr
-#                     warning on a mismatch).
+#                     warning on a mismatch). `<id>-P<n>` (here, in the
+#                     trailer or in saved state) is reduced to `<id>`.
 #      --dry-run      Run the checks, echo the mutating commands, save nothing.
 #      --restart      Discard the saved state for this session and start over.
 #      --json         Print the outcome as JSON.
@@ -252,6 +253,13 @@ def worker_range(main: str, base: str, branch: str) -> str:
     return ""
 
 
+def normalize_task(raw: str) -> tuple[str, str]:
+    """Split a board ID into (bare id, phase suffix); `1168-P2` -> ("1168", "P2")."""
+    ident = raw.strip().lstrip("#")
+    m = re.fullmatch(r"(\d+)-(P\d+)", ident, re.IGNORECASE)
+    return (m.group(1), m.group(2)) if m else (ident, "")
+
+
 def task_from_trailers(main: str, rng: str) -> str:
     if not rng:
         return ""
@@ -401,7 +409,9 @@ def phase_gate(state: State) -> None:
 
 def phase_merge(state: State) -> None:
     rng = worker_range(state.main, state.base, state.branch)
-    state.task_id = state.task_id or task_from_trailers(state.main, rng)
+    state.task_id = (
+        state.task_id or normalize_task(task_from_trailers(state.main, rng))[0]
+    )
     state.shas = branch_shas(state.main, rng, state.branch, state.shas)
     if (
         git(
@@ -614,7 +624,9 @@ def land(
         state.phases.pop("clean", None)
         state.phases.pop("gate", None)
     run_phase(state, "resolve", lambda: phase_resolve(state, base))
-    task = task.lstrip("#")
+    state.task_id, suffix = normalize_task(state.task_id)
+    task, task_suffix = normalize_task(task)
+    suffix = suffix or task_suffix
     if task and task != state.task_id:
         if state.task_id:
             print(
@@ -622,6 +634,12 @@ def land(
                 file=sys.stderr,
             )
         state.task_id = task
+    if suffix and not state.part:
+        print(
+            f"zen-merge: task {state.task_id}-{suffix} has a phase suffix"
+            " but no --phase; closing the task",
+            file=sys.stderr,
+        )
     run_phase(state, "clean", lambda: phase_clean(state))
     run_phase(state, "gate", lambda: phase_gate(state))
     run_phase(state, "merge", lambda: phase_merge(state))

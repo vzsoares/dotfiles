@@ -685,6 +685,131 @@ def test_no_dev_explicit_base_skips_release(
     assert (s.main / "b.txt").exists()
 
 
+# --------------------------------------------------------------------------- #
+# Phase-suffixed task IDs                                                       #
+# --------------------------------------------------------------------------- #
+
+SUFFIX_WARNING = "has a phase suffix but no --phase"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("568", ("568", "")),
+        ("#568", ("568", "")),
+        ("1168-P2", ("1168", "P2")),
+        ("#1168-P12", ("1168", "P12")),
+        ("1168-p2", ("1168", "p2")),
+        ("1168-P", ("1168-P", "")),
+        ("abc", ("abc", "")),
+        ("", ("", "")),
+    ],
+)
+def test_normalize_task(raw: str, expected: tuple[str, str]) -> None:
+    assert merge.normalize_task(raw) == expected
+
+
+def test_suffixed_trailer_non_final_phase_notes_bare_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    s = _make(tmp_path, monkeypatch, trailer="\n\nTask: #1168-P2")
+    sha = _sha(s.worktree, "HEAD")
+    state = merge.land("task", "dev", phase="2/3")
+    assert state.board == "noted"
+    assert s.fake.boards == []
+    assert s.fake.notes == [("1168", f"phase 2/3 · v0.0.1-dev.0 · {sha}")]
+    assert SUFFIX_WARNING not in capsys.readouterr().err
+
+
+def test_suffixed_trailer_final_phase_closes_bare_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _make(tmp_path, monkeypatch, trailer="\n\nTask: 1168-P3")
+    state = merge.land("task", "dev", phase="3/3")
+    assert state.board == "done"
+    assert s.fake.notes == []
+    assert s.fake.boards[0][0] == "1168"
+    assert s.fake.boards[0][1].startswith("phase 3/3 · ")
+
+
+def test_suffixed_trailer_without_phase_warns_and_closes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    s = _make(tmp_path, monkeypatch, trailer="\n\nTask: 1168-P2")
+    state = merge.land("task", "dev")
+    assert (state.task_id, state.board) == ("1168", "done")
+    assert s.fake.boards[0][0] == "1168"
+    assert (
+        "zen-merge: task 1168-P2 has a phase suffix but no --phase; closing the task"
+        in capsys.readouterr().err
+    )
+    assert "1168-P2" not in merge.summary_line(state)
+
+
+def test_task_flag_suffix_is_reduced(
+    setup: Setup, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = merge.land("task", "dev", task="1168-P2")
+    assert (state.task_id, setup.fake.boards[0][0]) == ("1168", "1168")
+    err = capsys.readouterr().err
+    assert "--task 1168 overrides Task: 568" in err
+    assert SUFFIX_WARNING in err
+
+
+def test_task_flag_matching_suffixed_trailer_is_no_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _make(tmp_path, monkeypatch, trailer="\n\nTask: #1168-P2")
+    state = merge.land("task", "dev", phase="2/3", task="1168")
+    assert state.task_id == "1168"
+    assert "overrides" not in capsys.readouterr().err
+
+
+def test_task_flag_mismatch_with_suffixed_trailer_warns_normalized(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _make(tmp_path, monkeypatch, trailer="\n\nTask: #1168-P2")
+    merge.land("task", "dev", phase="2/3", task="900")
+    assert "--task 900 overrides Task: 1168\n" in capsys.readouterr().err
+
+
+def test_resume_heals_saved_suffixed_task_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _make(tmp_path, monkeypatch, trailer="\n\nTask: #1168-P2")
+    s.fake.board_ok = False
+    assert _code() == merge.EXIT_BOARD
+    path = merge.state_path("task")
+    saved = json.loads(path.read_text())
+    saved["task_id"] = "1168-P2"
+    path.write_text(json.dumps(saved))
+    s.fake.board_ok = True
+    s.fake.boards.clear()
+    state = merge.land("task", "dev", phase="3/3")
+    assert state.task_id == "1168"
+    assert [b[0] for b in s.fake.boards] == ["1168"]
+    assert s.fake.releases == 1
+
+
+def test_presets_use_bare_task_id() -> None:
+    config = json.loads(
+        (Path(__file__).parent.parent / "agent-manager" / "config.json").read_text()
+    )
+    by_name = {p["name"]: p["instructions"] for p in config["presets"]}
+    rules = by_name["worker-rules"]
+    assert "bare numeric board task ID" in rules
+    assert "(`WORKER_DONE 1168`, never `1168-P2`)" in rules
+    assert "bare numeric task ID (name a phase in words" in by_name["orchestrator"]
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
 
