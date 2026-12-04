@@ -8,7 +8,7 @@ related: [overview, agent-roles]
 # pi vim mode
 
 `agents/pi/extensions/vim-mode/` gives pi's prompt editor vim NORMAL/INSERT modes with Claude Code's
-command set (visual mode is deferred). `agents/link pi` links the directory to
+command set, including visual mode (`v`, `V`). `agents/link pi` links the directory to
 `~/.pi/agent/extensions/vim-mode`. On by default; `/vim` toggles it for the session, `PI_VIM=0` opts out.
 
 ## Design
@@ -20,6 +20,20 @@ command set (visual mode is deferred). `agents/link pi` links the directory to
 3. **Adapter + shell** (`editor-port`, `vim-editor`, `index`): `EditorPort` implements `BufferPort` on
    pi-tui's `Editor`; `VimEditor extends CustomEditor` decodes keys, hands them to the controller and
    draws the mode label; `index` registers it via `setEditorComponent`.
+
+## Visual mode
+
+`v` (charwise) and `V` (linewise) set `mode` to `visual`/`vline` and store `anchor`; the selection is the
+anchor to the port cursor, both ends inclusive (`selectionRange`). Motions move the cursor end only, `o`
+swaps ends, and `y d x X D c s S C Y > <` reuse `planOperator`/`planIndent`. `j`/`k` press Down/Up only
+when a logical line exists in that direction, so visual never browses prompt history. Esc leaves visual
+without reaching pi; any other non-printable key leaves it first, then passes through, so no stale
+anchor survives an external buffer change.
+
+pi's `Editor` has no selection concept and draws only through private layout state, so there is no
+highlight. The bottom-border label carries the size instead: `VISUAL 12c`, `V-LINE 3L`
+(`selectionSize`). Visual operators call `apply` with `recordDot = false`: `.` keeps repeating the last
+NORMAL change.
 
 ## Public API only
 

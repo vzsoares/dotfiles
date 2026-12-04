@@ -20,7 +20,8 @@ function isOp(k: string): k is Op {
 }
 const MOTIONS = new Set([...'hjklwebWEB0^$G;,% ']);
 const FIND = new Set([...'fFtT']);
-const SIMPLE = new Set([...'xXDCYSsJpPuiIaAoO.']);
+const SIMPLE = new Set([...'xXDCYSsJpPuiIaAoO.vV']);
+const VISUAL_KEYS = new Set([...'vVoyYdxXDcsSC><']);
 
 const NEED: Parsed = { status: 'need' };
 const BAD: Parsed = { status: 'bad' };
@@ -104,4 +105,17 @@ export function parse(keys: readonly string[]): Parsed {
     const m = motionAt();
     if ('status' in m) return m;
     return { status: 'ok', cmd: { count: count1, kind: 'motion', key: m.key } };
+}
+
+/** Visual mode: a motion extends the selection; a visual command key ignores its count. */
+export function parseVisual(keys: readonly string[]): Parsed {
+    let i = 0;
+    while (/^[0-9]$/u.test(keys[i] ?? '') && !(i === 0 && keys[i] === '0')) i++;
+    const k = keys[i];
+    if (k === undefined) return NEED;
+    if (VISUAL_KEYS.has(k))
+        return { status: 'ok', cmd: { kind: 'simple', key: k } };
+    const p = parse(keys);
+    if (p.status !== 'ok') return p;
+    return p.cmd.kind === 'motion' && !p.cmd.op ? p : BAD;
 }

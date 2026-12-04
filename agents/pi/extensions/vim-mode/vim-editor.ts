@@ -34,7 +34,7 @@ export class VimEditor extends CustomEditor {
     render(width: number): string[] {
         const lines = [...super.render(width)];
         const last = lines.length - 1;
-        const label = this.vim.mode === 'normal' ? ' NORMAL ' : ' INSERT ';
+        const label = ` ${this.vim.label} `;
         const line = lines[last];
         if (line !== undefined && visibleWidth(line) >= label.length) {
             lines[last] =

@@ -254,3 +254,251 @@ describe('review fixes', () => {
         expect(h.port.passed).toEqual(['\x1b']);
     });
 });
+
+describe('visual mode', () => {
+    const at = (text: string, line: number, col: number, keys: string) => {
+        const h = harness(text, { line, col });
+        h.keys(keys);
+        return h;
+    };
+
+    describe('enter and leave', () => {
+        test('v and V enter, vv VV leave, vV Vv switch', () => {
+            expect(at('abc', 0, 1, 'v').vim.mode).toBe('visual');
+            expect(at('abc', 0, 1, 'V').vim.mode).toBe('vline');
+            const vv = at('abc', 0, 1, 'vv');
+            expect(vv.vim.mode).toBe('normal');
+            expect(vv.text()).toBe('abc');
+            expect(at('abc', 0, 1, 'VV').vim.mode).toBe('normal');
+            expect(at('abc', 0, 1, 'vV').vim.mode).toBe('vline');
+            expect(at('abc', 0, 1, 'Vv').vim.mode).toBe('visual');
+        });
+        test('a count before v is ignored', () => {
+            expect(at('abc', 0, 1, '3v').vim.mode).toBe('visual');
+        });
+        test('Esc and ctrl+[ leave without reaching pi', () => {
+            const h = at('abc', 0, 1, 'v<Esc>');
+            expect(h.vim.mode).toBe('normal');
+            expect(h.port.passed).toEqual([]);
+            h.keys('<Esc>');
+            expect(h.port.passed).toEqual(['\x1b']);
+            const c = at('abc', 0, 1, 'v<C-[>');
+            expect(c.vim.mode).toBe('normal');
+            expect(c.port.passed).toEqual([]);
+        });
+        test('Esc with a pending count stays in visual', () => {
+            const h = at('abc', 0, 1, 'v2<Esc>');
+            expect(h.vim.mode).toBe('visual');
+            h.keys('<Esc>');
+            expect(h.vim.mode).toBe('normal');
+        });
+    });
+
+    describe('charwise selection', () => {
+        const cases: [string, string, number, string, string][] = [
+            ['forward', 'abcdef', 1, 'vlld', 'aef'],
+            ['backward', 'abcdef', 3, 'vhhd', 'aef'],
+            ['w', 'foo bar', 0, 'vwd', 'ar'],
+            ['e', 'foo bar', 0, 'ved', ' bar'],
+            ['$', 'ab cd', 1, 'v$d', 'a'],
+            ['count', 'abcdef', 0, 'v2ld', 'def'],
+            ['f', 'abxd', 0, 'vfxd', 'd'],
+            ['t', 'abxd', 0, 'vtxd', 'xd'],
+            ['%', '(a b)', 0, 'v%d', ''],
+            ['x', 'abcdef', 1, 'vlx', 'adef'],
+            ['0', 'abcdef', 3, 'v0d', 'ef'],
+            ['space', 'abcdef', 1, 'v d', 'adef'],
+        ];
+        for (const [name, text, col, keys, want] of cases) {
+            test(name, () => {
+                expect(at(text, 0, col, keys).text()).toBe(want);
+            });
+        }
+        test('delete puts the cursor at the selection start', () => {
+            expect(at('abcdef', 0, 1, 'vlld').port.cursor).toEqual({
+                line: 0,
+                col: 1,
+            });
+        });
+        test('; repeats a find', () => {
+            expect(at('axbxc', 0, 0, 'vfx;d').text()).toBe('c');
+        });
+        test('y keeps the text, goes to the start, p pastes charwise', () => {
+            const h = at('abcdef', 0, 4, 'vhhy');
+            expect(h.text()).toBe('abcdef');
+            expect(h.port.cursor).toEqual({ line: 0, col: 2 });
+            h.keys('$p');
+            expect(h.text()).toBe('abcdefcde');
+        });
+    });
+
+    describe('multi-line', () => {
+        test('vjd joins around the selection', () => {
+            expect(at('ab\ncd\nef', 0, 1, 'vjd').text()).toBe('a\nef');
+        });
+        test('vjy then p pastes charwise', () => {
+            const h = at('ab\ncd\nef', 0, 1, 'vjyp');
+            expect(h.text()).toBe('abb\ncd\ncd\nef');
+        });
+        test('ending on an empty line takes no line break', () => {
+            expect(at('ab\n\nef', 0, 0, 'vjd').text()).toBe('\nef');
+        });
+    });
+
+    describe('linewise', () => {
+        test('Vjd and Vd on the last line', () => {
+            expect(at('a\nb\nc', 0, 0, 'Vjd').text()).toBe('c');
+            const h = at('a\nb', 1, 0, 'Vd');
+            expect(h.text()).toBe('a');
+            expect(h.port.cursor.line).toBe(0);
+        });
+        test('Vjy then p opens lines below', () => {
+            expect(at('a\nb\nc', 0, 0, 'Vjyp').text()).toBe('a\na\nb\nb\nc');
+        });
+        test('Vc leaves one empty line', () => {
+            const h = at('a\nb', 0, 0, 'VcX<Esc>');
+            expect(h.text()).toBe('X\nb');
+        });
+        test('D, X, S, C and Y are linewise from v', () => {
+            for (const key of ['D', 'X']) {
+                expect(at('ab\ncd', 0, 0, `vl${key}`).text()).toBe('cd');
+            }
+            for (const key of ['S', 'C']) {
+                const h = at('ab\ncd', 0, 0, `vl${key}Z<Esc>`);
+                expect(h.text()).toBe('Z\ncd');
+            }
+            expect(at('ab\ncd', 0, 1, 'vYjp').text()).toBe('ab\ncd\nab');
+        });
+        test('> and < indent lines', () => {
+            expect(at('a', 0, 0, 'V>').text()).toBe('  a');
+            expect(at('  a', 0, 2, 'V<').text()).toBe('a');
+            expect(at('a\nb', 0, 0, 'Vj>').text()).toBe('  a\n  b');
+            expect(at('ab', 0, 0, 'v>').text()).toBe('  ab');
+        });
+    });
+
+    describe('change', () => {
+        test('vlc enters INSERT and replaces the selection', () => {
+            const h = at('abc', 0, 0, 'vlcX');
+            expect(h.vim.mode).toBe('insert');
+            h.keys('<Esc>');
+            expect(h.text()).toBe('Xc');
+            expect(h.vim.mode).toBe('normal');
+        });
+        test('s is charwise', () => {
+            expect(at('abc', 0, 0, 'vlsX<Esc>').text()).toBe('Xc');
+        });
+        test('c on an empty selection still inserts', () => {
+            const h = at('', 0, 0, 'vcX<Esc>');
+            expect(h.text()).toBe('X');
+        });
+    });
+
+    test('o swaps the ends', () => {
+        const h = at('abcdef', 0, 1, 'vllo');
+        expect(h.port.cursor).toEqual({ line: 0, col: 1 });
+        h.keys('d');
+        expect(h.text()).toBe('aef');
+    });
+
+    describe('undo and dot', () => {
+        test('one u undoes a selection operator', () => {
+            const h = at('abc', 0, 0, 'vldu');
+            expect(h.text()).toBe('abc');
+        });
+        test('. repeats the last NORMAL change, not the visual one', () => {
+            expect(at('abcdef', 0, 0, 'xvld.').text()).toBe('ef');
+            const h = at('abcdef', 0, 0, 'xvcfoo<Esc>.');
+            expect(h.text()).toBe('focdef');
+        });
+    });
+
+    describe('guards', () => {
+        test('k on line 0 and j on the last line send no arrow', () => {
+            const h = at('a\nb', 0, 0, 'vk');
+            expect(h.port.arrows).toEqual([]);
+            expect(h.port.cursor).toEqual({ line: 0, col: 0 });
+            const g = at('a\nb', 1, 0, 'vj');
+            expect(g.port.arrows).toEqual([]);
+            expect(g.port.cursor).toEqual({ line: 1, col: 0 });
+        });
+        test('5j stops at the last line', () => {
+            const h = at('a\nb\nc', 0, 0, 'v5j');
+            expect(h.port.cursor.line).toBe(2);
+            expect(h.port.arrows).toHaveLength(2);
+        });
+        test('arrow keys extend the selection', () => {
+            const h = at('abcd', 0, 0, 'v');
+            h.vim.handleKey('\x1b[C');
+            h.vim.handleKey('\x1b[C');
+            h.keys('d');
+            expect(h.text()).toBe('d');
+            const up = at('ab', 0, 0, 'v');
+            up.vim.handleKey('\x1b[A');
+            expect(up.port.arrows).toEqual([]);
+            expect(up.vim.mode).toBe('visual');
+        });
+    });
+
+    describe('swallowed and pass-through keys', () => {
+        test('unmapped keys change nothing and stay in visual', () => {
+            for (const keys of ['vz', 'vi', 'vp', 'vrx', 'vJ', 'vu', 'v.']) {
+                const h = at('abc', 0, 1, keys);
+                expect(h.text()).toBe('abc');
+                expect(h.vim.mode).toBe('visual');
+            }
+        });
+        test('Enter submits and returns to INSERT', () => {
+            const h = at('abc', 0, 1, 'v<CR>');
+            expect(h.port.submitted).toBe(1);
+            expect(h.vim.mode).toBe('insert');
+        });
+        test('other control keys leave visual and pass through', () => {
+            const h = at('abc', 0, 1, 'v');
+            h.vim.handleKey('\x03');
+            expect(h.vim.mode).toBe('normal');
+            expect(h.port.passed).toEqual(['\x03']);
+        });
+    });
+
+    describe('robustness', () => {
+        test('a shrunk buffer does not throw', () => {
+            for (const key of ['d', 'y', 'c']) {
+                const h = at('abc\ndef\nghi', 2, 2, 'v');
+                h.port.lines = ['x'];
+                expect(() => h.keys(key)).not.toThrow();
+            }
+        });
+        test('empty buffer', () => {
+            for (const keys of ['vd', 'vy', 'Vd', 'Vy', 'vc', 'vx', 'Vc']) {
+                const h = at('', 0, 0, keys);
+                expect(h.text()).toBe('');
+            }
+        });
+        test('reset clears visual state', () => {
+            const h = at('abc', 0, 0, 'v');
+            h.vim.reset();
+            expect(h.vim.mode).toBe('insert');
+            expect(h.vim.label).toBe('INSERT');
+        });
+        test('Kitty CSI-u keys behave like plain bytes', () => {
+            const h = at('abcdef', 0, 1, '');
+            for (const k of ['v', 'l', 'l', 'd']) h.vim.handleKey(kitty(k));
+            expect(h.text()).toBe('aef');
+            const y = at('abc', 0, 0, '');
+            for (const k of ['V', 'y']) y.vim.handleKey(kitty(k));
+            expect(y.vim.mode).toBe('normal');
+        });
+    });
+
+    test('label tracks the selection', () => {
+        const h = at('abc\ndef', 0, 0, 'v');
+        expect(h.vim.label).toBe('VISUAL 1c');
+        h.keys('l');
+        expect(h.vim.label).toBe('VISUAL 2c');
+        h.keys('V');
+        expect(h.vim.label).toBe('V-LINE 1L');
+        h.keys('j');
+        expect(h.vim.label).toBe('V-LINE 2L');
+    });
+});

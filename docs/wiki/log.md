@@ -206,3 +206,7 @@ Pages updated: architecture/pi-vim-mode.md
 ## [2026-12-04] fix | clawd-status quota temp leak (#1173)
 statusline.sh's quota write now has an EXIT trap, and the 10 s-gated block sweeps `claude-quota.json.*` older than 5 min (SIGKILL cover). Tests in test_statusline.sh.
 Pages updated: none
+
+## [2026-12-04] feat | pi vim visual mode (#1176)
+`v`/`V` in the pi vim-mode extension: anchor + cursor selection, motions, `o`, `y d x X D c s S C Y > <`. No highlight (pi's Editor allows none through its public API); the border label shows `VISUAL 12c` / `V-LINE 3L`. Visual operators leave the `.` record alone.
+Pages updated: architecture/pi-vim-mode.md

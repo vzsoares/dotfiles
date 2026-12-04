@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 import { harness } from './fake-port.ts';
-import { planJoin, planPaste } from './operators.ts';
+import {
+    planJoin,
+    planPaste,
+    selectionRange,
+    selectionSize,
+} from './operators.ts';
 
 /** Runs keys from a cursor and returns the resulting text. */
 function run(text: string, at: [number, number], keys: string): string {
@@ -198,5 +203,49 @@ describe('plans', () => {
                 1,
             ),
         ).toBeUndefined();
+    });
+});
+
+describe('selectionRange and selectionSize', () => {
+    const lines = ['abc', 'def', ''];
+    const p = (line: number, col: number) => ({ line, col });
+    test('forward and backward charwise are inclusive', () => {
+        const want = { start: p(0, 1), end: p(0, 3), linewise: false };
+        expect(selectionRange(lines, p(0, 1), p(0, 2), false)).toEqual(want);
+        expect(selectionRange(lines, p(0, 2), p(0, 1), false)).toEqual(want);
+    });
+    test('multi-line', () => {
+        expect(selectionRange(lines, p(0, 2), p(1, 1), false)).toEqual({
+            start: p(0, 2),
+            end: p(1, 2),
+            linewise: false,
+        });
+        expect(selectionSize(lines, p(0, 2), p(1, 1), false)).toBe('4c');
+    });
+    test('ending on an empty line stops at its start', () => {
+        expect(selectionRange(lines, p(1, 0), p(2, 0), false).end).toEqual(
+            p(2, 0),
+        );
+        expect(selectionSize(lines, p(1, 0), p(2, 0), false)).toBe('4c');
+    });
+    test('linewise covers whole lines', () => {
+        expect(selectionRange(lines, p(1, 1), p(0, 0), true)).toEqual({
+            start: p(0, 0),
+            end: p(1, 3),
+            linewise: true,
+        });
+        expect(selectionSize(lines, p(1, 1), p(0, 0), true)).toBe('2L');
+    });
+    test('graphemes count once', () => {
+        const g = ['a👍🏽éb'];
+        expect(selectionRange(g, p(0, 1), p(0, 1), false).end).toEqual(p(0, 5));
+        expect(selectionSize(g, p(0, 0), p(0, 5), false)).toBe('3c');
+    });
+    test('stale ends are clamped', () => {
+        expect(selectionRange(['ab'], p(9, 9), p(0, 0), false)).toEqual({
+            start: p(0, 0),
+            end: p(0, 2),
+            linewise: false,
+        });
     });
 });

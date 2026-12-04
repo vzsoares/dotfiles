@@ -2,6 +2,8 @@ import type { Motion } from './motions.ts';
 import {
     advance,
     afterChar,
+    clampNormal,
+    cmpPos,
     firstNonBlank,
     graphemeStarts,
     lastLine,
@@ -47,6 +49,38 @@ export function motionRange(
         end = { line: end.line - 1, col: (lines[end.line - 1] ?? '').length };
     }
     return { start, end, linewise: false };
+}
+
+/** Visual selection, both ends inclusive; stale ends are clamped into the buffer. */
+export function selectionRange(
+    lines: readonly string[],
+    anchor: Pos,
+    cursor: Pos,
+    linewise: boolean,
+): Range {
+    const a = clampNormal(lines, anchor);
+    const b = clampNormal(lines, cursor);
+    const [first, last] = cmpPos(a, b) <= 0 ? [a, b] : [b, a];
+    if (linewise) {
+        return {
+            start: { line: first.line, col: 0 },
+            end: { line: last.line, col: (lines[last.line] ?? '').length },
+            linewise: true,
+        };
+    }
+    return { start: first, end: afterChar(lines, last), linewise: false };
+}
+
+/** Size shown in the mode label: `12c` (a line break counts 1) or `3L`. */
+export function selectionSize(
+    lines: readonly string[],
+    anchor: Pos,
+    cursor: Pos,
+    linewise: boolean,
+): string {
+    const { start, end } = selectionRange(lines, anchor, cursor, linewise);
+    if (linewise) return `${end.line - start.line + 1}L`;
+    return `${graphemeStarts(rangeText(lines, start, end)).length}c`;
 }
 
 export function lineRange(

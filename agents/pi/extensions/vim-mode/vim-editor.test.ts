@@ -74,4 +74,30 @@ describe('VimEditor', () => {
         keys(editor, 'u');
         expect(editor.getExpandedText()).toBe(`${block} tail`);
     });
+    test('the label shows the visual selection size', () => {
+        const editor = makeVimEditor();
+        editor.insertTextAtCursor('abc\ndef');
+        keys(editor, '<Esc>ggv');
+        expect(editor.render(40).at(-1)).toContain('VISUAL 1c');
+        keys(editor, 'l');
+        expect(editor.render(40).at(-1)).toContain('VISUAL 2c');
+        keys(editor, 'V');
+        expect(editor.render(40).at(-1)).toContain('V-LINE 1L');
+        keys(editor, 'j');
+        expect(editor.render(40).at(-1)).toContain('V-LINE 2L');
+        keys(editor, '<Esc>');
+        expect(editor.render(40).at(-1)).toContain('NORMAL');
+        keys(editor, 'v');
+        expect(() => editor.render(8)).not.toThrow();
+    });
+    test('vld over a paste marker deletes it whole and u restores it', () => {
+        const editor = makeVimEditor();
+        const block = Array.from({ length: 20 }, (_, i) => `l${i}`).join('\n');
+        editor.handleInput(`\x1b[200~${block}\x1b[201~`);
+        keys(editor, ' tail<Esc>0vld');
+        expect(editor.getText()).toBe('tail');
+        expect(editor.getExpandedText()).toBe('tail');
+        keys(editor, 'u');
+        expect(editor.getExpandedText()).toBe(`${block} tail`);
+    });
 });

@@ -81,6 +81,7 @@ export class FakePort implements BufferPort {
             else if (line + 1 < this.lines.length)
                 this.cursor = { line: line + 1, col: 0 };
         } else if (data === '\x1b[A' || data === '\x1b[B') {
+            this.arrows.push(data);
             const to = Math.min(
                 this.lines.length - 1,
                 Math.max(0, line + (data === '\x1b[A' ? -1 : 1)),
@@ -117,6 +118,8 @@ export class FakePort implements BufferPort {
     }
 
     passed: string[] = [];
+    /** Up/Down presses the controller sent. */
+    arrows: string[] = [];
 }
 
 export interface Harness {

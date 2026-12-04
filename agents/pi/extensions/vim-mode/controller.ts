@@ -11,10 +11,13 @@ import {
     planOperator,
     planPaste,
     planReplace,
+    selectionRange,
+    selectionSize,
 } from './operators.ts';
-import { type Cmd, parse } from './parser.ts';
+import { type Cmd, parse, parseVisual } from './parser.ts';
 import {
     clampNormal,
+    cmpPos,
     graphemeStarts,
     leadingBlanks,
     nextCol,
@@ -23,11 +26,24 @@ import {
 import { selectObject } from './textobjects.ts';
 import type { BufferPort, Find, Pos, Range, Register } from './types.ts';
 
-export type Mode = 'normal' | 'insert';
+export type Mode = 'normal' | 'insert' | 'visual' | 'vline';
 
 const LEFT = '\x1b[D';
 const UP = '\x1b[A';
 const DOWN = '\x1b[B';
+
+const VISUAL_OPS: Record<string, { op: 'd' | 'c' | 'y'; lines: boolean }> = {
+    d: { op: 'd', lines: false },
+    x: { op: 'd', lines: false },
+    X: { op: 'd', lines: true },
+    D: { op: 'd', lines: true },
+    c: { op: 'c', lines: false },
+    s: { op: 'c', lines: false },
+    S: { op: 'c', lines: true },
+    C: { op: 'c', lines: true },
+    y: { op: 'y', lines: false },
+    Y: { op: 'y', lines: true },
+};
 
 /** Simple commands that are shorthand for an operator plus motion. */
 const SHORTHAND: Record<string, Pick<Cmd, 'op' | 'kind' | 'key'>> = {
@@ -78,12 +94,29 @@ export class VimController {
     private dot: DotRecord | undefined;
     private insertLog: string[] = [];
     private replaying = false;
+    private anchor: Pos | undefined;
 
     constructor(private readonly port: BufferPort) {}
+
+    /** Text for the bottom-border mode label. */
+    get label(): string {
+        if (this.mode !== 'visual' && this.mode !== 'vline')
+            return this.mode === 'normal' ? 'NORMAL' : 'INSERT';
+        const linewise = this.mode === 'vline';
+        const cursor = this.port.getCursor();
+        const size = selectionSize(
+            this.port.getLines(),
+            this.anchor ?? cursor,
+            cursor,
+            linewise,
+        );
+        return `${linewise ? 'V-LINE' : 'VISUAL'} ${size}`;
+    }
 
     /** Back to INSERT with no pending command or undo history (submit, new session). */
     reset(): void {
         this.mode = 'insert';
+        this.anchor = undefined;
         this.pending = [];
         this.port.endChange();
         this.port.resetHistory();
@@ -91,7 +124,8 @@ export class VimController {
 
     handleKey(data: string): void {
         if (this.mode === 'insert') this.insertKey(data);
-        else this.normalKey(data);
+        else if (this.mode === 'normal') this.normalKey(data);
+        else this.visualKey(data);
     }
 
     private insertKey(data: string): void {
@@ -128,6 +162,117 @@ export class VimController {
             return;
         }
         this.feed(ch);
+    }
+
+    private visualKey(data: string): void {
+        if (isEscape(data)) {
+            if (this.pending.length > 0) this.pending = [];
+            else this.exitVisual();
+            return;
+        }
+        const ch = printable(data);
+        if (ch !== undefined) {
+            this.feedVisual(ch);
+            return;
+        }
+        const arrow = matchesKey(data, 'left')
+            ? 'h'
+            : matchesKey(data, 'right')
+              ? 'l'
+              : matchesKey(data, 'up')
+                ? 'k'
+                : matchesKey(data, 'down')
+                  ? 'j'
+                  : undefined;
+        if (arrow !== undefined) {
+            this.feedVisual(arrow);
+            return;
+        }
+        this.exitVisual();
+        this.pending = [];
+        this.port.passthrough(data);
+        if (matchesKey(data, 'enter')) this.reset();
+    }
+
+    private exitVisual(): void {
+        this.mode = 'normal';
+        this.anchor = undefined;
+    }
+
+    private feedVisual(ch: string): void {
+        this.pending.push(ch);
+        const parsed = parseVisual(this.pending);
+        if (parsed.status === 'need') return;
+        this.pending = [];
+        if (parsed.status !== 'ok') return;
+        const lines = this.port.getLines();
+        const cur = clampNormal(lines, this.port.getCursor());
+        if (parsed.cmd.kind === 'simple')
+            this.visualCommand(parsed.cmd.key, lines, cur);
+        else this.visualMove(parsed.cmd, lines, cur);
+    }
+
+    private visualMove(cmd: Cmd, lines: string[], cur: Pos): void {
+        if (cmd.key === 'j' || cmd.key === 'k') {
+            // Up/Down past the first/last line would browse prompt history.
+            const last = lines.length - 1;
+            for (let i = 0; i < (cmd.count ?? 1); i++) {
+                const line = this.port.getCursor().line;
+                if (cmd.key === 'j' ? line >= last : line <= 0) break;
+                this.port.passthrough(cmd.key === 'j' ? DOWN : UP);
+            }
+            this.port.moveTo(
+                clampNormal(this.port.getLines(), this.port.getCursor()),
+            );
+            return;
+        }
+        this.move(cmd, lines, cur);
+    }
+
+    private visualCommand(key: string, lines: string[], cur: Pos): void {
+        const anchor = this.anchor ?? cur;
+        switch (key) {
+            case 'v':
+            case 'V': {
+                const mode = key === 'v' ? 'visual' : 'vline';
+                if (this.mode === mode) this.exitVisual();
+                else this.mode = mode;
+                return;
+            }
+            case 'o':
+                this.anchor = cur;
+                this.port.moveTo(clampNormal(lines, anchor));
+                return;
+        }
+        const linewise = this.mode === 'vline';
+        if (key === '>' || key === '<') {
+            const range = selectionRange(lines, anchor, cur, true);
+            this.exitVisual();
+            this.apply(planIndent(key, lines, range), [], true, false);
+            return;
+        }
+        const spec = VISUAL_OPS[key];
+        if (!spec) return;
+        const range = selectionRange(
+            lines,
+            anchor,
+            cur,
+            linewise || spec.lines,
+        );
+        const earlier = cmpPos(anchor, cur) <= 0 ? anchor : cur;
+        this.exitVisual();
+        if (
+            spec.op === 'd' &&
+            !range.linewise &&
+            samePos(range.start, range.end)
+        )
+            return;
+        this.apply(
+            planOperator(spec.op, lines, range, clampNormal(lines, earlier)),
+            [],
+            spec.op !== 'y',
+            false,
+        );
     }
 
     private feed(ch: string): void {
@@ -205,6 +350,11 @@ export class VimController {
     private simple(cmd: Cmd, keys: string[], lines: string[], cur: Pos): void {
         const key = cmd.key;
         const n = cmd.count ?? 1;
+        if (key === 'v' || key === 'V') {
+            this.anchor = cur;
+            this.mode = key === 'v' ? 'visual' : 'vline';
+            return;
+        }
         const line = lines[cur.line] ?? '';
         const shorthand = SHORTHAND[key];
         if (shorthand) {
@@ -292,7 +442,13 @@ export class VimController {
         }
     }
 
-    private apply(plan: Plan, keys: string[], isChange: boolean): void {
+    private apply(
+        plan: Plan,
+        keys: string[],
+        isChange: boolean,
+        recordDot = true,
+    ): void {
+        const record = recordDot && !this.replaying;
         if (isChange) this.port.beginChange();
         for (const e of plan.edits) {
             if (!samePos(e.start, e.end) || e.text !== '')
@@ -308,12 +464,12 @@ export class VimController {
             });
             this.mode = 'insert';
             this.insertLog = [];
-            if (!this.replaying) this.dot = { keys, insert: this.insertLog };
+            if (record) this.dot = { keys, insert: this.insertLog };
             return;
         }
         if (isChange) {
             this.port.endChange();
-            if (!this.replaying) this.dot = { keys, insert: [] };
+            if (record) this.dot = { keys, insert: [] };
         }
         this.port.moveTo(clampNormal(this.port.getLines(), plan.cursor));
     }
