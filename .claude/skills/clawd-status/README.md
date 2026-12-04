@@ -76,5 +76,6 @@ When Claude Code's input carries `rate_limits`, the status line also writes
 `~/.cache/zen/claude-quota.json` (tmp + mv, at most every 10 s): the
 `five_hour` and `seven_day` windows, each `used_percentage` and `resets_at`
 (epoch seconds), plus `updated_at`. `zen-inbox watch` shows it in the cockpit
-header. Without `rate_limits` nothing is written. An EXIT trap removes the temp file on SIGTERM/SIGHUP; each write
-also deletes `claude-quota.json.*` temp files older than 5 min (SIGKILL).
+header. Without `rate_limits` nothing is written. An EXIT trap removes the temp file
+on SIGTERM/SIGHUP; each write also deletes `claude-quota.json.*` temp files
+older than 5 min (SIGKILL).
