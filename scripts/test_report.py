@@ -677,5 +677,13 @@ def test_corrupt_once_is_not_overwritten(env: dict[str, str]) -> None:
     assert once_file(env).read_text() == "{nope"
 
 
+def test_corrupt_once_keeps_recurring_jobs_running(env: dict[str, str]) -> None:
+    once_file(env).parent.mkdir(parents=True)
+    once_file(env).write_text("{nope")
+    zr(env, f"{WED}T06:00:30", "tick")
+    assert len(sent(env, "report-06")) == 1
+    assert zr(env, NOW, "status").returncode == 0
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q", *sys.argv[1:]]))

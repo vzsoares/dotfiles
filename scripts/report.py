@@ -401,8 +401,13 @@ def status(jobs: list[Job], state_path: Path, as_json: bool) -> int:
                 "at": e.get("at"),
             }
         )
+    try:
+        once_jobs = load_once(once_path())[1]
+    except ConfigError as e:
+        print(f"zen-report: {e}", file=sys.stderr)
+        once_jobs = []
     pending = sorted(
-        (j for j in load_once(once_path())[1] if j.status == "pending"),
+        (j for j in once_jobs if j.status == "pending"),
         key=lambda j: (j.due, int(j.id[1:])),
     )
     nxt = pending[0] if pending else None
@@ -795,7 +800,10 @@ def anything_due(jobs: list[Job], state_path: Path) -> bool:
     at = now()
     if due_plan(jobs, load_state(state_path), at):
         return True
-    return bool(once_due(load_once(once_path())[1], at))
+    try:
+        return bool(once_due(load_once(once_path())[1], at))
+    except ConfigError:
+        return True  # let the locked run report it; recurring jobs still fire
 
 
 def locked(argv: list[str]) -> int:
