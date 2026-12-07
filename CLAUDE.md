@@ -56,7 +56,7 @@ gnupg/        # gpg-agent.conf; macos.conf / linux.conf are full per-OS files
 inbox/        # zen-inbox decision inbox (Go, Bubble Tea panel); the
               #   inbox/zen-inbox launcher rebuilds into ~/.cache/zen/bin
               #   when a source changed -- see its README
-launchd/      # macOS launchd agent for zen-report (local.zen.report, every 15 min);
+launchd/      # macOS launchd agent for zen-report (local.zen.report, every minute);
               #   `launchd/link` renders the plist into ~/Library/LaunchAgents
 mermaid/      # zen-diagram: themed mermaid renderer (bun); screenshots and
               #   custom HTML in diagram nodes — see its README.

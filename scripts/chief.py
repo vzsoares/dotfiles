@@ -25,7 +25,6 @@ import sys
 from pathlib import Path
 
 SENDER = "zenha"
-SENDER_REFUSED = "a sender name is for a caller with no session"
 NAME = "chief"
 
 
@@ -82,23 +81,10 @@ def _error_text(r: subprocess.CompletedProcess[str]) -> str:
 def send(message: str) -> tuple[str, str]:
     """Queue message for chief; (message id, session id)."""
     session = resolve(_sessions.list_sessions())
-    argv = ["send", session, message, "--json"]
-    r = _run(*argv, "--from", SENDER)
-    if r.returncode != 0 and SENDER_REFUSED in r.stderr:
-        r = _run(*argv)
-    if r.returncode != 0:
-        raise ChiefError(_error_text(r))
-    try:
-        data = json.loads(r.stdout or "{}")
-    except json.JSONDecodeError:
-        data = {}
-    if isinstance(data, dict):
-        if data.get("error") or data.get("refused"):
-            raise ChiefError(str(data.get("error") or data.get("refused")))
-        mid = data.get("message_id", data.get("id"))
-        if mid is not None:
-            return str(mid), session
-    raise ChiefError("agent-manager send printed no message id")
+    mid, error = _sessions.send_message(session, message, SENDER)
+    if not mid:
+        raise ChiefError(error)
+    return mid, session
 
 
 def status(message_id: str) -> str:

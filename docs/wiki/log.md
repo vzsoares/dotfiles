@@ -210,3 +210,7 @@ Pages updated: none
 ## [2026-12-04] feat | pi vim visual mode (#1176)
 `v`/`V` in the pi vim-mode extension: anchor + cursor selection, motions, `o`, `y d x X D c s S C Y > <`. No highlight (pi's Editor allows none through its public API); the border label shows `VISUAL 12c` / `V-LINE 3L`. Visual operators leave the `.` record alone.
 Pages updated: architecture/pi-vim-mode.md
+
+## [2026-12-07] update | zen-report one-shots (#1203)
+`zen-report at|list|cancel` store dated one-shot messages in `~/.cache/zen/report/once.json`; `tick` (now every minute, lock-free when idle) sends them with `agent-manager send`. Late jobs are delivered, `--expires` marks them `missed`, an unresolvable target falls back to chief after 1 h. `lib/sessions.py` gains `send_message`, shared with `zen-chief`.
+Pages created: architecture/zen-report-oneshots.md

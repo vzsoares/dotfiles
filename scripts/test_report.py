@@ -43,15 +43,47 @@ BANNER_STUB = """#!/bin/sh
 echo "$@" >> "$FAKE_BIN/banners"
 """
 
+AM_STUB = """#!/usr/bin/env python3
+import json, os, sys
+d = os.environ["FAKE_BIN"]
+args = sys.argv[1:]
+if args[0] == "sessions":
+    sys.stdout.write(open(os.path.join(d, "sessions.json")).read())
+    sys.exit(0)
+with open(os.path.join(d, "sends"), "a") as f:
+    f.write(json.dumps(args) + "\\n")
+if os.path.exists(os.path.join(d, "send_fail")):
+    print("session busy", file=sys.stderr)
+    sys.exit(1)
+if "--from" in args and os.path.exists(os.path.join(d, "refuse_from")):
+    print("a sender name is for a caller with no session", file=sys.stderr)
+    sys.exit(1)
+n = sum(1 for _ in open(os.path.join(d, "sends")))
+print(json.dumps({"id": f"s{n}"}))
+"""
+
 # 2026-11-18 is a Wednesday.
 WED = "2026-11-18"
+
+
+SESSIONS = [
+    {"id": "c1", "name": "chief", "status": "idle"},
+    {"id": "orch1", "name": "orch", "status": "idle"},
+    {"id": "old", "name": "gone", "archived": True},
+    {"id": "dead1", "name": "dead", "status": "dead"},
+]
 
 
 @pytest.fixture
 def env(tmp_path: Path) -> dict[str, str]:
     fake = tmp_path / "fake-bin"
     fake.mkdir()
-    for name, body in (("zen-chief", CHIEF_STUB), ("terminal-notifier", BANNER_STUB)):
+    (fake / "sessions.json").write_text(json.dumps(SESSIONS))
+    for name, body in (
+        ("zen-chief", CHIEF_STUB),
+        ("terminal-notifier", BANNER_STUB),
+        ("agent-manager", AM_STUB),
+    ):
         path = fake / name
         path.write_text(body)
         path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -256,6 +288,17 @@ def test_log_capped(env: dict[str, str]) -> None:
     assert log.read_text().startswith("y")
 
 
+def test_plist_ticks_every_minute(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    subprocess.run(
+        ["bash", str(LINK), "--render-only", str(out)],
+        env={**os.environ, "HOME": str(tmp_path / "h")},
+        check=True,
+    )
+    text = (out / "local.zen.report.plist").read_text()
+    assert "<key>StartInterval</key>\n    <integer>60</integer>" in text
+
+
 def test_plist_renders_clean(tmp_path: Path) -> None:
     out = tmp_path / "out"
     r = subprocess.run(
@@ -275,6 +318,363 @@ def test_plist_renders_clean(tmp_path: Path) -> None:
             ["plutil", "-lint", str(plist)], capture_output=True, check=False
         )
         assert lint.returncode == 0
+
+
+# ---- one-shots ----
+
+NOW = "2026-12-07T10:00:30"
+
+
+def set_sessions(env: dict[str, str], sessions: list[dict[str, object]]) -> None:
+    (Path(env["FAKE_BIN"]) / "sessions.json").write_text(json.dumps(sessions))
+
+
+def at(
+    env: dict[str, str], when: str, prompt: str = "do it", *extra: str, now: str = NOW
+):
+    return zr(env, now, "at", when, prompt, *extra)
+
+
+def once_file(env: dict[str, str]) -> Path:
+    return Path(env["HOME"]) / ".cache/zen/report/once.json"
+
+
+def once_jobs(env: dict[str, str]) -> list[dict[str, object]]:
+    return json.loads(once_file(env).read_text())["jobs"]
+
+
+def sends(env: dict[str, str]) -> list[list[str]]:
+    path = Path(env["FAKE_BIN"]) / "sends"
+    return (
+        [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+    )
+
+
+@pytest.mark.parametrize(
+    ("when", "due"),
+    [
+        ("2026-12-08 09:15", "2026-12-08T09:15"),
+        ("2026-12-08T09:15", "2026-12-08T09:15"),
+        ("11:30", "2026-12-07T11:30"),
+        ("+90s", "2026-12-07T10:02"),
+        ("+1h30m", "2026-12-07T11:30"),
+        ("+2d", "2026-12-09T10:00"),
+    ],
+)
+def test_at_when_forms(env: dict[str, str], when: str, due: str) -> None:
+    r = at(env, when)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "o1"
+    assert once_jobs(env)[0]["due"] == due
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("2026-12-07 09:00", "p"),
+        ("09:00", "p"),
+        ("2027-03-01 09:00", "p"),
+        ("+61d", "p"),
+        ("+0m", "p"),
+        ("+5x", "p"),
+        ("tomorrow", "p"),
+        ("+1h", "   "),
+        ("+1h", "x" * 4001),
+        ("+1h", "p", "--to", "nobody"),
+        ("+1h", "p", "--to", "gone"),
+        ("+1h", "p", "--to", "dead"),
+        ("+1h", "p", "--expires", "soon"),
+    ],
+)
+def test_at_refusals_store_nothing(env: dict[str, str], args: tuple[str, ...]) -> None:
+    assert zr(env, NOW, "at", *args).returncode == 2
+    assert not once_file(env).exists()
+
+
+def test_at_target_defaults_and_creator(env: dict[str, str]) -> None:
+    at(env, "+1h")
+    in_session = {**env, "AGENT_MANAGER_SESSION_ID": "orch1"}
+    zr(in_session, NOW, "at", "+1h", "mine")
+    zr(in_session, NOW, "at", "+1h", "other", "--to", "c1")
+    jobs = once_jobs(env)
+    assert [(j["to_name"], j["to_id"], j["creator"]) for j in jobs] == [
+        ("chief", "c1", "user"),
+        ("orch", "orch1", "orch"),
+        ("chief", "c1", "orch"),
+    ]
+    assert jobs[1]["creator_id"] == "orch1"
+
+
+def test_at_duplicate_and_key(env: dict[str, str]) -> None:
+    assert at(env, "+1h", "a").stdout.strip() == "o1"
+    assert at(env, "+1h", "a").stdout.strip() == "o1"
+    assert at(env, "+1h", "b").stdout.strip() == "o2"
+    assert at(env, "+2h", "c", "--key", "k").stdout.strip() == "o3"
+    assert at(env, "+3h", "d", "--key", "k").stdout.strip() == "o3"
+    jobs = {j["id"]: j for j in once_jobs(env)}
+    assert len(jobs) == 3
+    assert (jobs["o3"]["due"], jobs["o3"]["prompt"]) == ("2026-12-07T13:00", "d")
+
+
+def test_once_file_private_and_persistent(env: dict[str, str]) -> None:
+    at(env, "+1h")
+    assert stat.S_IMODE(once_file(env).stat().st_mode) == 0o600
+    assert zr(env, NOW, "list").stdout.count("o1") == 1
+    assert at(env, "+2h").stdout.strip() == "o2"
+
+
+def test_at_warns_without_launchd(env: dict[str, str]) -> None:
+    assert "no launchd agent" in at(env, "+1h").stderr
+
+
+def test_tick_delivers_once_at_due(env: dict[str, str]) -> None:
+    at(env, "2026-12-07 12:00", "check soak", "--to", "orch")
+    assert zr(env, "2026-12-07T11:59:30", "tick").returncode == 0
+    assert sends(env) == []
+    assert zr(env, "2026-12-07T12:00:20", "tick").returncode == 0
+    assert sends(env) == [
+        [
+            "send",
+            "orch1",
+            (
+                "[zen-report] once o1 due 2026-12-07 12:00, set by user at "
+                "2026-12-07 10:00: check soak"
+            ),
+            "--json",
+            "--from",
+            "zen-report",
+        ]
+    ]
+    assert once_jobs(env)[0]["status"] == "sent"
+    zr(env, "2026-12-07T12:01:00", "tick")
+    assert len(sends(env)) == 1
+    assert "once o1 sent s1" in log_text(env)
+
+
+def test_sender_refusal_falls_back(env: dict[str, str]) -> None:
+    (Path(env["FAKE_BIN"]) / "refuse_from").write_text("")
+    at(env, "+1m")
+    assert zr(env, "2026-12-07T10:05:00", "tick").returncode == 0
+    assert ["--from" in s for s in sends(env)] == [True, False]
+    assert once_jobs(env)[0]["status"] == "sent"
+
+
+def test_send_failure_retries_without_fallback(env: dict[str, str]) -> None:
+    fail = Path(env["FAKE_BIN"]) / "send_fail"
+    fail.write_text("")
+    at(env, "+1m")
+    assert zr(env, "2026-12-07T10:05:00", "tick").returncode == 1
+    job = once_jobs(env)[0]
+    assert (job["status"], job["reason"]) == ("pending", "session busy")
+    assert "session busy" in zr(env, NOW, "list").stdout
+    zr(env, "2026-12-07T12:00:00", "tick")
+    assert all(s[1] == "c1" for s in sends(env))
+    fail.unlink()
+    assert zr(env, "2026-12-07T12:01:00", "tick").returncode == 0
+    assert once_jobs(env)[0]["status"] == "sent"
+
+
+def test_resolution_by_name_and_ambiguity(env: dict[str, str]) -> None:
+    at(env, "+1m", "p", "--to", "orch")
+    set_sessions(env, [{"id": "orch2", "name": "orch", "status": "idle"}])
+    zr(env, "2026-12-07T10:05:00", "tick")
+    assert sends(env)[0][1] == "orch2"
+
+    at(env, "+1m", "q", "--to", "orch", now="2026-12-07T11:00:00")
+    set_sessions(
+        env,
+        [
+            {"id": "x1", "name": "orch", "status": "idle"},
+            {"id": "x2", "name": "orch", "status": "idle"},
+            {"id": "x3", "name": "orch", "archived": True},
+        ],
+    )
+    assert zr(env, "2026-12-07T11:05:00", "tick").returncode == 1
+    assert len(sends(env)) == 1
+    assert "2 live sessions" in str(once_jobs(env)[1]["reason"])
+
+
+def test_stored_id_live_wins_over_name(env: dict[str, str]) -> None:
+    at(env, "+1m", "p", "--to", "orch1")
+    set_sessions(
+        env,
+        [
+            {"id": "orch1", "name": "orch", "status": "idle"},
+            {"id": "other", "name": "orch", "status": "idle"},
+        ],
+    )
+    zr(env, "2026-12-07T10:05:00", "tick")
+    assert sends(env)[0][1] == "orch1"
+
+
+def test_archived_or_dead_target_never_receives(env: dict[str, str]) -> None:
+    at(env, "+1m", "p", "--to", "orch")
+    set_sessions(
+        env,
+        [
+            {"id": "orch1", "name": "orch", "archived": True},
+            {"id": "d", "name": "orch", "status": "dead"},
+        ],
+    )
+    assert zr(env, "2026-12-07T10:05:00", "tick").returncode == 1
+    assert sends(env) == []
+    assert "no live session" in str(once_jobs(env)[0]["reason"])
+
+
+def test_unresolved_falls_back_to_chief_after_an_hour(env: dict[str, str]) -> None:
+    at(env, "+1m", "p", "--to", "orch")
+    set_sessions(env, [{"id": "c1", "name": "chief", "status": "idle"}])
+    assert zr(env, "2026-12-07T10:05:00", "tick").returncode == 1
+    assert zr(env, "2026-12-07T11:04:00", "tick").returncode == 1
+    assert sends(env) == []
+    assert zr(env, "2026-12-07T11:05:30", "tick").returncode == 0
+    (_, sid, text, *_rest) = sends(env)[0]
+    assert sid == "c1"
+    first, _, rest = text.partition("\n")
+    assert first == (
+        "[zen-report] once o1 undeliverable to orch (orch1): "
+        "no live session named 'orch'"
+    )
+    assert rest.startswith("[zen-report] once o1 due 2026-12-07 10:01 (late by 1h4m)")
+    job = once_jobs(env)[0]
+    assert (job["status"], job["fallback"]) == ("sent", "chief")
+    assert "fallback chief" in zr(env, NOW, "list", "--all").stdout
+
+
+def test_fallback_needs_chief_too(env: dict[str, str]) -> None:
+    at(env, "+1m", "p", "--to", "orch")
+    set_sessions(env, [])
+    zr(env, "2026-12-07T10:05:00", "tick")
+    assert zr(env, "2026-12-07T12:00:00", "tick").returncode == 1
+    job = once_jobs(env)[0]
+    assert job["status"] == "pending" and "chief:" in str(job["reason"])
+
+
+def test_late_suffix_threshold(env: dict[str, str]) -> None:
+    at(env, "2026-12-07 10:10", "a")
+    at(env, "2026-12-07 10:20", "b", "--to", "orch")
+    zr(env, "2026-12-07T10:19:59", "tick")
+    assert "late" not in sends(env)[0][2]
+    zr(env, "2026-12-07T10:30:00", "tick")
+    assert "(late by 10m)" in sends(env)[1][2]
+
+
+def test_expired_job_is_missed_with_banner(env: dict[str, str]) -> None:
+    at(env, "+10m", "p", "--expires", "30m")
+    zr(env, "2026-12-07T10:39:00", "tick")
+    assert len(sends(env)) == 1  # delivered 29 min late, inside the window
+    at(env, "+10m", "q", "--expires", "30m", now="2026-12-07T11:00:00")
+    assert zr(env, "2026-12-07T11:40:00", "tick").returncode == 0
+    assert len(sends(env)) == 1
+    assert once_jobs(env)[1]["status"] == "missed"
+    assert "o2" in (Path(env["FAKE_BIN"]) / "banners").read_text()
+    assert "once o2 missed" in log_text(env)
+
+
+def test_expiry_wins_while_retrying(env: dict[str, str]) -> None:
+    at(env, "+1m", "p", "--to", "orch", "--expires", "20m")
+    set_sessions(env, [])
+    zr(env, "2026-12-07T10:05:00", "tick")
+    zr(env, "2026-12-07T10:30:00", "tick")
+    assert once_jobs(env)[0]["status"] == "missed"
+
+
+def test_never_expires_by_default(env: dict[str, str]) -> None:
+    at(env, "+1m")
+    zr(env, "2026-12-20T10:00:00", "tick")
+    assert once_jobs(env)[0]["status"] == "sent"
+
+
+def test_cancel_and_list(env: dict[str, str]) -> None:
+    at(env, "+2h", "later", "--key", "k")
+    at(env, "+1h", "sooner")
+    out = zr(env, NOW, "list").stdout.splitlines()
+    assert [line.split()[0] for line in out] == ["o2", "o1"]
+    assert zr(env, NOW, "cancel", "o2").returncode == 0
+    assert zr(env, NOW, "cancel", "o2").returncode == 1
+    assert zr(env, NOW, "cancel", "o9").returncode == 2
+    assert zr(env, "2026-12-07T13:00:00", "tick").returncode == 0
+    assert [s[1] for s in sends(env)] == ["c1"]  # only o1
+    rows = json.loads(zr(env, NOW, "list", "--all", "--json").stdout)
+    assert {(r["id"], r["status"]) for r in rows} == {
+        ("o1", "cancelled"),
+        ("o2", "sent"),
+    } or {(r["id"], r["status"]) for r in rows} == {("o1", "sent"), ("o2", "cancelled")}
+    assert json.loads(zr(env, NOW, "list", "--json").stdout) == []
+    assert zr(env, "2026-12-07T13:00:00", "cancel", "o1").returncode == 1
+
+
+def test_finished_pruned_after_14_days(env: dict[str, str]) -> None:
+    at(env, "+1m")
+    zr(env, "2026-12-07T10:05:00", "tick")
+    at(env, "+1h", "later", now="2026-12-20T10:00:00")
+    assert [j["id"] for j in once_jobs(env)] == ["o1", "o2"]
+    at(env, "+1h", "later2", now="2026-12-22T10:00:00")
+    assert [j["id"] for j in once_jobs(env)] == ["o2", "o3"]
+    assert at(env, "+1h", "z", now="2026-12-22T10:00:00").stdout.strip() == "o4"
+
+
+def test_status_reports_once(env: dict[str, str]) -> None:
+    assert zr(env, NOW, "status").stdout.splitlines()[-1] == "once: none"
+    at(env, "2026-12-08 09:00", "p", "--to", "orch")
+    assert zr(env, NOW, "status").stdout.splitlines()[-1] == (
+        "once: 1 pending, next 2026-12-08 09:00 -> orch"
+    )
+    rows = json.loads(zr(env, NOW, "status", "--json").stdout)
+    assert rows[-1]["once"]["pending"] == 1
+    assert rows[-1]["once"]["next"]["due"] == "2026-12-08T09:00"
+
+
+def test_idle_tick_takes_no_lock(env: dict[str, str]) -> None:
+    seed(
+        env,
+        {
+            "report-06": {"slot": f"{WED}T06:00", "result": "sent", "id": "m"},
+            "report-12": {"slot": f"{WED}T12:00", "result": "sent", "id": "m"},
+            "report-18": {"slot": "2026-11-17T18:00", "result": "sent", "id": "m"},
+            "survey": {"slot": "2026-11-16T09:07", "result": "sent", "id": "m"},
+            "board-sweep": {"slot": "2026-11-16T09:15", "result": "sent", "id": "m"},
+        },
+    )
+    at_env = {**env, "ZEN_LOCK_STATS": ""}
+    zr(at_env, f"{WED}T12:30:00", "at", "2026-11-19 09:00", "p")
+    stats = Path(env["HOME"]) / ".cache/zen/lock-stats.tsv"
+    before = stats.read_text() if stats.exists() else ""
+    assert zr(env, f"{WED}T12:40:00", "tick").returncode == 0
+    assert (stats.read_text() if stats.exists() else "") == before
+    zr(env, "2026-11-19T09:01:00", "tick")
+    assert len(sends(env)) == 1
+
+
+def test_at_racing_tick_loses_nothing(env: dict[str, str]) -> None:
+    at(env, "+1m", "first")
+    later = {**env, "ZEN_REPORT_NOW": "2026-12-07T10:05:00"}
+    procs = [
+        subprocess.Popen(
+            [sys.executable, str(REPORT), *cmd],
+            env=later,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        for cmd in (
+            ["tick"],
+            ["tick"],
+            ["at", "+1m", "second"],
+            ["at", "+2m", "third"],
+        )
+    ]
+    assert [p.wait(timeout=60) for p in procs][:2] == [0, 0]
+    jobs = once_jobs(env)
+    assert sorted(str(j["prompt"]) for j in jobs) == ["first", "second", "third"]
+    first = [s for s in sends(env) if s[2].endswith(": first")]
+    assert len(first) == 1
+
+
+def test_corrupt_once_is_not_overwritten(env: dict[str, str]) -> None:
+    once_file(env).parent.mkdir(parents=True)
+    once_file(env).write_text("{nope")
+    assert at(env, "+1h").returncode == 2
+    assert once_file(env).read_text() == "{nope"
 
 
 if __name__ == "__main__":

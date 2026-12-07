@@ -74,7 +74,8 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     (
         "Waiters and timers",
         "each background run you stopped, with the exact command to re-run it; "
-        + "each timer, with its time and what it does",
+        + "each session cron, with its time and what it does (zen-report one-shots "
+        + "survive the restart: do not list or re-arm them)",
     ),
     (
         "Open asks and approvals",
@@ -99,7 +100,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     (
         "First actions",
         "a numbered list for the fresh conversation, starting with re-arming the "
-        + "waiters and re-creating the timers",
+        + "waiters and re-creating the session crons",
     ),
 )
 

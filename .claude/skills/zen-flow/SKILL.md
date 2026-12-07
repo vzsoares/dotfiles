@@ -339,9 +339,13 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
 - `zen-rotate tick|status|now <role>|check-note <path>|resume <role>` (`zen-resume-watch`
   ticks it every minute): restarts chief and the orchestrator in place every 6 h from a
   handoff note the session writes itself; off until `rotate.roles.<role>.enabled` is set.
-- `zen-report tick|status|run <job>` (launchd agent, every 15 min): queues chief's scheduled
+- `zen-report tick|status|run <job>` (launchd agent, every minute): queues chief's scheduled
   routines (06h/12h/18h reports, Monday survey and board sweep) via `zen-chief`; the schedule lives in
   zen.json `report.jobs`.
+- `zen-report at <when> [--to <session>] [--expires <dur>] [--key <name>] "<prompt>"` (also
+  `list [--all]`, `cancel <id>`): a dated one-shot message to a session, stored on disk so it
+  survives a revive, rotation or reboot. Use it, never `CronCreate`, for a dated action; the prompt
+  must be self-contained. `--key` re-arms instead of piling up.
 - `zen-gate [--base dev]` (worker, before `WORKER_DONE`): banned ways to get green
   in the branch diff; exceptions in `.zen-gate-allow`.
 - `zen-merge <session>` (orchestrator, on exit 0): gate, ff-merge, dev release

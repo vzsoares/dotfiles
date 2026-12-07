@@ -7,6 +7,23 @@
 #   zen-report status [--json]      per job: next slot, last slot handled, result
 #   zen-report run <job> [--force]  deliver one job now (refuses a handled slot
 #                                   without --force)
+#   zen-report at <when> [--to <session>] [--expires <dur>] [--key <name>]
+#                        [--json] "<prompt>"
+#                                   one-shot message to a session (default: the
+#                                   caller's own, else chief); prints its id
+#   zen-report list [--all] [--json]   pending one-shots (--all: last 14 days)
+#   zen-report cancel <id> [--json]    cancel a pending one-shot
+#
+# One-shots (~/.cache/zen/report/once.json, 0600) replace session-only crons:
+# <when> is `YYYY-MM-DD HH:MM`, `YYYY-MM-DDTHH:MM`, `HH:MM` (today) or `+<dur>`
+# (90s, 30m, 4h, 1h30m, 2d), local time, at most 60 days ahead. `tick` sends
+# `[zen-report] once <id> ...` with `agent-manager send` once due, however late
+# (`late by` from 10 min); `--expires` counts from the due time, after which the
+# job is `missed` with a banner. `--key` re-arms: it replaces the pending job
+# with that key and target. The target is resolved when it fires: the stored
+# id if live, else the one live session with the stored name. Unresolved for
+# 1 h, a job goes to chief with the reason (recorded `fallback: chief`). A
+# send that fails to a resolved target only retries.
 #
 # Schedule: zen.json `report.jobs` (id, at, weekday?, window_until, prompt),
 # deep-merged with ~/.config/zen/config.json. A slot is due from its time until
@@ -17,20 +34,22 @@
 # `sent` only when that returns a message id, otherwise it is retried next tick.
 #
 # State and logs: ~/.cache/zen/report/. ZEN_REPORT_NOW (ISO local time) pins the
-# clock, tests only.
+# clock, tests only. An idle tick (nothing due) takes no lock.
 # Exit: 0 ok (nothing due included), 1 a delivery failed or the lock timed out,
 # 2 usage or config error.
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime, time, timedelta
 from pathlib import Path
 
@@ -39,6 +58,30 @@ WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 LOG_CAP = 1_000_000
 HANDLED = ("sent", "stale", "missed")
 SLOT_FMT = "%Y-%m-%dT%H:%M"
+
+
+ONCE_KEEP = timedelta(days=14)
+ONCE_AHEAD = timedelta(days=60)
+LATE_NOTE = timedelta(minutes=10)
+FALLBACK_AFTER = timedelta(hours=1)
+PROMPT_CAP = 4000
+DUR_RE = re.compile(r"(?:\d+[dhms])+")
+FINISHED = ("sent", "missed", "cancelled")
+SENDER = "zen-report"
+CHIEF = "chief"
+
+
+def _load_sessions():
+    path = HERE / "lib" / "sessions.py"
+    spec = importlib.util.spec_from_file_location("zen_sessions", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["zen_sessions"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+_sessions = _load_sessions()
 
 
 class ConfigError(Exception):
@@ -294,16 +337,24 @@ def attempt(state: dict[str, dict[str, object]], job: Job, slot: datetime) -> bo
     return True
 
 
-def tick(jobs: list[Job], state_path: Path) -> int:
-    at = now()
-    state = load_state(state_path)
-    plan: list[tuple[Job, datetime, bool]] = []  # job, slot, window open
+def due_plan(
+    jobs: list[Job], state: dict[str, dict[str, object]], at: datetime
+) -> list[tuple[Job, datetime, bool]]:
+    """Unhandled slots: job, slot, window open."""
+    plan: list[tuple[Job, datetime, bool]] = []
     for job in jobs:
         slot = latest_slot(job, at)
         prev = state.get(job.id, {})
         if prev.get("slot") == iso(slot) and prev.get("result") in HANDLED:
             continue
         plan.append((job, slot, at < window_end(job, slot)))
+    return plan
+
+
+def tick(jobs: list[Job], state_path: Path) -> int:
+    at = now()
+    state = load_state(state_path)
+    plan = due_plan(jobs, state, at)
     newest_daily = max(
         (s for j, s, open_ in plan if open_ and j.weekday is None), default=None
     )
@@ -350,14 +401,27 @@ def status(jobs: list[Job], state_path: Path, as_json: bool) -> int:
                 "at": e.get("at"),
             }
         )
+    pending = sorted(
+        (j for j in load_once(once_path())[1] if j.status == "pending"),
+        key=lambda j: (j.due, int(j.id[1:])),
+    )
+    nxt = pending[0] if pending else None
     if as_json:
-        print(json.dumps(rows, indent=2))
+        once = {
+            "pending": len(pending),
+            "next": {"id": nxt.id, "due": nxt.due, "to": nxt.to_name} if nxt else None,
+        }
+        print(json.dumps([*rows, {"job": "once", "once": once}], indent=2))
         return 0
     for r in rows:
         print(
             f"{r['job']:<10} next {r['next']}  last {r['last_slot'] or '-'}  "
             f"{r['result'] or '-'}  {r['at'] or ''}".rstrip()
         )
+    if nxt:
+        print(f"once: {len(pending)} pending, next {pretty(nxt.due)} -> {nxt.to_name}")
+    else:
+        print("once: none")
     return 0
 
 
@@ -380,8 +444,366 @@ def run_one(jobs: list[Job], state_path: Path, job_id: str, force: bool) -> int:
     return 0 if ok else 1
 
 
+@dataclass
+class Once:
+    id: str
+    due: str
+    to_id: str
+    to_name: str
+    creator: str
+    creator_id: str
+    created: str
+    prompt: str
+    key: str = ""
+    expires: int = 0  # seconds after due; 0 = never
+    status: str = "pending"
+    finished: str = ""
+    mid: str = ""
+    fallback: str = ""
+    reason: str = ""
+    unresolved_since: str = ""
+
+    @property
+    def due_at(self) -> datetime:
+        return datetime.strptime(self.due, SLOT_FMT)
+
+
+def once_path() -> Path:
+    return cache_dir() / "once.json"
+
+
+def load_once(path: Path) -> tuple[int, list[Once]]:
+    """(next id number, jobs). A corrupt file is an error, never overwritten."""
+    if not path.is_file():
+        return 1, []
+    try:
+        data = json.loads(path.read_text())
+        names = {f.name for f in fields(Once)}
+        jobs = [
+            Once(**{k: v for k, v in j.items() if k in names}) for j in data["jobs"]
+        ]
+        nxt = int(data["next"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise ConfigError(f"{path}: unreadable, fix or remove it") from None
+    nums = [int(j.id[1:]) for j in jobs if j.id[1:].isdigit()]
+    return max([nxt, *[n + 1 for n in nums]]), jobs
+
+
+def save_once(path: Path, nxt: int, jobs: list[Once]) -> None:
+    cutoff = iso_sec(now() - ONCE_KEEP)
+    kept = [j for j in jobs if j.status == "pending" or j.finished >= cutoff]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".once-")
+    with os.fdopen(fd, "w") as f:
+        json.dump({"next": nxt, "jobs": [asdict(j) for j in kept]}, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def parse_dur(text: str) -> timedelta:
+    if not DUR_RE.fullmatch(text):
+        raise ConfigError(f"bad duration {text!r} (like 90s, 30m, 4h, 1h30m, 2d)")
+    unit = {"d": 86400, "h": 3600, "m": 60, "s": 1}
+    secs = sum(int(n) * unit[u] for n, u in re.findall(r"(\d+)([dhms])", text))
+    if secs <= 0:
+        raise ConfigError(f"duration {text!r} is zero")
+    return timedelta(seconds=secs)
+
+
+def fmt_dur(delta: timedelta) -> str:
+    secs = int(delta.total_seconds())
+    parts = []
+    for size, unit in ((86400, "d"), (3600, "h"), (60, "m"), (1, "s")):
+        n, secs = divmod(secs, size)
+        if n:
+            parts.append(f"{n}{unit}")
+    return "".join(parts) or "0s"
+
+
+def parse_when(text: str, at: datetime) -> datetime:
+    floor = at.replace(second=0)
+    if text.startswith("+"):
+        due = (at + parse_dur(text[1:])).replace(second=0)
+    elif re.fullmatch(r"\d{1,2}:\d{2}", text):
+        try:
+            t = time.fromisoformat(text.zfill(5))
+        except ValueError:
+            raise ConfigError(f"bad time {text!r}") from None
+        due = datetime.combine(at.date(), t)
+        if due < floor:
+            raise ConfigError(f"{text} is already past today; give the date")
+    else:
+        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"):
+            try:
+                due = datetime.strptime(text, fmt)
+                break
+            except ValueError:
+                continue
+        else:
+            raise ConfigError(f"bad time {text!r} (YYYY-MM-DD HH:MM, HH:MM or +<dur>)")
+    if due < floor:
+        raise ConfigError(f"{text} is in the past")
+    if due > at + ONCE_AHEAD:
+        raise ConfigError(f"{text} is more than 60 days ahead")
+    return due
+
+
+def live_named(name: str, sessions: list[dict[str, object]]) -> tuple[str, str]:
+    """(id, reason): the one live session with this name."""
+    live = [s for s in sessions if s.get("name") == name and _sessions.is_live(s)]
+    if len(live) == 1:
+        return str(live[0].get("id")), ""
+    if not live:
+        return "", f"no live session named {name!r}"
+    return "", f"{len(live)} live sessions named {name!r}"
+
+
+def resolve_target(
+    to_id: str, to_name: str, sessions: list[dict[str, object]] | None
+) -> tuple[str, str]:
+    """(session id, reason): the stored id if live, else the one live name."""
+    if sessions is None:
+        return "", "could not list sessions (agent-manager failed)"
+    if any(s.get("id") == to_id and _sessions.is_live(s) for s in sessions):
+        return to_id, ""
+    return live_named(to_name, sessions)
+
+
+def session_name(sid: str, sessions: list[dict[str, object]]) -> str:
+    for s in sessions:
+        if s.get("id") == sid and isinstance(s.get("name"), str):
+            return str(s["name"])
+    return sid
+
+
+def pretty(iso_minute: str) -> str:
+    return iso_minute.replace("T", " ")
+
+
+def add_once(args: argparse.Namespace) -> int:
+    at = now()
+    prompt = args.prompt.strip()
+    if not prompt:
+        raise ConfigError("empty prompt")
+    if len(prompt.encode()) > PROMPT_CAP:
+        raise ConfigError(f"prompt over {PROMPT_CAP} bytes")
+    due = parse_when(args.when, at)
+    expires = int(parse_dur(args.expires).total_seconds()) if args.expires else 0
+    sessions = _sessions.list_sessions()
+    if sessions is None:
+        raise ConfigError("could not list sessions (agent-manager failed)")
+    me = os.environ.get("AGENT_MANAGER_SESSION_ID", "")
+    want = args.to or me or CHIEF
+    by_id = next(
+        (s for s in sessions if s.get("id") == want and _sessions.is_live(s)), None
+    )
+    if by_id is not None:
+        to_id, to_name = want, session_name(want, sessions)
+    else:
+        to_id, why = live_named(want, sessions)
+        if not to_id:
+            raise ConfigError(f"--to {want}: {why}")
+        to_name = want
+    path = once_path()
+    nxt, jobs = load_once(path)
+    pending = [j for j in jobs if j.status == "pending"]
+    creator = session_name(me, sessions) if me else "user"
+    due_s = iso(due)
+    same = next(
+        (
+            j
+            for j in pending
+            if j.to_id == to_id and j.due == due_s and j.prompt == prompt
+        ),
+        None,
+    )
+    keyed = (
+        next((j for j in pending if j.key == args.key and j.to_id == to_id), None)
+        if args.key
+        else None
+    )
+    if same is not None:
+        job = same
+    elif keyed is not None:
+        job = keyed
+        job.due, job.prompt, job.expires = due_s, prompt, expires
+        job.to_name, job.creator, job.creator_id = to_name, creator, me
+        job.created, job.reason, job.unresolved_since = iso(at), "", ""
+        log(f"once {job.id} re-armed due {pretty(due_s)} to {to_name}")
+    else:
+        job = Once(
+            f"o{nxt}", due_s, to_id, to_name, creator, me, iso(at), prompt,
+            args.key or "", expires,
+        )  # fmt: skip
+        nxt += 1
+        jobs.append(job)
+        log(f"once {job.id} added due {pretty(due_s)} to {to_name}")
+    save_once(path, nxt, jobs)
+    if not launchd_installed():
+        print(
+            "zen-report: warning: no launchd agent installed, nothing will "
+            "fire this job (run launchd/link on the Mac)",
+            file=sys.stderr,
+        )
+    emit(json.dumps(asdict(job), indent=2) if args.json else job.id)
+    return 0
+
+
+def emit(text: str) -> None:
+    """Result line on stdout; under the lock wrapper it goes via a file."""
+    out = os.environ.get("ZEN_REPORT_OUT")
+    if out:
+        Path(out).write_text(text + "\n")
+    else:
+        print(text)
+
+
+def launchd_installed() -> bool:
+    plist = Path.home() / "Library" / "LaunchAgents" / "local.zen.report.plist"
+    return sys.platform == "darwin" and plist.is_file()
+
+
+def target_label(j: Once) -> str:
+    return f"{j.to_name} ({j.to_id})"
+
+
+def result_of(j: Once) -> str:
+    extra = f" fallback {j.fallback}" if j.fallback else ""
+    return f"{j.status}{extra}" + (f" {j.mid}" if j.mid else "")
+
+
+def list_once(show_all: bool, as_json: bool) -> int:
+    _, jobs = load_once(once_path())
+    cutoff = iso_sec(now() - ONCE_KEEP)
+    shown = [
+        j for j in jobs if j.status == "pending" or (show_all and j.finished >= cutoff)
+    ]
+    shown.sort(key=lambda j: (j.due, int(j.id[1:])))
+    if as_json:
+        print(json.dumps([asdict(j) for j in shown], indent=2))
+        return 0
+    for j in shown:
+        line = (
+            f"{j.id:<5} {pretty(j.due)}  {target_label(j)}  by {j.creator}  "
+            f"key {j.key or '-'}  "
+            f"expires {fmt_dur(timedelta(seconds=j.expires)) if j.expires else '-'}  "
+            f"{j.prompt[:60]!r}"
+        )
+        if j.status != "pending":
+            line += f"  [{result_of(j)}]"
+        if j.reason:
+            line += f"  failed: {j.reason}"
+        print(line)
+    return 0
+
+
+def cancel_once(job_id: str, as_json: bool) -> int:
+    path = once_path()
+    nxt, jobs = load_once(path)
+    job = next((j for j in jobs if j.id == job_id), None)
+    if job is None:
+        raise ConfigError(f"unknown one-shot {job_id!r}")
+    if job.status != "pending":
+        print(f"zen-report: {job.id} already {result_of(job)}", file=sys.stderr)
+        return 1
+    job.status, job.finished = "cancelled", iso_sec(now())
+    log(f"once {job.id} cancelled")
+    save_once(path, nxt, jobs)
+    emit(json.dumps(asdict(job), indent=2) if as_json else f"cancelled {job.id}")
+    return 0
+
+
+def once_text(j: Once, at: datetime) -> str:
+    late = at - j.due_at
+    note = f" (late by {fmt_dur(late - timedelta(seconds=late.seconds % 60))})"
+    return (
+        f"[zen-report] once {j.id} due {pretty(j.due)}"
+        f"{note if late >= LATE_NOTE else ''}, set by {j.creator} at "
+        f"{pretty(j.created)}: {j.prompt}"
+    )
+
+
+def deliver_once(
+    j: Once, at: datetime, sessions: list[dict[str, object]] | None
+) -> bool:
+    """Send one due job; update it in place. False when it failed."""
+    target, why = resolve_target(j.to_id, j.to_name, sessions)
+    text = once_text(j, at)
+    to_name = j.to_name
+    if target:
+        j.unresolved_since = ""
+    else:
+        j.unresolved_since = j.unresolved_since or iso_sec(at)
+        since = datetime.strptime(j.unresolved_since, "%Y-%m-%dT%H:%M:%S")
+        if at - since < FALLBACK_AFTER:
+            j.reason = why
+            log(f"once {j.id} failed: {why}")
+            return False
+        if sessions is None:
+            chief, chief_why = "", why
+        else:
+            chief, chief_why = live_named(CHIEF, sessions)
+        if not chief:
+            j.reason = f"{why}; chief: {chief_why}"
+            log(f"once {j.id} failed: {j.reason}")
+            return False
+        target, to_name, j.fallback = chief, CHIEF, CHIEF
+        head = f"[zen-report] once {j.id} undeliverable to {target_label(j)}: {why}"
+        text = f"{head}\n{text}"
+    mid, error = _sessions.send_message(target, text, SENDER)
+    if not mid:
+        j.reason, j.fallback = error, ""
+        log(f"once {j.id} failed: {error}")
+        return False
+    j.status, j.mid, j.reason, j.finished = "sent", mid, "", iso_sec(at)
+    log(
+        f"once {j.id} sent {mid} to {to_name}"
+        + (f" (fallback: {why})" if j.fallback else "")
+    )
+    return True
+
+
+def once_due(jobs: list[Once], at: datetime) -> list[Once]:
+    due = [j for j in jobs if j.status == "pending" and j.due_at <= at]
+    return sorted(due, key=lambda j: (j.due, int(j.id[1:])))
+
+
+def tick_once(path: Path) -> int:
+    at = now()
+    nxt, jobs = load_once(path)
+    due = once_due(jobs, at)
+    if not due:
+        return 0
+    sessions: list[dict[str, object]] | None = None
+    listed = False
+    failed = False
+    for j in due:
+        if j.expires and at >= j.due_at + timedelta(seconds=j.expires):
+            j.status, j.finished = "missed", iso_sec(at)
+            log(f"once {j.id} missed: expired undelivered")
+            banner(j.id, pretty(j.due))
+        else:
+            if not listed:
+                sessions, listed = _sessions.list_sessions(), True
+            failed |= not deliver_once(j, at, sessions)
+        save_once(path, nxt, jobs)
+    return 1 if failed else 0
+
+
+def anything_due(jobs: list[Job], state_path: Path) -> bool:
+    """Lock-free peek: an unhandled recurring slot or a due one-shot."""
+    at = now()
+    if due_plan(jobs, load_state(state_path), at):
+        return True
+    return bool(once_due(load_once(once_path())[1], at))
+
+
 def locked(argv: list[str]) -> int:
-    """Re-run this command under the shared lock so overlapping runs never double-send."""
+    """Re-run this command under the shared lock so overlapping runs never double-send.
+
+    zen-lock wraps the output in its own log lines, so a command's result
+    (`at`, `cancel`) comes back through a file and the lock's output goes to stderr.
+    """
     cap_file(cache_dir() / "launchd.log")
     cmd = [
         str(HERE / "lock.sh"),
@@ -393,7 +815,21 @@ def locked(argv: list[str]) -> int:
         str(Path(__file__).resolve()),
         *argv,
     ]
-    r = subprocess.run(cmd, env={**os.environ, "ZEN_REPORT_LOCKED": "1"}, check=False)
+    fd, result = tempfile.mkstemp(prefix="zen-report-out-")
+    os.close(fd)
+    env = {**os.environ, "ZEN_REPORT_LOCKED": "1", "ZEN_REPORT_OUT": result}
+    try:
+        r = subprocess.run(cmd, env=env, check=False, capture_output=True, text=True)
+        print(Path(result).read_text(), end="")
+    finally:
+        os.unlink(result)
+    if argv[0] in ("at", "cancel"):
+        body = r.stdout.splitlines()[:-1]  # drop zen-lock's summary line
+        if body:
+            print("\n".join(body), file=sys.stderr)
+    else:
+        print(r.stdout, end="")
+    print(r.stderr, end="", file=sys.stderr)
     return 1 if r.returncode == 75 else r.returncode
 
 
@@ -409,17 +845,40 @@ def main(argv: list[str] | None = None) -> int:
     rn = sub.add_parser("run", help="deliver one job now")
     rn.add_argument("job")
     rn.add_argument("--force", action="store_true")
+    at_p = sub.add_parser("at", help="add a one-shot message to a session")
+    at_p.add_argument("when", help="YYYY-MM-DD HH:MM, HH:MM or +<dur>")
+    at_p.add_argument("prompt")
+    at_p.add_argument("--to", help="session id or name (default: yours, else chief)")
+    at_p.add_argument("--expires", help="miss the job this long after its due time")
+    at_p.add_argument("--key", help="replace the pending job with this key")
+    at_p.add_argument("--json", action="store_true")
+    ls = sub.add_parser("list", help="pending one-shots")
+    ls.add_argument("--all", action="store_true")
+    ls.add_argument("--json", action="store_true")
+    cn = sub.add_parser("cancel", help="cancel a pending one-shot")
+    cn.add_argument("id")
+    cn.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
     try:
+        if args.cmd == "list":
+            return list_once(args.all, args.json)
+        if args.cmd in ("at", "cancel"):
+            if not os.environ.get("ZEN_REPORT_LOCKED"):
+                return locked(argv)
+            if args.cmd == "at":
+                return add_once(args)
+            return cancel_once(args.id, args.json)
         jobs = load_jobs()
         state_path = cache_dir() / "state.json"
         if args.cmd == "status":
             return status(jobs, state_path, args.json)
         if not os.environ.get("ZEN_REPORT_LOCKED"):
+            if args.cmd == "tick" and not anything_due(jobs, state_path):
+                return 0
             return locked(argv)
         if args.cmd == "run":
             return run_one(jobs, state_path, args.job, args.force)
-        return tick(jobs, state_path)
+        return max(tick(jobs, state_path), tick_once(once_path()))
     except (ConfigError, ValueError, TypeError) as e:
         print(f"zen-report: {e}", file=sys.stderr)
         return 2

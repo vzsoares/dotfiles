@@ -8,6 +8,7 @@
 - [[agent-roles]] — zen-role: per-role Claude Code config (roles.json, role-<name> env profiles, the claude shim), overlay mode, reverting a cut
 - [[pi-vim-mode]] — vim NORMAL/INSERT modes in pi's prompt editor: pure core, controller, public-API-only Editor adapter
 - [[agent-rotation]] — zen-rotate: chief and the orchestrator restart in place every 6 h from their own handoff note; the cycle, guards, live probe
+- [[zen-report-oneshots]] — zen-report at/list/cancel: dated one-shot messages to a session stored on disk, delivered by the per-minute launchd tick (late, expiry, chief fallback)
 - [[npm-registry-guard]] — aws wrapper scoping CodeArtifact npm logins to @approva, the npmrc cleaner, per-server NPM_CONFIG_REGISTRY for agent npx
 
 ## Manjaro i3

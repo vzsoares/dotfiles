@@ -51,6 +51,52 @@ def is_live(session: dict[str, object]) -> bool:
     )
 
 
+SENDER_REFUSED = "a sender name is for a caller with no session"
+
+
+def send_message(session_id: str, message: str, sender: str) -> tuple[str, str]:
+    """`agent-manager send` as `sender`; (message id, error), one of them empty.
+
+    Retries without a sender name when agent-manager refuses it for a caller
+    with no session.
+    """
+
+    def run(*extra: str) -> subprocess.CompletedProcess[str] | str:
+        try:
+            return subprocess.run(
+                ["agent-manager", "send", session_id, message, "--json", *extra],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=120,
+            )
+        except FileNotFoundError:
+            return "agent-manager not found"
+        except subprocess.TimeoutExpired:
+            return "agent-manager send timed out"
+
+    r = run("--from", sender)
+    if not isinstance(r, str) and r.returncode != 0 and SENDER_REFUSED in r.stderr:
+        r = run()
+    if isinstance(r, str):
+        return "", r
+    if r.returncode != 0:
+        return "", (
+            r.stderr or r.stdout
+        ).strip() or f"agent-manager exited {r.returncode}"
+    try:
+        data = json.loads(r.stdout or "{}")
+    except json.JSONDecodeError:
+        data = {}
+    if isinstance(data, dict):
+        if data.get("error") or data.get("refused"):
+            return "", str(data.get("error") or data.get("refused"))
+        mid = data.get("message_id", data.get("id"))
+        if mid is not None:
+            return str(mid), ""
+    return "", "agent-manager send printed no message id"
+
+
 def find_session(
     key: str, sessions: list[dict[str, object]]
 ) -> dict[str, object] | None:
