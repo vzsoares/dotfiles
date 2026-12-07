@@ -1146,13 +1146,13 @@ def phase_merge(state: State) -> None:
     chain = merge_chain(state)
     if len(chain) < 2:
         return
+    abort_if_rebase_in_progress()
     if (git_dir() / "MERGE_HEAD").exists():
         unresolved = git("diff", "--name-only", "--diff-filter=U").stdout.split()
         if unresolved and not resolve_version_only_conflicts():
-            fail(
-                "Merge in progress with unresolved conflicts: " + ", ".join(unresolved)
-            )
-            fail("Resolve them, then re-run with --resume.")
+            left = git("diff", "--name-only", "--diff-filter=U").stdout.split()
+            fail("Merge in progress with unresolved conflicts: " + ", ".join(left))
+            fail("Resolve and `git add` them, then re-run with --resume.")
             raise typer.Exit(1)
         if not unresolved and git("commit", "--no-edit").returncode != 0:
             fail("Could not commit the in-progress merge.")
@@ -1163,7 +1163,12 @@ def phase_merge(state: State) -> None:
         frm, into = chain[i - 1], chain[i]
         is_last = i == len(chain) - 1
         run(["git", "checkout", into], title=f"Switching to {into}...")
-        run(["git", "pull", "origin", into], title=f"Pulling {into}...")
+        # A user's pull.rebase=true would replay an unpushed merge commit as a
+        # linear rebase and leave the repo mid-rebase on --resume.
+        run(
+            ["git", "pull", "--no-rebase", "--ff-only", "origin", into],
+            title=f"Pulling {into}...",
+        )
         message = (
             f"Release version {state.version}"
             if is_last
@@ -1179,9 +1184,9 @@ def phase_merge(state: State) -> None:
                     f"Merged {frm} into {into} (version-only conflicts auto-resolved)."
                 )
                 continue
-            fail(
-                "Merge failed (conflicts?). Resolve, commit, then re-run with --resume."
-            )
+            left = git("diff", "--name-only", "--diff-filter=U").stdout.split()
+            fail("Merge failed. Unresolved: " + ", ".join(left))
+            fail("Resolve and `git add` them, then re-run with --resume.")
             raise typer.Exit(1)
 
 
@@ -1239,29 +1244,55 @@ def _take_theirs_if_version_only(text: str, path: str) -> str | None:
 
 
 def resolve_version_only_conflicts() -> bool:
-    """Finish a failed merge whose conflicts are all version bumps.
+    """Settle every conflicted file whose hunks are all version bumps; commit
+    the merge only when nothing else is left.
 
     Happens when the target was bumped outside this tool (another release
-    script, a hotfix) so both sides edited the same version lines. Anything else
-    conflicting leaves the merge untouched for a human.
+    script, a hotfix) so both sides edited the same version lines. Files with
+    any other conflict stay as they are for a human.
     """
     conflicted = git("diff", "--name-only", "--diff-filter=U").stdout.split()
     if not conflicted:
         return False
-    resolved: dict[str, str] = {}
+    resolved: list[str] = []
     for path in conflicted:
         try:
             text = Path(path).read_text()
         except (OSError, UnicodeDecodeError):
-            return False
+            continue
         fixed = _take_theirs_if_version_only(text, path)
-        if fixed is None:
-            return False
-        resolved[path] = fixed
-    for path, text in resolved.items():
-        Path(path).write_text(text)
-    git("add", *resolved)
+        if fixed is not None:
+            Path(path).write_text(fixed)
+            resolved.append(path)
+    if resolved:
+        git("add", *resolved)
+        info("Version-only conflicts settled: " + ", ".join(resolved))
+    if len(resolved) < len(conflicted):
+        return False
     return git("commit", "--no-edit").returncode == 0
+
+
+def abort_if_rebase_in_progress() -> None:
+    """Every phase commits, tags or pushes on HEAD; mid-rebase that HEAD is a
+    detached replay, not the branch being released."""
+    if any((git_dir() / d).exists() for d in ("rebase-merge", "rebase-apply")):
+        fail("A git rebase is in progress in this repo.")
+        info("  Finish it (git rebase --continue) or drop it (git rebase --abort),")
+        info("  then re-run with --resume.")
+        raise typer.Exit(1)
+
+
+def require_on_target(state: State) -> None:
+    abort_if_rebase_in_progress()
+    # A dry run never checks out the target, so HEAD is still the source.
+    if DRY_RUN or not state.target_branch:
+        return
+    current = git("symbolic-ref", "--short", "-q", "HEAD").stdout.strip()
+    if current != state.target_branch:
+        where = current or "detached"
+        fail(f"Expected to be on {state.target_branch}, but HEAD is {where}.")
+        info(f"  git checkout {state.target_branch}, then re-run with --resume.")
+        raise typer.Exit(1)
 
 
 def find_config_version_files() -> list[Path]:
@@ -1293,6 +1324,7 @@ def check_conflict_markers() -> None:
 
 def phase_write_version(state: State) -> None:
     """P6 — write version into project files + commit."""
+    require_on_target(state)
     check_conflict_markers()
     version = state.version
     updated: list[str] = []
@@ -1451,6 +1483,7 @@ def render_changelog(version: str, subjects: list[str]) -> str:
 
 def phase_tag(state: State) -> None:
     """P8 — annotated tag, idempotent."""
+    require_on_target(state)
     tag = f"v{state.version}"
     existing = git("tag", "--list", tag).stdout.strip()
     if existing:
@@ -1472,6 +1505,7 @@ def phase_tag(state: State) -> None:
 
 def phase_push(state: State) -> None:
     """P9 — push target branch + tags."""
+    abort_if_rebase_in_progress()
     target = state.target_branch
     if not gum_confirm(f"Push {target} and tags to origin?"):
         info("Skipped push. Don't forget to push later.")
@@ -1610,6 +1644,7 @@ def phase_rebase_source(state: State) -> None:
     """
     if state.no_merge:
         return
+    abort_if_rebase_in_progress()
     source = state.source_branch
     target = state.target_branch
     if not gum_confirm(f"Switch back to {source} and rebase with {target}?"):

@@ -1567,6 +1567,98 @@ def test_resume_commits_a_merge_resolved_by_hand(
     assert _git("log", "-1", "--pretty=%s").strip() == "Release version 1.0.0"
 
 
+def test_resume_after_manual_merge_commit_does_not_rebase(
+    git_repo: Path, offline_gum: None
+) -> None:
+    """pull.rebase=true + an unpushed merge commit: the target pull on --resume
+    must not turn into a rebase that leaves the repo mid-rebase."""
+    _add_bare_remote(git_repo)
+    _git("config", "pull.rebase", "true")
+    _git("branch", "prod")
+    _git("push", "-q", "origin", "prod")
+    _git("checkout", "-q", "-b", "dev")
+    (git_repo / "a.txt").write_text("a\n")
+    _git("add", ".")
+    _git("commit", "-q", "-m", "dev a")
+    (git_repo / "b.txt").write_text("b\n")
+    _git("add", ".")
+    _git("commit", "-q", "-m", "dev b")
+    _git("checkout", "-q", "prod")
+    _git("merge", "-q", "dev", "--no-ff", "-m", "Release version 1.0.0")
+    merged = _git("rev-parse", "HEAD").strip()
+
+    state = release.State(version="1.0.0", source_branch="dev", target_branch="prod")
+    state.no_merge = False
+    release.phase_merge(state)
+
+    assert not (git_repo / ".git" / "rebase-merge").exists()
+    assert _git("branch", "--show-current").strip() == "prod"
+    assert _git("rev-parse", "HEAD").strip() == merged
+
+
+def test_phases_refuse_to_run_mid_rebase(git_repo: Path, offline_gum: None) -> None:
+    _git("branch", "prod")
+    _git("checkout", "-q", "prod")
+    (git_repo / ".git" / "rebase-merge").mkdir()
+    state = release.State(version="1.0.0", source_branch="dev", target_branch="prod")
+    state.no_merge = False
+    for phase in (release.phase_merge, release.phase_tag, release.phase_push):
+        with pytest.raises(typer.Exit):
+            phase(state)
+    assert "v1.0.0" not in _git("tag").split()
+
+
+def test_tag_refuses_detached_head(git_repo: Path, offline_gum: None) -> None:
+    _git("branch", "prod")
+    _git("checkout", "-q", "--detach", "HEAD")
+    state = release.State(version="1.0.0", target_branch="prod")
+    with pytest.raises(typer.Exit):
+        release.phase_tag(state)
+    assert "v1.0.0" not in _git("tag").split()
+
+
+def test_version_conflicts_settled_even_when_another_file_needs_a_human(
+    git_repo: Path, xdg_home: Path, offline_gum: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_config()
+    _diverged_version_repo(git_repo, extra_prod_change=False)
+    (git_repo / "log.md").write_text("dev entry\n")
+    _git("add", ".")
+    _git("commit", "-q", "-m", "dev log")
+    _git("checkout", "-q", "prod")
+    (git_repo / "log.md").write_text("prod entry\n")
+    _git("add", ".")
+    _git("commit", "-q", "-m", "prod log")
+    _git("checkout", "-q", "dev")
+    write_repo_config(source="dev", target="prod")
+    monkeypatch.setattr(release, "gum_choose", lambda header, options: options[0])
+    monkeypatch.setattr(release, "gum_confirm", lambda prompt, default=True: False)
+
+    with pytest.raises(typer.Exit):
+        release.do_release(
+            resume=False,
+            restart=False,
+            dry_run=False,
+            no_scan=False,
+            no_changelog=False,
+        )
+
+    unresolved = _git("diff", "--name-only", "--diff-filter=U").split()
+    assert unresolved == ["log.md"]
+    assert "<<<<<<<" not in (git_repo / "settings.py").read_text()
+
+    (git_repo / "log.md").write_text("dev entry\nprod entry\n")
+    _git("add", "log.md")
+    release.do_release(
+        resume=True, restart=False, dry_run=False, no_scan=False, no_changelog=False
+    )
+
+    assert _git("branch", "--show-current").strip() == "prod"
+    version = release.detect_version()
+    assert f'VERSAO = "{version}"' in (git_repo / "settings.py").read_text()
+    assert f"v{version}" in _git("tag", "--points-at", "HEAD").split()
+
+
 def test_e2e_headless_feature_branch_chain(
     git_repo: Path, xdg_home: Path, offline_gum: None
 ) -> None:
