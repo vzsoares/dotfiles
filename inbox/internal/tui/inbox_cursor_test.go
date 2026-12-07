@@ -53,7 +53,7 @@ func TestInboxListWrapOneAndEmpty(t *testing.T) {
 	}
 	d.m.snap.open = nil
 	d.m.snap.notes = nil
-	d.m.inboxOpen = true
+	d.m.inboxOpen, d.m.body = true, nil
 	d.rawKeys("up", "down", "k", "j")
 	if d.m.cursor != 0 {
 		t.Fatalf("empty: cursor %d", d.m.cursor)

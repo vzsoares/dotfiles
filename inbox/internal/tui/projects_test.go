@@ -40,7 +40,7 @@ func TestProjectChipLeadsListRowsAndHeaders(t *testing.T) {
 		t.Errorf("a task without a project got a chip:\n%s", v)
 	}
 	golden(t, "project-threads-92x29", v)
-	d.m.inboxOpen = true
+	d.m.inboxOpen, d.m.body = true, nil
 	d.poll()
 	v = d.view()
 	for _, want := range []string{"Which way?", "Task 707 merged"} {
@@ -60,7 +60,7 @@ func TestProjectChipLeadsListRowsAndHeaders(t *testing.T) {
 	}
 	golden(t, "project-walk-92x29", d.view())
 	d.keys("esc", "esc")
-	d.m.inboxOpen = true
+	d.m.inboxOpen, d.m.body = true, nil
 	d.poll()
 	d.cursorTo("Task 707 merged")
 	d.keys("enter")
@@ -120,7 +120,7 @@ func TestEveryTypeLeadsItsRowInLightAndDark(t *testing.T) {
 		for _, dark := range []bool{true, false} {
 			lipgloss.SetHasDarkBackground(dark)
 			d := newDrvWith(t, 92, 29, userPanel)
-			d.m.inboxOpen = true
+			d.m.inboxOpen, d.m.body = true, nil
 			d.typesFixture(c.project)
 			var rows []string
 			for _, l := range strings.Split(d.view(), "\n") {
@@ -180,7 +180,7 @@ func TestLongProjectNameKeepsTheAgeAt80Columns(t *testing.T) {
 		}
 	}
 	golden(t, "project-long-80x24", d.view())
-	d.m.inboxOpen = true
+	d.m.inboxOpen, d.m.body = true, nil
 	d.poll()
 	golden(t, "project-long-inbox-80x24", d.view())
 }
@@ -188,7 +188,7 @@ func TestLongProjectNameKeepsTheAgeAt80Columns(t *testing.T) {
 func TestProjectsResolveOffThreadAndTheBoardFailingTagsNothing(t *testing.T) {
 	t.Setenv("ZEN_INBOX_NOW", pinnedNow)
 	d := newDrv(t, 92, 29)
-	d.m.inboxOpen = true
+	d.m.inboxOpen, d.m.body = true, nil
 	d.ask("909", "s1", "Still listed?", "yes", "no")
 	calls := 0
 	boardUp := false

@@ -441,6 +441,23 @@ func Open(path string, client am.Client) (*Inbox, error) {
 	return ib, nil
 }
 
+// DBStamp identifies the db's committed state by the mtime and size of the file
+// and its WAL: any commit, this process's included, changes it.
+type DBStamp [2]struct {
+	Mod  int64
+	Size int64
+}
+
+func (ib *Inbox) DBStamp() DBStamp {
+	var st DBStamp
+	for i, p := range []string{ib.Path, ib.Path + "-wal"} {
+		if fi, err := os.Stat(p); err == nil {
+			st[i].Mod, st[i].Size = fi.ModTime().UnixNano(), fi.Size()
+		}
+	}
+	return st
+}
+
 func (ib *Inbox) setup() error {
 	for _, pragma := range []string{"PRAGMA busy_timeout = 5000", "PRAGMA journal_mode = WAL"} {
 		if _, err := ib.conn.ExecContext(ctx, pragma); err != nil {

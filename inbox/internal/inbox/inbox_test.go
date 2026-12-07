@@ -753,3 +753,25 @@ func TestHeldBehindOpenAskIsNotUndelivered(t *testing.T) {
 		t.Fatal(b)
 	}
 }
+
+func TestDBStampTracksCommitsFromAnyHandle(t *testing.T) {
+	ib, fake, path := open(t)
+	idle := ib.DBStamp()
+	if ib.DBStamp() != idle {
+		t.Fatal("stamp moved with no write")
+	}
+	ask(t, ib, "1", "s1", false, "own write?")
+	own := ib.DBStamp()
+	if own == idle {
+		t.Fatal("stamp ignored this handle's commit")
+	}
+	other, err := Open(path, fake)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	ask(t, other, "2", "s2", false, "other write?")
+	if ib.DBStamp() == own {
+		t.Fatal("stamp ignored another handle's commit")
+	}
+}

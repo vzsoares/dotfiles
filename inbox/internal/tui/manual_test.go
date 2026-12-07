@@ -149,7 +149,7 @@ func TestManualAskIsMarked(t *testing.T) {
 	if v := d.view(); !strings.Contains(v, "human action ▸ #929 · Key rotation · 1 open") {
 		t.Fatalf("thread header:\n%s", v)
 	}
-	d.m.inboxOpen = true
+	d.m.inboxOpen, d.m.body = true, nil
 	if v := d.view(); !strings.Contains(v, "human action spec-s1 · #929") || strings.Contains(v, "human action spec-s2") {
 		t.Fatalf("inbox row:\n%s", v)
 	}

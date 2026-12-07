@@ -4,6 +4,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -25,7 +26,9 @@ import (
 
 const (
 	PollEvery     = 2 * time.Second
-	SessionsEvery = 10 * time.Second
+	SessionsEvery = 30 * time.Second
+	// RereadEvery bounds how long an unchanged db is trusted without a read.
+	RereadEvery = 30 * time.Second
 	// FlashFor is how long a success flash stays; polls clear it.
 	FlashFor = 6 * time.Second
 
@@ -95,7 +98,14 @@ type snapshot struct {
 	// gen is the panel's draftGen when the read started.
 	gen       int
 	refreshed bool
-	err       error
+	// reused is a snapshot carried over from the last read, db unchanged.
+	reused bool
+	err    error
+	// stamp, key and readAt say which db state and watch set this was read
+	// at; the zero values never match, so such a snapshot is always reread.
+	stamp  inbox.DBStamp
+	key    string
+	readAt time.Time
 }
 
 type tickMsg struct{}
@@ -188,6 +198,10 @@ type Model struct {
 	busy     string
 	sp       spinner.Model
 	spinning bool // a spinner tick is in flight
+	// still is set while the last update changed nothing visible (an idle
+	// poll over an unchanged db): the layout in body is reused, not rebuilt.
+	still bool
+	body  []string
 
 	snap       snapshot
 	loaded     bool
@@ -425,11 +439,28 @@ func (m *Model) watchedIDs() []string {
 
 func (m *Model) watched() watch { return watch{m.watchedIDs(), m.thread.task, m.dlAll} }
 
+func (w watch) key() string {
+	ids := slices.Sorted(slices.Values(w.ids))
+	return fmt.Sprintf("%q|%s|%t", ids, w.task, w.deliveryAll)
+}
+
+// loadCmd reads a snapshot; a db that has not committed since the last read,
+// with the same watch set, reuses it and only refreshes sessions.
 func (m *Model) loadCmd(refresh bool) tea.Cmd {
 	ib, client, w, sessions, gen, qpath := m.ib, m.am, m.watched(), m.snap.sessions, m.draftGen, m.quotaFile
+	prev, now, loaded := m.snap, m.now(), m.loaded
 	return func() tea.Msg {
+		stamp, key := ib.DBStamp(), w.key()
+		if loaded && prev.err == nil && prev.stamp == stamp && prev.key == key && now.Sub(prev.readAt) < RereadEvery {
+			s := prev
+			s.refreshed, s.gen, s.reused = false, gen, !refresh
+			if refresh {
+				s.sessions, s.refreshed = client.Sessions(), true
+			}
+			return loadedMsg{s, readQuota(qpath)}
+		}
 		s := load(ib, client, w, sessions, refresh)
-		s.gen = gen
+		s.gen, s.stamp, s.key, s.readAt = gen, stamp, key, now
 		return loadedMsg{s, readQuota(qpath)}
 	}
 }
@@ -1339,7 +1370,19 @@ func (m *Model) finishTalk(resolved []string, flash string) {
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	scr, cursor := m.scr, m.cursor
+	idle, flash := false, m.flash
+	if lm, ok := msg.(loadedMsg); ok {
+		idle = lm.snap.reused && m.body != nil
+	}
 	_, cmd := m.update(msg)
+	if _, ok := msg.(tickMsg); ok {
+		return m, cmd
+	}
+	m.still = idle && m.scr == scr && m.cursor == cursor && m.flash == flash && m.busy == ""
+	if m.still {
+		return m, cmd
+	}
+	m.body = nil
 	switch {
 	case m.scr == scr:
 	case scr == scWalk:

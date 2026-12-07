@@ -216,8 +216,11 @@ func (m *Model) View() string {
 	var out []string
 	if m.busy != "" {
 		out = m.lines(m.viewBusy())
+	} else if m.still && m.body != nil {
+		out = m.body
 	} else {
 		out, _, _ = m.layout(false)
+		m.body = out
 	}
 	if len(out) > m.rows() {
 		out = out[:m.rows()]

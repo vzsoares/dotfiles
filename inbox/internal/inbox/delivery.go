@@ -469,7 +469,7 @@ func (ib *Inbox) scanTelemetry(names map[string]string, now time.Time) error {
 		}
 	}
 	open, err := read("SELECT CAST(t.id AS TEXT), t.am_session, t.ts, '' FROM delivery_log d JOIN tool_calls t"+
-		" ON CAST(t.id AS TEXT) = d.source_id WHERE d.source = ? AND d.state = 'open'", SourceTelemetry)
+		" ON t.id = CAST(d.source_id AS INTEGER) WHERE d.source = ? AND d.state = 'open'", SourceTelemetry)
 	if err != nil {
 		return err
 	}
