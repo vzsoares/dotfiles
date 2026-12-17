@@ -24,6 +24,11 @@
     "effort": "high",
     "autocompact": 300000,
     "settings": {
+      "statusLine": {
+        "type": "command",
+        "command": "$HOME/.claude/skills/clawd-status/scripts/statusline.sh",
+        "refreshInterval": 5
+      },
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
     "skills": { "only": ["zen-flow"] }
@@ -33,6 +38,11 @@
     "model": "opus",
     "effort": "high",
     "settings": {
+      "statusLine": {
+        "type": "command",
+        "command": "$HOME/.claude/skills/clawd-status/scripts/statusline.sh",
+        "refreshInterval": 5
+      },
       "outputStyle": "default",
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
@@ -43,6 +53,11 @@
     "model": "opus",
     "effort": "medium",
     "settings": {
+      "statusLine": {
+        "type": "command",
+        "command": "$HOME/.claude/skills/clawd-status/scripts/statusline.sh",
+        "refreshInterval": 5
+      },
       "outputStyle": "default",
       "enabledPlugins": { "figma@claude-plugins-official": false },
       "hooks": {
@@ -66,6 +81,11 @@
     "model": "fable",
     "effort": "high",
     "settings": {
+      "statusLine": {
+        "type": "command",
+        "command": "$HOME/.claude/skills/clawd-status/scripts/statusline.sh",
+        "refreshInterval": 5
+      },
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
     "skills": {
@@ -76,6 +96,11 @@
     "saved": "explorer",
     "model": "haiku",
     "settings": {
+      "statusLine": {
+        "type": "command",
+        "command": "$HOME/.claude/skills/clawd-status/scripts/statusline.sh",
+        "refreshInterval": 5
+      },
       "outputStyle": "default",
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },

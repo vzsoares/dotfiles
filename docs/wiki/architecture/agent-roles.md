@@ -207,6 +207,7 @@ role runs without it; agent-manager needs no restart.
 | the output style | `settings.outputStyle` |
 | the plugin cut | the entry under `settings.enabledPlugins` |
 | the compaction window | `autocompact` |
+| the 5 s status line (#1264; every role but chief, which keeps the global 1 s) | `settings.statusLine` |
 | isolate mode | `isolate` (the role falls back to overlay; `instructions` is then unused) |
 | the role altogether | spawn without `environment` / `--env`, or `unset ZEN_ROLE` in the profile |
 
