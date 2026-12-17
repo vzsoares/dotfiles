@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 #
-# zen-report — chief's scheduled routines (work reports, weekly survey), run
+# zen-report — scheduled routines (work reports, weekly survey, board sweep), run
 # by a launchd agent (launchd/) so they survive chief and reboots.
 #
 #   zen-report tick                 deliver every due job (launchd runs this)

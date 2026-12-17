@@ -159,6 +159,13 @@ A kept section that no longer exists in the global `CLAUDE.md`, or an unreadable
 global `settings.json`, stops the launch with one line: a renamed section must not
 silently drop its rules.
 
+## Routine sessions use the worker role
+
+The `routine` preset (#1258) has no role of its own: zen-report spawns it with
+`--env role-worker --saved routine`, per-job model and effort from zen.json
+`report.jobs[].spawn` (see [[zen-report-oneshots]]). `zen-role check` only checks the
+presets that `roles.json` names, so an extra preset needs no entry there.
+
 ## Explorer role and the Explore shadow
 
 Read-only exploration runs on Haiku (task #1009). Two pieces, neither moves a role that

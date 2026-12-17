@@ -292,8 +292,8 @@ writes the options `Done`/`Later` (rec `a` unless `--rec b`); `--manual` refuses
 A second channel from chief to the user: a note is a short message that is not a
 decision (a task finished, something very important). `zen-inbox note [<task>]
 --title "<one line>" [--body <markdown> | --body -]` prints `n<id>`; the sender must
-resolve to the session named `chief` (else exit 1: a guard against mistakes, not a
-security boundary). Titles are one line of at most 120 characters, bodies at most
+resolve to the session named `chief` or hold a note grant (else exit 1: a guard
+against mistakes, not a security boundary). Titles are one line of at most 120 characters, bodies at most
 16 KiB. IDs are a global `AUTOINCREMENT`, never reused, separate from decision IDs.
 
 - **Visible** means unread, read within 24 h, or with a reply in flight or failed;
@@ -326,6 +326,19 @@ security boundary). Titles are one line of at most 120 characters, bodies at mos
   retry <session>` resend it (answers first; a `sending` claim whose `claimed_at` is older than 60 s counts).
 - **Header and bell.** Unread notes count in the header (`✉ k unread`). Notes never
   ring zen-bell and refresh on the same 2 s poll.
+- **Grants (#1258).** A routine session (zen-report's spawned `report-*` jobs) posts its
+  own note through a one-use grant: `zen-inbox note-grant <session id> [--task N]
+  [--expires DUR]` prints `g<id>`. Only chief or a caller with no
+  `$AGENT_MANAGER_SESSION_ID` issues one (another session: exit 1); default lifetime
+  12 h (Go duration). `note` from a non-chief session consumes the oldest unused,
+  unexpired grant for its session id (and its task when the grant names one) in the
+  same `BEGIN IMMEDIATE` as the insert, so a grant is never used twice; the note keeps
+  the session's name as sender and the grant records `note_id`. `note --session <id>`
+  naming another session than the caller's is refused, so a session cannot post as
+  chief. Schema v18 adds `note_grants` (session_id, task, issued_by, created_at,
+  expires_at, used_at, note_id); each note insert prunes used and expired grants.
+  A reply to a routine's note targets that session by name, so once it archived
+  itself the reply waits (see Waiting).
 
 ## Threads (#861)
 

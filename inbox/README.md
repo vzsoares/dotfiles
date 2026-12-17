@@ -77,6 +77,18 @@ every 5 minutes, so a failing board only leaves the name off. Answers are re-ask
 after 24 h. Tests set
 `ZEN_INBOX_NO_SPAWN=1` and `ZEN_BOARD_BIN`.
 
+## Note grants
+
+Notes come from chief. Any other session posts one only by consuming a grant:
+`zen-inbox note-grant <session id> [--task N] [--expires DUR]` (default `12h`,
+Go duration syntax) prints `g3`. Only chief or a caller with no
+`$AGENT_MANAGER_SESSION_ID` (launchd's zen-report, the user's shell) may issue one.
+A grant is good for one note by that session id, before it expires, on its task
+when `--task` was given; the note keeps the session's own name as sender. Without
+one, `note` exits 1 (`a routine session needs a grant from zen-report or chief`).
+`note --session <id>` naming a session other than the caller's is refused. Grants
+live in `note_grants` (schema v18); used and expired ones are pruned with notes.
+
 ## Delete
 
 `zen-inbox delete [ID]... [--task N] [--purge] [--dry-run] [--json]` hides notes
@@ -164,8 +176,8 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
 
 ```
 main.go             wires the CLI to the real agent-manager client and the panel
-internal/inbox      store: schema v17, IDs, guarded transitions, flush, message,
-                    prod-action approvals, chief's notes, threads, chats, the
+internal/inbox      store: schema v18, IDs, guarded transitions, flush, message,
+                    prod-action approvals, notes and note grants, threads, chats, the
                     waiting pass, the delivery log
 internal/guard      refuses prod answers and a manual Done from inside an agent session (env, ps walk)
 internal/am         agent-manager, tmux popup, stuck-paste follow-up, banners (terminal-notifier, osascript, zen-bell),

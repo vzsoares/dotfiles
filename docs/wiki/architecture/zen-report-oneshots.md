@@ -1,8 +1,8 @@
 ---
 title: zen-report one-shots
 category: architecture
-updated: 2026-12-07
-related: [agent-rotation, decision-inbox]
+updated: 2026-12-17
+related: [agent-rotation, decision-inbox, agent-roles]
 ---
 
 # zen-report one-shots
@@ -45,6 +45,38 @@ returns a message id.
 - Unresolved targets retry every tick; after 1 h the job goes to the one live
   `chief` with an `undeliverable` line first and is recorded `sent` with
   `fallback: chief`. A failed send to a resolved target only retries.
+
+## Routine sessions (#1258)
+
+The recurring jobs (`report-06/12/18`, `survey`, `board-sweep`) no longer run in
+chief's turn: a long routine there kept agent-manager from delivering chief's queue.
+`tick` spawns each due slot as its own session:
+
+```
+agent-manager spawn --name <job>-<MMDD> --group me --env role-worker \
+  --saved routine [--model M] [--effort E] [--directory D] \
+  --prompt "[zen-report] <job> <slot>[ (late by <dur>)]: <prompt>" --json
+```
+
+- Per job, zen.json `report.jobs[].spawn`: `model`, `effort`, `group` (default `me`),
+  `directory`, `note` (bool). Absent means spawn with the defaults; `spawn: false`
+  keeps chief delivery. Unknown keys or bad types exit 2. Reports and board-sweep
+  run on Sonnet, survey on the role-worker default.
+- Idempotent: a live session already named `<job>-<MMDD>` is recorded `sent` with
+  its id and nothing is spawned (a spawn that timed out may still have made it).
+  The `report` lock serialises ticks, so two ticks never spawn twice.
+- `spawn.note`: right after the spawn, `zen-inbox note-grant <id> --expires <s>s`
+  with the slot's window end, at most 12 h. A grant failure only logs; the
+  `routine` preset then has the session write the body to a file and send chief
+  the path.
+- Fallback: a failed spawn (non-zero exit, no session id in the JSON, agent-manager
+  missing, or `sessions --json` failing) delivers through `zen-chief` in the same
+  tick, logged `fallback: chief (<reason>)`. Chief's step 11 then spawns the same
+  session itself. Both failing records the slot `failed`, retried next tick.
+- `status` shows `spawned <id>`, or `sent <id> (fallback: chief)`; `report.log`
+  records `spawned <id>`.
+- `spawn --json`'s shape is not pinned by agent-manager's docs: the id is read from
+  `session_id` or `id`, top-level or under `session`.
 
 Agents read the instructions in `agent-manager/config.json` (chief step 11, the
 orchestrator's "Dated actions"); `zen-rotate` handoffs tell the session its

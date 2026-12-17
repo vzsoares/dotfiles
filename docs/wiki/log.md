@@ -214,3 +214,7 @@ Pages updated: architecture/pi-vim-mode.md
 ## [2026-12-07] update | zen-report one-shots (#1203)
 `zen-report at|list|cancel` store dated one-shot messages in `~/.cache/zen/report/once.json`; `tick` (now every minute, lock-free when idle) sends them with `agent-manager send`. Late jobs are delivered, `--expires` marks them `missed`, an unresolvable target falls back to chief after 1 h. `lib/sessions.py` gains `send_message`, shared with `zen-chief`.
 Pages created: architecture/zen-report-oneshots.md
+
+## [2026-12-17] feat | chief delegates by default (#1258)
+`zen-report tick` spawns each scheduled job as a `routine` session `<job>-<MMDD>` (group me, role-worker, per-job `spawn` config in zen.json) and issues report sessions a one-use `zen-inbox note-grant` (schema v18 `note_grants`); a failed spawn falls back to `zen-chief`. Presets: new `routine`; chief step 12 is a hard delegate-first rule and step 11 only spawns on a fallback; spec-writers send `SPEC_READY` to the orchestrator, which sets In Progress and puts FYIs on the task page.
+Pages updated: architecture/zen-report-oneshots.md, architecture/decision-inbox.md, index.md

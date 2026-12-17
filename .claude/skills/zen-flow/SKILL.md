@@ -103,8 +103,8 @@ count and the oldest open item's age.
 2. **Human Only** — one per project and kind (Tags).
 3. **Telemetry sinks** — one rolling task (Telemetry).
 
-Weekly sweep: the `board-sweep` zen-report job (Monday) has chief run `zen-board stale
---days 14 --json` and file ONE cockpit ask listing every open task with no dated note
+Weekly sweep: the `board-sweep` zen-report job (Monday) spawns a routine session that runs
+`zen-board stale --days 14 --json` and files ONE cockpit ask listing every open task with no dated note
 for 14 days, each with Won't Do / fold / keep. Nothing stale, no ask.
 
 ### Operations
@@ -211,7 +211,7 @@ Triage, block, reopen and title/body edits stay on MCP.
 
 ## Agent roles
 
-Five agent-manager presets (`agent-manager/config.json`) hold the instructions.
+Agent-manager presets (`agent-manager/config.json`) hold the instructions.
 `agent-manager/roles.json` holds each role's Claude Code config: model, effort,
 compaction window, skills, output style, plugins. A session gets it from its env
 profile `role-<name>` (`create_session` `environment`, or `agent-manager spawn
@@ -228,10 +228,15 @@ profile inherits its group's, else its spawner's, so every spawn names one.
 | worker       | `worker-rules` | `role-worker`       | one per task and repo; project group; worktree        |
 | designer     | `designer`     | `role-designer`     | design or Fable entries; project group; worktree      |
 | explorer     | `explorer`     | `role-explorer`     | question-only digging; Haiku; project group; no worktree |
+| routine      | `routine`      | `role-worker`       | one per zen-report slot, `<job>-<MMDD>`; group `me`    |
 
-- **chief** reads the board, gets the user's approval, spawns a spec-writer per task
-  (or writes a trivial spec itself), hands `SPEC_READY` tasks to the orchestrator
-  (task ID, page URL, repo, model tier) and sets them In Progress. It does not relay
+- **chief** reads the board, gets the user's approval and spawns a spec-writer per task
+  (on "execute #N" it spawns one and ends the turn); spec-writers hand `SPEC_READY`
+  straight to the orchestrator. Delegate first is a hard rule: a chief turn runs at
+  most 3 quick commands, and page-body reads beyond the task row, file reads for
+  content, report or routine assembly, code or log digging and multi-step prod steps
+  go to a session (explorer, worker, spec-writer or the orchestrator); never the
+  in-process Agent tool. It does not relay
   decisions (see Decision inbox), keeps the `cockpit` and `resume-watch` terminals running, records answers
   the user gives in chat with `zen-inbox answer` (never a `--prod` ask or Done on a
   `--manual` ask: the user confirms those in the panel), runs each Human Approval step the user approves (or hands
@@ -245,7 +250,10 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   review (see Telemetry). It keeps the checklist tasks (Board → Checklist tasks): it
   appends each Human Only and prod-gated step from the orchestrator's line to the open
   checklist task, files the prod release ask when that task reaches 5 open items or a
-  14-day-old item, and answers the Monday `board-sweep` routine with one cockpit ask.
+  14-day-old item. Scheduled routines are not its work: a `[zen-report] <job>` message
+  reaches it only when zen-report's spawn failed, and then it spawns the routine
+  session itself (same name, env, saved and model, plus `zen-inbox note-grant` for a
+  report) and ends the turn.
   It keeps In Progress true: a task whose session is gone goes back to To Do. Its chat holds only replies to what the user says there, plus
   the start-of-session sweep findings, board recommendation and approvals. It leaves a
   `zen-inbox note` (Decision inbox) only for what the user asked to hear back about,
@@ -259,8 +267,11 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   scope, required tests, expected load, settled decisions, out of scope, Human Only
   steps. Open decisions go to the inbox, one `zen-inbox ask` each; the answers arrive
   together in one message. Its only board write is that
-  page body. Ends with `SPEC_READY <id>`, then archives itself (`archive_self`).
-- **orchestrator** spawns workers (`saved: worker-rules`; Opus for design-heavy or
+  page body. Sends the orchestrator (the one live `orchestrator` in group chief; chief
+  when none is live) `SPEC_READY <id> — <page url> — repo: <repo> — tier: <opus|sonnet>
+  (<5-word reason>)`, ends with `SPEC_READY <id>`, then archives itself (`archive_self`).
+- **orchestrator** takes each `SPEC_READY` (sets the task In Progress with `zen-board
+  start`, queues it in claim order) and spawns workers (`saved: worker-rules`; Opus for design-heavy or
   cross-cutting work, Sonnet for pattern or spec work; max 3 core workers, or 2 while the
   5-minute load average (middle number of `uptime`) is over 150, checked before each core
   claim (check entries count) and never by stopping running workers, except that with the load over 60 and more
@@ -277,6 +288,14 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   It passes a worker's Human Only and prod-gated steps to chief for the checklist
   tasks and never files a task per step. It claims queue entries in claim order
   (Priority, then `next_order`, then queue order; Approva keeps 2 slots, see **next**).
+  Chief hears from it only the merge line, `QUEUE_EMPTY` and failures it cannot gate;
+  FYI results (a one-shot's outcome, a task set In Progress or queued, a passed soak
+  or check, a routine restart) go on the task page with `zen-board note`.
+- **routine** (`saved: routine`, `--env role-worker`, group `me`, named `<job>-<MMDD>`)
+  runs one zen-report job (Scripts): it does the job's prompt, files decisions as
+  `zen-inbox ask`, posts a report as its own `zen-inbox note` with the one-use grant
+  zen-report issued at spawn, sends chief only a failure line (or the path of a note
+  body when the grant is refused), and calls `archive_self`.
 - **worker** commits on its branch with `zen-commit --task <id>` (adds a `Task: #<id>`
   trailer), never pushes or releases (a prod push it needs goes in its final
   message), reports escalations to the orchestrator, and ends with `WORKER_DONE <id>`,
@@ -298,8 +317,8 @@ line, `QUEUE_EMPTY <free slots>`, at most once an hour. Chief then runs `zen-boa
 --agent --json` (when that pick is gated, it walks `zen-board check --json`, the same
 order) and takes the first task that is To Do (never Inbox or Blocked), has
 no Human Only tag, no open `zen-inbox` ask and no written wait on its page (a Gate,
-"starts only after …", "parked"). It specs it (spec-writer, or a trivial spec itself)
-and hands the `SPEC_READY` task to the orchestrator as usual, with a cockpit note
+"starts only after …", "parked"). It spawns its spec-writer, whose `SPEC_READY` goes to
+the orchestrator as usual, and leaves a cockpit note
 "Started #N on my own: <title> (<why it was next>)". One proactive task is in flight
 at a time; proactive work never takes a prod action, a paid model or a Priority
 change, and never starts a Won't Do task.
@@ -339,9 +358,12 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
 - `zen-rotate tick|status|now <role>|check-note <path>|resume <role>` (`zen-resume-watch`
   ticks it every minute): restarts chief and the orchestrator in place every 6 h from a
   handoff note the session writes itself; off until `rotate.roles.<role>.enabled` is set.
-- `zen-report tick|status|run <job>` (launchd agent, every minute): queues chief's scheduled
-  routines (06h/12h/18h reports, Monday survey and board sweep) via `zen-chief`; the schedule lives in
-  zen.json `report.jobs`.
+- `zen-report tick|status|run <job>` (launchd agent, every minute): spawns each scheduled
+  routine (06h/12h/18h reports, Monday survey and board sweep) as its own session
+  `<job>-<MMDD>` (saved `routine`, `--env role-worker`, group `me`; model and effort per
+  job in zen.json `report.jobs[].spawn`) and issues report sessions a one-use note grant.
+  A live session of that name counts as delivered; a failed spawn (or `spawn: false`)
+  falls back to `zen-chief`.
 - `zen-report at <when> [--to <session>] [--expires <dur>] [--key <name>] "<prompt>"` (also
   `list [--all]`, `cancel <id>`): a dated one-shot message to a session, stored on disk so it
   survives a revive, rotation or reboot. Use it, never `CronCreate`, for a dated action; the prompt
@@ -426,8 +448,12 @@ is back (`zen-inbox retry --waiting` runs the same pass); `answer` then prints
 - IDs `<task>.<n>` and gates `<task>.g`, `.g2`, never reused; `amend`/`withdraw` are
   the asker's (`--force` for chief).
 - Storage: `<vault>/config/zen-flow.db` (SQLite, gitignored in the vault).
-- Notes: only chief sends them, `zen-inbox note [<task>] --title "<one line>" [--body
-  "<markdown>" | --body -]` (prints `n12`); they never ring. Pass `<task>` whenever a
+- Notes: chief sends them, `zen-inbox note [<task>] --title "<one line>" [--body
+  "<markdown>" | --body -]` (prints `n12`); they never ring. Any other session needs a
+  one-use grant: `zen-inbox note-grant <session id> [--task <id>] [--expires <dur>]`
+  (prints `g3`; chief or a caller with no session issues it, default 12 h) lets that
+  session post one note, under its own name; zen-report issues one to each report
+  routine. `--session` naming another session than your own is refused. Pass `<task>` whenever a
   note is about one task: the panel groups asks and notes by task into one `#task`
   thread (enter shows its timeline); task-less notes sit under `No task`, and
   `zen-inbox refile <note> <task|->` (or `T`) moves one. The user marks notes read (`m`, `M`) or writes replies (`f`, any number),
