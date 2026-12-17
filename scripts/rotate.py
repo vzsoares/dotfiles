@@ -14,6 +14,7 @@
 #                                   the same for any other session
 #   zen-rotate check-note <path>    validate a handoff note, set it to 0600
 #   zen-rotate resume <role>        lift a pause and any backoff
+#   zen-rotate done <role>          end a cleared cycle as resumed, no send
 #
 # Config: zen.json `rotate` (hours, defer_minutes, roles.<name>.enabled,
 # roles.<name>.quiet_minutes), deep-merged with ~/.config/zen/config.json.
@@ -377,12 +378,12 @@ def type_clear(session_id: str) -> bool:
     return code == 0
 
 
-def send(session_id: str, message: str, saved: str = "") -> bool:
-    """Queue a message; agent-manager types it once the session is at rest."""
-    argv = ["agent-manager", "send", session_id]
-    if saved:
-        argv += ["--saved", saved]
-    argv.append(message)
+def send(session_id: str, message: str) -> str:
+    """Queue a message; agent-manager types it once the session is at rest.
+
+    Returns "" on success, else why it failed (also logged).
+    """
+    argv = ["agent-manager", "send", session_id, message]
     try:
         r = subprocess.run(
             [*argv, "--from", SENDER], capture_output=True, text=True, check=False
@@ -392,8 +393,13 @@ def send(session_id: str, message: str, saved: str = "") -> bool:
         if r.returncode != 0:
             r = subprocess.run(argv, capture_output=True, text=True, check=False)
     except FileNotFoundError:
-        return False
-    return r.returncode == 0
+        error = "agent-manager not found"
+    else:
+        if r.returncode == 0:
+            return ""
+        error = " ".join(r.stderr.split())[:300] or f"exit {r.returncode}"
+    log(f"send to {session_id} failed: {error}")
+    return error
 
 
 def _is_rule(line: str) -> bool:
@@ -633,13 +639,50 @@ def rerequest_text(note: str, gap: str, number: int) -> str:
     )
 
 
-def resume_text(note: str) -> str:
+def resume_text(note: str, preset: str = "") -> str:
+    first = (
+        f"Read your role instructions at {preset} first, then the"
+        if preset
+        else "Read the"
+    )
     return (
         "[zen-rotate] You were restarted in place to drop context; your "
-        f"session id is unchanged. Read the handoff note at {note} and do its "
+        f"session id is unchanged. {first} handoff note at {note} and do its "
         "First actions in order. Then handle any message that arrived in this "
         "conversation before this one."
     )
+
+
+def preset_text(name: str) -> str:
+    """The saved prompt `name` from agent-manager, or "" when unavailable."""
+    out = ensure_state_dir() / "presets.json"
+    code, _ = run("agent-manager", "export", "--presets", str(out))
+    try:
+        data = json.loads(out.read_text()) if code == 0 else {}
+    except (OSError, ValueError):
+        return ""
+    finally:
+        out.unlink(missing_ok=True)
+    presets = data.get("presets") if isinstance(data, dict) else None
+    for preset in presets if isinstance(presets, list) else []:
+        if isinstance(preset, dict) and preset.get("name") == name:
+            text = preset.get("instructions")
+            return text if isinstance(text, str) else ""
+    return ""
+
+
+def write_preset(key: str, saved: str) -> str:
+    """Path of the preset file next to the role's notes, "" without a preset."""
+    text = preset_text(saved) if saved else ""
+    if not text:
+        return ""
+    directory = handoff_dir(key)
+    directory.mkdir(parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
+    path = directory / "preset.txt"
+    path.write_text(text)
+    os.chmod(path, 0o600)
+    return str(path)
 
 
 def cancel_text(reason: str, note: str) -> str:
@@ -743,8 +786,8 @@ def start_cycle(
     note = new_note_path(key)
     path = transcript(session)
     base = _sessions.last_end_turn(path)[0] if path else ""
-    if not send(sid, request_text(key, note)):
-        cycle.block = "agent-manager send failed"
+    if error := send(sid, request_text(key, note)):
+        cycle.block = f"agent-manager send failed: {error}"
         return False
     cycle.phase = "requested"
     cycle.session = sid
@@ -811,8 +854,8 @@ def rerequest(
         )
         return False
     text = rerequest_text(cycle.note, gap, cycle.requests + 1)
-    if not send(cycle.session, text):
-        cycle.block = "agent-manager send failed"
+    if error := send(cycle.session, text):
+        cycle.block = f"agent-manager send failed: {error}"
         return False
     cycle.requests += 1
     cycle.requested_at = now()
@@ -871,11 +914,19 @@ def clear_and_resume(key: str, state: State, config: Config, session: Session) -
 
 def send_resume(key: str, state: State) -> None:
     cycle = state.cycle(key)
-    if not send(cycle.session, resume_text(cycle.note), cycle.saved):
+    preset = write_preset(key, cycle.saved)
+    if cycle.saved and not preset:
+        log(f"no saved prompt {cycle.saved!r} to hand {key}; resuming without it")
+    if send(cycle.session, resume_text(cycle.note, preset)):
         cycle.block = "cleared, but the resume message was not sent; retrying"
         log(f"{key} is cleared but the resume send failed; retrying next tick")
         return
     log(f"rotated {key}: {fmt_span(cycle.age)} old, note {cycle.note}")
+    finish_resume(key, state)
+
+
+def finish_resume(key: str, state: State) -> None:
+    cycle = state.cycle(key)
     cycle.last_rotation = now()
     cycle.last_note = cycle.note
     cycle.cancels = 0
@@ -1125,6 +1176,25 @@ def cmd_check_note(path: str) -> int:
     return 1 if problems else 0
 
 
+def cmd_done(role: str) -> int:
+    """End a cleared cycle as resumed when the resume was sent by hand."""
+    config = load_config()
+    if role not in config.roles:
+        raise RotateError(f"unknown role {role!r} (zen.json rotate.roles)")
+    with lock() as held:
+        if not held:
+            raise RotateError("another zen-rotate is running; try again in a moment")
+        state = load_state()
+        cycle = state.cycle(role)
+        if cycle.phase != "cleared":
+            raise RotateError(f"{role} is not cleared (phase {cycle.phase})")
+        log(f"{role} closed as resumed by hand: note {cycle.note}")
+        finish_resume(role, state)
+        save_state(state)
+    print(f"{role}: cycle ended as resumed")
+    return 0
+
+
 def cmd_resume(role: str) -> int:
     config = load_config()
     if role not in config.roles:
@@ -1160,6 +1230,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     check = sub.add_parser("check-note", help="validate a handoff note")
     check.add_argument("path")
+    done = sub.add_parser("done", help="end a cleared cycle as resumed, no send")
+    done.add_argument("role")
     resume = sub.add_parser("resume", help="lift a role's pause and backoff")
     resume.add_argument("role")
     args = p.parse_args(argv)
@@ -1176,6 +1248,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_now(args.role, args.session, args.saved)
         if args.command == "check-note":
             return cmd_check_note(args.path)
+        if args.command == "done":
+            return cmd_done(args.role)
         return cmd_resume(args.role)
     except RotateError as e:
         print(f"zen-rotate: {e}", file=sys.stderr)

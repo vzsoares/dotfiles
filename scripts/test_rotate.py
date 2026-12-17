@@ -52,7 +52,14 @@ if name == "agent-manager":
         if has("refuse_from") and "--from" in args:
             sys.stderr.write("a sender name is for a caller with no session\\n")
             sys.exit(1)
-        sys.exit(1 if has("send_fail") else 0)
+        if has("send_fail"):
+            sys.stderr.write("message is 11785 bytes, over the 8000 byte limit\\n")
+            sys.exit(1)
+        sys.exit(0)
+    elif args[0] == "export":
+        if not has("presets.json"):
+            sys.exit(1)
+        open(args[-1], "w").write(read("presets.json"))
 elif name == "tmux":
     if "capture-pane" in args:
         if has("tmux_fail"):
@@ -454,9 +461,9 @@ def test_ready_clears_and_resumes(env: Env, capsys: pytest.CaptureFixture[str]) 
         ["tmux", "-L", "agentmgr", "send-keys", "-t", "am_o1", "/clear", "Enter"]
     ]
     resume = env.sends()[-1]
-    assert resume[:4] == ["send", "o1", "--saved", "orchestrator"]
-    assert resume[4].startswith("[zen-rotate] You were restarted in place")
-    assert str(note) in resume[4] and "First actions" in resume[4]
+    assert resume[:2] == ["send", "o1"] and len(resume) == 3
+    assert resume[2].startswith("[zen-rotate] You were restarted in place")
+    assert str(note) in resume[2] and "First actions" in resume[2]
     assert len(env.sends()) == 1
     assert (env.fake / "markers_at_clear").read_text() == "clearing-o1"
     assert not list(env.state.glob("clearing-*"))
@@ -675,8 +682,9 @@ def test_resume_send_failure_is_retried(env: Env) -> None:
     env.forget()
     tick()
     assert not [c for c in env.calls("tmux") if "send-keys" in c]
-    assert env.sends()[-1][:4] == ["send", "o1", "--saved", "orchestrator"]
+    assert env.sends()[-1][:2] == ["send", "o1"]
     assert env.cycle("orchestrator")["last_note"] == str(note)
+    assert "over the 8000 byte limit" in env.log()
 
 
 def test_conversation_changed_cancels(env: Env) -> None:
@@ -909,7 +917,78 @@ def test_now_session_runs_a_cycle_with_roles_off(env: Env) -> None:
     assert env.calls() == []
 
 
+def presets(env: Env, **texts: str) -> None:
+    env.flag(
+        "presets.json",
+        json.dumps(
+            {"presets": [{"name": n, "instructions": t} for n, t in texts.items()]}
+        ),
+    )
+
+
+def test_resume_points_at_a_preset_file_and_stays_small(env: Env) -> None:
+    preset = "x" * 12_000
+    presets(env, orchestrator=preset)
+    note = request(env)
+    ready(env, note)
+    env.sessions(orch(agent_session_id="conv-2"), after=True)
+    env.forget()
+    tick()
+    (resume,) = env.sends()
+    file = env.home / ".cache/zen/handoff/orchestrator/preset.txt"
+    assert file.read_text() == preset and file.stat().st_mode & 0o777 == 0o600
+    assert "--saved" not in resume and len(resume[2].encode()) < 8000
+    assert resume[2].index(str(file)) < resume[2].index(str(note))
+    assert file.exists() and note.exists()
+
+
+def test_resume_without_a_preset_still_goes_out(env: Env) -> None:
+    note = request(env)
+    ready(env, note)
+    env.sessions(orch(agent_session_id="conv-2"), after=True)
+    env.forget()
+    tick()
+    (resume,) = env.sends()
+    assert "role instructions" not in resume[2] and str(note) in resume[2]
+    assert "no saved prompt 'orchestrator'" in env.log()
+
+
+def test_done_ends_a_cleared_cycle_without_sending(env: Env) -> None:
+    note = request(env)
+    ready(env, note)
+    env.sessions(orch(agent_session_id="conv-2"), after=True)
+    env.flag("send_fail")
+    tick()
+    assert env.cycle("orchestrator")["phase"] == "cleared"
+    env.forget()
+    assert rotate.main(["done", "orchestrator"]) == 0
+    assert env.calls("agent-manager") == []
+    cycle = env.cycle("orchestrator")
+    assert cycle["phase"] == "idle" and cycle["last_note"] == str(note)
+    env.unflag("send_fail")
+    tick()
+    assert env.sends() == []
+
+
+def test_done_refuses_a_cycle_that_is_not_cleared(env: Env) -> None:
+    request(env)
+    assert rotate.main(["done", "orchestrator"]) == 1
+    assert env.cycle("orchestrator")["phase"] == "requested"
+
+
+def test_failed_first_request_names_the_cause(
+    env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env.roles()
+    env.sessions(orch())
+    env.write(orch(), [turn("x", "u0")])
+    env.flag("send_fail")
+    assert rotate.main(["now", "orchestrator"]) == 1
+    assert "over the 8000 byte limit" in capsys.readouterr().err
+
+
 def test_now_session_saved_is_used_on_resume(env: Env) -> None:
+    presets(env, **{"worker-rules": "rules"})
     env.sessions(probe())
     env.write(probe(), [turn("x", "u0")])
     assert rotate.main(["now", "--session", "p1", "--saved", "worker-rules"]) == 0
@@ -918,7 +997,8 @@ def test_now_session_saved_is_used_on_resume(env: Env) -> None:
     env.append(probe(), turn(rotate.READY, "u1"))
     env.sessions(probe(agent_session_id="conv-2"), after=True)
     tick()
-    assert env.sends()[-1][:4] == ["send", "p1", "--saved", "worker-rules"]
+    file = env.home / ".cache/zen/handoff/session-p1/preset.txt"
+    assert file.read_text() == "rules" and str(file) in env.sends()[-1][2]
 
 
 def test_now_usage_errors(env: Env) -> None:
