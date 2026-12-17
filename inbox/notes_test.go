@@ -176,7 +176,7 @@ func TestV4FixtureMigratesToV5(t *testing.T) {
 			t.Fatalf("%+v", r)
 		}
 	}
-	if v := strings.TrimSpace(f.sqlite("PRAGMA user_version")); v != "17" {
+	if v := strings.TrimSpace(f.sqlite("PRAGMA user_version")); v != "18" {
 		t.Fatal(v)
 	}
 	if after := f.sqlite("SELECT " + v10Decisions + " FROM decisions ORDER BY id; SELECT * FROM decision_drafts; " + v5ProdCols); after != before {
@@ -210,5 +210,50 @@ func TestRefileCLI(t *testing.T) {
 	f.zen(nil, "refile", "n1", "860")
 	if task := f.sqlite("SELECT task FROM notes WHERE id = 1"); task != "860\n" && task != "860" {
 		t.Fatalf("%q", task)
+	}
+}
+
+func TestNoteGrantCLI(t *testing.T) {
+	f := newFake(t)
+	f.chief()
+	asS1 := []string{"AGENT_MANAGER_SESSION_ID=s1"}
+	if r := f.zen(asS1, "note-grant", "s2"); r.code != 1 || !strings.Contains(r.stderr, "only chief") {
+		t.Fatalf("worker issued: %+v", r)
+	}
+	if r := f.zen(nil, "note-grant", "s1", "--expires", "soon"); r.code != 2 {
+		t.Fatalf("bad expiry: %+v", r)
+	}
+	if r := f.zen(nil, "note-grant", "s1", "--expires", "6h"); r.code != 0 || r.stdout != "g1\n" {
+		t.Fatalf("session-less issue: %+v", r)
+	}
+	if r := f.zen(asChief, "note-grant", "s2", "--task", "707"); r.code != 0 || r.stdout != "g2\n" {
+		t.Fatalf("chief issue: %+v", r)
+	}
+	if got := f.sqlite("SELECT issued_by FROM note_grants ORDER BY id"); got != "user\nchief\n" {
+		t.Fatalf("%q", got)
+	}
+	if r := f.zen(asS1, "note", "--session", "c1", "--title", "as chief"); r.code != 1 ||
+		!strings.Contains(r.stderr, "your own session") {
+		t.Fatalf("posed as chief: %+v", r)
+	}
+	if r := f.zen(asS1, "note", "--title", "06h report"); r.code != 0 || r.stdout != "n1\n" {
+		t.Fatalf("granted note: %+v", r)
+	}
+	if got := f.sqlite("SELECT session_name FROM notes WHERE id = 1"); got != "spec-s1\n" {
+		t.Fatalf("%q", got)
+	}
+	r := f.zen(asS1, "note", "--title", "again")
+	if r.code != 1 || !strings.Contains(r.stderr, "a routine session needs a grant from zen-report or chief") {
+		t.Fatalf("grant reused: %+v", r)
+	}
+	asS2 := []string{"AGENT_MANAGER_SESSION_ID=s2"}
+	if r := f.zen(asS2, "note", "708", "--title", "x"); r.code != 1 {
+		t.Fatalf("task grant on another task: %+v", r)
+	}
+	if r := f.zen(asS2, "note", "707", "--title", "x"); r.code != 0 {
+		t.Fatalf("task grant: %+v", r)
+	}
+	if r := f.zen(asChief, "note", "--session", "c1", "--title", "chief"); r.code != 0 {
+		t.Fatalf("chief with own --session: %+v", r)
 	}
 }

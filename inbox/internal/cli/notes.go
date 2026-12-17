@@ -3,6 +3,7 @@ package cli
 import (
 	"io"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -28,11 +29,14 @@ func (a *App) note() *cobra.Command {
 	var session string
 	cmd := &cobra.Command{
 		Use:   `note [TASK] --title "<one line>" [--body TEXT | --body -]`,
-		Short: "Leave chief's note for the user in the panel; print its ID.",
+		Short: "Leave a note for the user in the panel (chief, or a session with a grant); print its ID.",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if len(args) == 1 {
 				in.Task = args[0]
+			}
+			if me := caller(); me != "" && session != "" && session != me {
+				return &inbox.Error{Msg: "--session must be your own session id", Code: 1}
 			}
 			in.SessionID = session
 			if in.SessionID == "" {
@@ -162,4 +166,41 @@ func (a *App) refile() *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func (a *App) noteGrant() *cobra.Command {
+	var in inbox.GrantInput
+	var expires string
+	cmd := &cobra.Command{
+		Use:   "note-grant <session id> [--task TASK] [--expires DUR]",
+		Short: "Let one session post one note (chief or a caller with no session); print the grant ID.",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			ttl, err := time.ParseDuration(expires)
+			if err != nil {
+				return usageErr("--expires: " + err.Error())
+			}
+			in.SessionID, in.TTL, in.IssuedBy = args[0], ttl, "user"
+			if me := caller(); me != "" {
+				if in.IssuedBy = a.sessionName(me); in.IssuedBy != inbox.NoteSender {
+					return &inbox.Error{Msg: "only chief or a caller with no session may issue a note grant", Code: 1}
+				}
+			}
+			ib, err := a.open()
+			if err != nil {
+				return err
+			}
+			defer ib.Close()
+			g, err := ib.IssueGrant(in)
+			if err != nil {
+				return err
+			}
+			a.out(g.Label())
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&in.Task, "task", "", "only a note on this task")
+	f.StringVar(&expires, "expires", inbox.GrantTTL.String(), "lifetime, like 90m or 6h")
+	return cmd
 }

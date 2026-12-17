@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/vzsoares/dotfiles/inbox/internal/am"
@@ -729,5 +730,105 @@ func TestWaitingChatSendsOnceErroredChiefIsRunning(t *testing.T) {
 	pass(t, ib)
 	if len(fake.sends) != 1 || fake.sends[0][0] != "c1" {
 		t.Fatalf("%q", fake.sends)
+	}
+}
+
+// grantRows is expr over note_grants by id, one row per line.
+func grantRows(t *testing.T, ib *Inbox, expr string) string {
+	t.Helper()
+	rows, err := ib.conn.QueryContext(ctx, "SELECT "+expr+" FROM note_grants ORDER BY id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, v)
+	}
+	return strings.Join(out, "\n")
+}
+
+func grant(t *testing.T, ib *Inbox, sid, task string, ttl time.Duration) Grant {
+	t.Helper()
+	g, err := ib.IssueGrant(GrantInput{SessionID: sid, Task: task, IssuedBy: "user", TTL: ttl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+func TestGrantLetsASessionPostOnce(t *testing.T) {
+	ib, _, _ := open(t)
+	at(t, "2026-12-17T06:00:00+00:00")
+	g := grant(t, ib, "r1", "", GrantTTL)
+	if g.Label() != "g1" || g.ExpiresAt != "2026-12-17T18:00:00+00:00" {
+		t.Fatalf("%+v", g)
+	}
+	n, err := ib.AddNote(NoteInput{Title: "06h report", SessionID: "r1", Name: "report-06-1217"})
+	if err != nil || n.SessionName != "report-06-1217" {
+		t.Fatalf("%+v %v", n, err)
+	}
+	if got := grantRows(t, ib, "(used_at != '') || '|' || note_id"); got != "1|1" {
+		t.Fatalf("%q", got)
+	}
+	_, err = ib.AddNote(NoteInput{Title: "again", SessionID: "r1", Name: "report-06-1217"})
+	if code(err) != 1 || !strings.Contains(err.Error(), "needs a grant from zen-report or chief") {
+		t.Fatalf("second use: %v", err)
+	}
+}
+
+func TestGrantExpiresAndIsScoped(t *testing.T) {
+	ib, _, _ := open(t)
+	at(t, "2026-12-17T06:00:00+00:00")
+	grant(t, ib, "a1", "", time.Hour)
+	grant(t, ib, "t1", "707", time.Hour)
+	if _, err := ib.AddNote(NoteInput{Title: "x", SessionID: "b1", Name: "b"}); code(err) != 1 {
+		t.Fatalf("B used A's grant: %v", err)
+	}
+	if _, err := ib.AddNote(NoteInput{Task: "708", Title: "x", SessionID: "t1", Name: "t"}); code(err) != 1 {
+		t.Fatalf("task grant on another task: %v", err)
+	}
+	if _, err := ib.AddNote(NoteInput{Task: "707", Title: "x", SessionID: "t1", Name: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	at(t, "2026-12-17T07:00:00+00:00")
+	if _, err := ib.AddNote(NoteInput{Title: "x", SessionID: "a1", Name: "a"}); code(err) != 1 {
+		t.Fatalf("expired grant: %v", err)
+	}
+}
+
+func TestIssueGrantInputChecks(t *testing.T) {
+	ib, _, _ := open(t)
+	for _, in := range []GrantInput{
+		{SessionID: " ", TTL: time.Hour},
+		{SessionID: "r1", TTL: 0},
+		{SessionID: "r1", Task: "bad task", TTL: time.Hour},
+	} {
+		if _, err := ib.IssueGrant(in); code(err) != 2 {
+			t.Errorf("%+v: %v", in, err)
+		}
+	}
+}
+
+func TestNotePrunesUsedAndExpiredGrants(t *testing.T) {
+	ib, _, _ := open(t)
+	at(t, "2026-12-17T06:00:00+00:00")
+	grant(t, ib, "r1", "", time.Hour)
+	grant(t, ib, "x1", "", time.Hour)
+	grant(t, ib, "live", "", 12*time.Hour)
+	if _, err := ib.AddNote(NoteInput{Title: "x", SessionID: "r1", Name: "r"}); err != nil {
+		t.Fatal(err)
+	}
+	at(t, "2026-12-17T08:00:00+00:00")
+	addNote(t, ib, "", "chief note")
+	if got := grantRows(t, ib, "session_id"); got != "live" {
+		t.Fatalf("kept %q", got)
+	}
+	if got := labels(t, ib, false); got != "n2 n1" {
+		t.Fatalf("chief notes changed: %q", got)
 	}
 }

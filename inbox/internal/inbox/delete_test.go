@@ -579,7 +579,7 @@ func TestV16DBMigratesToV17KeepingEveryRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ib.Close()
-	if v, _ := ib.userVersion(); v != 17 {
+	if v, _ := ib.userVersion(); v != SchemaVersion {
 		t.Fatalf("user_version %d", v)
 	}
 	for table, want := range map[string]int{"decisions": 2, "decision_options": 2, "notes": 1, "note_replies": 1, "chats": 1} {

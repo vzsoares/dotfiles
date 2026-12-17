@@ -2,6 +2,8 @@ package inbox
 
 import (
 	"cmp"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -55,8 +57,26 @@ INSERT INTO note_replies (note_id, text, replied_at)
     SELECT id, reply, replied_at FROM notes WHERE reply != '' ORDER BY id;
 `
 
+// schemaV18 adds one-use note grants: a session other than chief posts one
+// note by consuming a grant issued for its id. Additive: a v17 reader works.
+const schemaV18 = `
+CREATE TABLE note_grants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    task TEXT NOT NULL DEFAULT '',
+    issued_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT NOT NULL DEFAULT '',
+    note_id INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX note_grants_session ON note_grants (session_id, used_at);
+`
+
 const (
 	NoteSender   = "chief"
+	GrantTTL     = 12 * time.Hour
+	noGrant      = "notes come from chief; send chief a message instead (a routine session needs a grant from zen-report or chief)"
 	TitleMax     = 120
 	BodyMax      = 16 * 1024
 	VisibleFor   = 24 * time.Hour
@@ -163,19 +183,82 @@ func checkNote(in NoteInput) error {
 	return nil
 }
 
-// AddNote stores a note from chief and prunes notes read over KeepFor ago,
-// keeping any whose reply still awaits delivery.
+// GrantInput is one `zen-inbox note-grant`.
+type GrantInput struct {
+	SessionID, Task, IssuedBy string
+	TTL                       time.Duration
+}
+
+// Grant lets SessionID post one note (on Task when set) before ExpiresAt.
+type Grant struct {
+	ID                  int64
+	SessionID, Task     string
+	IssuedBy, ExpiresAt string
+}
+
+func (g Grant) Label() string { return "g" + strconv.FormatInt(g.ID, 10) }
+
+// IssueGrant stores a one-use note grant; the caller checks who may issue.
+func (ib *Inbox) IssueGrant(in GrantInput) (Grant, error) {
+	if pyfmt.Blank(in.SessionID) {
+		return Grant{}, errf(2, "a session id is required")
+	}
+	if in.Task != "" {
+		if err := checkTask(in.Task); err != nil {
+			return Grant{}, err
+		}
+	}
+	if in.TTL <= 0 {
+		return Grant{}, errf(2, "--expires must be positive")
+	}
+	g := Grant{SessionID: in.SessionID, Task: in.Task, IssuedBy: in.IssuedBy, ExpiresAt: Stamp(Now().Add(in.TTL))}
+	ib.mu.Lock()
+	defer ib.mu.Unlock()
+	err := ib.immediate(func() error {
+		res, err := ib.conn.ExecContext(ctx, "INSERT INTO note_grants (session_id, task, issued_by, created_at,"+
+			" expires_at) VALUES (?, ?, ?, ?, ?)", g.SessionID, g.Task, g.IssuedBy, stamp(), g.ExpiresAt)
+		if err != nil {
+			return err
+		}
+		g.ID, err = res.LastInsertId()
+		return err
+	})
+	return g, err
+}
+
+// takeGrant marks the oldest unused, unexpired grant for in's session and
+// task used and returns its id. The caller is inside immediate.
+func (ib *Inbox) takeGrant(in NoteInput) (int64, error) {
+	var id int64
+	err := ib.conn.QueryRowContext(ctx, "SELECT id FROM note_grants WHERE session_id = ? AND used_at = ''"+
+		" AND expires_at > ? AND (task = '' OR task = ?) ORDER BY id LIMIT 1", in.SessionID, stamp(), in.Task).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, errf(1, noGrant)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return id, ib.exec("UPDATE note_grants SET used_at = ? WHERE id = ?", stamp(), id)
+}
+
+// AddNote stores a note from chief, or from a session holding a grant, and
+// prunes notes read over KeepFor ago, keeping any whose reply still awaits
+// delivery, and grants used or expired.
 func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 	if err := checkNote(in); err != nil {
 		return Note{}, err
-	}
-	if in.Name != NoteSender {
-		return Note{}, errf(1, "notes come from chief; send chief a message instead")
 	}
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	var id int64
 	err := ib.immediate(func() error {
+		var grant int64
+		if in.Name != NoteSender {
+			var err error
+			if grant, err = ib.takeGrant(in); err != nil {
+				return err
+			}
+		}
 		pruned := " FROM notes WHERE read_at != '' AND read_at < ? AND delivery NOT IN ('sending', 'failed', 'waiting')"
 		cutoff := Stamp(Now().Add(-KeepFor))
 		if err := ib.exec("DELETE FROM note_replies WHERE note_id IN (SELECT id"+pruned+")", cutoff); err != nil {
@@ -184,13 +267,19 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 		if err := ib.exec("DELETE"+pruned, cutoff); err != nil {
 			return err
 		}
+		if err := ib.exec("DELETE FROM note_grants WHERE id != ? AND (used_at != '' OR expires_at <= ?)",
+			grant, stamp()); err != nil {
+			return err
+		}
 		res, err := ib.conn.ExecContext(ctx, "INSERT INTO notes (task, session_id, session_name, title, body,"+
 			" created_at) VALUES (?, ?, ?, ?, ?, ?)", in.Task, in.SessionID, in.Name, in.Title, in.Body, stamp())
 		if err != nil {
 			return err
 		}
-		id, err = res.LastInsertId()
-		return err
+		if id, err = res.LastInsertId(); err != nil || grant == 0 {
+			return err
+		}
+		return ib.exec("UPDATE note_grants SET note_id = ? WHERE id = ?", id, grant)
 	})
 	if err != nil {
 		return Note{}, err
