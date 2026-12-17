@@ -28,7 +28,7 @@ and Manjaro). `./link-bin` runs `go build` into `scripts/telemetry/bin/` (gitign
 | Table | Holds |
 |---|---|
 | `tool_calls` | One row per call, unique on `(session_id, tool_use_id)` |
-| `tool_sessions` | name, group, role, model, repo per session (import and report fill it) |
+| `tool_sessions` | name, group, role, model, repo per session (import, report and fill write it) |
 | `tool_usage` | model and summed token usage per `(session, agent, model, UTC day)`; written by import only |
 | `telemetry_filed` | tasks chief filed per `(week, sink_key)` |
 | `telemetry_weeks` | ISO weeks whose review is done |
@@ -77,6 +77,15 @@ pairs with its `tool_result`; duration is the result timestamp minus the use tim
 (approximate, includes permission waits). Only `assistant`/`user` entries count:
 `api-request-blob` lines repeat tool blocks. Inserts are `ON CONFLICT DO NOTHING`, so a
 rerun adds 0 rows and a hook row for the same call always wins (the hook upserts).
+
+## Fill
+
+`zen-telemetry fill` writes `tool_sessions` meta for every session with calls and no
+meta, over all retained calls, and prints `filled N sessions`. A Claude id that
+agent-manager no longer lists maps through the call's `am_session` (rotated or
+resumed sessions). It fails and writes nothing when `agent-manager sessions` fails:
+`zen-am-prune` runs it first, so a deleted row never takes its role out of the report
+(#1264).
 
 ## Token usage
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -22,26 +23,36 @@ type amSession struct {
 	AgentSessionID string `json:"agent_session_id"`
 }
 
-// amSessions maps a Claude session id to its agent-manager row. A missing or
-// failing agent-manager yields an empty map: metadata is best effort.
-func amSessions() map[string]amSession {
-	out := map[string]amSession{}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+// amRows lists agent-manager's sessions, archived ones included.
+func amRows() ([]amSession, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	raw, err := exec.CommandContext(ctx, "agent-manager", "sessions", "--json").Output()
 	if err != nil {
-		return out
+		return nil, fmt.Errorf("agent-manager sessions: %w", err)
 	}
 	var rows []amSession
-	if json.Unmarshal(raw, &rows) != nil {
-		return out
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, fmt.Errorf("agent-manager sessions: %w", err)
 	}
+	return rows, nil
+}
+
+func byAgentSession(rows []amSession) map[string]amSession {
+	out := map[string]amSession{}
 	for _, r := range rows {
 		if r.AgentSessionID != "" {
 			out[r.AgentSessionID] = r
 		}
 	}
 	return out
+}
+
+// amSessions maps a Claude session id to its agent-manager row. A missing or
+// failing agent-manager yields an empty map: metadata is best effort.
+func amSessions() map[string]amSession {
+	rows, _ := amRows()
+	return byAgentSession(rows)
 }
 
 func roleOf(name, dir, env string) string {

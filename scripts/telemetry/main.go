@@ -41,8 +41,10 @@ func main() {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, `usage: zen-telemetry <hook | import | report | filed | mark-done | sink-task | entry> [flags]
+	fmt.Fprintln(w, `usage: zen-telemetry <hook | import | fill | report | filed | mark-done | sink-task | entry> [flags]
   hook                                   record one hook payload from stdin; always exits 0
+  fill                                   write session meta (role, name, group, repo) for every
+                                         session with calls and none; needs agent-manager
   import [--days 31] [--dry-run]         one-time import from ~/.claude/projects transcripts
   report [--days 7] [--slow 30s] [--json] [--due]
                                          time-sink report; --due exits 10 if this week is done
@@ -77,6 +79,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, now time.Time
 			return 2
 		}
 		if err := runImport(home, *days, *dry, stdout, now); err != nil {
+			return fail(err)
+		}
+		return 0
+	case "fill":
+		if len(args) != 1 {
+			usage(stderr)
+			return 2
+		}
+		if err := runFill(home, stdout, now); err != nil {
 			return fail(err)
 		}
 		return 0

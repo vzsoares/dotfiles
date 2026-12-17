@@ -237,7 +237,7 @@ func runReport(home string, o reportOpts, stdout io.Writer, now time.Time) (int,
 		return 1, err
 	}
 	from := now.Add(-time.Duration(o.Days) * 24 * time.Hour)
-	if err := fillSessions(db, home, from, now); err != nil {
+	if _, err := fillSessions(db, home, from, now, amSessions()); err != nil {
 		return 1, err
 	}
 	rows, err := loadRows(db, from, now, jobs)
@@ -266,37 +266,76 @@ func runReport(home string, o reportOpts, stdout io.Writer, now time.Time) (int,
 	return 0, err
 }
 
-func fillSessions(db *sql.DB, home string, from, to time.Time) error {
-	q, err := db.Query(`SELECT c.session_id, c.cwd, MIN(c.ts) FROM tool_calls c
+// fillSessions writes tool_sessions meta for each session with calls in
+// [from, to] and no meta row, and returns how many it wrote.
+func fillSessions(db *sql.DB, home string, from, to time.Time, am map[string]amSession) (int, error) {
+	q, err := db.Query(`SELECT c.session_id, c.cwd, MIN(c.ts), MAX(c.am_session) FROM tool_calls c
 		LEFT JOIN tool_sessions s ON s.session_id = c.session_id
 		WHERE c.ts >= ? AND c.ts <= ? AND s.session_id IS NULL
 		GROUP BY c.session_id`, from.UTC().Format(tsLayout), to.UTC().Format(tsLayout))
 	if err != nil {
-		return err
+		return 0, err
 	}
-	type miss struct{ id, cwd string }
+	type miss struct{ id, cwd, amID string }
 	var missing []miss
 	for q.Next() {
 		var m miss
 		var first string
-		if err := q.Scan(&m.id, &m.cwd, &first); err != nil {
+		if err := q.Scan(&m.id, &m.cwd, &first, &m.amID); err != nil {
 			q.Close()
-			return err
+			return 0, err
 		}
 		missing = append(missing, m)
 	}
 	q.Close()
-	if err := q.Err(); err != nil || len(missing) == 0 {
-		return err
+	if err := q.Err(); err != nil {
+		return 0, err
 	}
-	am := amSessions()
-	for _, m := range missing {
-		meta := metaFor(m.id, m.cwd, lastModel(findTranscript(home, m.id)), am)
+	// A rotated or resumed session's older Claude ids still carry its am id.
+	byID := map[string]amSession{}
+	for _, r := range am {
+		byID[r.ID] = r
+	}
+	for i, m := range missing {
+		known := am
+		if _, ok := am[m.id]; !ok {
+			if r, ok := byID[m.amID]; ok && m.amID != "" {
+				known = map[string]amSession{m.id: r}
+			}
+		}
+		meta := metaFor(m.id, m.cwd, lastModel(findTranscript(home, m.id)), known)
 		if err := upsertSession(db, meta, to); err != nil {
-			return err
+			return i, err
 		}
 	}
-	return nil
+	return len(missing), nil
+}
+
+// runFill fills meta for every session with calls and none, before
+// agent-manager rows are deleted; without agent-manager it writes nothing.
+func runFill(home string, stdout io.Writer, now time.Time) error {
+	rows, err := amRows()
+	if err != nil {
+		return err
+	}
+	p, err := dbPath(home)
+	if err != nil {
+		return err
+	}
+	db, err := openDB(p, 5000)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := initSchema(db); err != nil {
+		return err
+	}
+	n, err := fillSessions(db, home, time.Time{}, now, byAgentSession(rows))
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "filled %d sessions\n", n)
+	return err
 }
 
 func loadRows(db *sql.DB, from, to time.Time, jobs jobsMap) ([]row, error) {
