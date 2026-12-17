@@ -16,7 +16,7 @@ source "$HERE/../lib/state.sh"
 # Hidden: emit nothing and every row keeps Claude Code's default rendering.
 clawd_hidden && exit 0
 
-JQ=$(clawd_jq)
+clawd_jq JQ
 input=$(cat)
 
 session=$(printf '%s' "$input" | "$JQ" -r '.session_id // "default"' 2>/dev/null)

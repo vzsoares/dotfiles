@@ -154,7 +154,7 @@ clawd_render() {
   done
 }
 
-# clawd_frame <state> <tick> -> echoes the frame for this tick
+# clawd_frame <state> <tick> <var> -> sets var to the frame for this tick
 clawd_frame() {
   local state=$1 tick=$2
   local -a cycle
@@ -164,5 +164,5 @@ clawd_frame() {
     mini) cycle=("${CLAWD_MINI[@]}") ;;
     *) cycle=("${CLAWD_IDLE[@]}") ;;
   esac
-  printf '%s' "${cycle[tick % ${#cycle[@]}]}"
+  printf -v "$3" '%s' "${cycle[tick % ${#cycle[@]}]}"
 }

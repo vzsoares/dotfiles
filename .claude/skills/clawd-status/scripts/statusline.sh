@@ -6,20 +6,21 @@
 
 set -uo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE=${BASH_SOURCE[0]%/*}
+[[ $HERE == "${BASH_SOURCE[0]}" ]] && HERE=.
 # shellcheck source=../lib/sprite.sh
 source "$HERE/../lib/sprite.sh"
 # shellcheck source=../lib/state.sh
 source "$HERE/../lib/state.sh"
 
-JQ=$(clawd_jq)
-input=$(cat)
+clawd_jq JQ
+now=${EPOCHSECONDS:-$(date +%s)}
 
-# One jq call for everything; the script runs up to a few times a second.
+# One jq call for everything, on stdin; the script runs up to a few times a second.
 # Fields are joined with US (0x1f) rather than a tab: tab counts as IFS
 # whitespace, so `read` would collapse runs of it and drop empty fields.
 IFS=$'\x1f' read -r cwd model ctx quota effort fast session quota_json < <(
-  printf '%s' "$input" | "$JQ" -r '[
+  "$JQ" -r '[
     (.cwd // .workspace.current_dir // ""),
     (.model.display_name // ""),
     (.context_window.used_percentage // 0 | floor | tostring),
@@ -37,14 +38,33 @@ IFS=$'\x1f' read -r cwd model ctx quota effort fast session quota_json < <(
 cwd=${cwd:-$PWD}
 session=${session:-default}
 
-# mtime <file> -> epoch seconds, 0 when missing (GNU stat, else BSD)
-mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
+quota_file="$HOME/.cache/zen/claude-quota.json"
+# Cache key: FNV-1a of cwd, no fork.
+key=2166136261
+for ((i = 0; i < ${#cwd}; i++)); do
+  printf -v c '%d' "'${cwd:i:1}"
+  key=$(( ((key ^ (c & 255)) * 16777619) & 0xffffffff ))
+done
+git_cache="$CLAWD_DIR/git-$key"
+
+# One stat for both mtimes (GNU, else BSD); a missing file counts as 0.
+quota_mtime=0 git_mtime=0
+files=()
+[[ -n ${quota_json:-} && -e $quota_file ]] && files+=("$quota_file")
+[[ -f $git_cache ]] && files+=("$git_cache")
+if (( ${#files[@]} )); then
+  { mapfile -t mt < <(stat -c %Y "${files[@]}" 2>/dev/null || stat -f %m "${files[@]}" 2>/dev/null); } 2>/dev/null
+  if (( ${#mt[@]} == ${#files[@]} )); then
+    i=0
+    [[ -n ${quota_json:-} && -e $quota_file ]] && quota_mtime=${mt[i++]}
+    [[ -f $git_cache ]] && git_mtime=${mt[i]}
+  fi
+fi
 
 # --- quota for zen-inbox's cockpit header, written at most every 10s --------
 
 if [[ -n ${quota_json:-} ]]; then
-  quota_file="$HOME/.cache/zen/claude-quota.json"
-  if (( $(date +%s) - $(mtime "$quota_file") >= 10 )); then
+  if (( now - quota_mtime >= 10 )); then
     mkdir -p "${quota_file%/*}" 2>/dev/null
     # SIGKILL skips the EXIT trap; sweep temp files a dead writer left.
     find "${quota_file%/*}" -maxdepth 1 -type f -name 'claude-quota.json.*' -mmin +5 -delete 2>/dev/null
@@ -69,9 +89,8 @@ fi
 
 # --- git, cached (this script runs on a 1s timer) ---------------------------
 
-git_cache="$CLAWD_DIR/git-$(printf '%s' "$cwd" | cksum | cut -d' ' -f1)"
 branch="" dirty=""
-if [[ -f $git_cache ]] && (( $(date +%s) - $(mtime "$git_cache") < 3 )); then
+if [[ -f $git_cache ]] && (( now - git_mtime < 3 )); then
   IFS=$'\t' read -r branch dirty <"$git_cache"
 else
   branch=$(git -C "$cwd" symbolic-ref --short HEAD 2>/dev/null) ||
@@ -87,13 +106,14 @@ fi
 
 # --- sprite -----------------------------------------------------------------
 
-state=$(clawd_get_state "$session")
+clawd_get_state "$session" state
 if clawd_hidden; then
   ROWS=1
 else
   ROWS=3
-  tick=$(clawd_tick "$session")
-  clawd_render "$(clawd_frame "$state" "$tick")" "$CLAWD_W"
+  clawd_tick "$session" tick
+  clawd_frame "$state" "$tick" frame
+  clawd_render "$frame" "$CLAWD_W"
 fi
 
 # --- info column (rosé pine, matching the zenha zsh theme) ------------------
@@ -127,7 +147,14 @@ seg() {
   LEN[r]=$(( LEN[r] + ${#sep} + ${#plain} ))
 }
 
-dir=$(basename "$cwd")
+# basename without the fork: trailing slashes go, "/" stays "/".
+dir=$cwd
+if [[ $dir =~ ^/+$ ]]; then
+  dir=/
+else
+  [[ $dir =~ ^(.*[^/])/*$ ]] && dir=${BASH_REMATCH[1]}
+  dir=${dir##*/}
+fi
 seg 0 "$dir" "${CYAN}${dir}${RST}"
 if [[ -n $branch ]]; then
   seg 0 "git:$branch" "${BLUE}git:${LOVE}${branch}${RST}"
