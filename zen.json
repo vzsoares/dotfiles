@@ -46,6 +46,11 @@
         "id": "board-sweep", "at": "09:15", "weekday": "mon", "window_until": "next-week",
         "spawn": { "model": "sonnet" },
         "prompt": "Weekly board sweep: run `zen-board stale --days 14 --json` and file ONE cockpit zen-inbox ask listing every stale task (number, title, age, last note) with a Won't Do / fold / keep choice per task. Nothing stale: no ask. Apply the answers with `zen-board wontdo <id> --note` or a fold note."
+      },
+      {
+        "id": "am-prune", "at": "08:30", "weekday": "sun", "window_until": "next-week",
+        "spawn": { "model": "sonnet", "note": true },
+        "prompt": "Weekly agent-manager prune (#1264): run `zen-telemetry fill`, then `zen-am-prune --apply` (default --days 3, same keep rules). Post the counts as a zen-inbox note: deleted, kept by reason, and any failed delete with its error."
       }
     ]
   },
