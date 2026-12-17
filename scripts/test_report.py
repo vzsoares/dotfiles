@@ -371,6 +371,9 @@ def grants(env: dict[str, str]) -> list[str]:
 @pytest.fixture
 def spawn_env(env: dict[str, str]) -> dict[str, str]:
     (Path(env["FAKE_BIN"]) / "spawn_ok").write_text("")
+    # The Sunday am-prune slot of WED's week is still open; keep it out of the
+    # daily-report spawns.
+    seed(env, {"am-prune": {"slot": "2026-11-15T08:30", "result": "sent", "id": "m"}})
     return env
 
 
@@ -412,9 +415,11 @@ def test_weekly_jobs_spawn_without_grant(spawn_env: dict[str, str]) -> None:
     weekly = spawns(spawn_env, "survey") + spawns(spawn_env, "board-sweep")
     assert [flag(a, "--name") for a in weekly] == ["survey-1123", "board-sweep-1123"]
     assert [flag(a, "--model") for a in weekly] == [None, "sonnet"]
-    assert [g.split()[1] for g in grants(spawn_env)] == [
-        state(spawn_env)["report-06"]["id"]
-    ]
+    [prune] = spawns(spawn_env, "am-prune")
+    assert flag(prune, "--name") == "am-prune-1122"
+    assert sorted(g.split()[1] for g in grants(spawn_env)) == sorted(
+        [state(spawn_env)["report-06"]["id"], state(spawn_env)["am-prune"]["id"]]
+    )
 
 
 def test_grant_expiry_capped_at_12h(spawn_env: dict[str, str]) -> None:
@@ -872,6 +877,7 @@ def test_idle_tick_takes_no_lock(env: dict[str, str]) -> None:
             "report-18": {"slot": "2026-11-17T18:00", "result": "sent", "id": "m"},
             "survey": {"slot": "2026-11-16T09:07", "result": "sent", "id": "m"},
             "board-sweep": {"slot": "2026-11-16T09:15", "result": "sent", "id": "m"},
+            "am-prune": {"slot": "2026-11-15T08:30", "result": "sent", "id": "m"},
         },
     )
     at_env = {**env, "ZEN_LOCK_STATS": ""}
