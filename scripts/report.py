@@ -25,13 +25,18 @@
 # 1 h, a job goes to chief with the reason (recorded `fallback: chief`). A
 # send that fails to a resolved target only retries.
 #
-# Schedule: zen.json `report.jobs` (id, at, weekday?, window_until, prompt),
-# deep-merged with ~/.config/zen/config.json. A slot is due from its time until
-# window_until (`next-week`: the following week's slot). Only the latest due
-# daily job runs; one superseded by a later slot is recorded `stale`, one whose
-# window closed undelivered `missed` (and announced once with a banner).
-# Delivery is `zen-chief "[zen-report] <job> <slot>: <prompt>"`; a slot is
-# `sent` only when that returns a message id, otherwise it is retried next tick.
+# Schedule: zen.json `report.jobs` (id, at, weekday?, window_until, prompt,
+# spawn?), deep-merged with ~/.config/zen/config.json. A slot is due from its
+# time until window_until (`next-week`: the following week's slot). Only the
+# latest due daily job runs; one superseded by a later slot is recorded `stale`,
+# one whose window closed undelivered `missed` (and announced once with a banner).
+# Delivery spawns a routine session `<job>-<MMDD>` (`agent-manager spawn`, group
+# `me`, env role-worker, saved prompt `routine`; spawn.model/effort/group/
+# directory per job) and, with spawn.note, issues it a one-use
+# `zen-inbox note-grant`. A live session of that name already there counts as
+# sent. A failed spawn, or `spawn: false`, delivers
+# `zen-chief "[zen-report] <job> <slot>: <prompt>"` instead. A slot is `sent`
+# only with a session or message id, otherwise it is retried next tick.
 #
 # State and logs: ~/.cache/zen/report/. ZEN_REPORT_NOW (ISO local time) pins the
 # clock, tests only. An idle tick (nothing due) takes no lock.
@@ -64,6 +69,7 @@ ONCE_KEEP = timedelta(days=14)
 ONCE_AHEAD = timedelta(days=60)
 LATE_NOTE = timedelta(minutes=10)
 FALLBACK_AFTER = timedelta(hours=1)
+GRANT_MAX = timedelta(hours=12)
 PROMPT_CAP = 4000
 DUR_RE = re.compile(r"(?:\d+[dhms])+")
 FINISHED = ("sent", "missed", "cancelled")
@@ -89,12 +95,22 @@ class ConfigError(Exception):
 
 
 @dataclass(frozen=True)
+class Spawn:
+    model: str = ""
+    effort: str = ""
+    group: str = "me"
+    directory: str = ""
+    note: bool = False
+
+
+@dataclass(frozen=True)
 class Job:
     id: str
     at: time
     weekday: int | None
     until: time | None  # None = next-week
     prompt: str
+    spawn: Spawn | None = Spawn()  # None = chief delivery
 
 
 def cache_dir() -> Path:
@@ -139,6 +155,32 @@ def _hhmm(value: object, what: str) -> time:
     raise ConfigError(f"{what}: expected HH:MM, got {value!r}")
 
 
+def _spawn(value: object, jid: str) -> Spawn | None:
+    if value is None:
+        return Spawn()
+    if value is False:
+        return None
+    if not isinstance(value, dict):
+        raise ConfigError(f"{jid}.spawn: expected an object or false")
+    known = {f.name for f in fields(Spawn)}
+    for key, v in value.items():
+        if key not in known:
+            raise ConfigError(f"{jid}.spawn: unknown key {key!r}")
+        want = bool if key == "note" else str
+        if not isinstance(v, want):
+            raise ConfigError(f"{jid}.spawn.{key}: expected {want.__name__}")
+    out = Spawn(
+        model=value.get("model", ""),
+        effort=value.get("effort", ""),
+        group=value.get("group", "me"),
+        directory=value.get("directory", ""),
+        note=value.get("note", False),
+    )
+    if not out.group:
+        raise ConfigError(f"{jid}.spawn.group: must not be empty")
+    return out
+
+
 def load_jobs() -> list[Job]:
     xdg = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
     cfg = _merge(
@@ -176,6 +218,7 @@ def load_jobs() -> list[Job]:
                 WEEKDAYS.index(wd) if isinstance(wd, str) else None,
                 until,
                 prompt,
+                _spawn(item.get("spawn"), jid),
             )
         )
     return jobs
@@ -279,7 +322,7 @@ def banner(job: str, slot: str) -> None:
 
 
 def deliver(job: Job, slot: datetime) -> tuple[str | None, str]:
-    """(message id, failure reason)."""
+    """(chief message id, failure reason)."""
     message = f"[zen-report] {job.id} {iso(slot)}: {job.prompt}"
     try:
         r = subprocess.run(
@@ -306,6 +349,92 @@ def deliver(job: Job, slot: datetime) -> tuple[str | None, str]:
     return str(mid), ""
 
 
+def session_label(job: Job, slot: datetime) -> str:
+    return f"{job.id}-{slot.strftime('%m%d')}"
+
+
+def routine_prompt(job: Job, slot: datetime) -> str:
+    late = now() - slot
+    note = f" (late by {fmt_dur(late - timedelta(seconds=late.seconds % 60))})"
+    return (
+        f"[zen-report] {job.id} {iso(slot)}{note if late >= LATE_NOTE else ''}: "
+        f"{job.prompt}"
+    )
+
+
+def spawn_session(job: Job, slot: datetime, sp: Spawn) -> tuple[str, str]:
+    """(session id, failure reason): spawn the slot's routine session."""
+    cmd = [
+        "agent-manager", "spawn",
+        "--name", session_label(job, slot),
+        "--group", sp.group,
+        "--env", "role-worker",
+        "--saved", "routine",
+    ]  # fmt: skip
+    for flag, value in (
+        ("--model", sp.model),
+        ("--effort", sp.effort),
+        ("--directory", sp.directory),
+    ):
+        if value:
+            cmd += [flag, value]
+    cmd += ["--prompt", routine_prompt(job, slot), "--json"]
+    try:
+        r = subprocess.run(
+            cmd, capture_output=True, text=True, check=False, timeout=120
+        )
+    except FileNotFoundError:
+        return "", "agent-manager not found"
+    except subprocess.TimeoutExpired:
+        return "", "agent-manager spawn timed out"
+    if r.returncode != 0:
+        why = (r.stderr or r.stdout).strip().splitlines()
+        return "", why[0] if why else f"agent-manager spawn exited {r.returncode}"
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        data = None
+    sid = _spawned_id(data)
+    return (sid, "") if sid else ("", "agent-manager spawn printed no session id")
+
+
+def _spawned_id(data: object) -> str:
+    """The session id in spawn's --json: top-level, or under `session`."""
+    if not isinstance(data, dict):
+        return ""
+    inner = data.get("session")
+    for source in (data, inner if isinstance(inner, dict) else {}):
+        for key in ("session_id", "id"):
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return ""
+
+
+def grant_note(job: Job, slot: datetime, sid: str) -> None:
+    """Issue the session its one-use note grant; a failure only logs."""
+    ttl = min(window_end(job, slot) - now(), GRANT_MAX)
+    secs = max(int(ttl.total_seconds()), 60)
+    try:
+        r = subprocess.run(
+            ["zen-inbox", "note-grant", sid, "--expires", f"{secs}s"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log(f"{job.id} {iso(slot)} note-grant failed: {e}")
+        return
+    if r.returncode != 0:
+        why = (r.stderr or r.stdout).strip().splitlines()
+        log(
+            f"{job.id} {iso(slot)} note-grant failed: {why[0] if why else r.returncode}"
+        )
+        return
+    log(f"{job.id} {iso(slot)} note-grant {r.stdout.strip()} for {sid}")
+
+
 def record(
     state: dict[str, dict[str, object]],
     job: str,
@@ -313,6 +442,7 @@ def record(
     result: str,
     mid: str | None = None,
     reason: str = "",
+    via: str = "",
 ) -> None:
     entry: dict[str, object] = {
         "slot": iso(slot),
@@ -321,19 +451,52 @@ def record(
     }
     if mid:
         entry["id"] = mid
+    if via:
+        entry["via"] = via
     if reason:
         entry["reason"] = reason
     state[job] = entry
-    detail = f"sent {mid}" if result == "sent" else result
+    if result != "sent":
+        detail = result
+    elif via == "spawn":
+        detail = f"spawned {mid}"
+    elif via == "existing":
+        detail = f"sent {mid} (live session already there)"
+    else:
+        detail = f"sent {mid}"
     log(f"{job} {iso(slot)} {detail}" + (f": {reason}" if reason else ""))
 
 
+def existing_session(name: str) -> tuple[str, str]:
+    """(id of a live session with this name, failure reason)."""
+    sessions = _sessions.list_sessions()
+    if sessions is None:
+        return "", "could not list sessions"
+    live = [s for s in sessions if s.get("name") == name and _sessions.is_live(s)]
+    return (str(live[0].get("id")), "") if live else ("", "")
+
+
 def attempt(state: dict[str, dict[str, object]], job: Job, slot: datetime) -> bool:
+    why = ""
+    if job.spawn is not None:
+        # A spawn that timed out may still have made the session.
+        sid, why = existing_session(session_label(job, slot))
+        via = "existing"
+        if not sid and not why:
+            sid, why = spawn_session(job, slot, job.spawn)
+            via = "spawn"
+        if sid:
+            record(state, job.id, slot, "sent", sid, via=via)
+            if job.spawn.note:
+                grant_note(job, slot, sid)
+            return True
+        log(f"{job.id} {iso(slot)} fallback: chief ({why})")
     mid, reason = deliver(job, slot)
     if mid is None:
+        reason = f"spawn: {why}; chief: {reason}" if why else reason
         record(state, job.id, slot, "failed", reason=reason)
         return False
-    record(state, job.id, slot, "sent", mid)
+    record(state, job.id, slot, "sent", mid, via="chief" if why else "")
     return True
 
 
@@ -380,8 +543,11 @@ def tick(jobs: list[Job], state_path: Path) -> int:
 
 def _describe(entry: dict[str, object]) -> str:
     result = str(entry.get("result", "?"))
+    if result == "sent" and entry.get("via") in ("spawn", "existing"):
+        return f"spawned {entry.get('id', '?')}"
     if result == "sent":
-        return f"sent {entry.get('id', '?')}"
+        suffix = " (fallback: chief)" if entry.get("via") == "chief" else ""
+        return f"sent {entry.get('id', '?')}{suffix}"
     reason = entry.get("reason")
     return f"{result}: {reason}" if result == "failed" and reason else result
 

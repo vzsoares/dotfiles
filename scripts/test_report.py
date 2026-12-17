@@ -5,7 +5,9 @@
 #     "pytest>=8.0",
 # ]
 # ///
-"""Tests for scripts/report.py, with zen-chief and the banner stubbed on PATH.
+"""Tests for scripts/report.py, with zen-chief, agent-manager, zen-inbox and the
+banner stubbed on PATH. A spawn fails unless `spawn_ok` exists in the fake bin,
+so the recurring-schedule tests run on the chief fallback.
 
 Run with:  uv run scripts/test_report.py
 """
@@ -50,6 +52,21 @@ args = sys.argv[1:]
 if args[0] == "sessions":
     sys.stdout.write(open(os.path.join(d, "sessions.json")).read())
     sys.exit(0)
+if args[0] == "spawn":
+    with open(os.path.join(d, "spawns"), "a") as f:
+        f.write(json.dumps(args) + "\\n")
+    if not os.path.exists(os.path.join(d, "spawn_ok")):
+        print("spawn disabled", file=sys.stderr)
+        sys.exit(1)
+    n = sum(1 for _ in open(os.path.join(d, "spawns")))
+    sid = f"r{n}"
+    path = os.path.join(d, "sessions.json")
+    sessions = json.load(open(path))
+    name = args[args.index("--name") + 1]
+    sessions.append({"id": sid, "name": name, "status": "working"})
+    json.dump(sessions, open(path, "w"))
+    print(json.dumps({"session_id": sid, "name": name}))
+    sys.exit(0)
 with open(os.path.join(d, "sends"), "a") as f:
     f.write(json.dumps(args) + "\\n")
 if os.path.exists(os.path.join(d, "send_fail")):
@@ -60,6 +77,15 @@ if "--from" in args and os.path.exists(os.path.join(d, "refuse_from")):
     sys.exit(1)
 n = sum(1 for _ in open(os.path.join(d, "sends")))
 print(json.dumps({"id": f"s{n}"}))
+"""
+
+INBOX_STUB = """#!/bin/sh
+echo "$@" >> "$FAKE_BIN/grants"
+if [ -e "$FAKE_BIN/grant_fail" ]; then
+    echo "zen-inbox: db error: locked" >&2
+    exit 4
+fi
+echo g1
 """
 
 # 2026-11-18 is a Wednesday.
@@ -83,6 +109,7 @@ def env(tmp_path: Path) -> dict[str, str]:
         ("zen-chief", CHIEF_STUB),
         ("terminal-notifier", BANNER_STUB),
         ("agent-manager", AM_STUB),
+        ("zen-inbox", INBOX_STUB),
     ):
         path = fake / name
         path.write_text(body)
@@ -318,6 +345,184 @@ def test_plist_renders_clean(tmp_path: Path) -> None:
             ["plutil", "-lint", str(plist)], capture_output=True, check=False
         )
         assert lint.returncode == 0
+
+
+# ---- spawned routines ----
+
+
+def spawns(env: dict[str, str], job: str = "") -> list[list[str]]:
+    """Recorded spawn argvs, only `job`'s when given."""
+    path = Path(env["FAKE_BIN"]) / "spawns"
+    if not path.exists():
+        return []
+    out = [json.loads(line) for line in path.read_text().splitlines()]
+    return [a for a in out if not job or str(flag(a, "--name")).startswith(job + "-")]
+
+
+def flag(argv: list[str], name: str) -> str | None:
+    return argv[argv.index(name) + 1] if name in argv else None
+
+
+def grants(env: dict[str, str]) -> list[str]:
+    path = Path(env["FAKE_BIN"]) / "grants"
+    return path.read_text().splitlines() if path.exists() else []
+
+
+@pytest.fixture
+def spawn_env(env: dict[str, str]) -> dict[str, str]:
+    (Path(env["FAKE_BIN"]) / "spawn_ok").write_text("")
+    return env
+
+
+def test_due_job_spawns_once_and_grants_a_note(spawn_env: dict[str, str]) -> None:
+    env = spawn_env
+    assert zr(env, f"{WED}T06:00:30", "tick").returncode == 0
+    [argv] = spawns(env, "report-06")
+    assert [flag(argv, f) for f in ("--name", "--group", "--env", "--saved")] == [
+        "report-06-1118",
+        "me",
+        "role-worker",
+        "routine",
+    ]
+    assert flag(argv, "--model") == "sonnet"
+    assert flag(argv, "--effort") is None and flag(argv, "--directory") is None
+    prompt = flag(argv, "--prompt")
+    assert prompt is not None
+    assert prompt.startswith(f"[zen-report] report-06 {WED}T06:00: Write the 06h")
+    assert calls(env) == []
+    entry = state(env)["report-06"]
+    assert (entry["result"], entry["id"], entry["via"]) == ("sent", "r1", "spawn")
+    assert f"{WED}T06:00 spawned r1" in log_text(env)
+    assert grants(env) == ["note-grant r1 --expires 21570s"]
+    rows = {r["job"]: r for r in json.loads(zr(env, NOW, "status", "--json").stdout)}
+    assert rows["report-06"]["result"] == "spawned r1"
+    assert zr(env, f"{WED}T06:15:00", "tick").returncode == 0
+    assert len(spawns(env, "report-06")) == 1 and len(grants(env)) == 1
+
+
+def test_late_spawn_says_so(spawn_env: dict[str, str]) -> None:
+    zr(spawn_env, f"{WED}T06:20:10", "tick")
+    prompt = flag(spawns(spawn_env, "report-06")[0], "--prompt")
+    assert prompt is not None
+    assert prompt.startswith(f"[zen-report] report-06 {WED}T06:00 (late by 20m): ")
+
+
+def test_weekly_jobs_spawn_without_grant(spawn_env: dict[str, str]) -> None:
+    zr(spawn_env, "2026-11-23T09:20:00", "tick")
+    weekly = spawns(spawn_env, "survey") + spawns(spawn_env, "board-sweep")
+    assert [flag(a, "--name") for a in weekly] == ["survey-1123", "board-sweep-1123"]
+    assert [flag(a, "--model") for a in weekly] == [None, "sonnet"]
+    assert [g.split()[1] for g in grants(spawn_env)] == [
+        state(spawn_env)["report-06"]["id"]
+    ]
+
+
+def test_grant_expiry_capped_at_12h(spawn_env: dict[str, str]) -> None:
+    jobs_config(spawn_env, {"window_until": "05:00", "spawn": {"note": True}})
+    zr(spawn_env, f"{WED}T06:00:00", "tick")
+    assert grants(spawn_env) == ["note-grant r1 --expires 43200s"]
+
+
+def test_grant_failure_only_logs(spawn_env: dict[str, str]) -> None:
+    (Path(spawn_env["FAKE_BIN"]) / "grant_fail").write_text("")
+    assert zr(spawn_env, f"{WED}T12:00:30", "tick").returncode == 0
+    assert state(spawn_env)["report-12"]["result"] == "sent"
+    assert "note-grant failed: zen-inbox: db error: locked" in log_text(spawn_env)
+    assert calls(spawn_env) == []
+
+
+def test_live_session_already_there_is_sent(spawn_env: dict[str, str]) -> None:
+    set_sessions(
+        spawn_env,
+        [
+            *SESSIONS,
+            {"id": "old9", "name": "report-06-1118", "archived": True},
+            {"id": "x9", "name": "report-06-1118", "status": "working"},
+        ],
+    )
+    assert zr(spawn_env, f"{WED}T06:01:00", "tick").returncode == 0
+    assert spawns(spawn_env, "report-06") == []
+    assert sent(spawn_env, "report-06") == []
+    entry = state(spawn_env)["report-06"]
+    assert (entry["result"], entry["id"]) == ("sent", "x9")
+    assert grants(spawn_env) == ["note-grant x9 --expires 21540s"]
+
+
+def test_spawn_failure_falls_back_to_chief(env: dict[str, str]) -> None:
+    assert zr(env, f"{WED}T06:00:30", "tick").returncode == 0
+    assert len(spawns(env, "report-06")) == 1
+    assert len(sent(env, "report-06")) == 1
+    assert "report-06 2026-11-18T06:00 fallback: chief (spawn disabled)" in log_text(
+        env
+    )
+    entry = state(env)["report-06"]
+    assert (entry["result"], entry["via"]) == ("sent", "chief")
+    assert grants(env) == []
+    rows = {r["job"]: r for r in json.loads(zr(env, NOW, "status", "--json").stdout)}
+    assert rows["report-06"]["result"] == "sent m1 (fallback: chief)"
+
+
+def test_spawn_and_chief_both_fail_retries(env: dict[str, str]) -> None:
+    (Path(env["FAKE_BIN"]) / "chief_down").write_text("")
+    assert zr(env, f"{WED}T06:00:30", "tick").returncode == 1
+    entry = state(env)["report-06"]
+    assert entry["result"] == "failed"
+    assert str(entry["reason"]).startswith("spawn: spawn disabled; chief: ")
+    (Path(env["FAKE_BIN"]) / "spawn_ok").write_text("")
+    assert zr(env, f"{WED}T06:01:30", "tick").returncode == 0
+    assert len(spawns(env, "report-06")) == 2
+    assert state(env)["report-06"]["via"] == "spawn"
+
+
+def test_list_failure_falls_back_without_spawning(spawn_env: dict[str, str]) -> None:
+    (Path(spawn_env["FAKE_BIN"]) / "sessions.json").write_text("not json")
+    assert zr(spawn_env, f"{WED}T06:00:30", "tick").returncode == 0
+    assert spawns(spawn_env) == []
+    assert len(sent(spawn_env, "report-06")) == 1
+    assert "fallback: chief (could not list sessions)" in log_text(spawn_env)
+
+
+def jobs_config(env: dict[str, str], job: dict[str, object]) -> None:
+    cfg = Path(env["XDG_CONFIG_HOME"]) / "zen" / "config.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    base = {"id": "x", "at": "06:00", "window_until": "12:00", "prompt": "p"}
+    cfg.write_text(json.dumps({"report": {"jobs": [{**base, **job}]}}))
+
+
+def test_spawn_false_keeps_chief(spawn_env: dict[str, str]) -> None:
+    jobs_config(spawn_env, {"spawn": False})
+    assert zr(spawn_env, f"{WED}T06:00:30", "tick").returncode == 0
+    assert spawns(spawn_env) == []
+    assert sent(spawn_env, "x") == [f"[zen-report] x {WED}T06:00: p"]
+    assert "fallback" not in log_text(spawn_env)
+
+
+def test_spawn_config_fields_reach_the_spawn(spawn_env: dict[str, str]) -> None:
+    spec = {"model": "opus", "effort": "low", "group": "chief", "directory": "/tmp"}
+    jobs_config(spawn_env, {"spawn": spec})
+    zr(spawn_env, f"{WED}T06:00:30", "tick")
+    [argv] = spawns(spawn_env)
+    assert [flag(argv, f"--{k}") for k in spec] == list(spec.values())
+    assert grants(spawn_env) == []
+
+
+@pytest.mark.parametrize(
+    "spawn",
+    [
+        {"modle": "sonnet"},
+        {"note": "yes"},
+        {"model": 4},
+        {"group": ""},
+        "sonnet",
+        True,
+    ],
+)
+def test_bad_spawn_config_exits_2(env: dict[str, str], spawn: object) -> None:
+    jobs_config(env, {"spawn": spawn})
+    r = zr(env, f"{WED}T06:00:30", "tick")
+    assert r.returncode == 2, r.stderr
+    assert "spawn" in r.stderr
+    assert spawns(env) == [] and calls(env) == []
 
 
 # ---- one-shots ----

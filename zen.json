@@ -24,22 +24,27 @@
     "jobs": [
       {
         "id": "report-06", "at": "06:00", "window_until": "12:00",
+        "spawn": { "model": "sonnet", "note": true },
         "prompt": "Write the 06h report as a zen-inbox note: plan for the day and the path (board In Progress, To Do by priority, Human Only steps, open decisions)."
       },
       {
         "id": "report-12", "at": "12:00", "window_until": "18:00",
+        "spawn": { "model": "sonnet", "note": true },
         "prompt": "Write the 12h report as a zen-inbox note: what is done so far today."
       },
       {
         "id": "report-18", "at": "18:00", "window_until": "23:59",
+        "spawn": { "model": "sonnet", "note": true },
         "prompt": "Write the 18h report as a zen-inbox note: what was done today and what to expect tomorrow."
       },
       {
         "id": "survey", "at": "09:07", "weekday": "mon", "window_until": "next-week",
+        "spawn": {},
         "prompt": "Run the weekly refresh of the uncensored-model value survey."
       },
       {
         "id": "board-sweep", "at": "09:15", "weekday": "mon", "window_until": "next-week",
+        "spawn": { "model": "sonnet" },
         "prompt": "Weekly board sweep: run `zen-board stale --days 14 --json` and file ONE cockpit zen-inbox ask listing every stale task (number, title, age, last note) with a Won't Do / fold / keep choice per task. Nothing stale: no ask. Apply the answers with `zen-board wontdo <id> --note` or a fold note."
       }
     ]
