@@ -674,8 +674,10 @@ the send's `tea.Cmd`), outside the inbox mutex:
   messaging itself. The rows close as `sent` and `answer` prints `recorded <ids>;
   nothing sent to your own session`.
 - **Watcher refresh.** The panel reads the db every 2 s and `agent-manager sessions`
-  every 10 s, all inside `tea.Cmd`s, so `Update` never blocks; Bubble Tea redraws
-  only what changed. Sends, popups and bells run in commands too.
+  every 30 s, all inside `tea.Cmd`s, so `Update` never blocks; Bubble Tea redraws
+  only what changed. One tick chain only: a load from any path schedules the next
+  tick only when none is pending, and one `sessions` call is in flight at a time
+  (#1264; extra chains once fired ~53 parallel calls every 30 s). Sends, popups and bells run in commands too.
 - **Popup socket.** `display-popup` goes to the watcher's own tmux server (first field
   of `$TMUX`), but the inner attach always uses `env -u TMUX tmux -L agentmgr attach -t
   am_<id>`: agent sessions live on agent-manager's server, so a watcher run in the

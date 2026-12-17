@@ -115,6 +115,8 @@ type projectsMsg struct{}
 type loadedMsg struct {
 	snap  snapshot
 	quota quota
+	// refresh is set when this load owned the sessions refresh.
+	refresh bool
 }
 type sentMsg struct {
 	recorded, closed, amended, notes []string
@@ -207,6 +209,9 @@ type Model struct {
 	loaded     bool
 	sessionsAt time.Time
 	seen       map[string]bool
+	// tickPending and refreshing keep one poll chain and one Sessions() call
+	// in flight, however many loads other paths start.
+	tickPending, refreshing bool
 
 	cursor int
 	scroll int
@@ -447,6 +452,10 @@ func (w watch) key() string {
 // loadCmd reads a snapshot; a db that has not committed since the last read,
 // with the same watch set, reuses it and only refreshes sessions.
 func (m *Model) loadCmd(refresh bool) tea.Cmd {
+	if refresh {
+		refresh = !m.refreshing
+		m.refreshing = true
+	}
 	ib, client, w, sessions, gen, qpath := m.ib, m.am, m.watched(), m.snap.sessions, m.draftGen, m.quotaFile
 	prev, now, loaded := m.snap, m.now(), m.loaded
 	return func() tea.Msg {
@@ -457,11 +466,11 @@ func (m *Model) loadCmd(refresh bool) tea.Cmd {
 			if refresh {
 				s.sessions, s.refreshed = client.Sessions(), true
 			}
-			return loadedMsg{s, readQuota(qpath)}
+			return loadedMsg{s, readQuota(qpath), refresh}
 		}
 		s := load(ib, client, w, sessions, refresh)
 		s.gen, s.stamp, s.key, s.readAt = gen, stamp, key, now
-		return loadedMsg{s, readQuota(qpath)}
+		return loadedMsg{s, readQuota(qpath), refresh}
 	}
 }
 
@@ -1429,11 +1438,19 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sp, cmd = m.sp.Update(msg)
 		return m, cmd
 	case tickMsg:
+		m.tickPending = false
 		return m, m.loadCmd(m.now().Sub(m.sessionsAt) >= SessionsEvery)
 	case loadedMsg:
 		m.quota = msg.quota
+		if msg.refresh {
+			m.refreshing = false
+		}
 		cmds := m.apply(msg.snap)
-		return m, tea.Batch(append(cmds, m.after(PollEvery, tickMsg{}))...)
+		if !m.tickPending {
+			m.tickPending = true
+			cmds = append(cmds, m.after(PollEvery, tickMsg{}))
+		}
+		return m, tea.Batch(cmds...)
 	case projectsMsg:
 		m.projBusy = false
 		return m, m.loadCmd(false)
