@@ -626,3 +626,49 @@ func TestChatRefusedTwiceWithAChangedAgeStaysOneEntry(t *testing.T) {
 		t.Fatalf("first %+v now %+v", first, es)
 	}
 }
+
+func TestScanSendsArchivedRoutineRepliesToChief(t *testing.T) {
+	at(t, t0)
+	state, _ := deliveryEnv(t)
+	sent := Now().Add(-10 * time.Minute)
+	amtest.State(t, state, []amtest.Session{
+		{ID: "r1", Name: "digest-1217", Archived: true, Agent: "a-r"},
+		{ID: "w1", Name: "worker-a", Archived: true, Agent: "a-w"},
+	}, []amtest.Row{
+		{ID: 1, To: "r1", FromName: "chief", Body: "synthetic reply", Sent: sent},
+		{ID: 2, To: "w1", FromName: "chief", Body: "synthetic to worker", Sent: sent},
+	})
+	ib, fake, _ := open(t)
+	fake.sessions = am.Sessions{session("c1", "chief", "idle")}
+	scan(t, ib)
+	if len(fake.sends) != 1 || fake.sends[0][0] != "c1" {
+		t.Fatalf("%q", fake.sends)
+	}
+	if m := fake.sends[0][1]; !strings.Contains(m, "synthetic reply") || !strings.Contains(m, "meant for digest-1217 (r1)") {
+		t.Fatalf("%q", m)
+	}
+	all := entries(t, ib, true)
+	if e := all["am_inbox:1"]; e.Open() || e.Resolution != "resent" || !strings.Contains(e.Reason, "falls back to chief") {
+		t.Errorf("%+v", e)
+	}
+	if e := all["am_inbox:2"]; e.Kind != KindLost || !e.Open() {
+		t.Errorf("%+v", e)
+	}
+	scan(t, ib)
+	if len(fake.sends) != 1 {
+		t.Fatalf("resent on a second scan: %q", fake.sends)
+	}
+}
+
+func TestScanKeepsRoutineReplyLostWhenChiefIsDown(t *testing.T) {
+	at(t, t0)
+	state, _ := deliveryEnv(t)
+	amtest.State(t, state, []amtest.Session{{ID: "r1", Name: "digest-1217", Archived: true, Agent: "a-r"}},
+		[]amtest.Row{{ID: 1, To: "r1", FromName: "chief", Body: "synthetic reply", Sent: Now().Add(-10 * time.Minute)}})
+	ib, fake, _ := open(t)
+	fake.sessions = am.Sessions{}
+	scan(t, ib)
+	if e := entries(t, ib, true)["am_inbox:1"]; e.Kind != KindLost || !e.Open() || len(fake.sends) != 0 {
+		t.Fatalf("%+v %q", e, fake.sends)
+	}
+}

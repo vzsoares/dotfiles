@@ -453,6 +453,34 @@ def test_live_session_already_there_is_sent(spawn_env: dict[str, str]) -> None:
     assert grants(spawn_env) == ["note-grant x9 --expires 21540s"]
 
 
+def test_force_refuses_while_todays_session_is_live(
+    spawn_env: dict[str, str],
+) -> None:
+    now = f"{WED}T06:01:00"
+    set_sessions(
+        spawn_env, [*SESSIONS, {"id": "x9", "name": "report-06-1118", "status": "idle"}]
+    )
+    r = zr(spawn_env, now, "run", "report-06", "--force")
+    assert r.returncode == 1
+    assert "live session x9" in r.stderr
+    assert spawns(spawn_env, "report-06") == [] and grants(spawn_env) == []
+    assert sent(spawn_env, "report-06") == []
+
+
+def test_force_runs_when_no_live_session_exists(spawn_env: dict[str, str]) -> None:
+    now = f"{WED}T06:01:00"
+    set_sessions(
+        spawn_env,
+        [
+            *SESSIONS,
+            {"id": "old9", "name": "report-06-1118", "archived": True},
+            {"id": "d9", "name": "report-06-1118", "status": "dead"},
+        ],
+    )
+    assert zr(spawn_env, now, "run", "report-06", "--force").returncode == 0
+    assert len(spawns(spawn_env, "report-06")) == 1
+
+
 def test_spawn_failure_falls_back_to_chief(env: dict[str, str]) -> None:
     assert zr(env, f"{WED}T06:00:30", "tick").returncode == 0
     assert len(spawns(env, "report-06")) == 1

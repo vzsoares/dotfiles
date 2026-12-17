@@ -6,7 +6,8 @@
 #   zen-report tick                 deliver every due job (launchd runs this)
 #   zen-report status [--json]      per job: next slot, last slot handled, result
 #   zen-report run <job> [--force]  deliver one job now (refuses a handled slot
-#                                   without --force)
+#                                   without --force; --force refuses while
+#                                   today's routine session is live)
 #   zen-report at <when> [--to <session>] [--expires <dur>] [--key <name>]
 #                        [--json] "<prompt>"
 #                                   one-shot message to a session (default: the
@@ -621,6 +622,14 @@ def run_one(jobs: list[Job], state_path: Path, job_id: str, force: bool) -> int:
             file=sys.stderr,
         )
         return 1
+    if force and job.spawn is not None:
+        sid, _ = existing_session(session_label(job, slot))
+        if sid:
+            print(
+                f"zen-report: {job.id} refused: live session {sid} already runs today's slot",
+                file=sys.stderr,
+            )
+            return 1
     ok = attempt(state, job, slot)
     save_state(state_path, state)
     return 0 if ok else 1
@@ -1008,7 +1017,7 @@ def locked(argv: list[str]) -> int:
         print(Path(result).read_text(), end="")
     finally:
         os.unlink(result)
-    if argv[0] in ("at", "cancel"):
+    if argv[0] in ("at", "cancel") or (argv[0] == "run" and r.returncode):
         body = r.stdout.splitlines()[:-1]  # drop zen-lock's summary line
         if body:
             print("\n".join(body), file=sys.stderr)

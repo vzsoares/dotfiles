@@ -3,6 +3,7 @@ package inbox
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -214,6 +215,16 @@ func heldReason(s am.StateSession) string {
 	return "not delivered yet (" + s.Status + ")"
 }
 
+// routineName matches a zen-report routine session, <job>-<MMDD>.
+var routineName = regexp.MustCompile(`^.+-(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$`)
+
+// routineArchived is a lost verdict whose recipient is an archived routine
+// session; its replies go to chief instead.
+func routineArchived(r am.InboxRow, sessions map[string]am.StateSession, v verdict) bool {
+	s := sessions[r.SessionID]
+	return v.kind == KindLost && s.Archived && routineName.MatchString(s.Name)
+}
+
 // classify reads one row; a dropped message to a Claude recipient is looked
 // up in the recipient's transcripts, the ground truth for delivery.
 func classify(r am.InboxRow, sessions map[string]am.StateSession, projects string, now time.Time) verdict {
@@ -239,7 +250,11 @@ func classify(r am.InboxRow, sessions map[string]am.StateSession, projects strin
 	case !known:
 		return verdict{kind: KindLost, reason: "undelivered; recipient session is gone"}
 	case s.Archived:
-		return verdict{kind: KindLost, reason: "undelivered; recipient is archived"}
+		reason := "undelivered; recipient is archived"
+		if routineName.MatchString(s.Name) {
+			reason += " (routine session: falls back to chief)"
+		}
+		return verdict{kind: KindLost, reason: reason}
 	}
 	return verdict{kind: KindHeld, reason: heldReason(s), pending: now.Sub(r.SentAt) < HeldAfter}
 }
@@ -369,7 +384,6 @@ func (ib *Inbox) ScanDelivery() (ScanReport, error) {
 		names[id] = s.Name
 	}
 	ib.mu.Lock()
-	defer ib.mu.Unlock()
 	err = ib.immediate(func() error {
 		for _, p := range plan {
 			if p.v.delivered && !closed.hasOpen(p.r.ID) {
@@ -385,13 +399,33 @@ func (ib *Inbox) ScanDelivery() (ScanReport, error) {
 		return ib.exec("DELETE FROM delivery_log WHERE state != 'open' AND closed_at != '' AND closed_at < ?",
 			Stamp(now.Add(-DeliveryKeep)))
 	})
+	ib.mu.Unlock()
 	if err != nil {
 		return rep, err
 	}
+	for _, p := range plan {
+		if routineArchived(p.r, sessions, p.v) {
+			ib.routineFallback(p.r.ID)
+		}
+	}
+	ib.mu.Lock()
+	defer ib.mu.Unlock()
 	err = ib.conn.QueryRowContext(ctx, "SELECT COUNT(*), COALESCE(SUM(kind = 'lost'), 0),"+
 		" (SELECT COUNT(*) FROM delivery_log WHERE kind = 'false_drop' AND first_seen >= ?)"+
 		" FROM delivery_log WHERE state = 'open'", Stamp(now.Add(-7*24*time.Hour))).Scan(&rep.Open, &rep.Lost, &rep.FalseDropsWeek)
 	return rep, dbErr(err)
+}
+
+// routineFallback sends an archived routine session's lost message to chief;
+// it stays an open lost entry when chief cannot take it.
+func (ib *Inbox) routineFallback(rowID int64) {
+	ib.mu.Lock()
+	es, err := ib.selEntries("source = ? AND source_id = ? AND state = 'open'", SourceInbox, strconv.FormatInt(rowID, 10))
+	ib.mu.Unlock()
+	if err != nil || len(es) != 1 {
+		return
+	}
+	_, _, _ = ib.ResendToChief(es[0].ID)
 }
 
 // inboxStates maps an am_inbox source id to whether its entry is closed.
