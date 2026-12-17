@@ -677,11 +677,15 @@ def write_preset(key: str, saved: str) -> str:
     if not text:
         return ""
     directory = handoff_dir(key)
-    directory.mkdir(parents=True, exist_ok=True)
-    os.chmod(directory, 0o700)
     path = directory / "preset.txt"
-    path.write_text(text)
-    os.chmod(path, 0o600)
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        os.chmod(directory, 0o700)
+        path.write_text(text)
+        os.chmod(path, 0o600)
+    except OSError as e:
+        log(f"could not write the preset file for {key}: {e}")
+        return ""
     return str(path)
 
 
