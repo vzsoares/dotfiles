@@ -34,7 +34,7 @@
 # `me`, env role-worker, saved prompt `routine`; spawn.model/effort/group/
 # directory per job) and, with spawn.note, issues it a one-use
 # `zen-inbox note-grant`. A live session of that name already there counts as
-# sent. A failed spawn, or `spawn: false`, delivers
+# sent. A failed spawn (a timed-out one only retries), or `spawn: false`, delivers
 # `zen-chief "[zen-report] <job> <slot>: <prompt>"` instead. A slot is `sent`
 # only with a session or message id, otherwise it is retried next tick.
 #
@@ -70,7 +70,9 @@ ONCE_AHEAD = timedelta(days=60)
 LATE_NOTE = timedelta(minutes=10)
 FALLBACK_AFTER = timedelta(hours=1)
 GRANT_MAX = timedelta(hours=12)
+GRANT_MIN = timedelta(hours=1)
 PROMPT_CAP = 4000
+SPAWN_TIMEOUT = "agent-manager spawn timed out"
 DUR_RE = re.compile(r"(?:\d+[dhms])+")
 FINISHED = ("sent", "missed", "cancelled")
 SENDER = "zen-report"
@@ -380,13 +382,19 @@ def spawn_session(job: Job, slot: datetime, sp: Spawn) -> tuple[str, str]:
             cmd += [flag, value]
     cmd += ["--prompt", routine_prompt(job, slot), "--json"]
     try:
+        # Outside a session, spawn defaults to our cwd, which is / under launchd.
         r = subprocess.run(
-            cmd, capture_output=True, text=True, check=False, timeout=120
+            cmd,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+            cwd=Path.home(),
         )
     except FileNotFoundError:
         return "", "agent-manager not found"
     except subprocess.TimeoutExpired:
-        return "", "agent-manager spawn timed out"
+        return "", SPAWN_TIMEOUT
     if r.returncode != 0:
         why = (r.stderr or r.stdout).strip().splitlines()
         return "", why[0] if why else f"agent-manager spawn exited {r.returncode}"
@@ -413,8 +421,8 @@ def _spawned_id(data: object) -> str:
 
 def grant_note(job: Job, slot: datetime, sid: str) -> None:
     """Issue the session its one-use note grant; a failure only logs."""
-    ttl = min(window_end(job, slot) - now(), GRANT_MAX)
-    secs = max(int(ttl.total_seconds()), 60)
+    ttl = max(min(window_end(job, slot) - now(), GRANT_MAX), GRANT_MIN)
+    secs = int(ttl.total_seconds())
     try:
         r = subprocess.run(
             ["zen-inbox", "note-grant", sid, "--expires", f"{secs}s"],
@@ -479,7 +487,6 @@ def existing_session(name: str) -> tuple[str, str]:
 def attempt(state: dict[str, dict[str, object]], job: Job, slot: datetime) -> bool:
     why = ""
     if job.spawn is not None:
-        # A spawn that timed out may still have made the session.
         sid, why = existing_session(session_label(job, slot))
         via = "existing"
         if not sid and not why:
@@ -490,6 +497,10 @@ def attempt(state: dict[str, dict[str, object]], job: Job, slot: datetime) -> bo
             if job.spawn.note:
                 grant_note(job, slot, sid)
             return True
+        if why == SPAWN_TIMEOUT:
+            # The session may exist; the next tick finds it instead of also asking chief.
+            record(state, job.id, slot, "failed", reason=f"spawn: {why}")
+            return False
         log(f"{job.id} {iso(slot)} fallback: chief ({why})")
     mid, reason = deliver(job, slot)
     if mid is None:

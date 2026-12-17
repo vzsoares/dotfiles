@@ -423,6 +423,11 @@ def test_grant_expiry_capped_at_12h(spawn_env: dict[str, str]) -> None:
     assert grants(spawn_env) == ["note-grant r1 --expires 43200s"]
 
 
+def test_grant_near_window_end_lasts_an_hour(spawn_env: dict[str, str]) -> None:
+    assert zr(spawn_env, f"{WED}T23:55:00", "run", "report-18").returncode == 0
+    assert grants(spawn_env) == ["note-grant r1 --expires 3600s"]
+
+
 def test_grant_failure_only_logs(spawn_env: dict[str, str]) -> None:
     (Path(spawn_env["FAKE_BIN"]) / "grant_fail").write_text("")
     assert zr(spawn_env, f"{WED}T12:00:30", "tick").returncode == 0

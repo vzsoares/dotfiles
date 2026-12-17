@@ -66,13 +66,17 @@ agent-manager spawn --name <job>-<MMDD> --group me --env role-worker \
   its id and nothing is spawned (a spawn that timed out may still have made it).
   The `report` lock serialises ticks, so two ticks never spawn twice.
 - `spawn.note`: right after the spawn, `zen-inbox note-grant <id> --expires <s>s`
-  with the slot's window end, at most 12 h. A grant failure only logs; the
+  with the slot's window end, clamped to 1-12 h. A grant failure only logs; the
   `routine` preset then has the session write the body to a file and send chief
   the path.
 - Fallback: a failed spawn (non-zero exit, no session id in the JSON, agent-manager
   missing, or `sessions --json` failing) delivers through `zen-chief` in the same
   tick, logged `fallback: chief (<reason>)`. Chief's step 11 then spawns the same
-  session itself. Both failing records the slot `failed`, retried next tick.
+  session itself. Both failing records the slot `failed`, retried next tick. A spawn
+  that timed out (120 s) is only `failed`, never sent to chief: the session may exist,
+  and the next tick finds it by name and grants it. The spawn runs from `$HOME`
+  (launchd's cwd is `/`), so `--directory` defaults there.
+- A grant lasts from 1 h to 12 h, so a late or manual run still leaves time to post.
 - `status` shows `spawned <id>`, or `sent <id> (fallback: chief)`; `report.log`
   records `spawned <id>`.
 - `spawn --json`'s shape is not pinned by agent-manager's docs: the id is read from
