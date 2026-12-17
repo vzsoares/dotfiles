@@ -23,10 +23,11 @@ STATUSLINE="\$HOME/.claude/skills/clawd-status/scripts/statusline.sh"
 
 cmd_preview() {
   local state=${1:-idle} secs=${2:-6}
-  local frames=0 total=$(( secs * 4 ))
+  local frames=0 total=$(( secs * 4 )) frame
   printf '\n'
   while (( frames < total )); do
-    clawd_render "$(clawd_frame "$state" "$frames")" "$CLAWD_W"
+    clawd_frame "$state" "$frames" frame
+    clawd_render "$frame" "$CLAWD_W"
     for r in 0 1 2; do printf '  %s\n' "${CLAWD_ROWS[r]}"; done
     sleep 0.25
     printf '\e[3A'
@@ -62,7 +63,7 @@ cmd_frames() {
 
 cmd_install() {
   local jq_bin tmp
-  jq_bin=$(clawd_jq)
+  clawd_jq jq_bin
   command -v "$jq_bin" >/dev/null 2>&1 || [[ -x $jq_bin ]] || {
     echo "clawd: jq not found" >&2
     return 1
@@ -89,7 +90,7 @@ cmd_install() {
 
 cmd_uninstall() {
   local jq_bin tmp
-  jq_bin=$(clawd_jq)
+  clawd_jq jq_bin
   [[ -f $SETTINGS ]] || return 0
   tmp=$(mktemp)
   if [[ -s $BACKUP ]] && ! "$jq_bin" -e '. == null' "$BACKUP" >/dev/null 2>&1; then
@@ -119,7 +120,7 @@ cmd_toggle() {
 
 cmd_doctor() {
   local jq_bin ok=0
-  jq_bin=$(clawd_jq)
+  clawd_jq jq_bin
 
   printf 'plugin root   %s\n' "$ROOT"
   printf 'state dir     %s\n' "$CLAWD_DIR"
