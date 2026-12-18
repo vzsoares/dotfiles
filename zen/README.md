@@ -72,7 +72,8 @@ parent dir) or one below schema v18 (Go migrates it) exits 4 `db unavailable`.
 Help and cobra usage-error text is its own (exit codes match); the background
 board lookup after an ask or note starts in its own process group, not a new
 session (no `unsafe` for setsid); a `--body -` that is not UTF-8 is stored
-with U+FFFD; `unicode.IsPrint`, which `--prod run` uses to vet `--cmd`, is
+with U+FFFD, and an argument that is not UTF-8 exits 2 (`arguments must be
+UTF-8`); `unicode.IsPrint`, which `--prod run` uses to vet `--cmd`, is
 approximated (controls, separators, format characters, private use and
 noncharacters are refused).
 `ZEN_INBOX_NOW` (RFC 3339) pins its clock and `ZEN_INBOX_NO_SPAWN` stops the

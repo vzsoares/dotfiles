@@ -133,10 +133,15 @@ fn out(s: &str) {
 }
 
 pub fn run(argv: Vec<OsString>) -> i32 {
-    let argv: Vec<String> = argv
+    // A lossy conversion would let two different --cmd byte strings share one approval.
+    let Ok(argv) = argv
         .into_iter()
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
+        .map(OsString::into_string)
+        .collect::<Result<Vec<String>, _>>()
+    else {
+        eprintln!("zen-inbox: arguments must be UTF-8");
+        return 2;
+    };
     match dispatch(&argv) {
         Ok(()) => 0,
         Err(Fail::Exit(code)) => code,
