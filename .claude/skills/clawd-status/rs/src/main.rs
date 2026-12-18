@@ -22,7 +22,8 @@ fn hook(state_arg: &str) {
 }
 
 fn main() {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args();
+    args.next();
     match args.next().as_deref() {
         Some("statusline") => statusline::main(),
         Some("state") => {

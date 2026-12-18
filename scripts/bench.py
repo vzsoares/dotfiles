@@ -196,11 +196,14 @@ def _clawd(args: argparse.Namespace, binary: Path, tmp: Path) -> int:
         return list(state_dir.glob("git-*"))
 
     def warm() -> None:
+        # A "working" state older than 180 s decays to idle.
+        (state_dir / "bench.state").touch()
         for p in [*caches(), quota]:
             if p.exists():
                 p.touch()
 
     def refresh() -> None:
+        (state_dir / "bench.state").touch()
         for p in caches():
             p.unlink()
         if quota.exists():

@@ -18,7 +18,7 @@ pub fn cache_key(cwd: &str) -> u32 {
 pub fn cached(dir: &Path, cwd: &str, now: i64) -> (String, bool) {
     let file = state::path_in(dir, format!("git-{}", cache_key(cwd)).as_bytes(), "");
     if let Some(m) = state::mtime(&file)
-        && now - m < 3
+        && (0..3).contains(&(now - m))
         && let Ok(text) = fs::read_to_string(&file)
     {
         return parse_cache(&text);

@@ -83,13 +83,13 @@ build_clawd() {
         return 0
     fi
     if ! cargo build --release --locked --manifest-path "$crate/rs/Cargo.toml" >&2; then
-        echo "  clawd build failed; the bash scripts stay in use" >&2
+        echo "  clawd build failed; a previously built bin/clawd (else the bash scripts) stays in use" >&2
         return 0
     fi
     tmp="$crate/bin/.clawd.$$"
     if ! { mkdir -p "$crate/bin" && cp "$crate/rs/target/release/clawd" "$tmp" && mv -f "$tmp" "$crate/bin/clawd"; }; then
         rm -f "$tmp"
-        echo "  clawd install failed; the bash scripts stay in use" >&2
+        echo "  clawd install failed; a previously built bin/clawd (else the bash scripts) stays in use" >&2
         return 0
     fi
     echo "built clawd"

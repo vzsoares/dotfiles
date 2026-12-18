@@ -246,9 +246,10 @@ fn run() -> String {
     }
     let dir = state::clawd_dir();
 
-    if let Some(new) = &f.quota_json {
-        let file = PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-            .join(".cache/zen/claude-quota.json");
+    if let Some(new) = &f.quota_json
+        && let Some(home) = std::env::var_os("HOME").filter(|h| !h.is_empty())
+    {
+        let file = PathBuf::from(home).join(".cache/zen/claude-quota.json");
         if now - state::mtime(&file).unwrap_or(0) >= 10 {
             quota::write(&file, new);
         }
