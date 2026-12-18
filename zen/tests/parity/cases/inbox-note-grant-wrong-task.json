@@ -1,0 +1,26 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "note",
+    "8",
+    "--title",
+    "x"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "w1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO note_grants (id, session_id, task, issued_by, created_at, expires_at) VALUES (1, 'w1', '7', 'chief', '2026-11-10T11:00:00+00:00', '2026-11-10T20:00:00+00:00');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

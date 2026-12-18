@@ -1,0 +1,414 @@
+//! ask, brief and amend: validation, ID assignment and the fenced-command rule.
+
+use serde_json::{Map, Value};
+use zen_flowdb::rusqlite::params;
+
+use super::approval::check_prod;
+use super::store::{
+    Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, LETTERS, ProdAction, Result, err, stamp,
+};
+use super::text::{blank, repr};
+
+pub const BODY_MAX: usize = 16 * 1024;
+const MANUAL_OPTIONS: [&str; 2] = ["Done", "Later"];
+const PROD_OPTIONS: [&str; 2] = ["Approve", "Hold"];
+
+/// The refusal for a body with a command and no word on who runs it.
+pub const NEEDS_RUNNER: &str = "--body has a code block: add --manual (the user runs it) or --agent-runs (you run it after the answer); tag an example's fence with its language";
+
+pub fn check_task(task: &str) -> Result<()> {
+    let ok = !task.is_empty()
+        && task
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if ok {
+        Ok(())
+    } else {
+        err(
+            2,
+            format!("bad task {}: letters, digits, - or _", repr(task)),
+        )
+    }
+}
+
+/// Keeps Python's `rec not in LETTERS[:n]` substring test.
+fn check_options(options: &[String], rec: &str) -> Result<()> {
+    if options.len() == 1 || options.len() > LETTERS.len() {
+        return err(2, "give 0 options (free text) or 2 to 4");
+    }
+    if options.iter().any(|o| blank(o)) {
+        return err(2, "options must not be empty");
+    }
+    if !rec.is_empty() && !LETTERS[..options.len()].contains(rec) {
+        return err(2, format!("--rec {} is not one of the options", repr(rec)));
+    }
+    Ok(())
+}
+
+fn check_body(body: &str) -> Result<()> {
+    if body.len() > BODY_MAX {
+        return err(2, format!("--body is over {BODY_MAX} bytes"));
+    }
+    Ok(())
+}
+
+/// Whether `body` holds a fenced block that is a command: untagged or tagged
+/// sh, bash, zsh, shell or console.
+pub fn has_fence(body: &str) -> bool {
+    let mut open = "";
+    for line in body.split('\n') {
+        let t = line.trim_start_matches([' ', '\t']);
+        let mark = ["```", "~~~"]
+            .into_iter()
+            .rfind(|m| t.starts_with(m))
+            .unwrap_or_default();
+        if mark.is_empty() {
+            continue;
+        }
+        if open.is_empty() {
+            open = mark;
+            let fence = &mark[..1];
+            let lang = t
+                .trim_start_matches(|c: char| fence.starts_with(c))
+                .split_whitespace()
+                .next()
+                .unwrap_or_default()
+                .to_lowercase();
+            if matches!(
+                lang.as_str(),
+                "" | "sh" | "bash" | "zsh" | "shell" | "console"
+            ) {
+                return true;
+            }
+        } else if mark == open {
+            open = "";
+        }
+    }
+    false
+}
+
+/// One `zen-inbox ask`.
+#[derive(Default)]
+pub struct AskInput {
+    pub task: String,
+    pub question: String,
+    pub body: String,
+    pub options: Vec<String>,
+    pub rec: String,
+    pub context: String,
+    pub gate: bool,
+    pub session_id: String,
+    pub name: String,
+    pub title: String,
+    pub brief: String,
+    pub prod: Option<ProdAction>,
+    pub manual: bool,
+    pub agent_runs: bool,
+}
+
+/// The question a prod-action ask shows.
+pub fn prod_question(p: &ProdAction) -> String {
+    if p.action == "run" {
+        format!("run in {}: {}?", p.repo, p.cmd)
+    } else {
+        let sha: String = p.sha.chars().take(12).collect();
+        format!("{} {} {}@{sha}?", p.action, p.repo, p.branch)
+    }
+}
+
+impl Inbox {
+    /// Records a prod-action ask with its standard question and options.
+    pub fn ask_prod(&self, mut a: AskInput, p: ProdAction) -> Result<Decision> {
+        check_prod(&p)?;
+        a.question = prod_question(&p);
+        a.options = PROD_OPTIONS.iter().map(|s| (*s).to_owned()).collect();
+        a.rec = "a".into();
+        a.gate = false;
+        a.prod = Some(p);
+        self.ask(a)
+    }
+
+    pub fn ask(&self, mut a: AskInput) -> Result<Decision> {
+        check_task(&a.task)?;
+        let mut kind = "";
+        if a.manual && a.agent_runs {
+            return err(
+                2,
+                "--manual and --agent-runs conflict: say who runs the command",
+            );
+        }
+        if a.agent_runs && a.prod.is_some() {
+            return err(2, "--agent-runs does not apply to a --prod ask");
+        }
+        if a.agent_runs {
+            kind = KIND_AGENT_RUNS;
+        }
+        if a.manual {
+            if !a.options.is_empty() || a.gate || a.prod.is_some() {
+                return err(
+                    2,
+                    "--manual writes its own options (Done, Later); drop -o, --gate and --prod",
+                );
+            }
+            kind = KIND_MANUAL;
+            a.options = MANUAL_OPTIONS.iter().map(|s| (*s).to_owned()).collect();
+            if a.rec.is_empty() {
+                a.rec = "a".into();
+            }
+        }
+        if blank(&a.question) {
+            return err(2, "a question is required");
+        }
+        check_options(&a.options, &a.rec)?;
+        check_body(&a.body)?;
+        if blank(&a.body) {
+            a.body.clear();
+        }
+        if kind.is_empty() && a.prod.is_none() && has_fence(&a.body) {
+            return err(2, NEEDS_RUNNER);
+        }
+        let now = stamp();
+        let gate = i64::from(a.gate);
+        let id = self.immediate(|ib| {
+            let seq: i64 = ib.conn.query_row(
+                "SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ?1 AND gate = ?2), 0), \
+                 COALESCE((SELECT seq FROM decision_seq WHERE task = ?1 AND gate = ?2), 0))",
+                params![a.task, gate],
+                |r| r.get(0),
+            )?;
+            let seq = seq + 1;
+            let id = match (a.gate, seq) {
+                (false, _) => format!("{}.{seq}", a.task),
+                (true, 1) => format!("{}.g", a.task),
+                (true, _) => format!("{}.g{seq}", a.task),
+            };
+            ib.exec(
+                "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, body, \
+                 context, rec, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
+                 ?9, ?10, ?11, ?12, ?13)",
+                params![
+                    id,
+                    a.task,
+                    seq,
+                    gate,
+                    a.session_id,
+                    a.name,
+                    a.question,
+                    a.body,
+                    a.context,
+                    a.rec,
+                    kind,
+                    now,
+                    now
+                ],
+            )?;
+            ib.insert_options(&id, &a.options)?;
+            if let Some(p) = &a.prod {
+                ib.exec(
+                    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![id, p.action, p.repo, p.branch, p.sha, p.cmd],
+                )?;
+            }
+            if !a.title.is_empty() || !a.brief.is_empty() {
+                let some = |s: &String| (!s.is_empty()).then(|| s.clone());
+                ib.upsert_brief(&a.session_id, &a.task, some(&a.title), some(&a.brief))?;
+            }
+            Ok(id)
+        })?;
+        self.get(&id)
+    }
+
+    fn insert_options(&self, id: &str, options: &[String]) -> Result<()> {
+        for (i, o) in options.iter().enumerate() {
+            self.exec(
+                "INSERT INTO decision_options (decision_id, letter, text) VALUES (?1, ?2, ?3)",
+                params![id, &LETTERS[i..=i], o],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Keeps the stored value for a None field, replaces it otherwise.
+    fn upsert_brief(
+        &self,
+        sid: &str,
+        task: &str,
+        title: Option<String>,
+        text: Option<String>,
+    ) -> Result<()> {
+        self.exec(
+            "INSERT INTO decision_briefs (session_id, task, title, brief, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (session_id, task) DO UPDATE SET \
+             title = CASE WHEN ?6 THEN excluded.title ELSE title END, \
+             brief = CASE WHEN ?7 THEN excluded.brief ELSE brief END, \
+             updated_at = excluded.updated_at",
+            params![
+                sid,
+                task,
+                title.clone().unwrap_or_default(),
+                text.clone().unwrap_or_default(),
+                stamp(),
+                i64::from(title.is_some()),
+                i64::from(text.is_some())
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// The stored row as strings, in column order.
+    pub fn set_brief(
+        &self,
+        sid: &str,
+        task: &str,
+        title: Option<String>,
+        text: Option<String>,
+    ) -> Result<Value> {
+        check_task(task)?;
+        if title.is_none() && text.is_none() {
+            return err(2, "give --title or --text");
+        }
+        let row: [String; 5] = self.immediate(|ib| {
+            ib.upsert_brief(sid, task, title, text)?;
+            Ok(ib.conn.query_row(
+                "SELECT CAST(session_id AS TEXT), CAST(task AS TEXT), CAST(title AS TEXT), \
+                 CAST(brief AS TEXT), CAST(updated_at AS TEXT) FROM decision_briefs \
+                 WHERE session_id = ?1 AND task = ?2",
+                params![sid, task],
+                |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]),
+            )?)
+        })?;
+        let mut m = Map::new();
+        for (k, v) in ["session_id", "task", "title", "brief", "updated_at"]
+            .into_iter()
+            .zip(row)
+        {
+            m.insert(k.into(), Value::String(v));
+        }
+        Ok(Value::Object(m))
+    }
+
+    pub fn open_owned(&self, id: &str, caller: &str, force: bool) -> Result<Decision> {
+        let d = self.get(id)?;
+        if d.status != "open" {
+            return err(1, format!("{id} is {}", d.status));
+        }
+        if !force && caller != d.session_id {
+            return err(
+                1,
+                format!(
+                    "{id} belongs to session {}; --force overrides",
+                    d.session_id
+                ),
+            );
+        }
+        Ok(d)
+    }
+
+    pub fn amend(&self, id: &str, caller: &str, force: bool, a: AmendInput) -> Result<Decision> {
+        if a.question.is_none()
+            && a.options.is_none()
+            && a.rec.is_none()
+            && a.context.is_none()
+            && a.body.is_none()
+        {
+            return err(2, "nothing to amend");
+        }
+        if a.question.as_deref().is_some_and(blank) {
+            return err(2, "a question is required");
+        }
+        if let Some(b) = &a.body {
+            check_body(b)?;
+        }
+        self.immediate(|ib| {
+            let d = ib.open_owned(id, caller, force)?;
+            if d.prod.is_some() {
+                return err(
+                    1,
+                    format!("{id} is a prod-action ask; withdraw and re-ask"),
+                );
+            }
+            if d.kind == KIND_MANUAL && a.options.is_some() {
+                return err(
+                    1,
+                    format!("{id} is a manual-step ask; its options are fixed"),
+                );
+            }
+            let texts: Vec<String> = match &a.options {
+                Some(o) => o.clone(),
+                None => d.options.iter().map(|(_, t)| t.clone()).collect(),
+            };
+            let mut rec = a.rec.clone().unwrap_or_else(|| d.rec.clone());
+            if a.options.is_some()
+                && a.rec.is_none()
+                && !LETTERS[..texts.len().min(LETTERS.len())].contains(rec.as_str())
+            {
+                rec.clear();
+            }
+            check_options(&texts, &rec)?;
+            let mut body = d.body.clone();
+            if let Some(b) = &a.body {
+                body = if blank(b) { String::new() } else { b.clone() };
+            }
+            let question = a.question.clone().unwrap_or_else(|| d.question.clone());
+            let context = a.context.clone().unwrap_or_else(|| d.context.clone());
+            let mut confirmed = d.confirmed_at.clone();
+            if d.kind == KIND_AGENT_RUNS && body != d.body {
+                confirmed.clear();
+            }
+            if d.kind.is_empty() && a.body.is_some() && has_fence(&body) {
+                return err(2, NEEDS_RUNNER);
+            }
+            ib.exec(
+                "UPDATE decisions SET question = ?1, body = ?2, context = ?3, rec = ?4, amended = 1, \
+                 confirmed_at = ?5, updated_at = ?6, rev = rev + 1 WHERE id = ?7",
+                params![question, body, context, rec, confirmed, stamp(), id],
+            )?;
+            if a.options.is_some() {
+                ib.exec(
+                    "DELETE FROM decision_options WHERE decision_id = ?1",
+                    [id],
+                )?;
+                ib.insert_options(id, &texts)?;
+            }
+            Ok(())
+        })?;
+        self.get(id)
+    }
+}
+
+/// Fields left None keep the stored value.
+#[derive(Default)]
+pub struct AmendInput {
+    pub question: Option<String>,
+    pub options: Option<Vec<String>>,
+    pub rec: Option<String>,
+    pub context: Option<String>,
+    pub body: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fences() {
+        assert!(has_fence("text\n```\nls\n```"));
+        assert!(has_fence("  ~~~ Bash extra\nls\n~~~"));
+        assert!(!has_fence("```sql\nselect 1\n```"));
+        assert!(has_fence("```sql\nx\n```\n```zsh\nls\n```"));
+        assert!(!has_fence("```json\n~~~\n```"));
+        assert!(!has_fence("no fence `ls`"));
+    }
+
+    #[test]
+    fn tasks() {
+        assert!(check_task("1274").is_ok() && check_task("a_b-C").is_ok());
+        assert!(
+            check_task("bad task").is_err_and(
+                |e| e.code == 2 && e.msg == "bad task 'bad task': letters, digits, - or _"
+            )
+        );
+        assert!(check_task("").is_err());
+    }
+}

@@ -1,0 +1,44 @@
+{
+  "exit": 0,
+  "stdout": "{\"id\": \"7.1\", \"task\": \"7\", \"seq\": 1, \"gate\": false, \"session_id\": \"s1\", \"session_name\": \"spec-s1\", \"question\": \"Which <db>?\", \"context\": \"ctx & more\", \"rec\": \"b\", \"status\": \"open\", \"amended\": false, \"answer_kind\": \"\", \"answer_option\": \"\", \"answer_text\": \"\", \"note\": \"\", \"created_at\": \"2026-11-10T12:00:00+00:00\", \"updated_at\": \"2026-11-10T12:00:00+00:00\", \"answered_at\": \"\", \"delivery\": \"none\", \"message_id\": \"\", \"delivery_error\": \"\", \"options\": [{\"letter\": \"a\", \"text\": \"Postgres\"}, {\"letter\": \"b\", \"text\": \"SQLite\"}, {\"letter\": \"c\", \"text\": \"Dynamo\"}], \"rev\": 0, \"title\": \"Pick a DB\", \"brief\": \"two lines\\nof brief\", \"body\": \"Some **markdown**\"}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [
+      "[\"s1\",\"7\",\"Pick a DB\",\"two lines\\nof brief\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.1\",\"a\",\"Postgres\"]",
+      "[\"7.1\",\"b\",\"SQLite\"]",
+      "[\"7.1\",\"c\",\"Dynamo\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"Which <db>?\",\"ctx & more\",\"b\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"Some **markdown**\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

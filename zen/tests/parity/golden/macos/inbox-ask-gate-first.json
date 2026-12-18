@@ -1,0 +1,41 @@
+{
+  "exit": 0,
+  "stdout": "7.g\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.g\",\"a\",\"Go\"]",
+      "[\"7.g\",\"b\",\"Stop\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.g\",\"7\",1,1,\"s1\",\"spec-s1\",\"Gate?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

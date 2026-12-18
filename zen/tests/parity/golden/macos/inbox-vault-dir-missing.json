@@ -1,0 +1,11 @@
+{
+  "exit": 4,
+  "stdout": "",
+  "stderr": "zen-inbox: vault config dir missing: $TMP/vault/config\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/vault\"}"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

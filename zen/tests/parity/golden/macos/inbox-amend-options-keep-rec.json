@@ -1,0 +1,40 @@
+{
+  "exit": 0,
+  "stdout": "amended 7.1\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.1\",\"a\",\"A\"]",
+      "[\"7.1\",\"b\",\"B\"]",
+      "[\"7.1\",\"c\",\"C\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"b\",\"open\",1,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"none\",\"\",\"\",1,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

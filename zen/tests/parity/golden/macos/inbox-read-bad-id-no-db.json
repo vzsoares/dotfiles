@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-inbox: bad note id 'nx'\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

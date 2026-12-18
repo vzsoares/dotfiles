@@ -1,0 +1,45 @@
+{
+  "exit": 0,
+  "stdout": "{\"id\": \"7.1\", \"task\": \"7\", \"seq\": 1, \"gate\": false, \"session_id\": \"s1\", \"session_name\": \"spec-s1\", \"question\": \"release dotfiles master@0123456789ab?\", \"context\": \"\", \"rec\": \"a\", \"status\": \"open\", \"amended\": false, \"answer_kind\": \"\", \"answer_option\": \"\", \"answer_text\": \"\", \"note\": \"\", \"created_at\": \"2026-11-10T12:00:00+00:00\", \"updated_at\": \"2026-11-10T12:00:00+00:00\", \"answered_at\": \"\", \"delivery\": \"none\", \"message_id\": \"\", \"delivery_error\": \"\", \"options\": [{\"letter\": \"a\", \"text\": \"Approve\"}, {\"letter\": \"b\", \"text\": \"Hold\"}], \"rev\": 0, \"title\": \"Ship\", \"brief\": \"b\"}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [
+      "[\"s1\",\"7\",\"Ship\",\"b\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.1\",\"a\",\"Approve\"]",
+      "[\"7.1\",\"b\",\"Hold\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"release dotfiles master@0123456789ab?\",\"\",\"a\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [
+      "[\"7.1\",\"release\",\"dotfiles\",\"master\",\"0123456789abcdef0123456789abcdef01234567\",\"\",\"\",\"\",\"\",\"\",\"\"]"
+    ],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

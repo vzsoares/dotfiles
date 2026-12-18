@@ -1,0 +1,21 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "note-grant",
+    "w1"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1"
+  },
+  "schema": "inbox",
+  "db": [],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

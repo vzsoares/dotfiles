@@ -1,0 +1,36 @@
+{
+  "exit": 0,
+  "stdout": "{\"session_id\": \"s1\", \"task\": \"7\", \"title\": \"New\", \"brief\": \"keep me\", \"updated_at\": \"2026-11-10T12:00:00+00:00\"}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [
+      "[\"s1\",\"7\",\"New\",\"keep me\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

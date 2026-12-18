@@ -13,6 +13,10 @@
 //! table's rows in place of the database files. An unswitched LINKS entry
 //! (`"zen-telemetry:scripts/telemetry/bin/zen-telemetry"`) is the old tool
 //! itself; build it with `go build -o bin/zen-telemetry .` before recording.
+//! A case with `"schema": "inbox"` also seeds zen-inbox's schema v18. The Go
+//! zen-inbox's LINKS entry is its build launcher, so the old tool is the
+//! binary `cd inbox && go build -o bin/zen-inbox .` leaves; without it, cases
+//! check against their goldens only.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -149,10 +153,7 @@ fn check(dir: &Path, name: &str, case: &Value, record: bool) -> Result<String, S
     let golden: Option<Value> = fs::read_to_string(&golden_path)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok());
-    let mode = case
-        .pointer("/compare/stderr")
-        .and_then(Value::as_str)
-        .unwrap_or("exact");
+    let mode = case.get("compare").unwrap_or(&Value::Null);
     let mut errs = Vec::new();
     match (&golden, &old_result) {
         (Some(g), old) => {
@@ -179,12 +180,13 @@ fn check(dir: &Path, name: &str, case: &Value, record: bool) -> Result<String, S
     })
 }
 
-fn diff(label: &str, want: &Value, got: &Value, stderr_mode: &str, errs: &mut Vec<String>) {
+/// `compare` maps stdout or stderr to "ignore" or "nonempty"; the rest is exact.
+fn diff(label: &str, want: &Value, got: &Value, compare: &Value, errs: &mut Vec<String>) {
     for key in ["exit", "stdout", "stderr", "files", "calls", "http", "db"] {
         let (w, g) = (&want[key], &got[key]);
-        let same = match (key, stderr_mode) {
-            ("stderr", "ignore") => true,
-            ("stderr", "nonempty") => {
+        let same = match compare.get(key).and_then(Value::as_str).unwrap_or("exact") {
+            "ignore" => true,
+            "nonempty" => {
                 w.as_str().is_some_and(|s| !s.is_empty())
                     == g.as_str().is_some_and(|s| !s.is_empty())
             }
@@ -198,8 +200,14 @@ fn diff(label: &str, want: &Value, got: &Value, stderr_mode: &str, errs: &mut Ve
     }
 }
 
+/// Old tools whose LINKS entry is a build launcher: the binary it builds.
+const BUILT: &[(&str, &str)] = &[("zen-inbox", "inbox/bin/zen-inbox")];
+
 /// The fallback script of `"zen-<tool>:zen:<script>"` in link-bin's LINKS, if it still exists.
 fn old_source(tool: &str) -> Result<Option<PathBuf>, String> {
+    if let Some((_, built)) = BUILT.iter().find(|(t, _)| *t == tool) {
+        return Ok(Some(Path::new(ROOT).join("..").join(built)).filter(|p| p.is_file()));
+    }
     let link_bin = Path::new(ROOT).join("../link-bin");
     let text = fs::read_to_string(&link_bin).map_err(|e| format!("{}: {e}", link_bin.display()))?;
     let prefix = format!("\"{tool}:");
@@ -241,6 +249,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         fs::create_dir_all(root.join(d)).map_err(|e| e.to_string())?;
     }
     let exe = match which {
+        Impl::Old(src) if BUILT.iter().any(|(t, _)| *t == tool) => src.to_path_buf(),
         Impl::Old(src) => {
             // The script finds its siblings and zen.json from its own path, so it runs from a copy.
             let scripts = root.join("repo/scripts");
@@ -306,6 +315,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         seed_db(
             &root.join("home/zen-flow.db"),
             &sql.replace("$TMP", &root.to_string_lossy()),
+            case.get("schema").and_then(Value::as_str) == Some("inbox"),
         )?;
     }
     let log = root.join("calls.log");
@@ -413,11 +423,13 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     }))
 }
 
-fn seed_db(path: &Path, sql: &str) -> Result<(), String> {
+fn seed_db(path: &Path, sql: &str, inbox: bool) -> Result<(), String> {
     let conn = zen_flowdb::rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
     conn.pragma_update(None, "journal_mode", "WAL")
         .map_err(|e| e.to_string())?;
+    let inbox_schema = if inbox { zen_flowdb::INBOX_SCHEMA } else { "" };
     conn.execute_batch(zen_flowdb::TELEMETRY_SCHEMA)
+        .and_then(|()| conn.execute_batch(inbox_schema))
         .and_then(|()| conn.execute_batch(sql))
         .map_err(|e| format!("seed: {e}"))
 }

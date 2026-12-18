@@ -1,0 +1,54 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "approval",
+    "push",
+    "7.4",
+    "--repo",
+    "dotfiles",
+    "--branch",
+    "master",
+    "--sha",
+    "fedcba9876543210fedcba9876543210fedcba98"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec, answer_kind, answer_option, answered_at, delivery) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', 'release dotfiles master@0123456789ab?', 'answered', '2026-11-10T10:00:00+00:00', '2026-11-10T10:00:00+00:00', 'a', 'pick', 'a', '2026-11-10T11:30:00+00:00', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.1', 'release', 'dotfiles', 'master', '0123456789abcdef0123456789abcdef01234567', '', '2026-11-10T11:00:00+00:00', 'zen-release', '', '', '');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec, answer_kind, answer_option, answered_at, delivery) VALUES ('7.2', '7', 2, 0, 's1', 'spec-s1', 'release dotfiles master@fedcba987654?', 'answered', '2026-11-10T09:00:00+00:00', '2026-11-10T09:00:00+00:00', 'a', 'pick', 'a', '2026-11-10T11:30:00+00:00', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.2', 'release', 'dotfiles', 'master', 'fedcba9876543210fedcba9876543210fedcba98', '', '2026-11-10T11:30:00+00:00', 'zen-release', '', '', '');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec, answer_kind, answer_option, answered_at, delivery) VALUES ('7.3', '7', 3, 0, 's1', 'spec-s1', 'release dotfiles master@0123456789ab?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'a', 'pick', 'a', '2026-11-10T11:30:00+00:00', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.3', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.3', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.3', 'release', 'dotfiles', 'master', '0123456789abcdef0123456789abcdef01234567', '', '2026-11-10T11:30:00+00:00', 'zen-release', '0123456789abcdef0123456789abcdef01234567', '2026-11-10T11:30:00+00:00', 'x');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec, answer_kind, answer_option, answered_at, delivery) VALUES ('7.4', '7', 4, 0, 's1', 'spec-s1', 'release dotfiles master@0123456789ab?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'a', 'pick', 'a', '2026-11-10T11:30:00+00:00', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.4', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.4', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.4', 'release', 'dotfiles', 'master', '0123456789abcdef0123456789abcdef01234567', '', '', '', '', '', '');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec, answer_kind, answer_option, answered_at, delivery) VALUES ('7.5', '7', 5, 0, 's1', 'spec-s1', 'push dotfiles master@0123456789ab?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'a', 'pick', 'a', '2026-11-10T11:30:00+00:00', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.5', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.5', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.5', 'push', 'dotfiles', 'master', '0123456789abcdef0123456789abcdef01234567', '', '2026-11-10T11:30:00+00:00', 'hook', '', '', '');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec, answer_kind, answer_option, answered_at, delivery) VALUES ('7.6', '7', 6, 0, 's1', 'spec-s1', 'release dotfiles dev@0123456789ab?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'a', 'pick', 'a', '2026-11-10T11:30:00+00:00', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.6', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.6', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.6', 'release', 'dotfiles', 'dev', '0123456789abcdef0123456789abcdef01234567', '', '2026-11-10T11:30:00+00:00', 'zen-release', '', '', '');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

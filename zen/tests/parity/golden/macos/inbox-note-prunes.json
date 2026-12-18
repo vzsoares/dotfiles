@@ -1,0 +1,47 @@
+{
+  "exit": 0,
+  "stdout": "n5\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [
+      "[3,\"w1\",\"\",\"chief\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T20:00:00+00:00\",\"\",0]"
+    ],
+    "note_replies": [],
+    "notes": [
+      "[2,\"\",\"c1\",\"chief\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-09-01T12:00:00+00:00\",\"\",\"\",\"failed\",\"\",\"\",\"\",\"\"]",
+      "[3,\"\",\"c1\",\"chief\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-08T12:00:00+00:00\",\"\",\"\",\"none\",\"\",\"\",\"\",\"\"]",
+      "[4,\"\",\"c1\",\"chief\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"\",\"\",\"\",\"none\",\"\",\"\",\"\",\"\"]",
+      "[5,\"\",\"c1\",\"chief\",\"new\",\"\",\"2026-11-10T12:00:00+00:00\",\"\",\"\",\"\",\"none\",\"\",\"\",\"\",\"\"]"
+    ],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"note_grants\",3]",
+      "[\"note_replies\",1]",
+      "[\"notes\",5]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

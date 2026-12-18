@@ -1,0 +1,11 @@
+{
+  "exit": 4,
+  "stdout": "",
+  "stderr": "zen-inbox: vault config unreadable: $TMP/home/.claude/second-brain.json: invalid character 'n' looking for beginning of object key string\n",
+  "files": {
+    "home/.claude/second-brain.json": "{nope"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

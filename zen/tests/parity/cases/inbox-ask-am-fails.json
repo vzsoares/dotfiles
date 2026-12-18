@@ -1,0 +1,26 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "ask",
+    "7",
+    "-q",
+    "Q?",
+    "--json"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "boom",
+        "exit": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "exit": 0,
+  "stdout": "purged 7.1\npurged 7.4\npurged 7.6\npurged 7.g\npurged n5\npurged n3\npurged n1\npurged c1\n",
+  "stderr": "skipped 7.2: open; withdraw it first\nskipped 7.3: has an answer waiting for delivery\nskipped 7.5: an approved prod ask; it stays as the audit trail\nskipped n2: in flight; try again in a minute\nskipped c2: in flight; try again in a minute\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [
+      "[2,\"7\",\"hello chief\",\"2026-11-10T11:00:00+00:00\",\"\",\"sending\",\"\",\"2026-11-10T11:59:40+00:00\",\"\"]",
+      "[3,\"9\",\"hello chief\",\"2026-11-10T11:00:00+00:00\",\"\",\"delivered\",\"\",\"\",\"\"]"
+    ],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.2\",\"a\",\"Yes\"]",
+      "[\"7.2\",\"b\",\"No\"]",
+      "[\"7.3\",\"a\",\"Yes\"]",
+      "[\"7.3\",\"b\",\"No\"]",
+      "[\"7.5\",\"a\",\"Approve\"]",
+      "[\"7.5\",\"b\",\"Hold\"]",
+      "[\"8.1\",\"a\",\"Yes\"]",
+      "[\"8.1\",\"b\",\"No\"]"
+    ],
+    "decision_seq": [
+      "[\"7\",0,6]",
+      "[\"7\",1,1]"
+    ],
+    "decisions": [
+      "[\"7.2\",\"7\",2,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"7.3\",\"7\",3,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"answered\",0,\"pick\",\"a\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"held\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"7.5\",\"7\",5,0,\"s1\",\"spec-s1\",\"release dotfiles master@0123456789ab?\",\"\",\"a\",\"answered\",0,\"pick\",\"a\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"8.1\",\"8\",1,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"withdrawn\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [
+      "[2,\"7\",\"c1\",\"chief\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"\",\"\",\"\",\"sending\",\"\",\"\",\"2026-11-10T11:59:40+00:00\",\"\"]",
+      "[4,\"8\",\"c1\",\"chief\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"\",\"\",\"\",\"none\",\"\",\"\",\"\",\"\"]"
+    ],
+    "prod_actions": [
+      "[\"7.5\",\"release\",\"dotfiles\",\"master\",\"0123456789abcdef0123456789abcdef01234567\",\"\",\"\",\"\",\"\",\"\",\"\"]"
+    ],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"chats\",3]",
+      "[\"note_replies\",1]",
+      "[\"notes\",5]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

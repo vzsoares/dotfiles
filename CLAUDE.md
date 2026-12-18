@@ -100,7 +100,8 @@ scripts/      # utility scripts (release.py, commit.py, run.sh, ...)
 zen/          # Rust workspace: one `zen` binary for the ported zen-* tools
               #   (zen-config, zen-hash, zen-bell, zen-report, zen-rotate,
               #   zen-resume-watch, zen-await so far; `zen telemetry`
-              #   built, LINKS still on Go); zen-am is its agent-manager
+              #   and part of `zen inbox` built, LINKS still on Go;
+              #   inbox cases: zen/tests/parity/gen/inbox.py); zen-am is its agent-manager
               #   client crate, zen-flowdb its zen-flow.db access, zen-tui the cockpit
               #   chat input (paste chips, images); ./link-bin builds it
               #   to ~/.cache/zen/bin/zen and links `name:zen:<script>` LINKS

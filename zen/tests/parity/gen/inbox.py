@@ -1,0 +1,635 @@
+"""Writes the zen-inbox parity cases into zen/tests/parity/cases (stdlib only).
+
+    python3 zen/tests/parity/gen/inbox.py
+    cd zen && cargo test --test parity -- --record inbox-   # goldens from the Go binary
+"""
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[4]
+CASES = ROOT / "zen/tests/parity/cases"
+NOW = "2026-11-10T12:00:00Z"
+T0 = "2026-11-10T11:00:00+00:00"   # an hour ago
+T1 = "2026-11-10T11:30:00+00:00"
+OLD = "2026-11-08T12:00:00+00:00"  # two days ago
+ANCIENT = "2026-09-01T12:00:00+00:00"
+FRESH = "2026-11-10T11:59:40+00:00"  # inside the 60 s claim window
+SHA = "0123456789abcdef0123456789abcdef01234567"
+SHA2 = "fedcba9876543210fedcba9876543210fedcba98"
+
+for old in CASES.glob("inbox-*.json"):
+    old.unlink()
+
+SESSIONS = json.dumps([
+    {"id": "s1", "name": "spec-s1", "status": "idle", "running": True},
+    {"id": "s2", "name": "", "status": "idle", "running": True},
+    {"id": "s3", "name": None, "status": "dead", "running": False, "archived": True},
+    {"id": "c1", "name": "chief", "status": "idle", "running": True},
+    {"id": "w1", "name": "worker-1", "status": "busy", "running": True},
+])
+AM = {"agent-manager": [{"match": "sessions", "stdout": SESSIONS}]}
+
+n = 0
+
+
+def case(name, args, db=(), env=None, stdin=None, stubs=None, stderr=None, stdout=None,
+         files=None, me="s1", seed=True):
+    global n
+    c = {"tool": "zen-inbox", "args": args}
+    if stdin is not None:
+        c["stdin"] = stdin
+    e = {"ZEN_INBOX_NOW": NOW, "ZEN_INBOX_NO_SPAWN": "1"}
+    if me:
+        e["AGENT_MANAGER_SESSION_ID"] = me
+    e.update(env or {})
+    c["env"] = e
+    if seed:
+        c["schema"] = "inbox"
+        c["db"] = list(db)
+    if files:
+        c["files"] = files
+    c["stubs"] = AM if stubs is None else stubs
+    cmp = {}
+    if stderr:
+        cmp["stderr"] = stderr
+    if stdout:
+        cmp["stdout"] = stdout
+    if cmp:
+        c["compare"] = cmp
+    path = CASES / f"inbox-{name}.json"
+    assert not path.exists(), name
+    path.write_text(json.dumps(c, indent=2, ensure_ascii=False) + "\n")
+    n += 1
+
+
+def q(v):
+    if isinstance(v, int):
+        return str(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def ins(table, **cols):
+    return f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join(q(v) for v in cols.values())});"
+
+
+def D(id, sid="s1", name="spec-s1", question="Ship it?", options=("Yes", "No"), status="open",
+      created=T0, **kw):
+    task, suffix = id.rsplit(".", 1)
+    gate = 1 if suffix.startswith("g") else 0
+    seq = int(suffix[1:] or 1) if gate else int(suffix)
+    cols = {"id": id, "task": task, "seq": seq, "gate": gate, "session_id": sid, "session_name": name,
+            "question": question, "status": status, "created_at": created, "updated_at": created}
+    cols.update(kw)
+    rows = [ins("decisions", **cols)]
+    for i, t in enumerate(options):
+        rows.append(ins("decision_options", decision_id=id, letter="abcd"[i], text=t))
+    return rows
+
+
+def PROD(id, action="release", repo="dotfiles", branch="master", sha=SHA, cmd="", answer=None,
+         used_at="", used_by="", pushed_at="", pushed_by="", pushed_sha="", created=T0,
+         answered_at=T1, **kw):
+    """A prod ask; answer is 'a' (Approve), 'b' (Hold), or a dict of decision columns."""
+    if action == "run":
+        question = f"run in {repo}: {cmd}?"
+    else:
+        question = f"{action} {repo} {branch}@{sha[:12]}?"
+    extra = {"rec": "a"}
+    if answer == "a" or answer == "b":
+        extra.update(status="answered", answer_kind="pick", answer_option=answer,
+                     answered_at=answered_at, delivery="sent")
+    elif isinstance(answer, dict):
+        extra.update(answer)
+    extra.update(kw)
+    rows = D(id, question=question, options=("Approve", "Hold"), created=created, **extra)
+    rows.append(ins("prod_actions", decision_id=id, action=action, repo=repo, branch=branch, sha=sha,
+                    cmd=cmd, used_at=used_at, used_by=used_by, pushed_sha=pushed_sha,
+                    pushed_at=pushed_at, pushed_by=pushed_by))
+    return rows
+
+
+def BRIEF(sid, task, title="", brief="", at=T0):
+    return [ins("decision_briefs", session_id=sid, task=task, title=title, brief=brief, updated_at=at)]
+
+
+def NOTE(id, title="Heads up", task="", sid="c1", name="chief", body="", created=T0, replies=(), **kw):
+    rows = [ins("notes", id=id, task=task, session_id=sid, session_name=name, title=title, body=body,
+                created_at=created, **kw)]
+    for text, at in replies:
+        rows.append(ins("note_replies", note_id=id, text=text, replied_at=at))
+    return rows
+
+
+def CHAT(id, text="hello chief", task="", sent=T0, status="delivered", **kw):
+    return [ins("chats", id=id, task=task, text=text, sent_at=sent, status=status, **kw)]
+
+
+def GRANT(id, sid="w1", task="", issued_by="chief", created=T0, expires="2026-11-10T20:00:00+00:00", **kw):
+    return [ins("note_grants", id=id, session_id=sid, task=task, issued_by=issued_by, created_at=created,
+                expires_at=expires, **kw)]
+
+
+def ask(*a):
+    return ["ask", *a]
+
+
+def prod(action, *a):
+    return ["ask", "7", "--prod", action, *a]
+
+
+REL = ["--repo", "dotfiles", "--branch", "master", "--sha", SHA]
+SUSAGE = "nonempty"
+
+# ---------------------------------------------------------------- root / usage
+case("root-no-args", [], stdout="ignore")
+case("root-unknown-command", ["bogus"], stderr=SUSAGE)
+case("root-unknown-flag", ["--bogus"], stderr=SUSAGE)
+
+# ---------------------------------------------------------------- ask
+case("ask-plain", ask("7", "-q", "Ship it?", "-o", "Yes", "-o", "No", "--rec", "a"))
+case("ask-json", ask("7", "-q", "Which <db>?", "-o", "Postgres", "-o", "SQLite", "-o", "Dynamo",
+                     "--rec", "b", "--context", "ctx & more", "--body", "Some **markdown**",
+                     "--title", "Pick a DB", "--brief", "two lines\nof brief", "--json"))
+case("ask-inline-flags", ask("7", "-qShip?", "--option=Yes", "-oNo", "--rec=b"))
+case("ask-flag-after-dash-dash", ask("7", "-q", "Q?", "--", "extra"), stderr=SUSAGE)
+case("ask-free-text", ask("7", "-q", "What name?", "--json"))
+case("ask-four-options", ask("7", "-q", "Q?", "-o", "a1", "-o", "b2", "-o", "c3", "-o", "d4", "--rec", "d"))
+case("ask-gate-first", ask("7", "-q", "Gate?", "-o", "Go", "-o", "Stop", "--gate"))
+case("ask-gate-second", ask("7", "-q", "Gate?", "-o", "Go", "-o", "Stop", "--gate"),
+     db=D("7.g") + D("7.1"))
+case("ask-gate-third", ask("7", "-q", "Gate?", "--gate", "--json"), db=D("7.g") + D("7.g2"))
+case("ask-seq-after-max", ask("7", "-q", "Next?"), db=D("7.1") + D("7.3") + D("8.9"))
+case("ask-seq-after-purge", ask("7", "-q", "Next?"),
+     db=D("7.2") + ["INSERT INTO decision_seq (task, gate, seq) VALUES ('7', 0, 5);"])
+case("ask-seq-deleted-counts", ask("7", "-q", "Next?"), db=D("7.4", deleted_at=T1))
+case("ask-seq-gate-purged", ask("7", "-q", "G?", "--gate"),
+     db=["INSERT INTO decision_seq (task, gate, seq) VALUES ('7', 1, 1);"])
+case("ask-word-task", ask("zen_rust-x", "-q", "Q?"))
+case("ask-bad-task-space", ask("7 x", "-q", "Q?"))
+case("ask-bad-task-dot", ask("7.1", "-q", "Q?"))
+case("ask-bad-task-unicode", ask("tâsk", "-q", "Q?"))
+case("ask-one-option", ask("7", "-q", "Q?", "-o", "Only"))
+case("ask-five-options", ask("7", "-q", "Q?", "-o", "1", "-o", "2", "-o", "3", "-o", "4", "-o", "5"))
+case("ask-blank-option", ask("7", "-q", "Q?", "-o", "Yes", "-o", "  \t"))
+case("ask-rec-bad", ask("7", "-q", "Q?", "-o", "Yes", "-o", "No", "--rec", "c"))
+case("ask-rec-substring", ask("7", "-q", "Q?", "-o", "x", "-o", "y", "-o", "z", "--rec", "ab", "--json"))
+case("ask-rec-no-options", ask("7", "-q", "Q?", "--rec", "a"))
+case("ask-rec-quote", ask("7", "-q", "Q?", "-o", "x", "-o", "y", "--rec", "it's"))
+case("ask-blank-question", ask("7", "-q", " \n "))
+case("ask-no-question", ask("7", "-o", "Yes", "-o", "No"))
+case("ask-no-question-no-session", ask("7"), me=None)
+case("ask-no-session", ask("7", "-q", "Q?"), me=None)
+case("ask-session-flag", ask("7", "-q", "Q?", "--session", "s2", "--json"), me=None)
+case("ask-session-null-name", ask("7", "-q", "Q?", "--session", "s3", "--json"))
+case("ask-session-unknown", ask("7", "-q", "Q?", "--session", "zz", "--json"))
+case("ask-session-flag-wins", ask("7", "-q", "Q?", "--session", "w1", "--json"))
+case("ask-am-missing", ask("7", "-q", "Q?", "--json"), stubs={})
+case("ask-am-fails", ask("7", "-q", "Q?", "--json"),
+     stubs={"agent-manager": [{"match": "sessions", "stdout": "boom", "exit": 1}]})
+case("ask-am-bad-json", ask("7", "-q", "Q?", "--json"),
+     stubs={"agent-manager": [{"match": "sessions", "stdout": "{\"id\": 1}"}]})
+case("ask-body-stdin", ask("7", "-q", "Q?", "--body", "-", "--json"), stdin="from\nstdin ✓\n")
+case("ask-body-max", ask("7", "-q", "Q?", "--body", "-"), stdin="x" * 16384)
+case("ask-body-too-big", ask("7", "-q", "Q?", "--body", "-"), stdin="x" * 16385)
+case("ask-body-blank", ask("7", "-q", "Q?", "--body", "  \n\t", "--json"))
+case("ask-fence-untagged", ask("7", "-q", "Run it?", "--body", "Run:\n```\nmake deploy\n```"))
+case("ask-fence-bash", ask("7", "-q", "Run it?", "--body", "```bash\nls\n```"))
+case("ask-fence-console-caps", ask("7", "-q", "Run it?", "--body", "```Console title\n$ ls\n```"))
+case("ask-fence-tilde-zsh", ask("7", "-q", "Run it?", "--body", "  ~~~zsh\nls\n~~~"))
+case("ask-fence-tab-indent", ask("7", "-q", "Run it?", "--body", "\t```sh\nls\n```"))
+case("ask-fence-sql-ok", ask("7", "-q", "Look?", "--body", "```sql\nselect 1;\n```", "--json"))
+case("ask-fence-json-then-sh", ask("7", "-q", "Look?", "--body", "```json\n{}\n```\n\n```sh\nls\n```"))
+case("ask-fence-nested-tilde", ask("7", "-q", "Look?", "--body", "```go\n~~~\n```", "--json"))
+case("ask-fence-inline-ok", ask("7", "-q", "Look?", "--body", "run `ls` later", "--json"))
+case("ask-fence-stdin", ask("7", "-q", "Run it?", "--body", "-"), stdin="```\nls\n```\n")
+case("ask-manual", ask("7", "-q", "Run the migration by hand", "--manual", "--body", "```\njust migrate\n```", "--json"))
+case("ask-manual-rec-b", ask("7", "-q", "Later?", "--manual", "--rec", "b", "--json"))
+case("ask-manual-rec-bad", ask("7", "-q", "Later?", "--manual", "--rec", "c"))
+case("ask-manual-with-option", ask("7", "-q", "Q?", "--manual", "-o", "x", "-o", "y"))
+case("ask-manual-gate", ask("7", "-q", "Q?", "--manual", "--gate"))
+case("ask-agent-runs", ask("7", "-q", "May I run it?", "--agent-runs", "-o", "Run", "-o", "Skip",
+                           "--body", "```\nrm -rf build\n```", "--json"))
+case("ask-manual-and-agent-runs", ask("7", "-q", "Q?", "--manual", "--agent-runs"))
+case("ask-agent-runs-bad-task", ask("bad task", "-q", "Q?", "--manual", "--agent-runs"))
+case("ask-unknown-flag", ask("7", "-q", "Q?", "--bogus"), stderr=SUSAGE)
+case("ask-unknown-short", ask("7", "-x"), stderr=SUSAGE)
+case("ask-q-no-value", ask("7", "-q"), stderr=SUSAGE)
+case("ask-no-task", ask("-q", "Q?"), stderr=SUSAGE)
+case("ask-two-tasks", ask("7", "8", "-q", "Q?"), stderr=SUSAGE)
+case("ask-bool-value", ask("7", "-q", "Q?", "--gate=true", "--json"))
+case("ask-bool-bad-value", ask("7", "-q", "Q?", "--gate=maybe"), stderr=SUSAGE)
+case("ask-repeat-question", ask("7", "-q", "first", "-q", "second"))
+
+# ---------------------------------------------------------------- ask --prod
+case("prod-release", prod("release", *REL))
+case("prod-release-json", prod("release", *REL, "--json", "--title", "Ship", "--brief", "b"))
+case("prod-push", prod("push", "--repo", "dotfiles", "--branch", "main", "--sha", SHA, "--json"))
+case("prod-tag", prod("tag", *REL))
+case("prod-deploy", prod("deploy", "--repo", "core", "--branch", "prod", "--sha", SHA))
+case("prod-custom-action", prod("db-migrate2", *REL, "--json"))
+case("prod-run", prod("run", "--repo", "core", "--cmd", "STAGE=prod just deploy", "--json"))
+case("prod-run-unicode", prod("run", "--repo", "core", "--cmd", "echo 'olá ✓'"))
+case("prod-body-fence-ok", prod("release", *REL, "--body", "```\nzen-release\n```", "--json"))
+case("prod-seq", prod("release", *REL), db=D("7.1") + D("7.2"))
+case("prod-with-question", prod("release", *REL, "-q", "Q?"))
+case("prod-with-option", prod("release", *REL, "-o", "x"))
+case("prod-with-rec", prod("release", *REL, "--rec", "a"))
+case("prod-with-gate", prod("release", *REL, "--gate"))
+case("prod-with-gate-false", prod("release", *REL, "--gate=false"))
+case("prod-with-manual", prod("release", *REL, "--manual"))
+case("prod-agent-runs", prod("release", *REL, "--agent-runs"))
+case("prod-repo-without-prod", ask("7", "-q", "Q?", "--repo", "dotfiles"))
+case("prod-branch-without-prod", ask("7", "-q", "Q?", "--branch", "master"))
+case("prod-sha-without-prod", ask("7", "-q", "Q?", "--sha", SHA))
+case("prod-cmd-without-prod", ask("7", "-q", "Q?", "--cmd", "ls"))
+case("prod-without-prod-no-question", ask("7", "--repo", "x"))
+case("prod-bad-action-caps", prod("Release", *REL))
+case("prod-bad-action-digit", prod("1release", *REL))
+case("prod-bad-action-empty", prod("", *REL))
+case("prod-bad-action-space", prod("re lease", *REL))
+case("prod-no-repo", prod("release", "--branch", "master", "--sha", SHA))
+case("prod-blank-repo", prod("release", "--repo", "  ", "--branch", "master", "--sha", SHA))
+case("prod-no-branch", prod("release", "--repo", "dotfiles", "--sha", SHA))
+case("prod-no-sha", prod("release", "--repo", "dotfiles", "--branch", "master"))
+case("prod-short-sha", prod("release", "--repo", "dotfiles", "--branch", "master", "--sha", SHA[:12]))
+case("prod-upper-sha", prod("release", "--repo", "dotfiles", "--branch", "master", "--sha", SHA.upper()))
+case("prod-sha-newline", prod("release", "--repo", "dotfiles", "--branch", "master", "--sha", SHA[:39] + "\n"))
+case("prod-cmd-on-release", prod("release", *REL, "--cmd", "ls"))
+case("prod-run-no-cmd", prod("run", "--repo", "core"))
+case("prod-run-no-repo", prod("run", "--cmd", "ls"))
+case("prod-run-blank-cmd", prod("run", "--repo", "core", "--cmd", " "))
+case("prod-run-branch", prod("run", "--repo", "core", "--cmd", "ls", "--branch", "main"))
+case("prod-run-sha", prod("run", "--repo", "core", "--cmd", "ls", "--sha", SHA))
+case("prod-run-newline", prod("run", "--repo", "core", "--cmd", "ls\nrm -rf /"))
+case("prod-run-tab", prod("run", "--repo", "core", "--cmd", "ls\t-l"))
+case("prod-run-line-sep", prod("run", "--repo", "core", "--cmd", "ls\u2028rm"))
+case("prod-run-zero-width", prod("run", "--repo", "core", "--cmd", "l\u200bs"))
+case("prod-run-nbsp", prod("run", "--repo", "core", "--cmd", "ls\u00a0-l"))
+case("prod-run-bad-repo", prod("run", "--repo", "co\x1bre", "--cmd", "ls"))
+case("prod-bad-task", ["ask", "x y", "--prod", "release", *REL])
+case("prod-no-session", prod("release", *REL), me=None)
+
+# ---------------------------------------------------------------- db and vault
+case("vault-config-missing", ["list", "--json"], env={"ZEN_FLOW_DB": None}, seed=False)
+case("vault-config-bad-json", ["list", "--json"], env={"ZEN_FLOW_DB": None}, seed=False,
+     files={"home/.claude/second-brain.json": "{nope"}, stderr=SUSAGE)
+case("vault-no-vault-key", ["list", "--json"], env={"ZEN_FLOW_DB": None}, seed=False,
+     files={"home/.claude/second-brain.json": "{\"other\": 1}"})
+case("vault-dir-missing", ["list", "--json"], env={"ZEN_FLOW_DB": None}, seed=False,
+     files={"home/.claude/second-brain.json": "{\"vault\": \"$TMP/vault\"}"})
+case("vault-tilde-dir-missing", ["list", "--json"], env={"ZEN_FLOW_DB": None}, seed=False,
+     files={"home/.claude/second-brain.json": "{\"vault\": \"~/valt\"}"})
+
+# ---------------------------------------------------------------- brief
+case("brief-set", ["brief", "7", "--title", "Port inbox", "--text", "phase 4b"])
+case("brief-json", ["brief", "7", "--title", "Port <inbox>", "--text", "a\nb", "--json"])
+case("brief-title-keeps-text", ["brief", "7", "--title", "New", "--json"], db=BRIEF("s1", "7", "Old", "keep me"))
+case("brief-empty-title", ["brief", "7", "--title", "", "--json"], db=BRIEF("s1", "7", "Old", "keep"))
+case("brief-other-session", ["brief", "7", "--text", "x", "--session", "w1", "--json"], db=BRIEF("s1", "7", "Mine", ""))
+case("brief-nothing", ["brief", "7"])
+case("brief-bad-task", ["brief", "7 7", "--title", "x"])
+case("brief-no-session", ["brief", "7", "--title", "x"], me=None)
+case("brief-no-task", ["brief", "--title", "x"], stderr=SUSAGE)
+case("brief-shows-in-ask", ask("7", "-q", "Q?", "--json"), db=BRIEF("s1", "7", "T", "B"))
+
+# ---------------------------------------------------------------- amend
+case("amend-question", ["amend", "7.1", "-q", "Ship it now?"], db=D("7.1", rec="a"))
+case("amend-options-keep-rec", ["amend", "7.1", "-o", "A", "-o", "B", "-o", "C"], db=D("7.1", rec="b"))
+case("amend-options-clear-rec", ["amend", "7.1", "-o", "A", "-o", "B"],
+     db=D("7.1", options=("x", "y", "z"), rec="c"))
+case("amend-options-and-rec", ["amend", "7.1", "-o", "A", "-o", "B", "--rec", "b"], db=D("7.1", rec="a"))
+case("amend-rec-bad", ["amend", "7.1", "--rec", "d"], db=D("7.1"))
+case("amend-one-option", ["amend", "7.1", "-o", "A"], db=D("7.1"))
+case("amend-context", ["amend", "7.1", "--context", "more"], db=D("7.1", context="old"))
+case("amend-body-stdin", ["amend", "7.1", "--body", "-"], stdin="new body", db=D("7.1", body="old"))
+case("amend-body-clear", ["amend", "7.1", "--body", ""], db=D("7.1", body="old"))
+case("amend-body-too-big", ["amend", "7.1", "--body", "-"], stdin="y" * 16385, db=D("7.1"))
+case("amend-body-fence", ["amend", "7.1", "--body", "```\nls\n```"], db=D("7.1"))
+case("amend-old-fence-kept", ["amend", "7.1", "-q", "New?"], db=D("7.1", body="```\nls\n```"))
+case("amend-nothing", ["amend", "7.1"], db=D("7.1"))
+case("amend-blank-question", ["amend", "7.1", "-q", "  "], db=D("7.1"))
+case("amend-answered", ["amend", "7.1", "-q", "x"], db=D("7.1", status="answered", answer_kind="pick", answer_option="a"))
+case("amend-withdrawn", ["amend", "7.1", "-q", "x"], db=D("7.1", status="withdrawn"))
+case("amend-other-session", ["amend", "7.1", "-q", "x"], db=D("7.1", sid="w1", name="worker-1"))
+case("amend-no-caller", ["amend", "7.1", "-q", "x"], db=D("7.1"), me=None)
+case("amend-force", ["amend", "7.1", "-q", "x", "--force"], db=D("7.1", sid="w1", name="worker-1"))
+case("amend-prod", ["amend", "7.1", "--context", "x"], db=PROD("7.1"))
+case("amend-manual-options", ["amend", "7.1", "-o", "a", "-o", "b"], db=D("7.1", options=("Done", "Later"), kind="manual", rec="a"))
+case("amend-manual-question", ["amend", "7.1", "-q", "Now?", "--body", "```\nls\n```"],
+     db=D("7.1", options=("Done", "Later"), kind="manual", rec="a"))
+case("amend-agent-runs-body", ["amend", "7.1", "--body", "```\nls -la\n```"],
+     db=D("7.1", kind="agent-runs", body="```\nls\n```", confirmed_at=T1))
+case("amend-agent-runs-same-body", ["amend", "7.1", "--body", "```\nls\n```"],
+     db=D("7.1", kind="agent-runs", body="```\nls\n```", confirmed_at=T1))
+case("amend-unknown", ["amend", "9.9", "-q", "x"])
+case("amend-deleted", ["amend", "7.1", "-q", "x"], db=D("7.1", deleted_at=T1))
+case("amend-rev-twice", ["amend", "7.1", "-q", "x"], db=D("7.1", rev=3, amended=1))
+case("amend-no-id", ["amend", "-q", "x"], stderr=SUSAGE)
+
+# ---------------------------------------------------------------- list / show
+LISTDB = (D("7.1") + D("7.2", status="answered", answer_kind="pick", answer_option="a", delivery="held")
+          + D("7.3", status="answered", answer_kind="text", answer_text="hi", delivery="sent")
+          + D("7.4", status="answered", answer_kind="pick", answer_option="b", delivery="failed",
+              delivery_error="boom")
+          + D("10.1", sid="w1", name="worker-1") + D("9.g") + D("9.g2") + D("9.10") + D("9.2")
+          + D("x.1", status="withdrawn") + D("7.5", deleted_at=T1)
+          + D("8.1", status="answered", answer_kind="pick", answer_option="a", delivery="waiting")
+          + D("8.2", status="answered", answer_kind="pick", answer_option="a", delivery="sending")
+          + BRIEF("s1", "7", "Seven", "brief 7"))
+case("list-json", ["list", "--json"], db=LISTDB)
+case("list-json-empty", ["list", "--json"])
+case("list-all", ["list", "--all"], db=LISTDB)
+case("list-all-json", ["list", "--all", "--json"], db=LISTDB)
+case("list-arg", ["list", "x", "--json"], stderr=SUSAGE)
+SHOWDB = (D("7.1", rec="b", context="ctx", body="body **md**")
+          + D("7.2", status="answered", answer_kind="pick", answer_option="a", note="go ahead",
+              delivery="sent", message_id="m-9", answered_at=T1)
+          + D("7.3", status="answered", answer_kind="text", answer_text="my words", delivery="failed",
+              delivery_error="session gone", answered_at=T1, options=())
+          + D("7.4", status="answered", answer_kind="talk", note="n3", delivery="none", answered_at=T1)
+          + D("7.5", status="answered", answer_kind="note", note="n4", delivery="none", answered_at=T1)
+          + D("7.6", status="answered", answer_kind="pick", answer_option="a", kind="agent-runs",
+              confirmed_at=T1, delivery="sent", options=("Run", "Skip"))
+          + D("7.7", status="answered", answer_kind="pick", answer_option="a", kind="manual",
+              confirmed_at=T1, delivery="sent", options=("Done", "Later"))
+          + D("7.8", status="withdrawn")
+          + D("7.9", deleted_at=T1)
+          + D("7.10", question="", status="answered", answer_kind="pick", answer_option="b", delivery="held")
+          + BRIEF("s1", "7", "Seven", "the brief"))
+for i in range(1, 11):
+    if i == 9:
+        continue
+    case(f"show-7-{i}", ["show", f"7.{i}"], db=SHOWDB)
+case("show-7-1-json", ["show", "7.1", "--json"], db=SHOWDB)
+case("show-7-6-json", ["show", "7.6", "--json"], db=SHOWDB)
+case("show-prod-json", ["show", "7.1", "--json"], db=PROD("7.1", answer="a", used_at=T1, used_by="zen-release"))
+case("show-no-title", ["show", "7.1"], db=D("7.1"))
+case("show-deleted", ["show", "7.9"], db=SHOWDB)
+case("show-unknown", ["show", "7.99"], db=SHOWDB)
+case("show-no-id", ["show"], stderr=SUSAGE)
+
+# ---------------------------------------------------------------- approval use / check
+USE = ["approval", "use"]
+CHECK = ["approval", "check"]
+RELW = ["--action", "release", "--repo", "dotfiles", "--branch", "master", "--sha", SHA]
+APPROVED = PROD("7.1", answer="a")
+case("approval-use", [*USE, "7.1", *RELW], db=APPROVED)
+case("approval-use-by", [*USE, "7.1", *RELW, "--by", "zen-release"], db=APPROVED)
+case("approval-use-no-caller", [*USE, "7.1", *RELW], db=APPROVED, me=None)
+case("approval-check", [*CHECK, "7.1", *RELW], db=APPROVED)
+case("approval-check-by-flag", [*CHECK, "7.1", *RELW, "--by", "x"], db=APPROVED, stderr=SUSAGE)
+case("approval-use-twice", [*USE, "7.1", *RELW], db=PROD("7.1", answer="a", used_at=T1, used_by="zen-release"))
+case("approval-check-used", [*CHECK, "7.1", *RELW], db=PROD("7.1", answer="a", used_at=T1, used_by="s9"))
+case("approval-unknown", [*USE, "7.9", *RELW], db=APPROVED)
+case("approval-deleted", [*USE, "7.1", *RELW], db=PROD("7.1", answer="a", deleted_at=T1))
+case("approval-not-prod", [*USE, "7.1", *RELW], db=D("7.1", status="answered", answer_kind="pick", answer_option="a"))
+case("approval-open", [*USE, "7.1", *RELW], db=PROD("7.1"))
+case("approval-hold", [*USE, "7.1", *RELW], db=PROD("7.1", answer="b"))
+case("approval-withdrawn", [*USE, "7.1", *RELW], db=PROD("7.1", answer={"status": "withdrawn"}))
+case("approval-talk", [*USE, "7.1", *RELW],
+     db=PROD("7.1", answer={"status": "answered", "answer_kind": "talk", "note": "n1"}))
+case("approval-note", [*USE, "7.1", *RELW],
+     db=PROD("7.1", answer={"status": "answered", "answer_kind": "note", "note": "n1"}))
+case("approval-free-text", [*USE, "7.1", *RELW],
+     db=PROD("7.1", answer={"status": "answered", "answer_kind": "text", "answer_text": "yes"}))
+case("approval-action-mismatch", [*USE, "7.1", "--action", "push", "--repo", "dotfiles", "--branch", "master", "--sha", SHA], db=APPROVED)
+case("approval-repo-mismatch", [*USE, "7.1", "--action", "release", "--repo", "core", "--branch", "master", "--sha", SHA], db=APPROVED)
+case("approval-branch-mismatch", [*USE, "7.1", "--action", "release", "--repo", "dotfiles", "--branch", "dev", "--sha", SHA], db=APPROVED)
+case("approval-sha-mismatch", [*USE, "7.1", "--action", "release", "--repo", "dotfiles", "--branch", "master", "--sha", SHA2], db=APPROVED)
+case("approval-mismatch-order", [*USE, "7.1", "--action", "push", "--repo", "core", "--branch", "dev", "--sha", SHA2], db=APPROVED)
+case("approval-used-before-mismatch", [*USE, "7.1", "--action", "push", "--repo", "core", "--branch", "dev", "--sha", SHA2],
+     db=PROD("7.1", answer="a", used_at=T1, used_by="x"))
+case("approval-hold-before-used", [*USE, "7.1", *RELW], db=PROD("7.1", answer="b", used_at=T1, used_by="x"))
+RUNP = PROD("7.1", action="run", repo="core", branch="", sha="", cmd="STAGE=prod just deploy", answer="a")
+case("approval-run-use", [*USE, "7.1", "--action", "run", "--repo", "core", "--cmd", "STAGE=prod just deploy"], db=RUNP)
+case("approval-run-cmd-mismatch", [*USE, "7.1", "--action", "run", "--repo", "core", "--cmd", "STAGE=prod just  deploy"], db=RUNP)
+case("approval-run-vs-release", [*USE, "7.1", *RELW], db=RUNP)
+case("approval-release-vs-run", [*USE, "7.1", "--action", "run", "--repo", "dotfiles", "--cmd", "zen-release"], db=APPROVED)
+case("approval-run-with-branch", [*USE, "7.1", "--action", "run", "--repo", "core", "--cmd", "x", "--branch", "m"], db=RUNP)
+case("approval-cmd-on-release", [*USE, "7.1", *RELW, "--cmd", "x"], db=APPROVED)
+case("approval-bad-sha", [*USE, "7.1", "--action", "release", "--repo", "dotfiles", "--branch", "master", "--sha", "abc"], db=APPROVED)
+case("approval-no-sha", [*USE, "7.1", "--action", "release", "--repo", "dotfiles", "--branch", "master"], db=APPROVED)
+case("approval-no-action", [*USE, "7.1", "--repo", "dotfiles", "--branch", "master", "--sha", SHA], db=APPROVED)
+case("approval-no-repo", [*USE, "7.1", "--action", "release", "--branch", "master", "--sha", SHA], db=APPROVED)
+case("approval-id-and-match", [*USE, "7.1", "--match", *RELW], db=APPROVED)
+case("approval-neither", [*USE, *RELW], db=APPROVED)
+case("approval-two-ids", [*USE, "7.1", "7.2", *RELW], db=APPROVED, stderr=SUSAGE)
+case("approval-bad-check-first", [*USE, "7.1", "7.2"], db=APPROVED, stderr=SUSAGE)
+MATCHDB = (PROD("7.1", answer="a", created="2026-11-10T10:00:00+00:00", used_at=T0, used_by="x")
+           + PROD("7.2", answer="a", created="2026-11-10T10:30:00+00:00")
+           + PROD("7.3", answer="a", created="2026-11-10T10:10:00+00:00")
+           + PROD("7.4", answer="b", created="2026-11-10T09:00:00+00:00")
+           + PROD("7.5", created="2026-11-10T09:00:00+00:00")
+           + PROD("7.6", answer="a", created="2026-11-10T09:00:00+00:00", sha=SHA2))
+case("approval-match-use", [*USE, "--match", *RELW], db=MATCHDB)
+case("approval-match-check", [*CHECK, "--match", *RELW], db=MATCHDB)
+case("approval-match-none", [*USE, "--match", "--action", "release", "--repo", "core", "--branch", "main", "--sha", SHA], db=MATCHDB)
+case("approval-match-run-none", [*USE, "--match", "--action", "run", "--repo", "core", "--cmd", "ls"], db=MATCHDB)
+case("approval-match-run", [*USE, "--match", "--action", "run", "--repo", "core", "--cmd", "STAGE=prod just deploy"], db=RUNP)
+case("approval-match-deleted", [*USE, "--match", *RELW], db=PROD("7.1", answer="a", deleted_at=T1))
+case("approval-no-sub", ["approval"], stdout="ignore")
+case("approval-unknown-sub", ["approval", "bogus"], stderr=SUSAGE)
+
+# pending
+PEND = (PROD("7.1", answer="a", used_at=T0, used_by="zen-release", created="2026-11-10T10:00:00+00:00")
+        + PROD("7.2", answer="a", used_at=T1, used_by="zen-release", sha=SHA2, created="2026-11-10T09:00:00+00:00")
+        + PROD("7.3", answer="a", used_at=T1, used_by="zen-release", pushed_at=T1, pushed_sha=SHA, pushed_by="x")
+        + PROD("7.4", answer="a")
+        + PROD("7.5", action="push", answer="a", used_at=T1, used_by="hook")
+        + PROD("7.6", answer="a", used_at=T1, used_by="zen-release", branch="dev"))
+case("approval-pending", ["approval", "pending", "--repo", "dotfiles", "--branch", "master"], db=PEND)
+case("approval-pending-none", ["approval", "pending", "--repo", "core", "--branch", "master"], db=PEND)
+case("approval-pending-no-branch", ["approval", "pending", "--repo", "dotfiles"], db=PEND)
+case("approval-pending-blank-repo", ["approval", "pending", "--repo", " ", "--branch", "master"], db=PEND)
+case("approval-pending-arg", ["approval", "pending", "x", "--repo", "a", "--branch", "b"], db=PEND, stderr=SUSAGE)
+
+# push
+PUSHW = ["--repo", "dotfiles", "--branch", "master", "--sha", SHA2]
+case("approval-push", ["approval", "push", "7.1", *PUSHW], db=PEND)
+case("approval-push-by", ["approval", "push", "7.1", *PUSHW, "--by", "pre-push"], db=PEND)
+case("approval-push-no-caller", ["approval", "push", "7.1", *PUSHW], db=PEND, me=None)
+case("approval-push-not-used", ["approval", "push", "7.4", *PUSHW], db=PEND)
+case("approval-push-already", ["approval", "push", "7.3", *PUSHW], db=PEND)
+case("approval-push-wrong-action", ["approval", "push", "7.5", *PUSHW], db=PEND)
+case("approval-push-wrong-branch", ["approval", "push", "7.6", *PUSHW], db=PEND)
+case("approval-push-wrong-repo", ["approval", "push", "7.1", "--repo", "core", "--branch", "master", "--sha", SHA2], db=PEND)
+case("approval-push-hold", ["approval", "push", "7.1", *PUSHW], db=PROD("7.1", answer="b", used_at=T1, used_by="x"))
+case("approval-push-open", ["approval", "push", "7.1", *PUSHW], db=PROD("7.1"))
+case("approval-push-unknown", ["approval", "push", "7.9", *PUSHW], db=PEND)
+case("approval-push-not-prod", ["approval", "push", "7.1", *PUSHW], db=D("7.1"))
+case("approval-push-bad-sha", ["approval", "push", "7.1", "--repo", "dotfiles", "--branch", "master", "--sha", "HEAD"], db=PEND)
+case("approval-push-no-sha", ["approval", "push", "7.1", "--repo", "dotfiles", "--branch", "master"], db=PEND)
+case("approval-push-no-id", ["approval", "push", *PUSHW], db=PEND, stderr=SUSAGE)
+
+# open
+OPENDB = (PROD("7.1", answer="a", answered_at="2026-11-10T01:00:00+00:00", created="2026-11-10T00:30:00+00:00")
+          + PROD("7.2", answer="a", answered_at="2026-11-09T23:00:00+00:00")
+          + PROD("7.3", answer="a", used_at=T1, used_by="zen-release", created="2026-11-10T01:00:00+00:00")
+          + PROD("7.4", answer="a", used_at=T1, used_by="zen-release", pushed_at=T1, pushed_sha=SHA)
+          + PROD("7.5", action="push", answer="a", used_at=T1, used_by="hook")
+          + PROD("7.6", action="run", repo="core", branch="", sha="", cmd="just deploy", answer="a",
+                 created="2026-11-10T02:00:00+00:00")
+          + PROD("7.7", answer="b") + PROD("7.8"))
+case("approval-open-list", ["approval", "open"], db=OPENDB)
+case("approval-open-json", ["approval", "open", "--json"], db=OPENDB)
+case("approval-open-empty", ["approval", "open"], db=PROD("7.8"))
+case("approval-open-empty-json", ["approval", "open", "--json"])
+
+# ---------------------------------------------------------------- notes
+case("note-chief", ["note", "7", "--title", "Look at this", "--body", "**body**"], me="c1")
+case("note-no-task", ["note", "--title", "General"], me="c1")
+case("note-body-stdin", ["note", "--title", "T", "--body", "-"], stdin="piped ✓", me="c1")
+case("note-body-too-big", ["note", "--title", "T", "--body", "-"], stdin="z" * 16385, me="c1")
+case("note-no-title", ["note", "7"], me="c1")
+case("note-two-line-title", ["note", "--title", "a\nb"], me="c1")
+case("note-cr-title", ["note", "--title", "a\rb"], me="c1")
+case("note-long-title", ["note", "--title", "é" * 121], me="c1")
+case("note-max-title", ["note", "--title", "é" * 120], me="c1")
+case("note-bad-task", ["note", "7.1", "--title", "x"], me="c1")
+case("note-two-args", ["note", "7", "8", "--title", "x"], me="c1", stderr=SUSAGE)
+case("note-no-grant", ["note", "--title", "x"], me="w1")
+case("note-grant-used", ["note", "7", "--title", "x"], me="w1", db=GRANT(1, task="7") + GRANT(2, expires=T1))
+case("note-grant-wrong-task", ["note", "8", "--title", "x"], me="w1", db=GRANT(1, task="7"))
+case("note-grant-any-task", ["note", "8", "--title", "x"], me="w1", db=GRANT(3) + GRANT(1, task="9"))
+case("note-grant-expired", ["note", "--title", "x"], me="w1", db=GRANT(1, expires=NOW.replace("Z", "+00:00")))
+case("note-grant-spent", ["note", "--title", "x"], me="w1", db=GRANT(1, used_at=T0, note_id=4))
+case("note-prunes", ["note", "--title", "new"], me="c1",
+     db=NOTE(1, read_at=ANCIENT, replies=[("r", ANCIENT)]) + NOTE(2, read_at=ANCIENT, delivery="failed")
+     + NOTE(3, read_at=OLD) + NOTE(4) + GRANT(1, used_at=T0) + GRANT(2, expires=T0) + GRANT(3))
+case("note-session-flag-own", ["note", "--title", "x", "--session", "c1"], me="c1")
+case("note-session-flag-other", ["note", "--title", "x", "--session", "s1"], me="c1")
+case("note-session-flag-no-caller", ["note", "--title", "x", "--session", "c1"], me=None)
+case("note-no-session", ["note", "--title", "x"], me=None)
+case("note-unnamed-session", ["note", "--title", "x"], me="s2", db=GRANT(1, sid="s2"))
+
+NOTESDB = (NOTE(1, "Old read", read_at=OLD, created="2026-11-07T00:00:00+00:00")
+           + NOTE(2, "Recent read", task="7", read_at=T1, created="2026-11-09T00:00:00+00:00")
+           + NOTE(3, "Unread", task="8", body="body", created=T0)
+           + NOTE(4, "Reply failed", read_at=OLD, delivery="failed", reply="r2",
+                  replies=[("r1", OLD), ("r2", T0)], created="2026-11-06T00:00:00+00:00")
+           + NOTE(5, "Hidden", deleted_at=T1, created=T1)
+           + NOTE(6, "Same time", created=T0, sid="w1", name="worker-1", delivery="sent", reply="ok",
+                  replies=[("ok", T1)], read_at=T1))
+case("notes-list", ["notes"], db=NOTESDB)
+case("notes-all", ["notes", "--all"], db=NOTESDB)
+case("notes-json", ["notes", "--json"], db=NOTESDB)
+case("notes-all-json", ["notes", "--all", "--json"], db=NOTESDB)
+case("notes-empty-json", ["notes", "--json"])
+case("read-one", ["read", "n3"], db=NOTESDB)
+case("read-bare-id", ["read", "3", "n2"], db=NOTESDB)
+case("read-unread", ["read", "n2", "n3", "--unread"], db=NOTESDB)
+case("read-all", ["read", "--all"], db=NOTESDB)
+case("read-all-unread", ["read", "--all", "--unread"], db=NOTESDB)
+case("read-unknown", ["read", "n3", "n99"], db=NOTESDB)
+case("read-hidden", ["read", "n5"], db=NOTESDB)
+case("read-bad-id", ["read", "x3"], db=NOTESDB)
+case("read-zero", ["read", "n0"], db=NOTESDB)
+case("read-plus", ["read", "+3"], db=NOTESDB)
+case("read-none", ["read"], db=NOTESDB)
+case("read-ids-and-all", ["read", "n3", "--all"], db=NOTESDB)
+case("read-bad-id-no-db", ["read", "nx"], seed=False)
+case("refile", ["refile", "n3", "#12"], db=NOTESDB)
+case("refile-bare", ["refile", "3", "12"], db=NOTESDB)
+case("refile-clear", ["refile", "n2", "-"], db=NOTESDB)
+case("refile-clear-hash", ["refile", "n2", "#-"], db=NOTESDB)
+case("refile-bad-task", ["refile", "n2", "abc"], db=NOTESDB)
+case("refile-unknown", ["refile", "n42", "7"], db=NOTESDB)
+case("refile-bad-id", ["refile", "x", "7"], db=NOTESDB)
+case("refile-one-arg", ["refile", "n2"], db=NOTESDB, stderr=SUSAGE)
+
+# grants
+case("grant-user", ["note-grant", "w1"], me=None)
+case("grant-chief", ["note-grant", "w1", "--task", "7", "--expires", "90m"], me="c1", db=GRANT(4))
+case("grant-not-chief", ["note-grant", "w1"], me="s1")
+case("grant-unknown-caller", ["note-grant", "w1"], me="zz")
+case("grant-bad-expires", ["note-grant", "w1", "--expires", "5d"], me=None)
+case("grant-no-unit", ["note-grant", "w1", "--expires", "5"], me=None)
+case("grant-empty-expires", ["note-grant", "w1", "--expires", ""], me=None)
+case("grant-zero", ["note-grant", "w1", "--expires", "0s"], me=None)
+case("grant-negative", ["note-grant", "w1", "--expires", "-1h"], me=None)
+case("grant-fraction", ["note-grant", "w1", "--expires", "1.5h30s"], me=None)
+case("grant-blank-sid", ["note-grant", " "], me=None)
+case("grant-bad-task", ["note-grant", "w1", "--task", "a b"], me=None)
+case("grant-no-sid", ["note-grant"], me=None, stderr=SUSAGE)
+case("grant-bad-expires-before-caller", ["note-grant", "w1", "--expires", "x"], me="s1")
+
+# ---------------------------------------------------------------- chats
+CHATDB = (CHAT(1, "first", sent="2026-11-08T12:00:00+00:00")
+          + CHAT(2, "second line one\nline two", task="7", sent=T0, status="sending", claimed_at=T0)
+          + CHAT(3, "x" * 70, task="7", sent=FRESH, status="failed", error="chief down")
+          + CHAT(4, "hidden", deleted_at=T1)
+          + CHAT(5, "ünïcödé " * 10, task="8", sent="2026-11-10T11:59:58+00:00", message_id="m-1"))
+case("chats", ["chats"], db=CHATDB)
+case("chats-task", ["chats", "7"], db=CHATDB)
+case("chats-json", ["chats", "--json"], db=CHATDB)
+case("chats-task-json", ["chats", "8", "--json"], db=CHATDB)
+case("chats-empty", ["chats"])
+case("chats-two-args", ["chats", "7", "8"], db=CHATDB, stderr=SUSAGE)
+
+# ---------------------------------------------------------------- delete
+DELDB = (D("7.1", status="answered", answer_kind="pick", answer_option="a", delivery="sent")
+         + D("7.2")
+         + D("7.3", status="answered", answer_kind="pick", answer_option="a", delivery="held")
+         + D("7.g", status="withdrawn", gate=1)
+         + D("7.4", status="withdrawn", deleted_at=T0)
+         + PROD("7.5", answer="a") + PROD("7.6", answer="b")
+         + D("8.1", status="withdrawn")
+         + ["INSERT INTO decision_drafts (decision_id, kind, option, text, rev, updated_at) VALUES ('7.1', 'pick', 'a', '', 0, '" + T0 + "');"]
+         + NOTE(1, task="7", replies=[("r", T0)]) + NOTE(2, task="7", delivery="sending", claimed_at=FRESH)
+         + NOTE(3, task="7", delivery="sending", claimed_at=T0) + NOTE(4, task="8")
+         + NOTE(5, task="7", deleted_at=T0)
+         + CHAT(1, task="7") + CHAT(2, task="7", status="sending", claimed_at=FRESH) + CHAT(3, task="9"))
+case("delete-decision", ["delete", "7.1"], db=DELDB)
+case("delete-purge-decision", ["delete", "7.1", "--purge"], db=DELDB)
+case("delete-gate-g01", ["delete", "7.g01", "--json"], db=DELDB)
+case("delete-note-chat", ["delete", "n1", "c1"], db=DELDB)
+case("delete-purge-note", ["delete", "n1", "--purge", "--json"], db=DELDB)
+case("delete-open", ["delete", "7.2"], db=DELDB)
+case("delete-held", ["delete", "7.3"], db=DELDB)
+case("delete-approved-prod", ["delete", "7.5"], db=DELDB)
+case("delete-hold-prod", ["delete", "7.6", "--purge"], db=DELDB)
+case("delete-note-in-flight", ["delete", "n2"], db=DELDB)
+case("delete-note-stale-claim", ["delete", "n3"], db=DELDB)
+case("delete-chat-in-flight", ["delete", "c2", "--json"], db=DELDB)
+case("delete-already", ["delete", "7.4"], db=DELDB)
+case("delete-already-purge", ["delete", "7.4", "--purge"], db=DELDB)
+case("delete-not-found", ["delete", "7.99", "n99", "c99"], db=DELDB)
+case("delete-not-found-json", ["delete", "7.99", "7.1", "--json"], db=DELDB)
+case("delete-dup", ["delete", "7.1", "7.1", "n1"], db=DELDB)
+case("delete-mixed-refused", ["delete", "7.1", "7.2"], db=DELDB)
+case("delete-task", ["delete", "--task", "7"], db=DELDB)
+case("delete-task-json", ["delete", "--task", "7", "--json"], db=DELDB)
+case("delete-task-purge", ["delete", "--task", "7", "--purge"], db=DELDB)
+case("delete-task-dry-run", ["delete", "--task", "7", "--dry-run", "--json"], db=DELDB)
+case("delete-dry-run-text", ["delete", "7.1", "n1", "--dry-run", "--purge"], db=DELDB)
+case("delete-task-and-id", ["delete", "8.1", "--task", "7"], db=DELDB)
+case("delete-task-and-bad-id", ["delete", "7.2", "--task", "8"], db=DELDB)
+case("delete-task-empty", ["delete", "--task", "42", "--json"], db=DELDB)
+case("delete-bad-task", ["delete", "--task", "7a"], db=DELDB)
+case("delete-nothing", ["delete"], db=DELDB)
+case("delete-bare-number", ["delete", "7"], db=DELDB)
+case("delete-bad-id", ["delete", "7.x"], db=DELDB)
+case("delete-n-only", ["delete", "n"], db=DELDB)
+case("delete-word-task-id", ["delete", "zen-x.2"], db=DELDB + D("zen-x.2", status="withdrawn"))
+case("delete-purge-seq", ["delete", "8.1", "--purge"], db=DELDB + ["INSERT INTO decision_seq (task, gate, seq) VALUES ('8', 0, 0);"])
+
+# ---------------------------------------------------------------- projects
+BOARD = {"agent-manager": AM["agent-manager"], "zen-board": [
+    {"match": "project 7 ", "stdout": "{\"tag\": \" zen \"}"},
+    {"match": "project 8 ", "exit": 2},
+    {"match": "project 9 ", "exit": 1, "stdout": "down"},
+    {"match": "project 10 ", "stdout": "not json"},
+    {"match": "project 11 ", "stdout": "{\"other\": 1}"},
+    {"match": "project 12 ", "stdout": "{\"tag\": 5}"},
+]}
+PROJDB = (D("7.1") + D("8.1") + D("9.1") + D("13.1", status="withdrawn") + D("14.1", deleted_at=T0)
+          + D("15.1") + NOTE(1, task="10") + NOTE(2, task="16", read_at=OLD) + NOTE(3, task="11")
+          + ["INSERT INTO task_projects (task, project, checked_at) VALUES ('15', 'old', '" + T0 + "');",
+             "INSERT INTO task_projects (task, project, checked_at) VALUES ('9', 'stale', '" + OLD + "');"])
+case("projects-args", ["projects", "7", "8", "9", "10", "11", "12"], db=PROJDB, stubs=BOARD)
+case("projects-unresolved", ["projects"], db=PROJDB, stubs=BOARD)
+case("projects-board-env", ["projects", "7"], db=PROJDB, stubs=BOARD, env={"ZEN_BOARD_BIN": "zen-board"})
+case("projects-no-board", ["projects", "7"], db=PROJDB)
+case("projects-none", ["projects"])
+
+print(n, "cases")

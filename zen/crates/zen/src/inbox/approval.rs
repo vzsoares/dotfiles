@@ -1,0 +1,403 @@
+//! Prod-action approvals: the bound fields' checks and every refusal of
+//! `approval use / check / pending / push / open`. Each consume runs in one
+//! BEGIN IMMEDIATE, so one approval is used (and pushed) once.
+
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use zen_flowdb::rusqlite::{OptionalExtension, params};
+
+use super::ask::prod_question;
+use super::store::{ANSWER_NOTE, Decision, Inbox, ProdAction, Result, err, stamp, stamp_ago};
+use super::text::{blank, is_print, repr};
+
+pub const RELEASE: &str = "release";
+pub const RUN: &str = "run";
+/// How long after its answer an approved prod action counts as open.
+const OPEN_FOR: Duration = Duration::from_secs(12 * 3600);
+
+fn action_ok(a: &str) -> bool {
+    let mut b = a.bytes();
+    b.next().is_some_and(|c| c.is_ascii_lowercase())
+        && b.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+}
+
+fn sha_ok(s: &str) -> bool {
+    s.len() == 40 && s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Validates the bound fields; every failure is a usage error.
+pub fn check_prod(p: &ProdAction) -> Result<()> {
+    if p.action == RUN {
+        return check_run(p);
+    }
+    if !p.cmd.is_empty() {
+        return err(2, "--cmd needs --prod run");
+    }
+    check_target(p)?;
+    if p.sha.is_empty() {
+        return err(2, "--sha is required");
+    }
+    if !sha_ok(&p.sha) {
+        return err(
+            2,
+            format!(
+                "--sha must be 40 lowercase hex characters, got {}",
+                repr(&p.sha)
+            ),
+        );
+    }
+    Ok(())
+}
+
+/// The user approves exactly what the confirm screen prints, so a run's
+/// command must be one line of printable text.
+fn check_run(p: &ProdAction) -> Result<()> {
+    let printable = |s: &str| s.chars().all(is_print);
+    if blank(&p.repo) || blank(&p.cmd) {
+        err(2, "--prod run needs --repo and --cmd")
+    } else if !p.branch.is_empty() || !p.sha.is_empty() {
+        err(2, "--prod run binds --cmd, not --branch or --sha")
+    } else if !printable(&p.repo) || !printable(&p.cmd) {
+        err(2, "--repo and --cmd must be one line of printable UTF-8")
+    } else {
+        Ok(())
+    }
+}
+
+/// Validates action, repo and branch.
+pub fn check_target(p: &ProdAction) -> Result<()> {
+    if !action_ok(&p.action) {
+        err(
+            2,
+            format!(
+                "bad prod action {}: lowercase letters, digits or -",
+                repr(&p.action)
+            ),
+        )
+    } else if blank(&p.repo) || blank(&p.branch) {
+        err(2, "--repo and --branch are required")
+    } else {
+        Ok(())
+    }
+}
+
+fn approve_error(d: &Decision) -> String {
+    let picked = d.option_text(&d.answer_option);
+    match () {
+        _ if d.status == "open" => "not answered".into(),
+        _ if d.status != "answered" => d.status.clone(),
+        _ if d.answer_kind == "talk" => "resolved in talk, not Approve".into(),
+        _ if d.answer_kind == ANSWER_NOTE => "closed by note, not Approve".into(),
+        _ if d.answer_kind != "pick" => "answered with free text, not Approve".into(),
+        _ if picked != "Approve" => format!("answered {picked}"),
+        _ => String::new(),
+    }
+}
+
+/// Compares the bound fields; an empty `want.sha` matches any sha.
+fn mismatch(p: &ProdAction, want: &ProdAction) -> String {
+    if p.action != want.action {
+        format!(
+            "action mismatch: approved {}, requested {}",
+            p.action, want.action
+        )
+    } else if p.repo != want.repo {
+        format!(
+            "repo mismatch: approved {}, requested {}",
+            p.repo, want.repo
+        )
+    } else if p.cmd != want.cmd {
+        format!(
+            "command mismatch: approved {}, requested {}",
+            repr(&p.cmd),
+            repr(&want.cmd)
+        )
+    } else if p.branch != want.branch {
+        format!(
+            "branch mismatch: approved {}, releasing {}",
+            p.branch, want.branch
+        )
+    } else if !want.sha.is_empty() && p.sha != want.sha {
+        format!("sha mismatch: approved {}, releasing {}", p.sha, want.sha)
+    } else {
+        String::new()
+    }
+}
+
+/// A used release approval whose push has not landed yet.
+pub struct Pending {
+    pub id: String,
+    pub sha: String,
+}
+
+/// An approved prod action still to run: unused, or a used release not pushed.
+pub struct OpenApproval {
+    pub id: String,
+    pub state: &'static str,
+    pub answered_at: String,
+    pub p: ProdAction,
+}
+
+impl OpenApproval {
+    pub fn line(&self) -> String {
+        let q = prod_question(&self.p);
+        format!(
+            "{} {} {}",
+            self.id,
+            self.state,
+            q.strip_suffix('?').unwrap_or(&q)
+        )
+    }
+
+    pub fn json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "state": self.state,
+            "action": self.p.action,
+            "repo": self.p.repo,
+            "branch": self.p.branch,
+            "sha": self.p.sha,
+            "cmd": self.p.cmd,
+            "answered_at": self.answered_at,
+        })
+    }
+}
+
+const APPROVED: &str = "FROM decisions d JOIN prod_actions a ON a.decision_id = d.id \
+    JOIN decision_options o ON o.decision_id = d.id AND o.letter = d.answer_option \
+    WHERE d.status = 'answered' AND d.answer_kind = 'pick' AND o.text = 'Approve'";
+
+impl Inbox {
+    /// The approval `id` with its decision, or the unknown-id or not-prod refusal.
+    fn prod_ask(&self, id: &str) -> Result<(Decision, ProdAction)> {
+        let d = match self.get(id) {
+            Ok(d) => d,
+            Err(e) if e.code == 4 => return Err(e),
+            Err(_) => return err(1, format!("approval {id}: unknown id")),
+        };
+        match d.prod.clone() {
+            Some(p) => Ok((d, p)),
+            None => err(1, format!("approval {id}: not a prod-action ask")),
+        }
+    }
+
+    /// Checks that `id` approves `want` and, when `by` is set, marks it used.
+    pub fn approval(&self, id: &str, want: &ProdAction, by: &str) -> Result<ProdAction> {
+        check_prod(want)?;
+        self.immediate(|ib| {
+            let (d, mut p) = ib.prod_ask(id)?;
+            let mut reason = approve_error(&d);
+            if reason.is_empty() && !p.used_at.is_empty() {
+                reason = format!("already used by {} at {}", p.used_by, p.used_at);
+            }
+            if reason.is_empty() {
+                reason = mismatch(&p, want);
+            }
+            if !reason.is_empty() {
+                return err(1, format!("approval {id}: {reason}"));
+            }
+            if !by.is_empty() {
+                ib.consume(id, &mut p, by)?;
+            }
+            Ok(p)
+        })
+    }
+
+    fn consume(&self, id: &str, p: &mut ProdAction, by: &str) -> Result<()> {
+        p.used_at = stamp();
+        p.used_by = by.to_owned();
+        let n = self.exec(
+            "UPDATE prod_actions SET used_at = ?1, used_by = ?2 WHERE decision_id = ?3 AND used_at = ''",
+            params![p.used_at, p.used_by, id],
+        )?;
+        if n != 1 {
+            return err(1, format!("approval {id}: already used"));
+        }
+        Ok(())
+    }
+
+    /// The oldest approved, unused ask bound to exactly `want`, consumed when `by` is set.
+    pub fn approval_match(&self, want: &ProdAction, by: &str) -> Result<(String, ProdAction)> {
+        check_prod(want)?;
+        self.immediate(|ib| {
+            let found: Option<String> = ib
+                .conn
+                .query_row(
+                    &format!(
+                        "SELECT d.id {APPROVED} AND a.action = ?1 AND a.repo = ?2 AND a.branch = ?3 \
+                         AND a.sha = ?4 AND a.cmd = ?5 AND a.used_at = '' ORDER BY d.created_at, d.rowid LIMIT 1"
+                    ),
+                    params![want.action, want.repo, want.branch, want.sha, want.cmd],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let Some(id) = found else {
+                let q = prod_question(want);
+                return err(
+                    1,
+                    format!(
+                        "no approved unused ask for {}",
+                        q.strip_suffix('?').unwrap_or(&q)
+                    ),
+                );
+            };
+            let mut p = want.clone();
+            if !by.is_empty() {
+                ib.consume(&id, &mut p, by)?;
+            }
+            Ok((id, p))
+        })
+    }
+
+    /// Used, unpushed release approvals for repo and branch, oldest first.
+    pub fn releases_pending(&self, repo: &str, branch: &str) -> Result<Vec<Pending>> {
+        check_target(&ProdAction {
+            action: RELEASE.into(),
+            repo: repo.into(),
+            branch: branch.into(),
+            ..ProdAction::default()
+        })?;
+        let mut q = self.conn.prepare(&format!(
+            "SELECT d.id, a.sha {APPROVED} AND a.action = ?1 AND a.repo = ?2 AND a.branch = ?3 \
+             AND a.used_at != '' AND a.pushed_at = '' ORDER BY d.created_at, d.rowid"
+        ))?;
+        let rows = q.query_map(params![RELEASE, repo, branch], |r| {
+            Ok(Pending {
+                id: r.get(0)?,
+                sha: r.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Prod asks answered Approve within 12 hours that are unused, or a used
+    /// release not yet pushed, oldest first.
+    pub fn approvals_open(&self) -> Result<Vec<OpenApproval>> {
+        let mut q = self.conn.prepare(&format!(
+            "SELECT d.id, d.answered_at, a.action, a.repo, a.branch, a.sha, a.cmd, a.used_at {APPROVED} \
+             AND d.answered_at >= ?1 AND (a.used_at = '' OR (a.action = ?2 AND a.pushed_at = '')) \
+             ORDER BY d.created_at, d.rowid"
+        ))?;
+        let rows = q.query_map(params![stamp_ago(OPEN_FOR), RELEASE], |r| {
+            let used_at: String = r.get(7)?;
+            Ok(OpenApproval {
+                id: r.get(0)?,
+                state: if used_at.is_empty() {
+                    "approved"
+                } else {
+                    "used"
+                },
+                answered_at: r.get(1)?,
+                p: ProdAction {
+                    action: r.get(2)?,
+                    repo: r.get(3)?,
+                    branch: r.get(4)?,
+                    sha: r.get(5)?,
+                    cmd: r.get(6)?,
+                    used_at,
+                    ..ProdAction::default()
+                },
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Records `sha` as the one push the used release approval `id` lets through.
+    pub fn release_push(
+        &self,
+        id: &str,
+        repo: &str,
+        branch: &str,
+        sha: &str,
+        by: &str,
+    ) -> Result<ProdAction> {
+        let mut want = ProdAction {
+            action: RELEASE.into(),
+            repo: repo.into(),
+            branch: branch.into(),
+            sha: sha.into(),
+            ..ProdAction::default()
+        };
+        check_prod(&want)?;
+        want.sha.clear();
+        self.immediate(|ib| {
+            let (d, mut p) = ib.prod_ask(id)?;
+            let mut reason = approve_error(&d);
+            if reason.is_empty() {
+                reason = if p.used_at.is_empty() {
+                    "not used by zen-release".into()
+                } else if !p.pushed_at.is_empty() {
+                    format!("already pushed by {} at {}", p.pushed_by, p.pushed_at)
+                } else {
+                    mismatch(&p, &want)
+                };
+            }
+            if !reason.is_empty() {
+                return err(1, format!("approval {id}: {reason}"));
+            }
+            p.pushed_sha = sha.into();
+            p.pushed_at = stamp();
+            p.pushed_by = by.into();
+            let n = ib.exec(
+                "UPDATE prod_actions SET pushed_sha = ?1, pushed_at = ?2, pushed_by = ?3 \
+                 WHERE decision_id = ?4 AND used_at != '' AND pushed_at = ''",
+                params![p.pushed_sha, p.pushed_at, p.pushed_by, id],
+            )?;
+            if n != 1 {
+                return err(1, format!("approval {id}: already pushed"));
+            }
+            Ok(p)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release(sha: &str) -> ProdAction {
+        ProdAction {
+            action: RELEASE.into(),
+            repo: "r".into(),
+            branch: "main".into(),
+            sha: sha.into(),
+            ..ProdAction::default()
+        }
+    }
+
+    #[test]
+    fn checks() {
+        let sha = "a".repeat(40);
+        assert!(check_prod(&release(&sha)).is_ok());
+        let e = |p: ProdAction| check_prod(&p).err().map(|e| (e.code, e.msg));
+        assert_eq!(
+            e(release(&"A".repeat(40))).map(|x| x.1),
+            Some(format!(
+                "--sha must be 40 lowercase hex characters, got '{}'",
+                "A".repeat(40)
+            ))
+        );
+        assert_eq!(
+            e(release("")).map(|x| x.1).as_deref(),
+            Some("--sha is required")
+        );
+        let mut bad = release(&sha);
+        bad.action = "Rel".into();
+        assert_eq!(
+            e(bad).map(|x| x.1).as_deref(),
+            Some("bad prod action 'Rel': lowercase letters, digits or -")
+        );
+        let run = |cmd: &str| ProdAction {
+            action: RUN.into(),
+            repo: "r".into(),
+            cmd: cmd.into(),
+            ..ProdAction::default()
+        };
+        assert!(check_prod(&run("just migrate")).is_ok());
+        assert_eq!(
+            e(run("a\u{2028}b")).map(|x| x.1).as_deref(),
+            Some("--repo and --cmd must be one line of printable UTF-8")
+        );
+    }
+}

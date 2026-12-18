@@ -1,0 +1,41 @@
+{
+  "exit": 0,
+  "stdout": "g5\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [
+      "[4,\"w1\",\"\",\"chief\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T20:00:00+00:00\",\"\",0]",
+      "[5,\"w1\",\"7\",\"chief\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T13:30:00+00:00\",\"\",0]"
+    ],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"note_grants\",5]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

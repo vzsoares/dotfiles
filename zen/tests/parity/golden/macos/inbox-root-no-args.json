@@ -1,0 +1,34 @@
+{
+  "exit": 2,
+  "stdout": "Decision inbox: agents ask, the user answers from a live watcher.\n\nExit codes: 0 ok · 1 not found or wrong state · 2 usage ·\n3 answer recorded, delivery failed or waiting for a session that is down ·\n4 vault or db unavailable.\n\nUsage:\n  zen-inbox [flags]\n  zen-inbox [command]\n\nAvailable Commands:\n  amend       Change an open decision, keeping its ID.\n  answer      Record an answer; it is sent once the session has no open decision.\n  approval    Check or consume an approved prod-action ask, or a used release's push.\n  ask         Record a decision; print its ID.\n  brief       Set or replace a task's title and brief for the asking session.\n  chats       Chats to chief the panel shows, newest first.\n  delete      Hide notes, closed decisions and chats; --purge removes them.\n  delivery    Log of agent-manager delivery problems: lost, false drop, refused, held, unverified.\n  help        Help about any command\n  list        Open decisions, held answers and failed deliveries.\n  note        Leave a note for the user in the panel (chief, or a session with a grant); print its ID.\n  note-grant  Let one session post one note (chief or a caller with no session); print the grant ID.\n  notes       Notes the panel shows, newest first.\n  projects    Ask the board for each task's project; none given: every open decision and note without one.\n  read        Mark notes read, or unread with --unread.\n  refile      Move a note into TASK's thread; - clears its task.\n  resolve     Close a decision settled in talk; nothing is sent for it.\n  retry       Resend a session's failed or waiting answers as one message, and its note replies; --waiting sends what waits for any session that is back.\n  show        One decision in full.\n  watch       Live view, one row per asking session; walk, review, then Send.\n  withdraw    Close an open decision unanswered.\n\nFlags:\n  -h, --help   help for zen-inbox\n\nUse \"zen-inbox [command] --help\" for more information about a command.\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

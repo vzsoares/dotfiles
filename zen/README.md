@@ -10,9 +10,9 @@ they replace.
 | --- | --- |
 | `zen-am` | the agent-manager client (`--json` CLI contract) and session transcript parsing (port of `scripts/lib/sessions.py`) |
 | `zen-core` | paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
-| `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks; the telemetry DDL is shipped for tests only, since the Go writer still owns it |
+| `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks; the telemetry and zen-inbox (v18) DDL is shipped for tests only, since the Go writers still own it |
 | `zen-tui` | the cockpit's UI pieces, ahead of the `zen-inbox watch` port: the chief chat input's `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`) |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (part 1 of the zen-inbox CLI: ask, brief, amend, show, `list --json`/`--all`, approval, note, note-grant, notes, read, refile, chats, delete, projects; withdraw, answer, resolve, retry, delivery, watch and the default `list` still need the Go binary, so `LINKS` stays on Go) |
 
 ## Install and rollback
 
@@ -45,11 +45,15 @@ whose `match` is in the arguments) plus a short list of real tools, and a
 local fake HTTP server (`http` routes, URL in `ZEN_NOTION_API`) for Notion
 clients. It compares exit code, stdout, stderr (`compare.stderr`: `exact`,
 `nonempty` or `ignore`), the files left under `home/` and `repo/`, the stub
-calls and the HTTP requests with `golden/<os>/<case>.json`. A case with `db`
-(SQL run on a fresh `home/zen-flow.db` with the telemetry schema) also
+calls and the HTTP requests with `golden/<os>/<case>.json`; `compare.stdout`
+takes the same modes. A case with `db`
+(SQL run on a fresh `home/zen-flow.db` with the telemetry schema, plus
+zen-inbox's with `"schema": "inbox"`) also
 compares every table's rows, the short hostname written as `$HOST`. A tool whose
 `LINKS` entry is not yet switched (`zen-telemetry`) is tested against the old
-path that entry names. With no golden
+path that entry names; zen-inbox's entry is a build launcher, so its old tool is
+`inbox/bin/zen-inbox` (`cd inbox && go build -o bin/zen-inbox .`). Its cases
+come from `tests/parity/gen/inbox.py`. With no golden
 for this OS (Linux, until recorded there) old and new must match each other.
 
 Deliberate differences from the scripts: `zen-config` needs no `jq`;
@@ -63,6 +67,16 @@ input does not match keys case-insensitively, and the hook writes no row for
 a payload with a duplicate key or invalid UTF-8 (Go keeps the last value and
 writes U+FFFD).
 `ZEN_TELEMETRY_NOW` (RFC 3339) pins the clock in both, for tests.
+`zen inbox` runs no DDL either: a missing `zen-flow.db` (Go creates it, and its
+parent dir) or one below schema v18 (Go migrates it) exits 4 `db unavailable`.
+Help and cobra usage-error text is its own (exit codes match); the background
+board lookup after an ask or note starts in its own process group, not a new
+session (no `unsafe` for setsid); a `--body -` that is not UTF-8 is stored
+with U+FFFD; `unicode.IsPrint`, which `--prod run` uses to vet `--cmd`, is
+approximated (controls, separators, format characters, private use and
+noncharacters are refused).
+`ZEN_INBOX_NOW` (RFC 3339) pins its clock and `ZEN_INBOX_NO_SPAWN` stops the
+background lookup, in both.
 
 Bench: `uv run scripts/bench.py run -- ~/.cache/zen/bin/zen config get bell.enabled`.
 On macOS each `zen` process pays about 2 ms of wall time to load CoreFoundation. chrono's local time zone pulls it in, through iana-time-zone.

@@ -1,0 +1,9 @@
+{
+  "exit": 4,
+  "stdout": "",
+  "stderr": "zen-inbox: vault config unreadable: $TMP/home/.claude/second-brain.json: [Errno 2] No such file or directory: '$TMP/home/.claude/second-brain.json'\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

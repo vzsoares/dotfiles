@@ -5,6 +5,7 @@ mod await_;
 mod bell;
 mod config;
 mod hash;
+mod inbox;
 mod report;
 mod resume_watch;
 mod rotate;
@@ -20,6 +21,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("bell", bell::run),
     ("config", config::run),
     ("hash", hash::run),
+    ("inbox", inbox::run),
     ("report", report::run),
     ("resume-watch", resume_watch::run),
     ("rotate", rotate::run),

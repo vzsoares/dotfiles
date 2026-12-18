@@ -1,0 +1,45 @@
+{
+  "exit": 0,
+  "stdout": "{\"id\": \"7.g3\", \"task\": \"7\", \"seq\": 3, \"gate\": true, \"session_id\": \"s1\", \"session_name\": \"spec-s1\", \"question\": \"Gate?\", \"context\": \"\", \"rec\": \"\", \"status\": \"open\", \"amended\": false, \"answer_kind\": \"\", \"answer_option\": \"\", \"answer_text\": \"\", \"note\": \"\", \"created_at\": \"2026-11-10T12:00:00+00:00\", \"updated_at\": \"2026-11-10T12:00:00+00:00\", \"answered_at\": \"\", \"delivery\": \"none\", \"message_id\": \"\", \"delivery_error\": \"\", \"options\": [], \"rev\": 0, \"title\": \"\", \"brief\": \"\"}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.g\",\"a\",\"Yes\"]",
+      "[\"7.g\",\"b\",\"No\"]",
+      "[\"7.g2\",\"a\",\"Yes\"]",
+      "[\"7.g2\",\"b\",\"No\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.g\",\"7\",1,1,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"7.g2\",\"7\",2,1,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"7.g3\",\"7\",3,1,\"s1\",\"spec-s1\",\"Gate?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

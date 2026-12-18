@@ -1,0 +1,580 @@
+//! zen-flow.db for zen-inbox: path, connection, clock, decisions and their
+//! ID order. The Go zen-inbox still owns the schema, so this side runs no DDL
+//! and refuses a database it would have to create or migrate.
+
+use std::cmp::Ordering;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use chrono::{DateTime, Utc};
+use serde_json::{Map, Value, json};
+use zen_flowdb::rusqlite::{self, Connection, OptionalExtension, Params, Row, params};
+
+use super::text::{self, repr};
+
+pub const SCHEMA_VERSION: i64 = 18;
+pub const LETTERS: &str = "abcd";
+/// A 'sending' row older than this is a crashed send, not one in flight.
+pub const STALE_SECONDS: i64 = 60;
+pub const KIND_MANUAL: &str = "manual";
+pub const KIND_AGENT_RUNS: &str = "agent-runs";
+pub const ANSWER_NOTE: &str = "note";
+pub const RAN_IT_NOTE: &str = "user ran it; skip your run";
+
+/// An error with the exit code the CLI reports it with.
+#[derive(Debug)]
+pub struct Error {
+    pub msg: String,
+    pub code: i32,
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub fn err<T>(code: i32, msg: impl Into<String>) -> Result<T> {
+    Err(Error {
+        msg: msg.into(),
+        code,
+    })
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(e: rusqlite::Error) -> Self {
+        Error {
+            msg: format!("db error: {e}"),
+            code: 4,
+        }
+    }
+}
+
+/// The clock; `ZEN_INBOX_NOW` (RFC 3339) pins it for tests.
+pub fn now() -> DateTime<Utc> {
+    std::env::var("ZEN_INBOX_NOW")
+        .ok()
+        .and_then(|v| DateTime::parse_from_rfc3339(&v).ok())
+        .map_or_else(Utc::now, |t| t.with_timezone(&Utc))
+}
+
+/// Python's `isoformat(timespec="seconds")` in UTC; stamps compare as strings.
+pub fn stamp_of(t: DateTime<Utc>) -> String {
+    t.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+}
+
+pub fn stamp() -> String {
+    stamp_of(now())
+}
+
+pub fn stamp_ago(d: Duration) -> String {
+    stamp_of(now() - chrono::Duration::from_std(d).unwrap_or_default())
+}
+
+pub fn stale_cutoff() -> String {
+    stamp_ago(Duration::from_secs(STALE_SECONDS as u64))
+}
+
+/// A stored stamp read the way `datetime.fromisoformat` would.
+pub fn parse_stamp(s: &str) -> Option<DateTime<Utc>> {
+    let fixed = match s.as_bytes().get(10) {
+        Some(b' ') => format!("{}T{}", &s[..10], &s[11..]),
+        _ => s.to_owned(),
+    };
+    DateTime::parse_from_rfc3339(&fixed)
+        .ok()
+        .map(|t| t.with_timezone(&Utc))
+}
+
+/// The time since `stamp` as 5s, 3m, 2h or 4d.
+pub fn age(stamp: &str, at: DateTime<Utc>) -> String {
+    let Some(then) = parse_stamp(stamp) else {
+        return "?".into();
+    };
+    let secs = (at - then).num_milliseconds() / 1000;
+    for (unit, size) in [("d", 86400), ("h", 3600), ("m", 60)] {
+        if secs >= size {
+            return format!("{}{unit}", secs / size);
+        }
+    }
+    format!("{}s", secs.max(0))
+}
+
+/// `$ZEN_FLOW_DB`, else `<vault>/config/zen-flow.db`; errors read like Go's.
+pub fn db_path(home: &Path) -> Result<PathBuf> {
+    if let Some(v) = std::env::var_os("ZEN_FLOW_DB").filter(|v| !v.is_empty()) {
+        return Ok(expand_user(&v.to_string_lossy(), home));
+    }
+    let brain = home.join(".claude").join("second-brain.json");
+    let raw = std::fs::read(&brain).map_err(|e| Error {
+        msg: format!(
+            "vault config unreadable: {}: {}",
+            brain.display(),
+            os_error(&e, &brain)
+        ),
+        code: 4,
+    })?;
+    let cfg: Value = serde_json::from_slice(&raw).map_err(|e| Error {
+        msg: format!("vault config unreadable: {}: {e}", brain.display()),
+        code: 4,
+    })?;
+    let Some(vault) = cfg.get("vault").and_then(Value::as_str) else {
+        return err(4, format!("no vault in {}", brain.display()));
+    };
+    let config = expand_user(vault, home).join("config");
+    if !config.is_dir() {
+        return err(4, format!("vault config dir missing: {}", config.display()));
+    }
+    Ok(config.join("zen-flow.db"))
+}
+
+fn expand_user(p: &str, home: &Path) -> PathBuf {
+    if p == "~" {
+        return home.to_path_buf();
+    }
+    match p.strip_prefix("~/") {
+        Some(rest) => PathBuf::from(format!("{}/{rest}", home.display())),
+        None => PathBuf::from(p),
+    }
+}
+
+/// Python's OSError text: `[Errno 2] No such file or directory: 'path'`.
+fn os_error(e: &std::io::Error, path: &Path) -> String {
+    match e.raw_os_error() {
+        Some(n) => {
+            let msg = zen_flowdb::os_err(e);
+            let mut c = msg.chars();
+            let msg: String = match c.next() {
+                Some(f) => f.to_uppercase().chain(c).collect(),
+                None => msg,
+            };
+            format!("[Errno {n}] {msg}: {}", repr(&path.display().to_string()))
+        }
+        None => e.to_string(),
+    }
+}
+
+pub struct Inbox {
+    pub conn: Connection,
+    /// The calling agent session; answers for it are handed back, never sent.
+    pub self_id: String,
+}
+
+impl Inbox {
+    /// Opens an existing schema-v18 database with WAL and a 5 s busy timeout.
+    pub fn open(path: &Path) -> Result<Inbox> {
+        let fail = |why: String| Error {
+            msg: format!("db unavailable: {}: {why}", path.display()),
+            code: 4,
+        };
+        if !path.is_file() {
+            return Err(fail(
+                "no such database; run the Go zen-inbox once to create it".into(),
+            ));
+        }
+        let conn = zen_flowdb::open(path, 5000).map_err(fail)?;
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(|e| fail(e.to_string()))?;
+        if version < SCHEMA_VERSION {
+            return Err(fail(format!(
+                "schema v{version} is older than v{SCHEMA_VERSION}; run the Go zen-inbox once to migrate it"
+            )));
+        }
+        Ok(Inbox {
+            conn,
+            self_id: String::new(),
+        })
+    }
+
+    /// Runs `f` inside BEGIN IMMEDIATE ... COMMIT, rolled back on error.
+    pub fn immediate<T>(&self, f: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        self.conn.execute_batch("BEGIN IMMEDIATE")?;
+        match f(self) {
+            Ok(v) => match self.conn.execute_batch("COMMIT") {
+                Ok(()) => Ok(v),
+                Err(e) => {
+                    let _ = self.conn.execute_batch("ROLLBACK");
+                    Err(e.into())
+                }
+            },
+            Err(e) => {
+                let _ = self.conn.execute_batch("ROLLBACK");
+                Err(e)
+            }
+        }
+    }
+
+    pub fn exec(&self, sql: &str, p: impl Params) -> Result<usize> {
+        Ok(self.conn.execute(sql, p)?)
+    }
+
+    /// Strings of the first column of every row.
+    pub fn strings(&self, sql: &str, p: impl Params) -> Result<Vec<String>> {
+        let mut q = self.conn.prepare(sql)?;
+        let rows = q.query_map(p, |r| r.get::<_, String>(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The visible decisions matching `cond`, in ID order.
+    pub fn select(&self, cond: &str, p: impl Params) -> Result<Vec<Decision>> {
+        self.select_any(&format!("deleted_at = '' AND ({cond})"), p)
+    }
+
+    /// Like `select`, hidden rows included.
+    pub fn select_any(&self, cond: &str, p: impl Params) -> Result<Vec<Decision>> {
+        let mut out = {
+            let mut q = self
+                .conn
+                .prepare(&format!("SELECT {COLUMNS} FROM decisions WHERE {cond}"))?;
+            let rows = q.query_map(p, Decision::from_row)?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        for d in &mut out {
+            self.fill(d)?;
+        }
+        sort_by_id(&mut out);
+        Ok(out)
+    }
+
+    fn fill(&self, d: &mut Decision) -> Result<()> {
+        d.prod = self.prod_action(&d.id)?;
+        let mut q = self.conn.prepare(
+            "SELECT letter, text FROM decision_options WHERE decision_id = ?1 ORDER BY letter",
+        )?;
+        d.options = q
+            .query_map([&d.id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        if let Some((title, brief)) = self
+            .conn
+            .query_row(
+                "SELECT title, brief FROM decision_briefs WHERE session_id = ?1 AND task = ?2",
+                params![d.session_id, d.task],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+        {
+            d.title = title;
+            d.brief = brief;
+        }
+        Ok(())
+    }
+
+    pub fn get(&self, id: &str) -> Result<Decision> {
+        let found = self.select_any("id = ?1", [id])?;
+        match found.into_iter().next() {
+            None => err(1, format!("no decision {id}")),
+            Some(d) if !d.deleted_at.is_empty() => err(1, format!("{id} is deleted")),
+            Some(d) => Ok(d),
+        }
+    }
+
+    pub fn prod_action(&self, id: &str) -> Result<Option<ProdAction>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, \
+                 pushed_by FROM prod_actions WHERE decision_id = ?1",
+                [id],
+                |r| {
+                    Ok(ProdAction {
+                        action: r.get(0)?,
+                        repo: r.get(1)?,
+                        branch: r.get(2)?,
+                        sha: r.get(3)?,
+                        cmd: r.get(4)?,
+                        used_at: r.get(5)?,
+                        used_by: r.get(6)?,
+                        pushed_sha: r.get(7)?,
+                        pushed_at: r.get(8)?,
+                        pushed_by: r.get(9)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+}
+
+const COLUMNS: &str = "id, task, seq, gate, session_id, session_name, question, context, rec, \
+    status, amended, answer_kind, answer_option, answer_text, note, created_at, updated_at, \
+    answered_at, delivery, message_id, delivery_error, rev, body, kind, confirmed_at, deleted_at";
+
+/// What a prod-action ask approves; a run binds repo and cmd only.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProdAction {
+    pub action: String,
+    pub repo: String,
+    pub branch: String,
+    pub sha: String,
+    pub cmd: String,
+    pub used_at: String,
+    pub used_by: String,
+    pub pushed_sha: String,
+    pub pushed_at: String,
+    pub pushed_by: String,
+}
+
+/// One decision row with its options, prod binding and session+task brief.
+#[derive(Clone, Debug, Default)]
+pub struct Decision {
+    pub id: String,
+    pub task: String,
+    pub seq: i64,
+    pub gate: bool,
+    pub session_id: String,
+    pub session_name: String,
+    pub question: String,
+    pub body: String,
+    pub context: String,
+    pub rec: String,
+    pub status: String,
+    pub amended: bool,
+    pub answer_kind: String,
+    pub answer_option: String,
+    pub answer_text: String,
+    pub note: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub answered_at: String,
+    pub delivery: String,
+    pub message_id: String,
+    pub delivery_error: String,
+    pub options: Vec<(String, String)>,
+    pub rev: i64,
+    pub title: String,
+    pub brief: String,
+    pub prod: Option<ProdAction>,
+    pub kind: String,
+    pub confirmed_at: String,
+    pub deleted_at: String,
+}
+
+impl Decision {
+    fn from_row(r: &Row) -> rusqlite::Result<Decision> {
+        Ok(Decision {
+            id: r.get(0)?,
+            task: r.get(1)?,
+            seq: r.get(2)?,
+            gate: r.get::<_, i64>(3)? != 0,
+            session_id: r.get(4)?,
+            session_name: r.get(5)?,
+            question: r.get(6)?,
+            context: r.get(7)?,
+            rec: r.get(8)?,
+            status: r.get(9)?,
+            amended: r.get::<_, i64>(10)? != 0,
+            answer_kind: r.get(11)?,
+            answer_option: r.get(12)?,
+            answer_text: r.get(13)?,
+            note: r.get(14)?,
+            created_at: r.get(15)?,
+            updated_at: r.get(16)?,
+            answered_at: r.get(17)?,
+            delivery: r.get(18)?,
+            message_id: r.get(19)?,
+            delivery_error: r.get(20)?,
+            rev: r.get(21)?,
+            body: r.get(22)?,
+            kind: r.get(23)?,
+            confirmed_at: r.get(24)?,
+            deleted_at: r.get(25)?,
+            ..Decision::default()
+        })
+    }
+
+    pub fn option_text(&self, letter: &str) -> &str {
+        self.options
+            .iter()
+            .find(|(l, _)| l == letter)
+            .map_or("", |(_, t)| t)
+    }
+
+    pub fn user_ran(&self) -> bool {
+        self.kind == KIND_AGENT_RUNS && !self.confirmed_at.is_empty()
+    }
+
+    /// The `--json` shape; key order is part of the output.
+    pub fn json(&self) -> Value {
+        let opts: Vec<Value> = self
+            .options
+            .iter()
+            .map(|(l, t)| json!({"letter": l, "text": t}))
+            .collect();
+        let mut m = Map::new();
+        let mut put = |k: &str, v: Value| {
+            m.insert(k.into(), v);
+        };
+        put("id", json!(self.id));
+        put("task", json!(self.task));
+        put("seq", json!(self.seq));
+        put("gate", json!(self.gate));
+        put("session_id", json!(self.session_id));
+        put("session_name", json!(self.session_name));
+        put("question", json!(self.question));
+        put("context", json!(self.context));
+        put("rec", json!(self.rec));
+        put("status", json!(self.status));
+        put("amended", json!(self.amended));
+        put("answer_kind", json!(self.answer_kind));
+        put("answer_option", json!(self.answer_option));
+        put("answer_text", json!(self.answer_text));
+        put("note", json!(self.note));
+        put("created_at", json!(self.created_at));
+        put("updated_at", json!(self.updated_at));
+        put("answered_at", json!(self.answered_at));
+        put("delivery", json!(self.delivery));
+        put("message_id", json!(self.message_id));
+        put("delivery_error", json!(self.delivery_error));
+        put("options", Value::Array(opts));
+        put("rev", json!(self.rev));
+        put("title", json!(self.title));
+        put("brief", json!(self.brief));
+        if !self.body.is_empty() {
+            put("body", json!(self.body));
+        }
+        if !self.kind.is_empty() {
+            put("kind", json!(self.kind));
+            put("confirmed_at", json!(self.confirmed_at));
+        }
+        Value::Object(m)
+    }
+}
+
+/// The suffix an answer carries when the panel confirmed it.
+pub fn confirm_note(d: &Decision) -> String {
+    if d.user_ran() {
+        format!(" ({RAN_IT_NOTE})")
+    } else if !d.confirmed_at.is_empty() {
+        " (confirmed)".into()
+    } else {
+        String::new()
+    }
+}
+
+/// One answer as the message and `show` print it; `width` None keeps the question whole.
+pub fn answer_line(d: &Decision, width: Option<usize>) -> String {
+    let mut answer = match d.answer_kind.as_str() {
+        "pick" => format!("{}: {}", d.answer_option, d.option_text(&d.answer_option)),
+        ANSWER_NOTE => "closed by your note (no option picked)".into(),
+        _ => format!("free text: {}", d.answer_text),
+    };
+    answer += &confirm_note(d);
+    let question = match width {
+        Some(w) => text::clip(&d.question, w),
+        None => d.question.clone(),
+    };
+    let mut head = d.id.clone();
+    if !question.is_empty() {
+        head = format!("{head} {question}");
+    }
+    let line = format!("{head} → {answer}");
+    if d.note.is_empty() {
+        line
+    } else {
+        format!("{line}\n  Note: {}", d.note)
+    }
+}
+
+pub fn digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Two digit strings by value, without overflow.
+fn cmp_num(a: &str, b: &str) -> Ordering {
+    let (a, b) = (a.trim_start_matches('0'), b.trim_start_matches('0'));
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+}
+
+struct IdKey<'a> {
+    num_task: bool,
+    task: &'a str,
+    gate: bool,
+    n: &'a str,
+}
+
+fn key_of(id: &str) -> IdKey<'_> {
+    let (task, suffix) = id.rsplit_once('.').unwrap_or(("", id));
+    let (gate, n) = match suffix.strip_prefix('g') {
+        Some("") => (true, "1"),
+        Some(n) => (true, n),
+        None if digits(suffix) => (false, suffix),
+        None => (false, "0"),
+    };
+    IdKey {
+        num_task: digits(task),
+        task,
+        gate,
+        n,
+    }
+}
+
+/// Numeric tasks first by value, then plain IDs before gates, then the
+/// sequence number by value.
+pub fn compare_id(a: &str, b: &str) -> Ordering {
+    let (ka, kb) = (key_of(a), key_of(b));
+    kb.num_task
+        .cmp(&ka.num_task)
+        .then_with(|| {
+            if ka.num_task {
+                cmp_num(ka.task, kb.task)
+            } else {
+                ka.task.cmp(kb.task)
+            }
+        })
+        .then_with(|| ka.gate.cmp(&kb.gate))
+        .then_with(|| cmp_num(ka.n, kb.n))
+}
+
+pub fn sort_by_id(ds: &mut [Decision]) {
+    ds.sort_by(|a, b| compare_id(&a.id, &b.id));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_order_like_go() {
+        let mut ids = vec![
+            "b.1", "10.1", "9.g2", "9.g", "9.10", "9.2", "a.1", "009.3", "x",
+        ];
+        ids.sort_by(|a, b| compare_id(a, b));
+        assert_eq!(
+            ids,
+            vec![
+                "9.2", "009.3", "9.10", "9.g", "9.g2", "10.1", "x", "a.1", "b.1"
+            ]
+        );
+    }
+
+    /// No DDL: a missing or older database is refused, never created or migrated.
+    #[test]
+    fn open_refuses_missing_and_old() {
+        let dir = std::env::temp_dir().join(format!("zen-inbox-open-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("zen-flow.db");
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            Inbox::open(&path).is_err_and(|e| e.code == 4 && e.msg.contains("no such database"))
+        );
+        assert!(!path.exists());
+        let seeded = Connection::open(&path)
+            .and_then(|c| c.execute_batch(zen_flowdb::INBOX_SCHEMA).map(|()| c));
+        assert!(seeded.is_ok());
+        assert!(Inbox::open(&path).is_ok());
+        let downgraded =
+            Connection::open(&path).and_then(|c| c.execute_batch("PRAGMA user_version = 17"));
+        assert!(downgraded.is_ok());
+        assert!(Inbox::open(&path).is_err_and(|e| e.code == 4 && e.msg.contains("schema v17")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn age_and_stamps() {
+        let at = parse_stamp("2026-01-01T12:00:00+00:00");
+        assert!(at.is_some());
+        let Some(at) = at else { return };
+        assert_eq!(age("2026-01-01 11:59:30Z", at), "30s");
+        assert_eq!(age("2026-01-01T09:00:00+00:00", at), "3h");
+        assert_eq!(age("2025-12-29T12:00:00+00:00", at), "3d");
+        assert_eq!(age("2026-01-01T12:00:09+00:00", at), "0s");
+        assert_eq!(age("garbage", at), "?");
+        assert_eq!(stamp_of(at), "2026-01-01T12:00:00+00:00");
+    }
+}

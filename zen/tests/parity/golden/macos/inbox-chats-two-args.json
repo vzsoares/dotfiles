@@ -1,0 +1,42 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-inbox: accepts at most 1 arg(s), received 2\nTry 'zen-inbox --help' for help.\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [
+      "[1,\"\",\"first\",\"2026-11-08T12:00:00+00:00\",\"\",\"delivered\",\"\",\"\",\"\"]",
+      "[2,\"7\",\"second line one\\nline two\",\"2026-11-10T11:00:00+00:00\",\"\",\"sending\",\"\",\"2026-11-10T11:00:00+00:00\",\"\"]",
+      "[3,\"7\",\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"2026-11-10T11:59:40+00:00\",\"\",\"failed\",\"chief down\",\"\",\"\"]",
+      "[4,\"\",\"hidden\",\"2026-11-10T11:00:00+00:00\",\"\",\"delivered\",\"\",\"\",\"2026-11-10T11:30:00+00:00\"]",
+      "[5,\"8\",\"ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé \",\"2026-11-10T11:59:58+00:00\",\"m-1\",\"delivered\",\"\",\"\",\"\"]"
+    ],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"chats\",5]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

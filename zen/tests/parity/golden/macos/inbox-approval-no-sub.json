@@ -1,0 +1,34 @@
+{
+  "exit": 2,
+  "stdout": "Check or consume an approved prod-action ask, or a used release's push.\n\nUsage:\n  zen-inbox approval (use | check | pending | push | open) [flags]\n  zen-inbox approval [command]\n\nAvailable Commands:\n  check       Validate the approval without consuming it.\n  open        Print each prod ask approved in the last 12 hours and not yet run (unused, or a used release not pushed); exit 1 when none. Read-only.\n  pending     Print \"<id> <approved sha>\" per used release approval not yet pushed, oldest first; exit 1 when none. Read-only.\n  push        Record S as the one push a used release approval lets through; exit 1 if it was pushed already.\n  use         Consume the approval once; exit 1 with the reason if it does not match.\n\nFlags:\n  -h, --help   help for approval\n\nUse \"zen-inbox approval [command] --help\" for more information about a command.\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

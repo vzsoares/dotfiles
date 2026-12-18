@@ -14,6 +14,9 @@ use serde_json::Value;
 /// The Go zen-telemetry's DDL. Only tests seed databases with it.
 pub const TELEMETRY_SCHEMA: &str = include_str!("telemetry_schema.sql");
 
+/// zen-inbox's schema v18 as the Go binary leaves it. Only tests seed databases with it.
+pub const INBOX_SCHEMA: &str = include_str!("inbox_schema.sql");
+
 /// Every telemetry table and the columns the Rust zen-telemetry reads or writes.
 pub const TELEMETRY_TABLES: &[(&str, &[&str])] = &[
     ("telemetry_meta", &["key", "value"]),

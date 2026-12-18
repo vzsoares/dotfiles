@@ -1,0 +1,27 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "chats"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO chats (id, task, text, sent_at, status) VALUES (1, '', 'first', '2026-11-08T12:00:00+00:00', 'delivered');",
+    "INSERT INTO chats (id, task, text, sent_at, status, claimed_at) VALUES (2, '7', 'second line one\nline two', '2026-11-10T11:00:00+00:00', 'sending', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO chats (id, task, text, sent_at, status, error) VALUES (3, '7', 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '2026-11-10T11:59:40+00:00', 'failed', 'chief down');",
+    "INSERT INTO chats (id, task, text, sent_at, status, deleted_at) VALUES (4, '', 'hidden', '2026-11-10T11:00:00+00:00', 'delivered', '2026-11-10T11:30:00+00:00');",
+    "INSERT INTO chats (id, task, text, sent_at, status, message_id) VALUES (5, '8', 'ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ünïcödé ', '2026-11-10T11:59:58+00:00', 'delivered', 'm-1');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}
