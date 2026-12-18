@@ -10,6 +10,7 @@ they replace.
 | --- | --- |
 | `zen-am` | the agent-manager client (`--json` CLI contract) and session transcript parsing (port of `scripts/lib/sessions.py`) |
 | `zen-core` | paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
+| `zen-tui` | the cockpit's UI pieces, ahead of the `zen-inbox watch` port: the chief chat input's `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
 | `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch` |
 
 ## Install and rollback

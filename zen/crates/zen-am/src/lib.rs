@@ -141,6 +141,30 @@ pub fn send_message(session_id: &str, message: &str, sender: &str) -> (String, S
     )
 }
 
+/// agent-manager's message cap before `limits` existed.
+pub const LEGACY_MAX_MESSAGE: usize = 8000;
+/// Keeps a message under Linux's 128 KiB cap on one argv string: send passes
+/// it as an argument.
+pub const ARGV_MAX: usize = 124 * 1024;
+
+/// The largest message agent-manager takes, from `limits --json`;
+/// [`LEGACY_MAX_MESSAGE`] on any error.
+pub fn max_message_bytes() -> usize {
+    match agent_manager(&["limits", "--json"]) {
+        (0, out) => limit_from(&out),
+        _ => LEGACY_MAX_MESSAGE,
+    }
+}
+
+fn limit_from(out: &str) -> usize {
+    serde_json::from_str::<Value>(out)
+        .ok()
+        .and_then(|v| v.get("max_message_bytes").and_then(Value::as_u64))
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|&n| n > 0)
+        .map_or(LEGACY_MAX_MESSAGE, |n| n.min(ARGV_MAX))
+}
+
 /// Match by id, then by name: live, then unarchived, then any (list order).
 pub fn find_session<'a>(key: &str, sessions: &'a [Session]) -> Option<&'a Session> {
     if let Some(s) = sessions.iter().find(|s| field(s, "id") == key) {
@@ -187,6 +211,22 @@ mod tests {
             find_session("w", &none_live).map(|s| field(s, "id")),
             Some("b")
         );
+    }
+
+    #[test]
+    fn limit_reads_max_message_bytes() {
+        assert_eq!(limit_from(r#"{"max_message_bytes": 32000}"#), 32000);
+        assert_eq!(limit_from(r#"{"max_message_bytes": 999999999}"#), ARGV_MAX);
+        for bad in [
+            "",
+            "{}",
+            "[]",
+            r#"{"max_message_bytes": 0}"#,
+            r#"{"max_message_bytes": -5}"#,
+            r#"{"max_message_bytes": "9"}"#,
+        ] {
+            assert_eq!(limit_from(bad), LEGACY_MAX_MESSAGE, "{bad}");
+        }
     }
 
     #[test]

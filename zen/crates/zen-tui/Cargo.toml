@@ -1,0 +1,13 @@
+[package]
+name = "zen-tui"
+description = "The cockpit's terminal UI pieces for zen-inbox watch"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+zen-am.workspace = true
+zen-core.workspace = true
+
+[lints]
+workspace = true
