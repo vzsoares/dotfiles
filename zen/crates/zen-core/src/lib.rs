@@ -5,5 +5,7 @@ pub mod config;
 pub mod jq;
 pub mod out;
 pub mod paths;
+pub mod py;
 pub mod secrets;
+pub mod time;
 pub mod vault;

@@ -33,11 +33,14 @@ const REAL: &[&str] = &[
     "bash",
     "cat",
     "cp",
+    "cut",
     "dirname",
     "env",
     "find",
+    "date",
     "grep",
     "head",
+    "hostname",
     "jq",
     "ls",
     "mkdir",
@@ -49,9 +52,13 @@ const REAL: &[&str] = &[
     "rm",
     "sed",
     "sha256sum",
+    "sleep",
     "sort",
+    "tail",
+    "tee",
     "tr",
     "uname",
+    "uv",
     "xargs",
 ];
 
@@ -237,6 +244,10 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
                         .map_err(|e| e.to_string())?;
                 }
             }
+            let lib = real_scripts.join("lib");
+            if lib.is_dir() {
+                copy_dir(&lib, &scripts.join("lib"))?;
+            }
             scripts.join(src.file_name().unwrap_or_default())
         }
         Impl::New => PathBuf::from(env!("CARGO_BIN_EXE_zen")),
@@ -261,6 +272,9 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
             symlink(real, root.join("tools").join(name)).map_err(|e| e.to_string())?;
         }
     }
+    // zen-lock is not ported: both impls reach the real script by name.
+    let lock = Path::new(ROOT).join("../scripts/lock.sh");
+    symlink(&lock, root.join("tools/zen-lock")).map_err(|e| e.to_string())?;
     let log = root.join("calls.log");
     if let Some(stubs) = case.get("stubs").and_then(Value::as_object) {
         for (name, rules) in stubs {
@@ -301,6 +315,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     .env("ZEN_FLOW_DB", home.join("zen-flow.db"))
     .env("ZEN_REPO", root.join("repo"))
     .env("LC_ALL", "C")
+    .env("UV_CACHE_DIR", uv_cache())
     .env("TMPDIR", root.join("tmp"))
     .current_dir(root.join(case.get("cwd").and_then(Value::as_str).unwrap_or("")))
     .stdin(Stdio::piped())
@@ -351,7 +366,23 @@ fn normalize(s: &str, root: &Path) -> String {
     if let Ok(canon) = root.canonicalize() {
         s = s.replace(&*canon.to_string_lossy(), "$TMP");
     }
-    s.replace(&*root.to_string_lossy(), "$TMP")
+    let s = s.replace(&*root.to_string_lossy(), "$TMP");
+    s.split_inclusive('\n').map(scrub_lock_line).collect()
+}
+
+/// zen-lock's summary line carries timings and a timestamped log name.
+fn scrub_lock_line(line: &str) -> String {
+    let Some((head, tail)) = line.split_once(" · waited ") else {
+        return line.to_string();
+    };
+    if !head.starts_with("zen-lock: ") {
+        return line.to_string();
+    }
+    let log = tail.split_once(" · log ").map_or("", |(_, l)| l.trim_end());
+    let name = log.rsplit('/').next().unwrap_or("");
+    let stem = name.split('-').next().unwrap_or("");
+    let dir = log.rsplit_once('/').map_or("", |(d, _)| d);
+    format!("{head} · waited Ns · ran Ns · log {dir}/{stem}-STAMP.log\n")
 }
 
 fn snapshot(root: &Path, dir: &Path, out: &mut Map<String, Value>) {
@@ -360,7 +391,10 @@ fn snapshot(root: &Path, dir: &Path, out: &mut Map<String, Value>) {
     };
     for entry in entries.flatten() {
         let p = entry.path();
-        if p == root.join("repo/scripts") {
+        if p == root.join("repo/scripts")
+            || p == root.join("home/.cache/zen/lock-logs")
+            || p == root.join("home/.cache/zen/lock-stats.tsv")
+        {
             continue;
         }
         if p.is_dir() {
@@ -551,4 +585,30 @@ fn self_test_http() -> Result<(), String> {
     } else {
         Err(format!("fake http: {created:?} {missing:?} {seen:?}"))
     }
+}
+
+/// uv's real cache, so `uv run --script` tools resolve offline under a temp HOME.
+fn uv_cache() -> String {
+    static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        Command::new("uv")
+            .args(["cache", "dir"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    })
+    .clone()
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    for entry in fs::read_dir(from).map_err(|e| e.to_string())?.flatten() {
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), &target).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }

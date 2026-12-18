@@ -1,9 +1,13 @@
 //! zen: one binary for the zen-* tools. Called as `zen-<tool> ...` (a link
 //! named after the tool) or as `zen <tool> ...`.
 
+mod await_;
 mod bell;
 mod config;
 mod hash;
+mod report;
+mod resume_watch;
+mod rotate;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -11,9 +15,13 @@ use std::path::Path;
 type Run = fn(Vec<OsString>) -> i32;
 
 const TOOLS: &[(&str, Run)] = &[
+    ("await", await_::run),
     ("bell", bell::run),
     ("config", config::run),
     ("hash", hash::run),
+    ("report", report::run),
+    ("resume-watch", resume_watch::run),
+    ("rotate", rotate::run),
 ];
 
 fn usage() -> String {
