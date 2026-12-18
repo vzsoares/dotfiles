@@ -76,7 +76,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "$HOME/.claude/skills/clawd-status/scripts/statusline.sh",
+    "command": "\"$HOME/.claude/skills/clawd-status/bin/clawd\" statusline 2>/dev/null || \"$HOME/.claude/skills/clawd-status/scripts/statusline.sh\"",
     "refreshInterval": 1
   },
   "enabledPlugins": {
