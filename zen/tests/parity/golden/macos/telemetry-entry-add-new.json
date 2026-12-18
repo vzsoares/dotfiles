@@ -1,0 +1,23 @@
+{
+  "exit": 0,
+  "stdout": "added\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [
+      "[\"new\",\"2026-11-10T12:00:00.000Z\",\"\"]",
+      "[\"open\",\"x\",\"\"]",
+      "[\"ticked\",\"x\",\"y\"]"
+    ],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

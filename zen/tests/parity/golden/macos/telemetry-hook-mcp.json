@@ -1,0 +1,21 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"s-1\",\"toolu_1\",\"am-1\",\"\",\"\",\"\",\"$HOST\",\"/w/repo\",\"\",\"auto\",\"2026-11-10T12:00:00.000Z\",900,\"mcp__claude_ai_Notion__notion-fetch\",\"claude_ai_Notion\",\"\",\"\",\"a,id,z\",1,null,\"\",0,0,0,34,40,\"hook\"]"
+    ],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-telemetry: db dir missing: $TMP/home/nope\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,19 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

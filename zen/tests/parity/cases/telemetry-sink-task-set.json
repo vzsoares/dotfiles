@@ -1,0 +1,13 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "sink-task",
+    "1300"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [
+    "INSERT INTO telemetry_meta VALUES ('sink_task', '1');"
+  ]
+}

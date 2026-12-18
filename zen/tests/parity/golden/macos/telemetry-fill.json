@@ -1,0 +1,31 @@
+{
+  "exit": 0,
+  "stdout": "filled 2 sessions\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-w-p/miss-1.jsonl": "{\"type\": \"assistant\", \"message\": {\"model\": \"claude-old\"}}\n{\"type\": \"assistant\", \"message\": {\"model\": \"claude-new\"}}\n{\"type\": \"assistant\", \"message\": {\"model\": \"<synthetic>\"}}\ngarbage line\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"miss-1\",\"t1\",\"\",\"\",\"\",\"\",\"\",\"/gone/proj-worktrees/w1\",\"\",\"\",\"2026-11-10T10:00:00.000Z\",null,\"Read\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[2,\"miss-2\",\"t2\",\"am-old\",\"\",\"\",\"\",\"\",\"/gone/other\",\"\",\"\",\"2026-11-10T10:00:00.000Z\",null,\"Read\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[3,\"has\",\"t3\",\"\",\"\",\"\",\"\",\"\",\"/x\",\"\",\"\",\"2026-11-10T10:00:00.000Z\",null,\"Read\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]"
+    ],
+    "tool_sessions": [
+      "[\"has\",\"\",\"kept\",\"\",\"chief\",\"\",\"\",\"x\"]",
+      "[\"miss-1\",\"\",\"\",\"\",\"worker\",\"claude-new\",\"proj\",\"2026-11-10T12:00:00.000Z\"]",
+      "[\"miss-2\",\"am-old\",\"spec-1274\",\"g\",\"spec-writer\",\"\",\"specs\",\"2026-11-10T12:00:00.000Z\"]"
+    ],
+    "tool_usage": []
+  }
+}

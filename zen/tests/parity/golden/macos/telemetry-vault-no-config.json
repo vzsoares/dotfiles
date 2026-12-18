@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-telemetry: vault unavailable: $TMP/home/valt/config missing\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"~/valt\"}"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

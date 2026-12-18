@@ -218,3 +218,7 @@ Pages created: architecture/zen-report-oneshots.md
 ## [2026-12-17] feat | chief delegates by default (#1258)
 `zen-report tick` spawns each scheduled job as a `routine` session `<job>-<MMDD>` (group me, role-worker, per-job `spawn` config in zen.json) and issues report sessions a one-use `zen-inbox note-grant` (schema v18 `note_grants`); a failed spawn falls back to `zen-chief`. Presets: new `routine`; chief step 12 is a hard delegate-first rule and step 11 only spawns on a fallback; spec-writers send `SPEC_READY` to the orchestrator, which sets In Progress and puts FYIs on the task page.
 Pages updated: architecture/zen-report-oneshots.md, architecture/decision-inbox.md, index.md
+
+## [2026-12-18] feat | zen telemetry in Rust (#1274 phase 4a)
+`zen telemetry` ports every subcommand of the Go `zen-telemetry` (hook, import, fill, report, filed, mark-done, sink-task, entry). The new `zen-flowdb` crate opens `zen-flow.db` in WAL mode, runs no DDL and never creates the file. 70 parity cases recorded from Go compare the rows of every table. A test runs concurrent writers on a temp WAL DB, and import and usage writes use IMMEDIATE transactions. Redaction compiles a rule only when its literals are present. LINKS and the hook are not switched yet.
+Pages updated: architecture/agent-telemetry.md

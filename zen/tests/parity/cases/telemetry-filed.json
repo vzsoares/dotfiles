@@ -1,0 +1,15 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "filed",
+    "2026-W46",
+    "bash:bun",
+    "1300"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [
+    "INSERT INTO telemetry_filed VALUES ('2026-W46', 'bash:bun', '1', 'old');"
+  ]
+}

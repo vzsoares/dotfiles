@@ -1,0 +1,22 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-telemetry: no open entry \"we\\\"ird\\tkey\"\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [
+      "[\"open\",\"x\",\"\"]",
+      "[\"ticked\",\"x\",\"y\"]"
+    ],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

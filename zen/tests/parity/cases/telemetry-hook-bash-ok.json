@@ -1,0 +1,12 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "hook"
+  ],
+  "stdin": "{\"session_id\": \"s-1\", \"tool_use_id\": \"toolu_1\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"cwd\": \"/w/repo\", \"permission_mode\": \"auto\", \"tool_input\": {\"command\": \"cd x && rtk git status 2>&1 | tail -3\"}, \"tool_response\": {\"stdout\": \"clean <&>\", \"stderr\": \"\"}, \"duration_ms\": 120, \"effort\": \"high\", \"agent_id\": \"ag1\", \"agent_type\": \"Explore\", \"prompt_id\": \"p1\"}",
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z",
+    "AGENT_MANAGER_SESSION_ID": "am-1"
+  },
+  "db": []
+}

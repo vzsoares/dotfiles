@@ -7,6 +7,12 @@
 //!   cargo test --test parity                 check
 //!   cargo test --test parity -- --record     rewrite this OS's goldens from the old tool
 //!   cargo test --test parity -- NAME...      only cases whose name contains NAME
+//!
+//! A case with `db` (SQL statements) starts from a zen-flow.db holding the
+//! Go zen-telemetry's schema plus those rows; the result then carries every
+//! table's rows in place of the database files. An unswitched LINKS entry
+//! (`"zen-telemetry:scripts/telemetry/bin/zen-telemetry"`) is the old tool
+//! itself; build it with `go build -o bin/zen-telemetry .` before recording.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -174,7 +180,7 @@ fn check(dir: &Path, name: &str, case: &Value, record: bool) -> Result<String, S
 }
 
 fn diff(label: &str, want: &Value, got: &Value, stderr_mode: &str, errs: &mut Vec<String>) {
-    for key in ["exit", "stdout", "stderr", "files", "calls", "http"] {
+    for key in ["exit", "stdout", "stderr", "files", "calls", "http", "db"] {
         let (w, g) = (&want[key], &got[key]);
         let same = match (key, stderr_mode) {
             ("stderr", "ignore") => true,
@@ -205,7 +211,10 @@ fn old_source(tool: &str) -> Result<Option<PathBuf>, String> {
                     Some(Path::new(ROOT).join("..").join(old)).filter(|p| p.is_file())
                 }
                 (Some("zen"), None) => None,
-                _ => return Err(format!("{tool}: LINKS entry is not switched to zen")),
+                (Some(old), None) if !old.is_empty() => {
+                    Some(Path::new(ROOT).join("..").join(old)).filter(|p| p.is_file())
+                }
+                _ => return Err(format!("{tool}: LINKS entry {entry:?} is malformed")),
             });
         }
     }
@@ -285,6 +294,20 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     // zen-lock is not ported: both impls reach the real script by name.
     let lock = Path::new(ROOT).join("../scripts/lock.sh");
     symlink(&lock, root.join("tools/zen-lock")).map_err(|e| e.to_string())?;
+    let db_seed = case.get("db").map(|v| match v {
+        Value::Array(a) => a
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n"),
+        other => other.as_str().unwrap_or_default().to_owned(),
+    });
+    if let Some(sql) = &db_seed {
+        seed_db(
+            &root.join("home/zen-flow.db"),
+            &sql.replace("$TMP", &root.to_string_lossy()),
+        )?;
+    }
     let log = root.join("calls.log");
     if let Some(stubs) = case.get("stubs").and_then(Value::as_object) {
         for (name, rules) in stubs {
@@ -361,6 +384,20 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     let mut files = Map::new();
     snapshot(&root, &root.join("home"), &mut files);
     snapshot(&root, &root.join("repo"), &mut files);
+    let db = match db_seed {
+        Some(_) => {
+            files.retain(|k, _| !k.starts_with("home/zen-flow.db"));
+            dump_db(&root.join("home/zen-flow.db"))?
+                .into_iter()
+                .map(|(table, rows)| {
+                    let rows = rows.iter().map(|r| Value::String(norm(r))).collect();
+                    (table, Value::Array(rows))
+                })
+                .collect::<Map<_, _>>()
+                .into()
+        }
+        None => Value::Null,
+    };
     let files = files
         .into_iter()
         .map(|(k, v)| (k, Value::String(norm(v.as_str().unwrap_or_default()))))
@@ -372,7 +409,74 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         "files": Value::Object(files),
         "calls": norm(&calls).lines().collect::<Vec<_>>(),
         "http": http,
+        "db": db,
     }))
+}
+
+fn seed_db(path: &Path, sql: &str) -> Result<(), String> {
+    let conn = zen_flowdb::rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.pragma_update(None, "journal_mode", "WAL")
+        .map_err(|e| e.to_string())?;
+    conn.execute_batch(zen_flowdb::TELEMETRY_SCHEMA)
+        .and_then(|()| conn.execute_batch(sql))
+        .map_err(|e| format!("seed: {e}"))
+}
+
+/// Every table's rows as sorted JSON arrays, the short hostname as $HOST.
+fn dump_db(path: &Path) -> Result<Vec<(String, Vec<String>)>, String> {
+    use zen_flowdb::rusqlite::types::ValueRef;
+    let conn = zen_flowdb::rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    let host = host_short();
+    let mut tables: Vec<String> = {
+        let mut q = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .map_err(|e| e.to_string())?;
+        let names = q.query_map([], |r| r.get(0)).map_err(|e| e.to_string())?;
+        names.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    tables.sort();
+    let mut out = Vec::new();
+    for t in tables {
+        let mut q = conn
+            .prepare(&format!("SELECT * FROM \"{t}\""))
+            .map_err(|e| e.to_string())?;
+        let n = q.column_count();
+        let mut rows = q.query([]).map_err(|e| e.to_string())?;
+        let mut dumped = Vec::new();
+        while let Some(r) = rows.next().map_err(|e| e.to_string())? {
+            let mut cells = Vec::new();
+            for i in 0..n {
+                cells.push(match r.get_ref(i).map_err(|e| e.to_string())? {
+                    ValueRef::Null => Value::Null,
+                    ValueRef::Integer(v) => json!(v),
+                    ValueRef::Real(v) => json!(v),
+                    ValueRef::Text(b) | ValueRef::Blob(b) => {
+                        let s = String::from_utf8_lossy(b);
+                        Value::String(if !host.is_empty() && s == host {
+                            "$HOST".into()
+                        } else {
+                            s.into_owned()
+                        })
+                    }
+                });
+            }
+            dumped.push(Value::Array(cells).to_string());
+        }
+        dumped.sort();
+        out.push((t, dumped));
+    }
+    Ok(out)
+}
+
+fn host_short() -> String {
+    Command::new("hostname")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .unwrap_or_default()
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn normalize(s: &str, root: &Path) -> String {

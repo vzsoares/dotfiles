@@ -1,0 +1,19 @@
+{
+  "exit": 0,
+  "stdout": "# Tokens by model\n\n## 2026-11-04 to 2026-11-10\n\nNo usage recorded. Run `zen-telemetry import`.\n\n## Previous: 2026-10-28 to 2026-11-03\n\nNo usage recorded. Run `zen-telemetry import`.\n\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "entry",
+    "add",
+    "new"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [
+    "INSERT INTO telemetry_entries VALUES ('open', 'x', '');",
+    "INSERT INTO telemetry_entries VALUES ('ticked', 'x', 'y');"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "hook"
+  ],
+  "stdin": "{\"session_id\": \"s-1\", \"tool_use_id\": \"toolu_1\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Grep\", \"cwd\": \"/w/repo\", \"permission_mode\": \"auto\", \"tool_input\": {\"pattern\": \"TODO\", \"path\": \"\"}, \"tool_response\": {\"interrupted\": true}}",
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z",
+    "AGENT_MANAGER_SESSION_ID": "am-1"
+  },
+  "db": []
+}

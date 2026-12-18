@@ -12,6 +12,10 @@ chrono.workspace = true
 regex.workspace = true
 signal-hook.workspace = true
 zen-am.workspace = true
+zen-flowdb.workspace = true
+rusqlite.workspace = true
+rustix.workspace = true
+serde.workspace = true
 
 [[test]]
 name = "parity"

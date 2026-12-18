@@ -1,0 +1,11 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "hook"
+  ],
+  "stdin": "{\"session_id\": \"s-1\", \"tool_use_id\": \"toolu_1\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"cwd\": \"/w/repo\", \"permission_mode\": \"auto\", \"tool_input\": {\"command\": \"ls\"}}",
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": []
+}

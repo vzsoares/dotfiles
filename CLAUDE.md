@@ -99,8 +99,9 @@ zsh/          # zsh aliases, plugins, themes; codeartifact.zsh wraps `aws`
 scripts/      # utility scripts (release.py, commit.py, run.sh, ...)
 zen/          # Rust workspace: one `zen` binary for the ported zen-* tools
               #   (zen-config, zen-hash, zen-bell, zen-report, zen-rotate,
-              #   zen-resume-watch, zen-await so far); zen-am is its
-              #   agent-manager client crate, zen-tui the cockpit
+              #   zen-resume-watch, zen-await so far; `zen telemetry`
+              #   built, LINKS still on Go); zen-am is its agent-manager
+              #   client crate, zen-flowdb its zen-flow.db access, zen-tui the cockpit
               #   chat input (paste chips, images); ./link-bin builds it
               #   to ~/.cache/zen/bin/zen and links `name:zen:<script>` LINKS
               #   entries to it; `ZEN_RUST=0 ./link-bin` relinks the scripts.

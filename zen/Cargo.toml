@@ -13,7 +13,11 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 regex = "1"
 signal-hook = "0.3"
 zen-am = { path = "crates/zen-am" }
-serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "raw_value"] }
+serde = { version = "1", features = ["derive"] }
+zen-flowdb = { path = "crates/zen-flowdb" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+rustix = { version = "1", features = ["system"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

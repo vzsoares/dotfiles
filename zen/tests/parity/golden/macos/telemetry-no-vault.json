@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-telemetry: vault unavailable: open $TMP/home/.claude/second-brain.json: no such file or directory\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

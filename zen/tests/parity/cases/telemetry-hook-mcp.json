@@ -1,0 +1,12 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "hook"
+  ],
+  "stdin": "{\"session_id\": \"s-1\", \"tool_use_id\": \"toolu_1\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"mcp__claude_ai_Notion__notion-fetch\", \"cwd\": \"/w/repo\", \"permission_mode\": \"auto\", \"tool_input\": {\"z\": 1, \"id\": \"private\", \"a\": {\"b\": 2}}, \"tool_response\": [{\"type\": \"text\", \"text\": \"page\"}], \"duration_ms\": 900}",
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z",
+    "AGENT_MANAGER_SESSION_ID": "am-1"
+  },
+  "db": []
+}

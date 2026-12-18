@@ -1,0 +1,1806 @@
+[
+ {
+  "in": "cd x \u0026\u0026 git status",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "status"
+   ]
+  ],
+  "redact": "cd x \u0026\u0026 git status",
+  "trunc": "cd x \u0026\u0026"
+ },
+ {
+  "in": "FOO=1 bun test",
+  "main": "bun",
+  "all": [
+   "bun"
+  ],
+  "segs": [
+   [
+    "bun",
+    "test"
+   ]
+  ],
+  "redact": "FOO=1 bun test",
+  "trunc": "FOO=1 b"
+ },
+ {
+  "in": "sudo -E pacman -S go",
+  "main": "pacman",
+  "all": [
+   "pacman"
+  ],
+  "segs": [
+   [
+    "pacman",
+    "-S",
+    "go"
+   ]
+  ],
+  "redact": "sudo -E pacman -S go",
+  "trunc": "sudo -E"
+ },
+ {
+  "in": "timeout 5 curl -s https://example.com",
+  "main": "curl",
+  "all": [
+   "curl"
+  ],
+  "segs": [
+   [
+    "curl",
+    "-s",
+    "https://example.com"
+   ]
+  ],
+  "redact": "timeout 5 curl -s https://example.com",
+  "trunc": "timeout"
+ },
+ {
+  "in": "/usr/bin/env python3 x.py",
+  "main": "python3",
+  "all": [
+   "python3"
+  ],
+  "segs": [
+   [
+    "python3",
+    "x.py"
+   ]
+  ],
+  "redact": "/usr/bin/env python3 x.py",
+  "trunc": "/usr/bi"
+ },
+ {
+  "in": "./link-bin --check",
+  "main": "link-bin",
+  "all": [
+   "link-bin"
+  ],
+  "segs": [
+   [
+    "link-bin",
+    "--check"
+   ]
+  ],
+  "redact": "./link-bin --check",
+  "trunc": "./link-"
+ },
+ {
+  "in": "a | b; c",
+  "main": "a",
+  "all": [
+   "a",
+   "b",
+   "c"
+  ],
+  "segs": [
+   [
+    "a"
+   ],
+   [
+    "b"
+   ],
+   [
+    "c"
+   ]
+  ],
+  "redact": "a | b; c",
+  "trunc": "a | b; "
+ },
+ {
+  "in": "nice -n 10 make build 2\u003e\u00261 | tee log",
+  "main": "make",
+  "all": [
+   "make",
+   "tee"
+  ],
+  "segs": [
+   [
+    "make",
+    "build"
+   ],
+   [
+    "tee",
+    "log"
+   ]
+  ],
+  "redact": "nice -n 10 make build 2\u003e\u00261 | tee log",
+  "trunc": "nice -n"
+ },
+ {
+  "in": "sudo -u root env A=1 B=2 ls",
+  "main": "ls",
+  "all": [
+   "ls"
+  ],
+  "segs": [
+   [
+    "ls"
+   ]
+  ],
+  "redact": "sudo -u root env A=1 B=2 ls",
+  "trunc": "sudo -u"
+ },
+ {
+  "in": "echo 'a | b' \u0026\u0026 grep \"x;y\" f",
+  "main": "echo",
+  "all": [
+   "echo",
+   "grep"
+  ],
+  "segs": [
+   [
+    "echo",
+    "a | b"
+   ],
+   [
+    "grep",
+    "x;y",
+    "f"
+   ]
+  ],
+  "redact": "echo 'a | b' \u0026\u0026 grep \"x;y\" f",
+  "trunc": "echo 'a"
+ },
+ {
+  "in": "cat \u003c\u003c'EOF' \u003e f\nnot a command | nor this\nEOF\ngo test ./...",
+  "main": "cat",
+  "all": [
+   "cat",
+   "go"
+  ],
+  "segs": [
+   [
+    "cat"
+   ],
+   [
+    "go",
+    "test",
+    "./..."
+   ]
+  ],
+  "redact": "cat \u003c\u003c'EOF' \u003e f\nnot a command | nor this\nEOF\ngo test ./...",
+  "trunc": "cat \u003c\u003c'"
+ },
+ {
+  "in": "ls \u003e /dev/null 2\u003e\u00261 \u0026\u0026 uv run x.py",
+  "main": "ls",
+  "all": [
+   "ls",
+   "uv"
+  ],
+  "segs": [
+   [
+    "ls"
+   ],
+   [
+    "uv",
+    "run",
+    "x.py"
+   ]
+  ],
+  "redact": "ls \u003e /dev/null 2\u003e\u00261 \u0026\u0026 uv run x.py",
+  "trunc": "ls \u003e /d"
+ },
+ {
+  "in": "(cd sub \u0026\u0026 just) || exit 1",
+  "main": "just",
+  "all": [
+   "just",
+   "exit"
+  ],
+  "segs": [
+   [
+    "just"
+   ],
+   [
+    "exit",
+    "1"
+   ]
+  ],
+  "redact": "(cd sub \u0026\u0026 just) || exit 1",
+  "trunc": "(cd sub"
+ },
+ {
+  "in": "git log --oneline # | not this",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "log",
+    "--oneline"
+   ]
+  ],
+  "redact": "git log --oneline # | not this",
+  "trunc": "git log"
+ },
+ {
+  "in": "export A=1 B=2 \u0026\u0026 make test",
+  "main": "make",
+  "all": [
+   "make"
+  ],
+  "segs": [
+   [
+    "make",
+    "test"
+   ]
+  ],
+  "redact": "export A=1 B=2 \u0026\u0026 make test",
+  "trunc": "export "
+ },
+ {
+  "in": "sudo -n apt update",
+  "main": "apt",
+  "all": [
+   "apt"
+  ],
+  "segs": [
+   [
+    "apt",
+    "update"
+   ]
+  ],
+  "redact": "sudo -n apt update",
+  "trunc": "sudo -n"
+ },
+ {
+  "in": "time -p make build",
+  "main": "make",
+  "all": [
+   "make"
+  ],
+  "segs": [
+   [
+    "make",
+    "build"
+   ]
+  ],
+  "redact": "time -p make build",
+  "trunc": "time -p"
+ },
+ {
+  "in": "timeout -s KILL 5 make",
+  "main": "make",
+  "all": [
+   "make"
+  ],
+  "segs": [
+   [
+    "make"
+   ]
+  ],
+  "redact": "timeout -s KILL 5 make",
+  "trunc": "timeout"
+ },
+ {
+  "in": "rtk git status",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "status"
+   ]
+  ],
+  "redact": "rtk git status",
+  "trunc": "rtk git"
+ },
+ {
+  "in": "cd x \u0026\u0026 rtk git diff",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "diff"
+   ]
+  ],
+  "redact": "cd x \u0026\u0026 rtk git diff",
+  "trunc": "cd x \u0026\u0026"
+ },
+ {
+  "in": "rtk cargo test | tail",
+  "main": "cargo",
+  "all": [
+   "cargo",
+   "tail"
+  ],
+  "segs": [
+   [
+    "cargo",
+    "test"
+   ],
+   [
+    "tail"
+   ]
+  ],
+  "redact": "rtk cargo test | tail",
+  "trunc": "rtk car"
+ },
+ {
+  "in": "rtk -v git log",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "log"
+   ]
+  ],
+  "redact": "rtk -v git log",
+  "trunc": "rtk -v "
+ },
+ {
+  "in": "sudo rtk /usr/bin/git status",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "status"
+   ]
+  ],
+  "redact": "sudo rtk /usr/bin/git status",
+  "trunc": "sudo rt"
+ },
+ {
+  "in": "rtk read f.go | head",
+  "main": "rtk",
+  "all": [
+   "rtk",
+   "head"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "read",
+    "f.go"
+   ],
+   [
+    "head"
+   ]
+  ],
+  "redact": "rtk read f.go | head",
+  "trunc": "rtk rea"
+ },
+ {
+  "in": "rtk recall x \u0026\u0026 rtk bypass ls",
+  "main": "rtk",
+  "all": [
+   "rtk",
+   "rtk"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "recall",
+    "x"
+   ],
+   [
+    "rtk",
+    "bypass",
+    "ls"
+   ]
+  ],
+  "redact": "rtk recall x \u0026\u0026 rtk bypass ls",
+  "trunc": "rtk rec"
+ },
+ {
+  "in": "rtk",
+  "main": "rtk",
+  "all": [
+   "rtk"
+  ],
+  "segs": [
+   [
+    "rtk"
+   ]
+  ],
+  "redact": "rtk",
+  "trunc": "rtk"
+ },
+ {
+  "in": "rtk sudo apt update",
+  "main": "apt",
+  "all": [
+   "apt"
+  ],
+  "segs": [
+   [
+    "apt",
+    "update"
+   ]
+  ],
+  "redact": "rtk sudo apt update",
+  "trunc": "rtk sud"
+ },
+ {
+  "in": "rtk FOO=1 make",
+  "main": "make",
+  "all": [
+   "make"
+  ],
+  "segs": [
+   [
+    "make"
+   ]
+  ],
+  "redact": "rtk FOO=1 make",
+  "trunc": "rtk FOO"
+ },
+ {
+  "in": "",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "",
+  "trunc": ""
+ },
+ {
+  "in": "agent-manager wait abc --timeout 5m",
+  "main": "agent-manager",
+  "all": [
+   "agent-manager"
+  ],
+  "segs": [
+   [
+    "agent-manager",
+    "wait",
+    "abc",
+    "--timeout",
+    "5m"
+   ]
+  ],
+  "redact": "agent-manager wait abc --timeout 5m",
+  "trunc": "agent-m"
+ },
+ {
+  "in": "rtk -v recall foo | head",
+  "main": "rtk",
+  "all": [
+   "rtk",
+   "head"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "-v",
+    "recall",
+    "foo"
+   ],
+   [
+    "head"
+   ]
+  ],
+  "redact": "rtk -v recall foo | head",
+  "trunc": "rtk -v "
+ },
+ {
+  "in": "rtk read f \u0026\u0026 git status",
+  "main": "rtk",
+  "all": [
+   "rtk",
+   "git"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "read",
+    "f"
+   ],
+   [
+    "git",
+    "status"
+   ]
+  ],
+  "redact": "rtk read f \u0026\u0026 git status",
+  "trunc": "rtk rea"
+ },
+ {
+  "in": "rtk go test ./...",
+  "main": "go",
+  "all": [
+   "go"
+  ],
+  "segs": [
+   [
+    "go",
+    "test",
+    "./..."
+   ]
+  ],
+  "redact": "rtk go test ./...",
+  "trunc": "rtk go "
+ },
+ {
+  "in": "python3 x; zen-lock tail",
+  "main": "python3",
+  "all": [
+   "python3",
+   "zen-lock"
+  ],
+  "segs": [
+   [
+    "python3",
+    "x"
+   ],
+   [
+    "zen-lock",
+    "tail"
+   ]
+  ],
+  "redact": "python3 x; zen-lock tail",
+  "trunc": "python3"
+ },
+ {
+  "in": "sleep 1; just check",
+  "main": "sleep",
+  "all": [
+   "sleep",
+   "just"
+  ],
+  "segs": [
+   [
+    "sleep",
+    "1"
+   ],
+   [
+    "just",
+    "check"
+   ]
+  ],
+  "redact": "sleep 1; just check",
+  "trunc": "sleep 1"
+ },
+ {
+  "in": "python3 x; /usr/bin/agent-manager wait x",
+  "main": "python3",
+  "all": [
+   "python3",
+   "agent-manager"
+  ],
+  "segs": [
+   [
+    "python3",
+    "x"
+   ],
+   [
+    "agent-manager",
+    "wait",
+    "x"
+   ]
+  ],
+  "redact": "python3 x; /usr/bin/agent-manager wait x",
+  "trunc": "python3"
+ },
+ {
+  "in": "cat \u003c\u003c-  \"END\"\n\tx | y\n\tEND\nls",
+  "main": "cat",
+  "all": [
+   "cat",
+   "ls"
+  ],
+  "segs": [
+   [
+    "cat"
+   ],
+   [
+    "ls"
+   ]
+  ],
+  "redact": "cat \u003c\u003c-  \"END\"\n\tx | y\n\tEND\nls",
+  "trunc": "cat \u003c\u003c-"
+ },
+ {
+  "in": "cat \u003c\u003cEOF\nno end",
+  "main": "cat",
+  "all": [
+   "cat"
+  ],
+  "segs": [
+   [
+    "cat"
+   ]
+  ],
+  "redact": "cat \u003c\u003cEOF\nno end",
+  "trunc": "cat \u003c\u003cE"
+ },
+ {
+  "in": "grep x \u003c\u003c\u003c \"$v\" \u0026\u003e/dev/null",
+  "main": "grep",
+  "all": [
+   "grep"
+  ],
+  "segs": [
+   [
+    "grep",
+    "x"
+   ]
+  ],
+  "redact": "grep x \u003c\u003c\u003c \"$v\" \u0026\u003e/dev/null",
+  "trunc": "grep x "
+ },
+ {
+  "in": "a \u0026\u003e\u003e log; b",
+  "main": "a",
+  "all": [
+   "a",
+   "b"
+  ],
+  "segs": [
+   [
+    "a"
+   ],
+   [
+    "b"
+   ]
+  ],
+  "redact": "a \u0026\u003e\u003e log; b",
+  "trunc": "a \u0026\u003e\u003e l"
+ },
+ {
+  "in": "a 2\u003e/dev/null | b 1\u003e\u00262",
+  "main": "a",
+  "all": [
+   "a",
+   "b"
+  ],
+  "segs": [
+   [
+    "a"
+   ],
+   [
+    "b"
+   ]
+  ],
+  "redact": "a 2\u003e/dev/null | b 1\u003e\u00262",
+  "trunc": "a 2\u003e/de"
+ },
+ {
+  "in": "echo hi\u003eout;wc",
+  "main": "echo",
+  "all": [
+   "echo",
+   "wc"
+  ],
+  "segs": [
+   [
+    "echo",
+    "hi"
+   ],
+   [
+    "wc"
+   ]
+  ],
+  "redact": "echo hi\u003eout;wc",
+  "trunc": "echo hi"
+ },
+ {
+  "in": "x\\\ny",
+  "main": "xy",
+  "all": [
+   "xy"
+  ],
+  "segs": [
+   [
+    "xy"
+   ]
+  ],
+  "redact": "x\\\ny",
+  "trunc": "x\\\ny"
+ },
+ {
+  "in": "echo \"a\\\"b; c\" d",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo",
+    "a\"b; c",
+    "d"
+   ]
+  ],
+  "redact": "echo \"a\\\"b; c\" d",
+  "trunc": "echo \"a"
+ },
+ {
+  "in": "echo 'unterminated",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo",
+    "unterminated"
+   ]
+  ],
+  "redact": "echo 'unterminated",
+  "trunc": "echo 'u"
+ },
+ {
+  "in": "echo \"unterminated",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo",
+    "unterminated"
+   ]
+  ],
+  "redact": "echo \"unterminated",
+  "trunc": "echo \"u"
+ },
+ {
+  "in": "{ make; } \u0026\u0026 ok",
+  "main": "make",
+  "all": [
+   "make",
+   "ok"
+  ],
+  "segs": [
+   [
+    "make"
+   ],
+   [
+    "ok"
+   ]
+  ],
+  "redact": "{ make; } \u0026\u0026 ok",
+  "trunc": "{ make;"
+ },
+ {
+  "in": "a\u0026\u0026b||c\u0026d",
+  "main": "a",
+  "all": [
+   "a",
+   "b",
+   "c",
+   "d"
+  ],
+  "segs": [
+   [
+    "a"
+   ],
+   [
+    "b"
+   ],
+   [
+    "c"
+   ],
+   [
+    "d"
+   ]
+  ],
+  "redact": "a\u0026\u0026b||c\u0026d",
+  "trunc": "a\u0026\u0026b||c"
+ },
+ {
+  "in": "f() { g; }",
+  "main": "f",
+  "all": [
+   "f",
+   "g"
+  ],
+  "segs": [
+   [
+    "f"
+   ],
+   [
+    "g"
+   ]
+  ],
+  "redact": "f() { g; }",
+  "trunc": "f() { g"
+ },
+ {
+  "in": "echo ${HOME}/x",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo",
+    "${HOME}/x"
+   ]
+  ],
+  "redact": "echo ${HOME}/x",
+  "trunc": "echo ${"
+ },
+ {
+  "in": "FOO=bar",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "FOO=bar",
+  "trunc": "FOO=bar"
+ },
+ {
+  "in": "env",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "env",
+  "trunc": "env"
+ },
+ {
+  "in": "sudo",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "sudo",
+  "trunc": "sudo"
+ },
+ {
+  "in": "timeout 10s",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "timeout 10s",
+  "trunc": "timeout"
+ },
+ {
+  "in": "exec -a name prog",
+  "main": "prog",
+  "all": [
+   "prog"
+  ],
+  "segs": [
+   [
+    "prog"
+   ]
+  ],
+  "redact": "exec -a name prog",
+  "trunc": "exec -a"
+ },
+ {
+  "in": "command -v git",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git"
+   ]
+  ],
+  "redact": "command -v git",
+  "trunc": "command"
+ },
+ {
+  "in": "nice make",
+  "main": "make",
+  "all": [
+   "make"
+  ],
+  "segs": [
+   [
+    "make"
+   ]
+  ],
+  "redact": "nice make",
+  "trunc": "nice ma"
+ },
+ {
+  "in": "echo #notcomment",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo"
+   ]
+  ],
+  "redact": "echo #notcomment",
+  "trunc": "echo #n"
+ },
+ {
+  "in": "echo a#b",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo",
+    "a#b"
+   ]
+  ],
+  "redact": "echo a#b",
+  "trunc": "echo a#"
+ },
+ {
+  "in": "#!/bin/sh\nls",
+  "main": "ls",
+  "all": [
+   "ls"
+  ],
+  "segs": [
+   [
+    "ls"
+   ]
+  ],
+  "redact": "#!/bin/sh\nls",
+  "trunc": "#!/bin/"
+ },
+ {
+  "in": "a\n\n\nb",
+  "main": "a",
+  "all": [
+   "a",
+   "b"
+  ],
+  "segs": [
+   [
+    "a"
+   ],
+   [
+    "b"
+   ]
+  ],
+  "redact": "a\n\n\nb",
+  "trunc": "a\n\n\nb"
+ },
+ {
+  "in": "  ls  -la  ",
+  "main": "ls",
+  "all": [
+   "ls"
+  ],
+  "segs": [
+   [
+    "ls",
+    "-la"
+   ]
+  ],
+  "redact": "  ls  -la  ",
+  "trunc": "  ls  -"
+ },
+ {
+  "in": "cat \u003c\u003cA \u003c\u003cB\na\nA\nb\nB\nok",
+  "main": "cat",
+  "all": [
+   "cat",
+   "ok"
+  ],
+  "segs": [
+   [
+    "cat"
+   ],
+   [
+    "ok"
+   ]
+  ],
+  "redact": "cat \u003c\u003cA \u003c\u003cB\na\nA\nb\nB\nok",
+  "trunc": "cat \u003c\u003cA"
+ },
+ {
+  "in": "ls 3\u003ex 4\u003cy",
+  "main": "ls",
+  "all": [
+   "ls"
+  ],
+  "segs": [
+   [
+    "ls"
+   ]
+  ],
+  "redact": "ls 3\u003ex 4\u003cy",
+  "trunc": "ls 3\u003ex "
+ },
+ {
+  "in": "echo é | wc",
+  "main": "echo",
+  "all": [
+   "echo",
+   "wc"
+  ],
+  "segs": [
+   [
+    "echo",
+    "é"
+   ],
+   [
+    "wc"
+   ]
+  ],
+  "redact": "echo é | wc",
+  "trunc": "echo é"
+ },
+ {
+  "in": "git push --force-with-lease origin HEAD",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "push",
+    "--force-with-lease",
+    "origin",
+    "HEAD"
+   ]
+  ],
+  "redact": "git push --force-with-lease origin HEAD",
+  "trunc": "git pus"
+ },
+ {
+  "in": "env -u HOME -C /tmp ls",
+  "main": "ls",
+  "all": [
+   "ls"
+  ],
+  "segs": [
+   [
+    "ls"
+   ]
+  ],
+  "redact": "env -u HOME -C /tmp ls",
+  "trunc": "env -u "
+ },
+ {
+  "in": "sudo -g wheel -- id",
+  "main": "id",
+  "all": [
+   "id"
+  ],
+  "segs": [
+   [
+    "id"
+   ]
+  ],
+  "redact": "sudo -g wheel -- id",
+  "trunc": "sudo -g"
+ },
+ {
+  "in": "rtk -- git",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git"
+   ]
+  ],
+  "redact": "rtk -- git",
+  "trunc": "rtk -- "
+ },
+ {
+  "in": "rtk proxy curl x",
+  "main": "rtk",
+  "all": [
+   "rtk"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "proxy",
+    "curl",
+    "x"
+   ]
+  ],
+  "redact": "rtk proxy curl x",
+  "trunc": "rtk pro"
+ },
+ {
+  "in": "rtk init",
+  "main": "rtk",
+  "all": [
+   "rtk"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "init"
+   ]
+  ],
+  "redact": "rtk init",
+  "trunc": "rtk ini"
+ },
+ {
+  "in": "rtk gain",
+  "main": "rtk",
+  "all": [
+   "rtk"
+  ],
+  "segs": [
+   [
+    "rtk",
+    "gain"
+   ]
+  ],
+  "redact": "rtk gain",
+  "trunc": "rtk gai"
+ },
+ {
+  "in": "cd",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "cd",
+  "trunc": "cd"
+ },
+ {
+  "in": "export",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "export",
+  "trunc": "export"
+ },
+ {
+  "in": "exit 0",
+  "main": "exit",
+  "all": [
+   "exit"
+  ],
+  "segs": [
+   [
+    "exit",
+    "0"
+   ]
+  ],
+  "redact": "exit 0",
+  "trunc": "exit 0"
+ },
+ {
+  "in": "true \u0026\u0026 false",
+  "main": "true",
+  "all": [
+   "true",
+   "false"
+  ],
+  "segs": [
+   [
+    "true"
+   ],
+   [
+    "false"
+   ]
+  ],
+  "redact": "true \u0026\u0026 false",
+  "trunc": "true \u0026\u0026"
+ },
+ {
+  "in": "(",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "(",
+  "trunc": "("
+ },
+ {
+  "in": ")",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": ")",
+  "trunc": ")"
+ },
+ {
+  "in": "|",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "|",
+  "trunc": "|"
+ },
+ {
+  "in": ";;",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": ";;",
+  "trunc": ";;"
+ },
+ {
+  "in": "\u0026",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "\u0026",
+  "trunc": "\u0026"
+ },
+ {
+  "in": "\\",
+  "main": "\\",
+  "all": [
+   "\\"
+  ],
+  "segs": [
+   [
+    "\\"
+   ]
+  ],
+  "redact": "\\",
+  "trunc": "\\"
+ },
+ {
+  "in": "'",
+  "main": ".",
+  "all": [
+   "."
+  ],
+  "segs": [
+   [
+    "."
+   ]
+  ],
+  "redact": "'",
+  "trunc": "'"
+ },
+ {
+  "in": "\"",
+  "main": ".",
+  "all": [
+   "."
+  ],
+  "segs": [
+   [
+    "."
+   ]
+  ],
+  "redact": "\"",
+  "trunc": "\""
+ },
+ {
+  "in": "x='a'\"b\"c d",
+  "main": "d",
+  "all": [
+   "d"
+  ],
+  "segs": [
+   [
+    "d"
+   ]
+  ],
+  "redact": "x='a'\"b\"c d",
+  "trunc": "x='a'\"b"
+ },
+ {
+  "in": "echo $(git rev-parse HEAD)",
+  "main": "echo",
+  "all": [
+   "echo",
+   "git"
+  ],
+  "segs": [
+   [
+    "echo",
+    "$"
+   ],
+   [
+    "git",
+    "rev-parse",
+    "HEAD"
+   ]
+  ],
+  "redact": "echo $(git rev-parse HEAD)",
+  "trunc": "echo $("
+ },
+ {
+  "in": "echo `date`",
+  "main": "echo",
+  "all": [
+   "echo"
+  ],
+  "segs": [
+   [
+    "echo",
+    "`date`"
+   ]
+  ],
+  "redact": "echo `date`",
+  "trunc": "echo `d"
+ },
+ {
+  "in": "a;b;c;d;e;f",
+  "main": "a",
+  "all": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f"
+  ],
+  "segs": [
+   [
+    "a"
+   ],
+   [
+    "b"
+   ],
+   [
+    "c"
+   ],
+   [
+    "d"
+   ],
+   [
+    "e"
+   ],
+   [
+    "f"
+   ]
+  ],
+  "redact": "a;b;c;d;e;f",
+  "trunc": "a;b;c;d"
+ },
+ {
+  "in": "docker run --rm -e MODE=dev image",
+  "main": "docker",
+  "all": [
+   "docker"
+  ],
+  "segs": [
+   [
+    "docker",
+    "run",
+    "--rm",
+    "-e",
+    "MODE=dev",
+    "image"
+   ]
+  ],
+  "redact": "docker run --rm -e MODE=dev image",
+  "trunc": "docker "
+ },
+ {
+  "in": "rg --sort path pattern",
+  "main": "rg",
+  "all": [
+   "rg"
+  ],
+  "segs": [
+   [
+    "rg",
+    "--sort",
+    "path",
+    "pattern"
+   ]
+  ],
+  "redact": "rg --sort path pattern",
+  "trunc": "rg --so"
+ },
+ {
+  "in": "ls -la ~/.ssh",
+  "main": "ls",
+  "all": [
+   "ls"
+  ],
+  "segs": [
+   [
+    "ls",
+    "-la",
+    "~/.ssh"
+   ]
+  ],
+  "redact": "ls -la ~/.ssh",
+  "trunc": "ls -la "
+ },
+ {
+  "in": "curl -s https://example.com/api?page=2",
+  "main": "curl",
+  "all": [
+   "curl"
+  ],
+  "segs": [
+   [
+    "curl",
+    "-s",
+    "https://example.com/api?page=2"
+   ]
+  ],
+  "redact": "curl -s https://example.com/api?page=2",
+  "trunc": "curl -s"
+ },
+ {
+  "in": "git status --short",
+  "main": "git",
+  "all": [
+   "git"
+  ],
+  "segs": [
+   [
+    "git",
+    "status",
+    "--short"
+   ]
+  ],
+  "redact": "git status --short",
+  "trunc": "git sta"
+ },
+ {
+  "in": "cd /tmp/demo \u0026\u0026 go test ./...",
+  "main": "go",
+  "all": [
+   "go"
+  ],
+  "segs": [
+   [
+    "go",
+    "test",
+    "./..."
+   ]
+  ],
+  "redact": "cd /tmp/demo \u0026\u0026 go test ./...",
+  "trunc": "cd /tmp"
+ },
+ {
+  "in": "grep -rn 'func main' scripts/",
+  "main": "grep",
+  "all": [
+   "grep"
+  ],
+  "segs": [
+   [
+    "grep",
+    "-rn",
+    "func main",
+    "scripts/"
+   ]
+  ],
+  "redact": "grep -rn 'func main' scripts/",
+  "trunc": "grep -r"
+ },
+ {
+  "in": "MY_KEY=abc ./run",
+  "main": "run",
+  "all": [
+   "run"
+  ],
+  "segs": [
+   [
+    "run"
+   ]
+  ],
+  "redact": "MY_KEY=[REDACTED] ./run",
+  "trunc": "MY_KEY="
+ },
+ {
+  "in": "api_token = 'q w' \u0026\u0026 x",
+  "main": "api_token",
+  "all": [
+   "api_token",
+   "x"
+  ],
+  "segs": [
+   [
+    "api_token",
+    "=",
+    "q w"
+   ],
+   [
+    "x"
+   ]
+  ],
+  "redact": "api_token = [REDACTED] \u0026\u0026 x",
+  "trunc": "api_tok"
+ },
+ {
+  "in": "--token tok1 --pass p2",
+  "main": "--token",
+  "all": [
+   "--token"
+  ],
+  "segs": [
+   [
+    "--token",
+    "tok1",
+    "--pass",
+    "p2"
+   ]
+  ],
+  "redact": "--token [REDACTED] --pass [REDACTED]",
+  "trunc": "--token"
+ },
+ {
+  "in": "-u user:pw url",
+  "main": "-u",
+  "all": [
+   "-u"
+  ],
+  "segs": [
+   [
+    "-u",
+    "user:pw",
+    "url"
+   ]
+  ],
+  "redact": "-u user:pw url",
+  "trunc": "-u user"
+ },
+ {
+  "in": "a -u b:c",
+  "main": "a",
+  "all": [
+   "a"
+  ],
+  "segs": [
+   [
+    "a",
+    "-u",
+    "b:c"
+   ]
+  ],
+  "redact": "a -u [REDACTED]",
+  "trunc": "a -u b:"
+ },
+ {
+  "in": "Bearer   abc",
+  "main": "Bearer",
+  "all": [
+   "Bearer"
+  ],
+  "segs": [
+   [
+    "Bearer",
+    "abc"
+   ]
+  ],
+  "redact": "Bearer   [REDACTED]",
+  "trunc": "Bearer "
+ },
+ {
+  "in": "bearer\tz.y",
+  "main": "bearer",
+  "all": [
+   "bearer"
+  ],
+  "segs": [
+   [
+    "bearer",
+    "z.y"
+   ]
+  ],
+  "redact": "bearer\t[REDACTED]",
+  "trunc": "bearer\t"
+ },
+ {
+  "in": "authorization:  Basic Zm9v",
+  "main": "authorization:",
+  "all": [
+   "authorization:"
+  ],
+  "segs": [
+   [
+    "authorization:",
+    "Basic",
+    "Zm9v"
+   ]
+  ],
+  "redact": "authorization:  [REDACTED]",
+  "trunc": "authori"
+ },
+ {
+  "in": "\"pass_key\" : \"v\"",
+  "main": "pass_key",
+  "all": [
+   "pass_key"
+  ],
+  "segs": [
+   [
+    "pass_key",
+    ":",
+    "v"
+   ]
+  ],
+  "redact": "\"pass_key\" : \"[REDACTED]\"",
+  "trunc": "\"pass_k"
+ },
+ {
+  "in": "x-secret-header: zzz",
+  "main": "x-secret-header:",
+  "all": [
+   "x-secret-header:"
+  ],
+  "segs": [
+   [
+    "x-secret-header:",
+    "zzz"
+   ]
+  ],
+  "redact": "x-secret-header: [REDACTED]",
+  "trunc": "x-secre"
+ },
+ {
+  "in": "https://a:b@h/x and ftp://c:d@e",
+  "main": "x",
+  "all": [
+   "x"
+  ],
+  "segs": [
+   [
+    "x",
+    "and",
+    "ftp://c:d@e"
+   ]
+  ],
+  "redact": "https://[REDACTED]@h/x and ftp://[REDACTED]@e",
+  "trunc": "https:/"
+ },
+ {
+  "in": "notascheme//a:b@c",
+  "main": "a:b@c",
+  "all": [
+   "a:b@c"
+  ],
+  "segs": [
+   [
+    "a:b@c"
+   ]
+  ],
+  "redact": "notascheme//a:b@c",
+  "trunc": "notasch"
+ },
+ {
+  "in": "password=1;x",
+  "main": "x",
+  "all": [
+   "x"
+  ],
+  "segs": [
+   [
+    "x"
+   ]
+  ],
+  "redact": "password=[REDACTED];x",
+  "trunc": "passwor"
+ },
+ {
+  "in": "PASSWORD=\"a b\"|c",
+  "main": "c",
+  "all": [
+   "c"
+  ],
+  "segs": [
+   [
+    "c"
+   ]
+  ],
+  "redact": "PASSWORD=[REDACTED]|c",
+  "trunc": "PASSWOR"
+ },
+ {
+  "in": "KEY=",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "KEY=",
+  "trunc": "KEY="
+ },
+ {
+  "in": "monkey=banana",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "monkey=[REDACTED]",
+  "trunc": "monkey="
+ },
+ {
+  "in": "keyboard=1",
+  "main": "",
+  "all": [],
+  "segs": [],
+  "redact": "keyboard=[REDACTED]",
+  "trunc": "keyboar"
+ },
+ {
+  "in": "tokens: 5",
+  "main": "tokens:",
+  "all": [
+   "tokens:"
+  ],
+  "segs": [
+   [
+    "tokens:",
+    "5"
+   ]
+  ],
+  "redact": "tokens: [REDACTED]",
+  "trunc": "tokens:"
+ },
+ {
+  "in": "sk-short",
+  "main": "sk-short",
+  "all": [
+   "sk-short"
+  ],
+  "segs": [
+   [
+    "sk-short"
+   ]
+  ],
+  "redact": "sk-short",
+  "trunc": "sk-shor"
+ },
+ {
+  "in": "eyJ.a.b",
+  "main": "eyJ.a.b",
+  "all": [
+   "eyJ.a.b"
+  ],
+  "segs": [
+   [
+    "eyJ.a.b"
+   ]
+  ],
+  "redact": "eyJ.a.b",
+  "trunc": "eyJ.a.b"
+ },
+ {
+  "in": "eyJa.b",
+  "main": "eyJa.b",
+  "all": [
+   "eyJa.b"
+  ],
+  "segs": [
+   [
+    "eyJa.b"
+   ]
+  ],
+  "redact": "eyJa.b",
+  "trunc": "eyJa.b"
+ },
+ {
+  "in": "fooAKIA1234567890ABCDEF",
+  "main": "fooAKIA1234567890ABCDEF",
+  "all": [
+   "fooAKIA1234567890ABCDEF"
+  ],
+  "segs": [
+   [
+    "fooAKIA1234567890ABCDEF"
+   ]
+  ],
+  "redact": "fooAKIA1234567890ABCDEF",
+  "trunc": "fooAKIA"
+ }
+]

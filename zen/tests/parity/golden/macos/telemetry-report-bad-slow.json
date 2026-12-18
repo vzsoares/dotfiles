@@ -1,0 +1,19 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "invalid value \"5\" for flag -slow: parse error\nUsage of report:\n  -by-model\n    \ttokens by role, agent type and model instead of the time-sink report\n  -days int\n    \twindow in days before now (default 7)\n  -due\n    \texit 10, printing nothing, if this ISO week is marked done\n  -json\n    \tprint JSON\n  -slow duration\n    \tslow-call threshold (default 30s)\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

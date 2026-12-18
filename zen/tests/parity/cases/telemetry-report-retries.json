@@ -1,0 +1,21 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "report",
+    "--json"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '1', '', '2026-11-10T08:00:00.000Z', 1000, 'Bash', 'make', 'make', 'make test', 0, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '2', '', '2026-11-10T08:04:30.000Z', 1000, 'Bash', 'make', 'make', 'make test', 0, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '3', '', '2026-11-10T08:09:30.000Z', 1000, 'Bash', 'make', 'make', 'make test', 0, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '4', '', '2026-11-10T08:10:00.000Z', 1000, 'Bash', 'make', 'make', 'make test', 1, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '5', '', '2026-11-10T08:10:01.000Z', 1000, 'Bash', 'make', 'make', 'make test', 1, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '6', 'sub', '2026-11-10T08:10:02.000Z', 1000, 'Bash', 'make', 'make', 'make test', 0, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('r', '7', '', '2026-11-10T08:10:03.000Z', NULL, 'Bash', 'make', 'make', 'make test', 0, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('q', '8', '', '2026-11-10T08:10:04.000Z', 1000, 'Bash', 'agent-manager', 'agent-manager', 'agent-manager --json wait w1', 0, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, agent_id, ts, duration_ms, tool, exe, exes, input, ok, source) VALUES ('q', '9', '', '2026-11-10T08:10:05.000Z', 1000, 'Bash', 'agent-manager', 'agent-manager', 'agent-manager wait w2', 0, 'hook');"
+  ]
+}

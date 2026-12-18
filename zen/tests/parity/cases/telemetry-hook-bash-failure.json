@@ -1,0 +1,12 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "hook"
+  ],
+  "stdin": "{\"session_id\": \"s-1\", \"tool_use_id\": \"toolu_1\", \"hook_event_name\": \"PostToolUseFailure\", \"tool_name\": \"Bash\", \"cwd\": \"/w/repo\", \"permission_mode\": \"auto\", \"tool_input\": {\"command\": \"timeout 5 make test\", \"run_in_background\": true}, \"error\": \"Exit code 124\\nCommand timed out after 5s\", \"duration_ms\": 5003, \"effort\": {\"level\": \"low\"}}",
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z",
+    "AGENT_MANAGER_SESSION_ID": "am-1"
+  },
+  "db": []
+}

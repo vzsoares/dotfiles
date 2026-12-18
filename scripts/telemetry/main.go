@@ -37,7 +37,15 @@ func (m *multiFlag) Set(v string) error {
 var weekRe = regexp.MustCompile(`^\d{4}-W\d{2}$`)
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, time.Now()))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, clock()))
+}
+
+// clock is now, or $ZEN_TELEMETRY_NOW (RFC 3339) for tests.
+func clock() time.Time {
+	if t, err := time.Parse(time.RFC3339Nano, os.Getenv("ZEN_TELEMETRY_NOW")); err == nil {
+		return t
+	}
+	return time.Now()
 }
 
 func usage(w io.Writer) {

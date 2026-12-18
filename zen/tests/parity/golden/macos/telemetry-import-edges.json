@@ -1,0 +1,29 @@
+{
+  "exit": 0,
+  "stdout": "import: 1 sessions, 1 transcripts, 2 calls parsed, 2 added, 1 usage rows added\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-e/e2.jsonl": "{\"type\":\"user\",\"message\":{\"content\":\"hi\"}}",
+    "home/.claude/projects/-e/e1.jsonl": "{\"type\":\"user\",\"message\":{\"content\":\"[agent-manager] banner\"}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-11-09T10:00:00+02:00\",\"message\":{\"model\":\"m\",\"content\":[{\"type\":\"tool_use\",\"id\":\"u1\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}},null,{\"type\":\"tool_use\",\"id\":\"u2\",\"name\":\"Read\"}]}}\n{\"type\":\"user\",\"timestamp\":\"2026-11-09T07:59:59.999Z\",\"toolUseResult\":null,\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u1\",\"is_error\":true,\"content\":\"Exit code -1\"}]}}\n{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u2\",\"content\":null}]}}\n{\"type\":\"user\",\"timestamp\":5,\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"zz\"}]}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-11-09T10:00:00Z\",\"message\":{\"id\":\"m1\",\"model\":\"m\",\"usage\":{\"input_tokens\":3}}}\n{\"type\":\"assistant\",\"message\":{\"model\":\"m\",\"usage\":{\"input_tokens\":1.5}}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"e1\",\"u1\",\"\",\"\",\"\",\"\",\"$HOST\",\"\",\"\",\"\",\"2026-11-09T07:59:59.999Z\",-1,\"Bash\",\"\",\"ls\",\"ls\",\"ls\",0,-1,\"Exit code -1\",0,0,0,4,16,\"import\"]",
+      "[2,\"e1\",\"u2\",\"\",\"\",\"\",\"\",\"$HOST\",\"\",\"\",\"\",\"0001-01-01T00:00:00.000Z\",null,\"Read\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,4,0,\"import\"]"
+    ],
+    "tool_sessions": [
+      "[\"e1\",\"\",\"\",\"\",\"agent\",\"m\",\"\",\"2026-11-10T12:00:00.000Z\"]"
+    ],
+    "tool_usage": [
+      "[\"e1\",\"\",\"\",\"m\",\"2026-11-09\",1,3,0,0,0]"
+    ]
+  }
+}

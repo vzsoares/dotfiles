@@ -1,0 +1,24 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "fill"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [
+    "INSERT INTO tool_calls (session_id, tool_use_id, am_session, cwd, ts, tool, ok, source) VALUES ('miss-1', 't1', '', '/gone/proj-worktrees/w1', '2026-11-10T10:00:00.000Z', 'Read', 1, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, am_session, cwd, ts, tool, ok, source) VALUES ('miss-2', 't2', 'am-old', '/gone/other', '2026-11-10T10:00:00.000Z', 'Read', 1, 'hook');",
+    "INSERT INTO tool_calls (session_id, tool_use_id, am_session, cwd, ts, tool, ok, source) VALUES ('has', 't3', '', '/x', '2026-11-10T10:00:00.000Z', 'Read', 1, 'hook');",
+    "INSERT INTO tool_sessions (session_id, name, role, updated) VALUES ('has', 'kept', 'chief', 'x');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "",
+        "exit": 3
+      }
+    ]
+  }
+}

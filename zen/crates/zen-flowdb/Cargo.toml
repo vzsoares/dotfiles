@@ -1,0 +1,13 @@
+[package]
+name = "zen-flowdb"
+description = "zen-flow.db access for the zen tools: path, WAL connection, schema checks"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

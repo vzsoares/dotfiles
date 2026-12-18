@@ -1,0 +1,32 @@
+{
+  "exit": 0,
+  "stdout": "{\n  \"week\": \"2026-W46\",\n  \"from\": \"2026-11-03T12:00:00Z\",\n  \"to\": \"2026-11-10T12:00:00Z\",\n  \"days\": 7,\n  \"note\": \"Totals are sums of call durations: parallel calls overlap, so they can exceed wall time. Import rows are approximate and include permission waits.\",\n  \"slow\": {\n    \"threshold_ms\": 30000,\n    \"count\": 0,\n    \"total_ms\": 0,\n    \"groups\": []\n  },\n  \"tools\": [\n    {\n      \"key\": \"bash:make\",\n      \"calls\": 7,\n      \"total_ms\": 6000,\n      \"median_ms\": 1000,\n      \"p90_ms\": 1000,\n      \"fail_pct\": 71.4,\n      \"retry_pct\": 28.6,\n      \"timeouts\": 0,\n      \"median_out_bytes\": 0,\n      \"total_out_bytes\": 0\n    },\n    {\n      \"key\": \"bash:agent-manager wait\",\n      \"calls\": 2,\n      \"total_ms\": 2000,\n      \"median_ms\": 1000,\n      \"p90_ms\": 1000,\n      \"fail_pct\": 100,\n      \"retry_pct\": 50,\n      \"timeouts\": 0,\n      \"median_out_bytes\": 0,\n      \"total_out_bytes\": 0\n    }\n  ],\n  \"jobs\": [\n    {\n      \"job\": \"agent control\",\n      \"tools\": [\n        {\n          \"key\": \"bash:agent-manager wait\",\n          \"calls\": 2,\n          \"total_ms\": 2000,\n          \"median_ms\": 1000,\n          \"p90_ms\": 1000,\n          \"fail_pct\": 100,\n          \"retry_pct\": 50,\n          \"timeouts\": 0,\n          \"median_out_bytes\": 0,\n          \"total_out_bytes\": 0\n        }\n      ]\n    },\n    {\n      \"job\": \"waiting\",\n      \"tools\": [\n        {\n          \"key\": \"bash:agent-manager wait\",\n          \"calls\": 2,\n          \"total_ms\": 2000,\n          \"median_ms\": 1000,\n          \"p90_ms\": 1000,\n          \"fail_pct\": 100,\n          \"retry_pct\": 50,\n          \"timeouts\": 0,\n          \"median_out_bytes\": 0,\n          \"total_out_bytes\": 0\n        }\n      ]\n    }\n  ],\n  \"background\": [],\n  \"sinks\": [\n    {\n      \"key\": \"bash:make\",\n      \"title\": \"Cut agent time in bash:make: 7 calls, 6.0s over 7 days\",\n      \"calls\": 7,\n      \"total_ms\": 6000,\n      \"total_out_bytes\": 0,\n      \"jobs\": [],\n      \"filed\": [],\n      \"markdown\": \"### `bash:make`\\n\\nCut agent time in bash:make: 7 calls, 6.0s over 7 days\\n\\n| tool | calls | total | median | p90 | fail % | retry % | timeouts | median out | total out |\\n|---|---|---|---|---|---|---|---|---|---|\\n| `bash:make` | 7 | 6.0s | 1.0s | 1.0s | 71.4 | 28.6 | 0 | 0B | 0B |\\n\"\n    },\n    {\n      \"key\": \"bash:agent-manager wait\",\n      \"title\": \"Cut agent time in bash:agent-manager wait: 2 calls, 2.0s over 7 days\",\n      \"calls\": 2,\n      \"total_ms\": 2000,\n      \"total_out_bytes\": 0,\n      \"jobs\": [\n        \"agent control\",\n        \"waiting\"\n      ],\n      \"filed\": [],\n      \"markdown\": \"### `bash:agent-manager wait`\\n\\nCut agent time in bash:agent-manager wait: 2 calls, 2.0s over 7 days\\n\\n| tool | calls | total | median | p90 | fail % | retry % | timeouts | median out | total out |\\n|---|---|---|---|---|---|---|---|---|---|\\n| `bash:agent-manager wait` | 2 | 2.0s | 1.0s | 1.0s | 100.0 | 50.0 | 0 | 0B | 0B |\\n\\nSame job (agent control):\\n\\n| tool | calls | total | median | p90 | fail % | retry % | timeouts | median out | total out |\\n|---|---|---|---|---|---|---|---|---|---|\\n| `bash:agent-manager wait` | 2 | 2.0s | 1.0s | 1.0s | 100.0 | 50.0 | 0 | 0B | 0B |\\n\\nSame job (waiting):\\n\\n| tool | calls | total | median | p90 | fail % | retry % | timeouts | median out | total out |\\n|---|---|---|---|---|---|---|---|---|---|\\n| `bash:agent-manager wait` | 2 | 2.0s | 1.0s | 1.0s | 100.0 | 50.0 | 0 | 0B | 0B |\\n\"\n    }\n  ],\n  \"byte_sinks\": [],\n  \"unmapped\": [\n    {\n      \"key\": \"bash:make\",\n      \"calls\": 7,\n      \"total_ms\": 6000\n    }\n  ],\n  \"checklist\": {\n    \"task\": \"\",\n    \"append\": [\n      {\n        \"key\": \"bash:make\",\n        \"total_ms\": 6000,\n        \"total_out_bytes\": 0,\n        \"item\": \"bash:make · 6.0s over 7 days (2026-W46)\"\n      },\n      {\n        \"key\": \"bash:agent-manager wait\",\n        \"total_ms\": 2000,\n        \"total_out_bytes\": 0,\n        \"item\": \"bash:agent-manager wait · 2.0s over 7 days (2026-W46)\"\n      }\n    ],\n    \"close\": []\n  }\n}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"r\",\"1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:00:00.000Z\",1000,\"Bash\",\"\",\"make\",\"make\",\"make test\",0,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[2,\"r\",\"2\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:04:30.000Z\",1000,\"Bash\",\"\",\"make\",\"make\",\"make test\",0,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[3,\"r\",\"3\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:09:30.000Z\",1000,\"Bash\",\"\",\"make\",\"make\",\"make test\",0,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[4,\"r\",\"4\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:10:00.000Z\",1000,\"Bash\",\"\",\"make\",\"make\",\"make test\",1,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[5,\"r\",\"5\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:10:01.000Z\",1000,\"Bash\",\"\",\"make\",\"make\",\"make test\",1,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[6,\"r\",\"6\",\"\",\"sub\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:10:02.000Z\",1000,\"Bash\",\"\",\"make\",\"make\",\"make test\",0,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[7,\"r\",\"7\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:10:03.000Z\",null,\"Bash\",\"\",\"make\",\"make\",\"make test\",0,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[8,\"q\",\"8\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:10:04.000Z\",1000,\"Bash\",\"\",\"agent-manager\",\"agent-manager\",\"agent-manager --json wait w1\",0,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[9,\"q\",\"9\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T08:10:05.000Z\",1000,\"Bash\",\"\",\"agent-manager\",\"agent-manager\",\"agent-manager wait w2\",0,null,\"\",0,0,0,0,0,\"hook\"]"
+    ],
+    "tool_sessions": [
+      "[\"q\",\"\",\"\",\"\",\"agent\",\"\",\"\",\"2026-11-10T12:00:00.000Z\"]",
+      "[\"r\",\"\",\"\",\"\",\"agent\",\"\",\"\",\"2026-11-10T12:00:00.000Z\"]"
+    ],
+    "tool_usage": []
+  }
+}

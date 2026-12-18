@@ -1,0 +1,31 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "report",
+    "--days=30",
+    "-slow",
+    "1s"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [
+    "INSERT INTO tool_calls VALUES(1,'s1','toolu_Aa','','','','','','','','','2026-11-10T09:48:00.000Z',40000,'Bash','','bun','bun','bun test',0,1,'Exit code 1',0,0,0,100,48,'hook');",
+    "INSERT INTO tool_calls VALUES(2,'s1','toolu_Ab','','','','','','','','','2026-11-10T09:50:00.000Z',45000,'Bash','','bun','bun','bun test',0,1,'Exit code 1',0,0,0,300,48,'hook');",
+    "INSERT INTO tool_calls VALUES(3,'s1','toolu_Ac','','','','','','','','','2026-11-10T09:52:00.000Z',20000,'Bash','','bun','bun','bun test',1,0,'',0,0,0,200,48,'hook');",
+    "INSERT INTO tool_calls VALUES(4,'s1','toolu_Ad','','','','','','','','','2026-11-10T10:00:00.000Z',1000,'Bash','','git','git','git push',0,1,'Exit code 1',0,0,0,0,48,'hook');",
+    "INSERT INTO tool_calls VALUES(5,'s1','toolu_Ae','','','','','','','','','2026-11-10T11:00:00.000Z',500,'Bash','','git','git','git status',1,0,'',0,0,0,0,50,'hook');",
+    "INSERT INTO tool_calls VALUES(6,'s1','toolu_Af','','','','','','','','','2026-11-10T11:10:00.000Z',60000,'Bash','','curl','curl','curl https://example.com',0,NULL,'Command timed out',0,1,0,0,64,'hook');",
+    "INSERT INTO tool_calls VALUES(7,'s1','toolu_Ag','','','','','','','','','2026-11-10T11:20:00.000Z',300,'Grep','','','','',1,NULL,'',0,0,0,5000,40,'hook');",
+    "INSERT INTO tool_calls VALUES(8,'s2','toolu_Ah','','','','','','','','','2026-11-10T11:30:00.000Z',3000,'mcp__claude_ai_Notion__notion-fetch','claude_ai_Notion','','','command,run_in_background',1,NULL,'',0,0,0,9000,40,'hook');",
+    "INSERT INTO tool_calls VALUES(9,'s2','toolu_Ai','','','','','','','','','2026-11-10T11:31:00.000Z',800,'Bash','','zen-board','zen-board','zen-board list',1,0,'',0,0,0,400,54,'hook');",
+    "INSERT INTO tool_calls VALUES(10,'s2','toolu_Aj','','','','','','','','','2026-11-10T11:40:00.000Z',600000,'Agent','','','','',1,NULL,'',0,0,0,0,40,'hook');",
+    "INSERT INTO tool_calls VALUES(11,'s2','toolu_Ak','','','','','','','','','2026-11-10T11:45:00.000Z',300000,'AskUserQuestion','','','','command,run_in_background',1,NULL,'',0,0,0,0,40,'hook');",
+    "INSERT INTO tool_calls VALUES(12,'s2','toolu_Al','','','','','','','','','2026-11-10T11:50:00.000Z',900000,'Bash','','zen-await','zen-await','zen-await w1',1,0,'',0,0,1,0,51,'hook');",
+    "INSERT INTO tool_calls VALUES(13,'s2','toolu_Am','','','','','','','','','2026-11-10T11:51:00.000Z',31000,'Bash','','agent-manager','agent-manager','agent-manager wait w1',1,0,'',0,0,0,0,61,'hook');",
+    "INSERT INTO tool_calls VALUES(14,'s2','toolu_An','','','','','','','','','2026-11-10T11:52:00.000Z',2000,'Bash','','make','make','make',1,0,'',0,0,0,0,44,'hook');",
+    "INSERT INTO tool_calls VALUES(15,'s1','toolu_Ao','','','','','','','','','2026-11-02T12:00:00.000Z',999000,'Bash','','bun','bun','bun test',1,0,'',0,0,0,0,48,'hook');",
+    "INSERT INTO tool_sessions VALUES('s1','','worker-a','','worker','','demo','2026-11-10T12:00:00.000Z');",
+    "INSERT INTO tool_sessions VALUES('s2','','chief','','chief','','code','2026-11-10T12:00:00.000Z');"
+  ]
+}

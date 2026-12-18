@@ -1,0 +1,19 @@
+{
+  "exit": 0,
+  "stdout": "usage: zen-telemetry <hook | import | fill | report | filed | mark-done | sink-task | entry> [flags]\n  hook                                   record one hook payload from stdin; always exits 0\n  fill                                   write session meta (role, name, group, repo) for every\n                                         session with calls and none; needs agent-manager\n  import [--days 31] [--dry-run]         one-time import from ~/.claude/projects transcripts\n  report [--days 7] [--slow 30s] [--json] [--due]\n                                         time-sink report; --due exits 10 if this week is done\n  report --by-model [--days 7] [--json]  tokens by role, agent and model, this window and the last\n  filed <week> <sink-key> <task-id>      record a task filed for a sink\n  mark-done <week>                       close the week's review\n  sink-task [<task-id> [--fold <id>]...] print or set the rolling sink task; --fold\n                                         opens entries for the sinks filed as <id>\n  entry add|close <sink-key>             mark a sink's checklist item open or ticked\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

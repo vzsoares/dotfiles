@@ -1,0 +1,19 @@
+{
+  "exit": 0,
+  "stdout": "# Agent tool telemetry 2026-W46\n\n2026-11-03T12:00:00Z to 2026-11-10T12:00:00Z (7 days). Totals are sums of call durations: parallel calls overlap, so they can exceed wall time. Import rows are approximate and include permission waits.\n\n## Calls over 30.0s\n\n0 calls, 0ms total.\n\n## Time per tool\n\nNo calls in the window.\n\n## Same-job comparisons\n\n## Time-sink candidates\n\nNone.\n\n## Output-sink candidates (by out bytes)\n\nNone.\n\n## Sink checklist\n\nRolling task: not set (zen-telemetry sink-task <id>)\n\nNothing to change.\n\n## Unmapped tools\n\nNot in any job in jobs.json, by total time.\n\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

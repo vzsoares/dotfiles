@@ -1,0 +1,12 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "sink-task",
+    "1",
+    "--nope"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": []
+}

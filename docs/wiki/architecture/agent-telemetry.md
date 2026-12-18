@@ -23,6 +23,13 @@ so it scales with machine load (it measured ~16 ms under a load average of 25-58
 Its own module at `scripts/telemetry/` (pure Go, no cgo, so it builds the same on macOS
 and Manjaro). `./link-bin` runs `go build` into `scripts/telemetry/bin/` (gitignored).
 
+A Rust port, `zen telemetry` (zen/crates/zen/src/telemetry), passes 70 parity cases
+recorded from the Go binary. LINKS and the settings.json hook still point at Go until
+the switch. The port runs no DDL, so `zen-flow.db` and its tables must already exist.
+Its hook benchmarks the same as Go's on macOS (~10 ms p50; `/usr/bin/true` is 3.3 ms).
+The remaining cost is process start, including ~2 ms to load CoreFoundation (from
+chrono's local time zone).
+
 ## Data
 
 | Table | Holds |

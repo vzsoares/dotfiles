@@ -1,0 +1,21 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"s-1\",\"toolu_1\",\"am-1\",\"ag1\",\"Explore\",\"p1\",\"$HOST\",\"/w/repo\",\"high\",\"auto\",\"2026-11-10T12:00:00.000Z\",120,\"Bash\",\"\",\"git\",\"git tail\",\"cd x && rtk git status 2>&1 | tail -3\",1,0,\"\",0,0,0,37,52,\"hook\"]"
+    ],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "report"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": []
+}

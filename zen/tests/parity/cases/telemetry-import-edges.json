@@ -1,0 +1,14 @@
+{
+  "tool": "zen-telemetry",
+  "args": [
+    "import"
+  ],
+  "env": {
+    "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z"
+  },
+  "db": [],
+  "files": {
+    "home/.claude/projects/-e/e1.jsonl": "{\"type\":\"user\",\"message\":{\"content\":\"[agent-manager] banner\"}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-11-09T10:00:00+02:00\",\"message\":{\"model\":\"m\",\"content\":[{\"type\":\"tool_use\",\"id\":\"u1\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}},null,{\"type\":\"tool_use\",\"id\":\"u2\",\"name\":\"Read\"}]}}\n{\"type\":\"user\",\"timestamp\":\"2026-11-09T07:59:59.999Z\",\"toolUseResult\":null,\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u1\",\"is_error\":true,\"content\":\"Exit code -1\"}]}}\n{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u2\",\"content\":null}]}}\n{\"type\":\"user\",\"timestamp\":5,\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"zz\"}]}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-11-09T10:00:00Z\",\"message\":{\"id\":\"m1\",\"model\":\"m\",\"usage\":{\"input_tokens\":3}}}\n{\"type\":\"assistant\",\"message\":{\"model\":\"m\",\"usage\":{\"input_tokens\":1.5}}}\n",
+    "home/.claude/projects/-e/e2.jsonl": "{\"type\":\"user\",\"message\":{\"content\":\"hi\"}}"
+  }
+}

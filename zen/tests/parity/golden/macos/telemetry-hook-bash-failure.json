@@ -1,0 +1,21 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"s-1\",\"toolu_1\",\"am-1\",\"\",\"\",\"\",\"$HOST\",\"/w/repo\",\"low\",\"auto\",\"2026-11-10T12:00:00.000Z\",5003,\"Bash\",\"\",\"make\",\"make\",\"timeout 5 make test\",0,124,\"Exit code 124\\nCommand timed out after 5s\",0,1,1,0,61,\"hook\"]"
+    ],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

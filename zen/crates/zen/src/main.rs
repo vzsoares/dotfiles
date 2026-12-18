@@ -8,6 +8,7 @@ mod hash;
 mod report;
 mod resume_watch;
 mod rotate;
+mod telemetry;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -22,6 +23,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("report", report::run),
     ("resume-watch", resume_watch::run),
     ("rotate", rotate::run),
+    ("telemetry", telemetry::run),
 ];
 
 fn usage() -> String {
