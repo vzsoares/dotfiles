@@ -20,3 +20,5 @@ zen/tests/parity/golden/macos/await-*.json timeout-bump
 zen/crates/zen/src/telemetry/flags.rs skip-focus
 # shell-parse corpus inputs (`timeout 5 ...`) recorded from Go, not test limits
 zen/crates/zen/src/telemetry/testdata/* timeout-bump
+# zen inbox part 1: delivery subcommands refuse and point at the Go binary until part 2 ports them
+zen/crates/zen/src/inbox/mod.rs shortcut
