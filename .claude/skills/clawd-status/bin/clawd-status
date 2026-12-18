@@ -19,7 +19,8 @@ source "$ROOT/lib/state.sh"
 
 SETTINGS="$HOME/.claude/settings.json"
 BACKUP="$HOME/.claude/clawd-status-previous-statusline.json"
-STATUSLINE="\$HOME/.claude/skills/clawd-status/scripts/statusline.sh"
+# The bash script is the fallback for a missing or unusable bin/clawd.
+STATUSLINE="\"\$HOME/.claude/skills/clawd-status/bin/clawd\" statusline 2>/dev/null || \"\$HOME/.claude/skills/clawd-status/scripts/statusline.sh\""
 
 cmd_preview() {
   local state=${1:-idle} secs=${2:-6}
@@ -147,6 +148,15 @@ cmd_doctor() {
   for f in scripts/statusline.sh scripts/subagent.sh scripts/state-hook.sh; do
     [[ -x $ROOT/$f ]] || { echo "  ! $f is not executable"; ok=1; }
   done
+
+  # Not an error: without the binary every command runs its bash script.
+  if [[ ! -x $ROOT/bin/clawd ]]; then
+    echo "binary        missing (bash scripts in use; run ./link-bin to build it)"
+  elif [[ -n $(find "$ROOT/rs" -path "$ROOT/rs/target" -prune -o -type f -newer "$ROOT/bin/clawd" -print -quit 2>/dev/null) ]]; then
+    echo "binary        older than rs/ (run ./link-bin to rebuild it)"
+  else
+    echo "binary        up to date"
+  fi
 
   if [[ -d $CLAWD_DIR ]]; then
     printf 'live sessions %s\n' "$(find "$CLAWD_DIR" -name '*.state' 2>/dev/null | wc -l)"

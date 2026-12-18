@@ -73,9 +73,32 @@ build_telemetry() {
     echo "built zen-telemetry"
 }
 
+# clawd (status line + state hook) runs in every session, so it is compiled;
+# without cargo the plugin's bash scripts keep working (the command strings
+# fall back to them). Temp + rename: a running hook never execs a half-written file.
+build_clawd() {
+    local crate="$SCRIPT_DIR/.claude/skills/clawd-status" tmp
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "  cargo not found: install rust (rustup / sudo pacman -S rust), then rerun ./link-bin to build clawd; the bash scripts stay in use" >&2
+        return 0
+    fi
+    if ! cargo build --release --locked --manifest-path "$crate/rs/Cargo.toml" >&2; then
+        echo "  clawd build failed; the bash scripts stay in use" >&2
+        return 0
+    fi
+    tmp="$crate/bin/.clawd.$$"
+    if ! { mkdir -p "$crate/bin" && cp "$crate/rs/target/release/clawd" "$tmp" && mv -f "$tmp" "$crate/bin/clawd"; }; then
+        rm -f "$tmp"
+        echo "  clawd install failed; the bash scripts stay in use" >&2
+        return 0
+    fi
+    echo "built clawd"
+}
+
 do_link() {
     local entry name src
     build_telemetry
+    build_clawd
     for entry in "${LINKS[@]}"; do
         name=${entry%%:*}
         src=${entry#*:}

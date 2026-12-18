@@ -6,3 +6,6 @@ tmp
 scripts/telemetry/bin/
 scripts/telemetry/telemetry
 agents/pi/extensions/vim-mode/node_modules
+.claude/skills/clawd-status/rs/target/
+.claude/skills/clawd-status/bin/clawd
+.claude/skills/clawd-status/bin/.clawd.*

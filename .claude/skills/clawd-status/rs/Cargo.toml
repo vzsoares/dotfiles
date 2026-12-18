@@ -1,0 +1,15 @@
+[package]
+name = "clawd"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "clawd-status status line and state hook"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true

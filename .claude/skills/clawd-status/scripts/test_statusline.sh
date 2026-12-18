@@ -1,10 +1,20 @@
 #!/usr/bin/env bash
 # Tests for statusline.sh's quota file. Run with:
 #   bash .claude/skills/clawd-status/scripts/test_statusline.sh
-# Uses a temp HOME; never touches ~/.cache/zen.
+# CLAWD_IMPL=bash|rust picks the implementation; unset runs bash, then rust
+# when bin/clawd is built. Uses a temp HOME; never touches ~/.cache/zen.
 # shellcheck disable=SC2319 # check reads the [ ] result on purpose
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN=${CLAWD_BIN:-$HERE/../bin/clawd}
+if [ -z "${CLAWD_IMPL:-}" ]; then
+    rc=0
+    CLAWD_IMPL=bash bash "$0" || rc=1
+    [ -x "$BIN" ] && { CLAWD_IMPL=rust bash "$0" || rc=1; }
+    exit $rc
+fi
+IMPL=$CLAWD_IMPL
+statusline() { if [ "$IMPL" = rust ]; then "$BIN" statusline; else bash "$HERE/statusline.sh"; fi; }
 TMP="$(mktemp -d)"
 export HOME="$TMP/home" CLAWD_HIDDEN=1 XDG_RUNTIME_DIR="$TMP/run"
 QUOTA="$HOME/.cache/zen/claude-quota.json"
@@ -12,12 +22,12 @@ FAILS=0
 
 trap 'rm -rf "$TMP"' EXIT
 
-ok() { echo "ok   $1"; }
-bad() { echo "FAIL $1"; FAILS=$((FAILS + 1)); }
+ok() { echo "ok   [$IMPL] $1"; }
+bad() { echo "FAIL [$IMPL] $1"; FAILS=$((FAILS + 1)); }
 check() { # name, condition result
     if [ "$2" = 0 ]; then ok "$1"; else bad "$1"; fi
 }
-line() { printf '%s' "$1" | bash "$HERE/statusline.sh" >"$TMP/out" 2>"$TMP/err"; }
+line() { printf '%s' "$1" | statusline >"$TMP/out" 2>"$TMP/err"; }
 
 FULL='{"cwd":"/tmp","rate_limits":{"five_hour":{"used_percentage":42.5,"resets_at":1794420000,"extra":1},"seven_day":{"used_percentage":63,"resets_at":1794800000}}}'
 
@@ -76,30 +86,42 @@ line "$FULL"
 [ "$(jq -c 'del(.updated_at)' "$QUOTA")" = "$want" ]
 check "a corrupt previous file is replaced" $?
 
-# A signal during the write must not leave a temp file. The fake mv signals
-# the script (its parent), then outlives the delivery.
 ZD="$HOME/.cache/zen"
-mkdir -p "$TMP/fakebin"
-for sig in TERM HUP; do
-    # shellcheck disable=SC2016 # $PPID expands in the fake mv
-    printf '#!/bin/sh\nkill -%s $PPID\nsleep 1\n' "$sig" >"$TMP/fakebin/mv"
+if [ "$IMPL" = bash ]; then
+    # A signal during the write must not leave a temp file. The fake mv signals
+    # the script (its parent), then outlives the delivery.
+    mkdir -p "$TMP/fakebin"
+    for sig in TERM HUP; do
+        # shellcheck disable=SC2016 # $PPID expands in the fake mv
+        printf '#!/bin/sh\nkill -%s $PPID\nsleep 1\n' "$sig" >"$TMP/fakebin/mv"
+        chmod +x "$TMP/fakebin/mv"
+        echo '{"old":true}' >"$QUOTA"
+        touch -t 202001010000 "$QUOTA"
+        (printf '%s' "$FULL" | PATH="$TMP/fakebin:$PATH" bash "$HERE/statusline.sh" >/dev/null 2>&1) 2>/dev/null
+        [ -z "$(find "$ZD" -name 'claude-quota.json.*')" ]
+        check "SIG$sig during the write leaves no temp file" $?
+    done
+    rm -f "$TMP/fakebin/mv"
+
+    # A failing write leaves no temp file and stays silent.
+    printf '#!/bin/sh\nexit 1\n' >"$TMP/fakebin/mv"
     chmod +x "$TMP/fakebin/mv"
+    touch -t 202001010000 "$QUOTA"
+    printf '%s' "$FULL" | PATH="$TMP/fakebin:$PATH" bash "$HERE/statusline.sh" >/dev/null 2>"$TMP/err"
+    [ -z "$(find "$ZD" -name 'claude-quota.json.*')" ] && [ ! -s "$TMP/err" ]
+    check "a failed write leaves no temp file and no stderr" $?
+    rm -f "$TMP/fakebin/mv"
+else
+    # No mv to signal in rust: a write that cannot happen leaves no temp file.
     echo '{"old":true}' >"$QUOTA"
     touch -t 202001010000 "$QUOTA"
-    (printf '%s' "$FULL" | PATH="$TMP/fakebin:$PATH" bash "$HERE/statusline.sh" >/dev/null 2>&1) 2>/dev/null
-    [ -z "$(find "$ZD" -name 'claude-quota.json.*')" ]
-    check "SIG$sig during the write leaves no temp file" $?
-done
-rm -f "$TMP/fakebin/mv"
-
-# A failing write leaves no temp file and stays silent.
-printf '#!/bin/sh\nexit 1\n' >"$TMP/fakebin/mv"
-chmod +x "$TMP/fakebin/mv"
-touch -t 202001010000 "$QUOTA"
-printf '%s' "$FULL" | PATH="$TMP/fakebin:$PATH" bash "$HERE/statusline.sh" >/dev/null 2>"$TMP/err"
-[ -z "$(find "$ZD" -name 'claude-quota.json.*')" ] && [ ! -s "$TMP/err" ]
-check "a failed write leaves no temp file and no stderr" $?
-rm -f "$TMP/fakebin/mv"
+    chmod 555 "$ZD"
+    printf '%s' "$FULL" | statusline >/dev/null 2>"$TMP/err"
+    rc=$?
+    chmod 755 "$ZD"
+    [ "$rc" = 0 ] && [ -z "$(find "$ZD" -name 'claude-quota.json.*')" ] && [ ! -s "$TMP/err" ]
+    check "an unwritable cache dir exits 0, no temp file, no stderr" $?
+fi
 
 # Sweep: stale temp files go; fresh ones (a live writer's) and others stay.
 touch -t 202001010000 "$ZD/claude-quota.json.111" "$ZD/other.json.333"

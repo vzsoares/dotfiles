@@ -91,7 +91,9 @@ zsh/          # zsh aliases, plugins, themes; codeartifact.zsh wraps `aws`
               #   agents/Explore.md — user-level Explore subagent on Haiku
               #   (shadows the built-in; read-only)
               #   skills/clawd-status/ — status line sprite plugin (auto-loads
-              #   as clawd-status@skills-dir; see its README)
+              #   as clawd-status@skills-dir; see its README); rs/ is its
+              #   Rust status line + state hook (bin/clawd, built by
+              #   ./link-bin; the bash scripts stay as fallback)
               #   output-styles/adhd.md — commands + why, numbered
               #   decisions; select with /output-style adhd
 scripts/      # utility scripts (release.py, commit.py, run.sh, ...)
