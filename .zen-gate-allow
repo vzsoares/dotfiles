@@ -16,3 +16,7 @@ zen/crates/zen/src/bell.rs timeout-bump
 zen/crates/zen/src/await_.rs timeout-bump
 zen/tests/parity/cases/await-*.json timeout-bump
 zen/tests/parity/golden/macos/await-*.json timeout-bump
+# Go flag parsing skips the leading '-' byte; an iterator skip, not a skipped test
+zen/crates/zen/src/telemetry/flags.rs skip-focus
+# shell-parse corpus inputs (`timeout 5 ...`) recorded from Go, not test limits
+zen/crates/zen/src/telemetry/testdata/* timeout-bump
