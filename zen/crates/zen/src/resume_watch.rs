@@ -329,7 +329,10 @@ impl Watch {
         ));
         while !limit_cleared() {
             thread::sleep(Duration::from_secs_f64(
-                self.probe_wait.parse::<f64>().unwrap_or(0.0).max(0.0),
+                self.probe_wait
+                    .parse::<f64>()
+                    .unwrap_or(0.0)
+                    .clamp(0.0, 86400.0),
             ));
             self.revive_chief();
         }

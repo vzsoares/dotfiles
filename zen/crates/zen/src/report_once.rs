@@ -36,7 +36,10 @@ pub struct Once {
 
 impl Once {
     pub fn sort_key(&self) -> (String, i64) {
-        (self.due.clone(), self.id[1..].parse().unwrap_or(0))
+        (
+            self.due.clone(),
+            self.id.get(1..).and_then(|n| n.parse().ok()).unwrap_or(0),
+        )
     }
 
     fn due_at(&self) -> NaiveDateTime {
@@ -133,7 +136,7 @@ pub fn load(path: &Path) -> Res<(i64, Vec<Once>)> {
     .ok_or_else(bad)?;
     let top = jobs
         .iter()
-        .filter_map(|j| j.id[1..].parse::<i64>().ok())
+        .filter_map(|j| j.id.get(1..)?.parse::<i64>().ok())
         .map(|n| n + 1)
         .max()
         .unwrap_or(0);

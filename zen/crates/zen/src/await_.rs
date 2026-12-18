@@ -341,7 +341,8 @@ struct Opts {
 }
 
 fn await_sessions(sessions: &[Session], o: &Opts, root: Option<&Path>) -> Event {
-    let deadline = Instant::now() + Duration::from_secs_f64(o.timeout);
+    let deadline =
+        Instant::now() + Duration::from_secs_f64(o.timeout.clamp(0.0, 10.0 * 365.0 * 86400.0));
     let mut seen: Vec<(String, String)> = Vec::new();
     let mut silent: Vec<(String, Instant)> = Vec::new();
     // Turn end per (session, reply uuid) when the transcript has no timestamp.
