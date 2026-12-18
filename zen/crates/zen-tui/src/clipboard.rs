@@ -3,8 +3,10 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::process::Command;
-use std::time::Duration;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use zen_am::run;
 
@@ -49,9 +51,35 @@ fn macos(osascript: &OsStr) -> Option<Vec<u8>> {
     png.filter(|b| ok && !b.is_empty())
 }
 
+/// Raw stdout bytes (`run` decodes to a String); killed after [`TIMEOUT`],
+/// as xclip can hang on an unresponsive clipboard owner.
 fn stdout_of(cmd: &mut Command) -> Option<Vec<u8>> {
-    let out = cmd.stdin(std::process::Stdio::null()).output().ok()?;
-    (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut pipe = child.stdout.take()?;
+    let reader = thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = pipe.read_to_end(&mut buf);
+        buf
+    });
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if start.elapsed() < TIMEOUT => thread::sleep(Duration::from_millis(5)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let out = reader.join().ok()?;
+    (status.success() && !out.is_empty()).then_some(out)
 }
 
 #[cfg(test)]

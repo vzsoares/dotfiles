@@ -150,8 +150,12 @@ pub const ARGV_MAX: usize = 124 * 1024;
 /// The largest message agent-manager takes, from `limits --json`;
 /// [`LEGACY_MAX_MESSAGE`] on any error.
 pub fn max_message_bytes() -> usize {
-    match agent_manager(&["limits", "--json"]) {
-        (0, out) => limit_from(&out),
+    let mut cmd = Command::new("agent-manager");
+    match run(
+        cmd.args(["limits", "--json"]),
+        Some(Duration::from_secs(30)),
+    ) {
+        Ok(out) if out.code == 0 => limit_from(&out.stdout),
         _ => LEGACY_MAX_MESSAGE,
     }
 }

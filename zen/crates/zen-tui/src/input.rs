@@ -58,7 +58,7 @@ impl Input {
             let bytes = fs::read(&src)?;
             return self.save_image(&bytes, &ext);
         }
-        let lines = text.lines().count();
+        let lines = line_count(text);
         if text.len() <= CHIP_BYTES && lines <= CHIP_LINES {
             return Ok(text.to_owned());
         }
@@ -111,17 +111,38 @@ impl Input {
 }
 
 /// `body` when it fits `budget` bytes, else a pointer to a file under `dir`
-/// holding it byte for byte.
+/// holding it byte for byte; InvalidInput when even the pointer does not fit.
 pub fn fit(body: &str, budget: usize, dir: &Path) -> io::Result<String> {
     if body.len() <= budget {
         return Ok(body.to_owned());
     }
     let path = save(dir, "message", "txt", body.as_bytes())?;
-    Ok(format!(
+    let ptr = format!(
         "[Long message: {} ({} bytes, over the {budget} byte send limit). Read the file for the full text.]",
         path.display(),
         body.len()
-    ))
+    );
+    if ptr.len() > budget {
+        let _ = fs::remove_file(&path);
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the send limit is too small even for a file pointer",
+        ));
+    }
+    Ok(ptr)
+}
+
+/// Like `str::lines().count()`, but a lone `\r` also breaks a line: terminals
+/// often send pasted newlines as CR.
+fn line_count(text: &str) -> usize {
+    let b = text.as_bytes();
+    let breaks = b
+        .iter()
+        .enumerate()
+        .filter(|&(i, &c)| c == b'\n' || (c == b'\r' && b.get(i + 1) != Some(&b'\n')))
+        .count();
+    let open_tail = b.last().is_some_and(|&c| c != b'\n' && c != b'\r');
+    breaks + usize::from(open_tail)
 }
 
 /// Writes `bytes` to a new `<stem>-<unix ms>-<pid>[-k].<ext>` under `dir`;
@@ -180,7 +201,7 @@ fn extension(p: &Path) -> Option<String> {
 /// quoted, backslash-escaped or a `file://` URL, `~/` expanded.
 fn dropped_image(text: &str) -> Option<PathBuf> {
     let t = text.trim();
-    if t.is_empty() || t.contains('\n') {
+    if t.is_empty() || t.contains(['\n', '\r']) {
         return None;
     }
     let unquoted = ['\'', '"']
@@ -377,6 +398,27 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(fs::read(&a).ok().as_deref(), Some(&b"a"[..]));
         assert_eq!(fs::read(&b).ok().as_deref(), Some(&b"b"[..]));
+    }
+
+    #[test]
+    fn cr_breaks_count_as_lines() {
+        assert_eq!(line_count(""), 0);
+        assert_eq!(line_count("a"), 1);
+        assert_eq!(line_count("a\r\nb\n"), 2);
+        assert_eq!(line_count("a\rb\rc\rd"), 4);
+        let mut inp = Input::new(tmp("cr"));
+        assert_eq!(
+            inp.paste("a\rb\rc\rd").unwrap_or_default(),
+            "[Pasted text #1 +4 lines]"
+        );
+    }
+
+    #[test]
+    fn pointer_over_budget_is_refused() {
+        let dir = tmp("tiny");
+        assert!(fit(&"x".repeat(50), 40, &dir).is_err());
+        let left = fs::read_dir(&dir).map_or(0, |d| d.count());
+        assert_eq!(left, 0, "the spilled file is removed");
     }
 
     #[test]
