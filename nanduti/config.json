@@ -8,6 +8,9 @@
     "theme": "rosé pine",
     "worktree_default": "on"
   },
+  "launch": {
+    "claude": { "args": ["--dangerously-skip-permissions"] }
+  },
   "terminals": [
     { "name": "cockpit", "group": "chief", "command": "zen-inbox watch" },
     { "name": "resume-watch", "group": "chief", "command": "zen-resume-watch" }

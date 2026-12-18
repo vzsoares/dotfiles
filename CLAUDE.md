@@ -58,8 +58,9 @@ inbox/        # zen-inbox decision inbox (Go, Bubble Tea panel); the
               #   when a source changed -- see its README
 launchd/      # macOS launchd agent for zen-report (local.zen.report, every minute);
               #   `launchd/link` renders the plist into ~/Library/LaunchAgents
-nanduti/      # nanduti (Rust agent-manager) config: settings + startup
-              #   terminals (cockpit, resume-watch) in config.json; ./link
+nanduti/      # nanduti (Rust agent-manager) config: settings, launch
+              #   options (claude yolo) and startup terminals (cockpit,
+              #   resume-watch) in config.json; ./link
               #   imports them with agent-manager/config.json's prompts, the
               #   vault groups and `zen-role build --manager nanduti`.
               #   Terminals only with --terminals (cutover). NANDUTI_TMUX_SOCKET

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 
 # nanduti keeps config in SQLite, so files here are imported, not linked.
-# Settings and startup terminals: config.json. Saved prompts: the shared
+# Settings, launch options and startup terminals: config.json. Launch
+# options run every claude yolo (--dangerously-skip-permissions); the deny
+# rules in .claude/settings.json and git pre-push hooks still apply. Saved prompts: the shared
 # agent-manager/config.json. Groups: the vault file agent-manager/link uses.
 # Env profiles role-<name>: zen-role build --manager nanduti.
 #
-#   ./link               settings, prompts, groups, role profiles
+#   ./link               settings, launch options, prompts, groups, role profiles
 #   ./link --terminals   also the startup terminals (cockpit, resume-watch)
 #
 # --terminals waits for the cutover: a second desk `zen-inbox watch` next to
@@ -44,9 +46,9 @@ cd "$(dirname "$0")"
 vault=$(sed -n 's/.*"vault": *"\(.*\)".*/\1/p' ~/.claude/second-brain.json 2>/dev/null)
 groups="$vault/config/agent-manager-groups.json"
 
-nanduti import --settings config.json
+nanduti import --settings --launch config.json
 nanduti import --presets ../agent-manager/config.json
-echo "imported settings + prompts"
+echo "imported settings, launch options + prompts"
 # Group paths are stored with a literal $HOME: macOS and Linux homes differ.
 if [ -f "$groups" ]; then
   sed "s|\\\$HOME|$HOME|g" "$groups" | nanduti import --groups -

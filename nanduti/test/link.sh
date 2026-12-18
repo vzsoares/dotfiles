@@ -53,7 +53,7 @@ check "--help prints usage and runs nothing" "$([ $rc = 1 ] && [ ! -s "$TMP/log"
 LINK_ARGS=()
 run env NANDUTI_TMUX_SOCKET=t
 check "default run exits 0" "$?"
-check "imports settings" "$(grep -qx 'nanduti import --settings config.json ' "$TMP/log"; echo $?)"
+check "imports settings and launch options" "$(grep -qx 'nanduti import --settings --launch config.json ' "$TMP/log"; echo $?)"
 check "imports agent-manager's prompts" "$(grep -qx 'nanduti import --presets ../agent-manager/config.json ' "$TMP/log"; echo $?)"
 check "imports vault groups with \$HOME expanded" "$(grep -q "nanduti import --groups - .*\"$TMP/home/x\"" "$TMP/log"; echo $?)"
 check "builds role profiles into nanduti" "$(grep -qx 'role.py build --manager nanduti ' "$TMP/log"; echo $?)"
