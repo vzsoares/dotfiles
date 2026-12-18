@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-await: agent-manager sessions failed\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

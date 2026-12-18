@@ -1,0 +1,13 @@
+{
+  "exit": 20,
+  "stdout": "worker · dead · - · bye\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-repo/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"bye\"}]}}\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [wait] [w1] [--timeout] [5m] [--json]"
+  ],
+  "http": []
+}

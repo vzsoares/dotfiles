@@ -1,0 +1,21 @@
+{
+  "exit": 0,
+  "stdout": "HH:MM resumed s1\nHH:MM giving up on s2\nHH:MM dropped s3: not running\n",
+  "stderr": "",
+  "files": {
+    "home/rw/seen": "",
+    "home/rw/pending": ""
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [s1] [The Claude usage limit has reset. Continue exactly where you left off.]",
+    "agent-manager [send] [s2] [The Claude usage limit has reset. Continue exactly where you left off.]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [read] [s1]",
+    "agent-manager [read] [s2]",
+    "zen-rotate [tick]",
+    "zen-inbox [delivery] [scan]"
+  ],
+  "http": []
+}

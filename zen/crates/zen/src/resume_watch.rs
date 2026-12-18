@@ -1,6 +1,440 @@
-use std::ffi::OsString;
+//! zen-resume-watch: revives chief, resumes sessions a Claude usage limit
+//! stopped, runs `zen-rotate tick` and backs up the cockpit's delivery scan
+//! (port of scripts/resume-watch.sh).
 
-pub fn run(_args: Vec<OsString>) -> i32 {
-    eprintln!("not ported yet");
-    2
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::LazyLock;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use chrono::Local;
+use regex::Regex;
+use serde_json::Value;
+use zen_am::{Session, agent_manager, field};
+use zen_core::out::print;
+use zen_core::py;
+
+const USAGE: &str = "usage: zen-resume-watch [--once]
+
+  every minute   a session named chief that is not archived and not running
+                 gets `agent-manager revive` (at most once per 5 min);
+                 `zen-rotate tick` runs (not while a confirmed usage limit
+                 is waited out)
+  every 5 min    running claude sessions whose screen tail shows a usage limit
+                 are resumed once a `claude -p --model haiku` probe passes
+                 (re-probed every 10 min); a failed send is retried at the
+                 next 3 scans without a new probe;
+                 `zen-inbox delivery scan` logs agent-manager's delivery
+                 problems before its rows age out (the cockpit scans every
+                 minute; this covers the cockpit being closed)
+
+  --once         one pass of each check, then exit
+  -h, --help     show this help
+
+Env: ZEN_RESUME_PROBE_WAIT  seconds between probes (default 600)
+     ZEN_RESUME_STATE       dir for the seen/pending files, kept on exit
+                            (default: a temp dir removed on exit)
+";
+
+const MAX_RETRIES: i64 = 3;
+const CONTINUE_MSG: &str = "The Claude usage limit has reset. Continue exactly where you left off.";
+
+static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(usage|claude|5-hour|weekly|session) limit (reached|hit)|hit your (usage )?limit|limit will reset at|limit reached.{0,40}reset",
+    )
+    .expect("static pattern")
+});
+
+/// The seen keys and the pending retries; files under ZEN_RESUME_STATE when
+/// set, memory otherwise.
+struct Store {
+    dir: Option<PathBuf>,
+    seen: Vec<String>,
+    pending: Vec<String>,
+}
+
+impl Store {
+    fn read(&self, name: &str) -> Vec<String> {
+        match &self.dir {
+            Some(d) => fs::read_to_string(d.join(name))
+                .unwrap_or_default()
+                .lines()
+                .map(str::to_string)
+                .collect(),
+            None => match name {
+                "seen" => self.seen.clone(),
+                _ => self.pending.clone(),
+            },
+        }
+    }
+
+    fn write(&mut self, name: &str, lines: &[String]) {
+        match &self.dir {
+            Some(d) => {
+                let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+                let _ = fs::write(d.join(name), text);
+            }
+            None => match name {
+                "seen" => self.seen = lines.to_vec(),
+                _ => self.pending = lines.to_vec(),
+            },
+        }
+    }
+
+    fn append(&mut self, name: &str, line: String) {
+        let mut lines = self.read(name);
+        lines.push(line);
+        match &self.dir {
+            Some(d) => {
+                let f = OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(d.join(name));
+                if let Ok(mut f) = f {
+                    let _ = writeln!(f, "{}", lines.last().map_or("", String::as_str));
+                }
+            }
+            None => self.write(name, &lines),
+        }
+    }
+}
+
+struct Watch {
+    started: Instant,
+    last_revive: i64,
+    probe_wait: String,
+    store: Store,
+}
+
+fn stamp() -> String {
+    Local::now().format("%H:%M").to_string()
+}
+
+fn say(msg: &str) {
+    print(&format!("{} {msg}\n", stamp()));
+}
+
+/// POSIX `cksum` of `data`.
+fn cksum(data: &[u8]) -> u32 {
+    let table: Vec<u32> = (0..256u32)
+        .map(|i| {
+            (0..8).fold(i << 24, |c, _| {
+                if c & 0x8000_0000 != 0 {
+                    (c << 1) ^ 0x04c1_1db7
+                } else {
+                    c << 1
+                }
+            })
+        })
+        .collect();
+    let step = |crc: u32, b: u8| (crc << 8) ^ table[((crc >> 24) ^ u32::from(b)) as usize & 0xff];
+    let mut crc = data.iter().fold(0, |c, &b| step(c, b));
+    let mut n = data.len();
+    while n != 0 {
+        crc = step(crc, (n & 0xff) as u8);
+        n >>= 8;
+    }
+    !crc
+}
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum Mode {
+    Running,
+    DeadChief,
+}
+
+fn sessions_where(mode: Mode) -> Vec<String> {
+    let (_, out) = agent_manager(&["sessions", "--json"]);
+    let rows: Vec<Session> = match serde_json::from_str::<Value>(&out) {
+        Ok(Value::Array(a)) => a,
+        Ok(Value::Object(o)) => match o.get("sessions") {
+            Some(Value::Array(a)) => a.clone(),
+            _ => vec![],
+        },
+        _ => vec![],
+    }
+    .into_iter()
+    .filter_map(|v| match v {
+        Value::Object(o) => Some(o),
+        _ => None,
+    })
+    .collect();
+    rows.iter()
+        .filter(|s| !py::truthy(s.get("archived")) && field(s, "tool") == "claude")
+        .filter(|s| match mode {
+            Mode::Running => py::truthy(s.get("running")),
+            Mode::DeadChief => field(s, "name") == "chief" && !py::truthy(s.get("running")),
+        })
+        .map(|s| s.get("id").map(py::str_of).unwrap_or_default())
+        .collect()
+}
+
+/// stdout and stderr of a command merged, as `cmd 2>&1` gives them.
+fn run_merged(program: &str, args: &[&str]) -> Option<(i32, String)> {
+    let (mut reader, writer) = std::io::pipe().ok()?;
+    let writer2 = writer.try_clone().ok()?;
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdout(Stdio::from(writer))
+        .stderr(Stdio::from(writer2));
+    let mut child = cmd.spawn().ok()?;
+    drop(cmd);
+    let mut buf = Vec::new();
+    let _ = reader.read_to_end(&mut buf);
+    let status = child.wait().ok()?;
+    Some((
+        zen_am::run::exit_code(&status),
+        String::from_utf8_lossy(&buf).into_owned(),
+    ))
+}
+
+fn limit_cleared() -> bool {
+    run_merged(
+        "claude",
+        &["-p", "--model", "haiku", "Reply with the single word OK."],
+    )
+    .is_some_and(|(_, out)| out.lines().any(|l| l == "OK" || l == "OK."))
+}
+
+fn send_continue(id: &str) -> bool {
+    let mut cmd = Command::new("agent-manager");
+    cmd.args(["send", id, CONTINUE_MSG])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    cmd.status().is_ok_and(|s| s.success())
+}
+
+fn last_line(s: &str) -> &str {
+    s.trim_end_matches('\n').lines().last().unwrap_or("")
+}
+
+impl Watch {
+    fn revive_chief(&mut self) {
+        let Some(id) = sessions_where(Mode::DeadChief).into_iter().next() else {
+            return;
+        };
+        let secs = i64::try_from(self.started.elapsed().as_secs()).unwrap_or(i64::MAX);
+        if secs - self.last_revive < 300 {
+            return;
+        }
+        self.last_revive = secs;
+        let mut cmd = Command::new("agent-manager");
+        cmd.args(["revive", &id])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if cmd.status().is_ok_and(|s| s.success()) {
+            say(&format!("chief {id} was dead: revived"));
+        } else {
+            say(&format!(
+                "chief {id} is dead and revive failed; retrying in 5 min"
+            ));
+        }
+    }
+
+    /// A failing or missing zen-rotate never stops the watcher.
+    fn rotate_tick(&self) {
+        match run_merged("zen-rotate", &["tick"]) {
+            None => say("zen-rotate tick failed (exit 127): zen-rotate: command not found"),
+            Some((0, out)) => {
+                let out = out.trim_end_matches('\n');
+                if !out.is_empty() {
+                    print(&format!("{out}\n"));
+                }
+            }
+            Some((rc, out)) => say(&format!(
+                "zen-rotate tick failed (exit {rc}): {}",
+                last_line(&out)
+            )),
+        }
+    }
+
+    /// A failing or missing zen-inbox never stops the watcher.
+    fn delivery_scan(&self) {
+        match run_merged("zen-inbox", &["delivery", "scan"]) {
+            None => say("zen-inbox delivery scan failed (exit 127): zen-inbox: command not found"),
+            Some((0, _)) => {}
+            Some((rc, out)) => say(&format!(
+                "zen-inbox delivery scan failed (exit {rc}): {}",
+                last_line(&out)
+            )),
+        }
+    }
+
+    /// Pending lines are `<id> <failed retries>`; the limit was already
+    /// confirmed cleared, so retries skip the probe.
+    fn retry_pending(&mut self) {
+        let lines = self.store.read("pending");
+        if lines.is_empty() {
+            return;
+        }
+        let running = sessions_where(Mode::Running);
+        if running.is_empty() {
+            return;
+        }
+        let mut next = Vec::new();
+        for line in &lines {
+            let mut words = line.split_whitespace();
+            let Some(id) = words.next() else { continue };
+            let n: i64 = words.collect::<Vec<_>>().join(" ").parse().unwrap_or(0);
+            if !running.iter().any(|r| r == id) {
+                say(&format!("dropped {id}: not running"));
+            } else if send_continue(id) {
+                say(&format!("resumed {id}"));
+            } else if n + 1 >= MAX_RETRIES {
+                say(&format!("giving up on {id}"));
+            } else {
+                next.push(format!("{id} {}", n + 1));
+            }
+        }
+        self.store.write("pending", &next);
+    }
+
+    fn scan_limits(&mut self) {
+        self.retry_pending();
+        let mut limited: Vec<String> = Vec::new();
+        for id in sessions_where(Mode::Running) {
+            let (_, out) = agent_manager(&["read", &id]);
+            let all: Vec<&str> = out.lines().collect();
+            let tail = all[all.len().saturating_sub(15)..].join("\n");
+            let tail = tail.trim_end_matches('\n');
+            if !LIMIT.is_match(tail) {
+                continue;
+            }
+            let key = format!("{id} {}", cksum(tail.as_bytes()));
+            if self.store.read("seen").contains(&key) {
+                continue;
+            }
+            self.store.append("seen", key);
+            limited.push(id);
+        }
+        if limited.is_empty() {
+            return;
+        }
+        let ids = limited.join(" ");
+        if limit_cleared() {
+            say(&format!(
+                "limit text in {ids}, but the probe passed: ignored"
+            ));
+            return;
+        }
+        say(&format!(
+            "limit confirmed for {ids}; probing every {}s",
+            self.probe_wait
+        ));
+        while !limit_cleared() {
+            thread::sleep(Duration::from_secs_f64(
+                self.probe_wait.parse::<f64>().unwrap_or(0.0).max(0.0),
+            ));
+            self.revive_chief();
+        }
+        say("limit cleared");
+        for id in limited {
+            if send_continue(&id) {
+                say(&format!("resumed {id}"));
+            } else {
+                say(&format!("could not message {id}"));
+                let prefix = format!("{id} ");
+                if !self
+                    .store
+                    .read("pending")
+                    .iter()
+                    .any(|l| l.starts_with(&prefix))
+                {
+                    self.store.append("pending", format!("{id} 0"));
+                }
+            }
+        }
+    }
+}
+
+pub fn run(args: Vec<OsString>) -> i32 {
+    let args: Vec<String> = args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let once = match args.first().map(String::as_str) {
+        Some("-h" | "--help") => {
+            print(USAGE);
+            return 0;
+        }
+        None | Some("") => false,
+        Some("--once") => true,
+        Some(_) => {
+            eprint!("{USAGE}");
+            return 2;
+        }
+    };
+    let state = std::env::var("ZEN_RESUME_STATE")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    if let Some(dir) = &state {
+        let _ = fs::create_dir_all(dir);
+        for f in ["seen", "pending"] {
+            let _ = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join(f));
+        }
+    }
+    let mut w = Watch {
+        started: Instant::now(),
+        last_revive: -300,
+        probe_wait: std::env::var("ZEN_RESUME_PROBE_WAIT").unwrap_or_else(|_| "600".into()),
+        store: Store {
+            dir: state,
+            seen: vec![],
+            pending: vec![],
+        },
+    };
+    if once {
+        w.revive_chief();
+        w.scan_limits();
+        w.rotate_tick();
+        w.delivery_scan();
+        return 0;
+    }
+    print(&format!(
+        "{} resume-watch started: chief revive check every minute, limit scan and delivery scan every 5\n",
+        Local::now().format("%F %H:%M")
+    ));
+    let mut tick: u64 = 0;
+    loop {
+        w.revive_chief();
+        if tick.is_multiple_of(5) {
+            w.scan_limits();
+        }
+        w.rotate_tick();
+        if tick.is_multiple_of(5) {
+            w.delivery_scan();
+        }
+        tick += 1;
+        thread::sleep(Duration::from_secs(60));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cksum_matches_posix() {
+        // `printf '%s' hello | cksum` -> 3287646509
+        assert_eq!(cksum(b"hello"), 3_287_646_509);
+        assert_eq!(cksum(b""), 4_294_967_295);
+    }
+
+    #[test]
+    fn limit_pattern() {
+        assert!(LIMIT.is_match("Claude usage limit reached"));
+        assert!(LIMIT.is_match("You hit your limit"));
+        assert!(LIMIT.is_match("5-hour limit hit"));
+        assert!(!LIMIT.is_match("all fine"));
+    }
 }

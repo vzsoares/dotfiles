@@ -1,0 +1,19 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/rw/seen": "",
+    "home/rw/pending": "s1 1\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [s1] [The Claude usage limit has reset. Continue exactly where you left off.]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [read] [s1]",
+    "zen-rotate [tick]",
+    "zen-inbox [delivery] [scan]"
+  ],
+  "http": []
+}

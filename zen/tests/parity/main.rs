@@ -32,6 +32,7 @@ const REAL: &[&str] = &[
     "basename",
     "bash",
     "cat",
+    "cksum",
     "cp",
     "cut",
     "dirname",
@@ -56,6 +57,7 @@ const REAL: &[&str] = &[
     "sort",
     "tail",
     "tee",
+    "touch",
     "tr",
     "uname",
     "uv",
@@ -342,7 +344,11 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     let http = server.map(FakeHttp::stop).unwrap_or_default();
 
-    let norm = |s: &str| normalize(s, &root);
+    let stamps = case.pointer("/compare/stamps").and_then(Value::as_bool) == Some(true);
+    let norm = |s: &str| {
+        let s = normalize(s, &root);
+        if stamps { scrub_stamps(&s) } else { s }
+    };
     let calls = fs::read_to_string(&log).unwrap_or_default();
     let mut files = Map::new();
     snapshot(&root, &root.join("home"), &mut files);
@@ -354,7 +360,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     Ok(json!({
         "exit": out.status.code().unwrap_or(-1),
         "stdout": norm(&String::from_utf8_lossy(&out.stdout)),
-        "stderr": norm(&String::from_utf8_lossy(&out.stderr)),
+        "stderr": strip_uv_noise(&norm(&String::from_utf8_lossy(&out.stderr))),
         "files": Value::Object(files),
         "calls": norm(&calls).lines().collect::<Vec<_>>(),
         "http": http,
@@ -441,9 +447,19 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
         fs::write(data.join(format!("{i}.out")), str_of(rule, "stdout"))
             .map_err(|e| e.to_string())?;
         let code = rule.get("exit").and_then(Value::as_i64).unwrap_or(0);
+        let d = data.display();
+        // `count` limits a rule to its first N matching calls.
+        let (open, close) = match rule.get("count").and_then(Value::as_u64) {
+            Some(n) => (
+                format!(
+                    "n=$(cat '{d}/{i}.n' 2>/dev/null || echo 0); if [ \"$n\" -lt {n} ]; then echo $((n + 1)) >'{d}/{i}.n'; "
+                ),
+                "fi; ",
+            ),
+            None => (String::new(), ""),
+        };
         script += &format!(
-            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then cat '{d}/{i}.out'; exit {code}; fi\n",
-            d = data.display()
+            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then {open}cat '{d}/{i}.out'; exit {code}; {close}fi\n",
         );
     }
     script += "exit 0\n";
@@ -611,4 +627,42 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// `uv run --script` reports its ephemeral environment on stderr.
+fn strip_uv_noise(s: &str) -> String {
+    let noise = |l: &str| {
+        let mut w = l.split_whitespace();
+        matches!(
+            (
+                w.next(),
+                w.next().and_then(|n| n.parse::<u32>().ok()),
+                w.next()
+            ),
+            (
+                Some("Installed" | "Resolved" | "Prepared" | "Audited" | "Uninstalled"),
+                Some(_),
+                Some("package" | "packages")
+            )
+        )
+    };
+    s.split_inclusive('\n').filter(|l| !noise(l)).collect()
+}
+
+/// Replaces a leading `HH:MM ` on each line, for tools that stamp their log lines.
+fn scrub_stamps(s: &str) -> String {
+    s.split_inclusive('\n')
+        .map(|l| {
+            let b = l.as_bytes();
+            let stamp = b.len() > 5
+                && b[2] == b':'
+                && b[5] == b' '
+                && [0, 1, 3, 4].iter().all(|&i| b[i].is_ascii_digit());
+            if stamp {
+                format!("HH:MM{}", &l[5..])
+            } else {
+                l.to_string()
+            }
+        })
+        .collect()
 }

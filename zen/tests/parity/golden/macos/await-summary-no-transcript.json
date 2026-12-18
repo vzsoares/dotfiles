@@ -1,0 +1,10 @@
+{
+  "exit": 11,
+  "stdout": "worker · idle · -\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

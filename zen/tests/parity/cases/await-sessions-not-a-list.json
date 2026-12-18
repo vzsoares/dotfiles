@@ -1,0 +1,15 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "w1"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "{}",
+        "exit": 0
+      }
+    ]
+  }
+}

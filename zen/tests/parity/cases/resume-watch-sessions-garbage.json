@@ -1,0 +1,36 @@
+{
+  "tool": "zen-resume-watch",
+  "args": [
+    "--once"
+  ],
+  "stubs": {
+    "zen-rotate": [
+      {}
+    ],
+    "zen-inbox": [
+      {}
+    ],
+    "claude": [
+      {
+        "match": "-p",
+        "stdout": "OK\n",
+        "exit": 0
+      }
+    ],
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "not json",
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_RESUME_STATE": "$TMP/home/rw",
+    "ZEN_RESUME_PROBE_WAIT": "0"
+  },
+  "compare": {
+    "stamps": true,
+    "stderr": "ignore"
+  }
+}

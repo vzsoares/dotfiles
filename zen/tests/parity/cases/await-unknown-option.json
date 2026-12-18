@@ -1,0 +1,11 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "--bogus",
+    "w1"
+  ],
+  "stubs": {},
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

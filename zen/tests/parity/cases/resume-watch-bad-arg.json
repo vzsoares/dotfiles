@@ -1,0 +1,14 @@
+{
+  "tool": "zen-resume-watch",
+  "args": [
+    "--nope"
+  ],
+  "stubs": {},
+  "env": {
+    "ZEN_RESUME_STATE": "$TMP/home/rw",
+    "ZEN_RESUME_PROBE_WAIT": "0"
+  },
+  "compare": {
+    "stamps": true
+  }
+}

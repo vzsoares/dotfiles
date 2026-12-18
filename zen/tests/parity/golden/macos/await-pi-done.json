@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "pi-w · done · #31 · pi says WORKER_DONE 31\n",
+  "stderr": "",
+  "files": {
+    "home/pi-box/agent/sessions/--work-pi--/2026-12-18_pc1.jsonl": "{\"type\": \"message\", \"id\": \"e9\", \"message\": {\"role\": \"assistant\", \"stopReason\": \"stop\", \"content\": [{\"type\": \"text\", \"text\": \"pi says WORKER_DONE 31\"}]}}\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [wait] [p1] [--timeout] [5m] [--json]"
+  ],
+  "http": []
+}

@@ -1,0 +1,12 @@
+{
+  "exit": 20,
+  "stdout": "worker · dead · -\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [wait] [w1] [--timeout] [5m] [--json]",
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

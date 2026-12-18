@@ -1,0 +1,8 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Usage: zen-await [OPTIONS] {sessions}...\nTry 'zen-await --help' for help.\n╭─ Error ──────────────────────────────────────────────────────────────────────╮\n│ Missing argument 'sessions'.                                                 │\n╰──────────────────────────────────────────────────────────────────────────────╯\n",
+  "files": {},
+  "calls": [],
+  "http": []
+}

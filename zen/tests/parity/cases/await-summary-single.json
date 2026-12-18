@@ -1,0 +1,19 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "--summary",
+    "w1"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"w1\", \"name\": \"worker\", \"status\": \"finished\", \"directory\": \"/work/repo\", \"agent_session_id\": \"conv1\", \"running\": true, \"archived\": false, \"tool\": \"claude\"}]",
+        "exit": 0
+      }
+    ]
+  },
+  "files": {
+    "home/.claude/projects/-work-repo/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"see #4\"}]}}\n"
+  }
+}

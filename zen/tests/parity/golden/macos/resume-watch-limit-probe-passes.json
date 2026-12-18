@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "stdout": "HH:MM limit text in s1, but the probe passed: ignored\n",
+  "stderr": "",
+  "files": {
+    "home/rw/seen": "s1 1354361121\n",
+    "home/rw/pending": ""
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [read] [s1]",
+    "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
+    "zen-rotate [tick]",
+    "zen-inbox [delivery] [scan]"
+  ],
+  "http": []
+}

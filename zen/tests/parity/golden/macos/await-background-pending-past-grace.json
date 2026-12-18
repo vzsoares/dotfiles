@@ -1,0 +1,13 @@
+{
+  "exit": 11,
+  "stdout": "worker · idle · - · background run bx1 still pending after 0s\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-repo/conv1.jsonl": "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": \"Command running in background with ID: bx1\"}]}}\n{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"started a server, over to you\"}]}}\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [wait] [w1] [--timeout] [5m] [--json]"
+  ],
+  "http": []
+}

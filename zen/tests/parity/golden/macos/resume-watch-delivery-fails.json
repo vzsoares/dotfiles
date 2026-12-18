@@ -1,0 +1,16 @@
+{
+  "exit": 0,
+  "stdout": "HH:MM zen-inbox delivery scan failed (exit 1): nope\n",
+  "stderr": "",
+  "files": {
+    "home/rw/seen": "",
+    "home/rw/pending": ""
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "zen-rotate [tick]",
+    "zen-inbox [delivery] [scan]"
+  ],
+  "http": []
+}

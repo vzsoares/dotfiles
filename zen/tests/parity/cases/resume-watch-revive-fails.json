@@ -1,0 +1,45 @@
+{
+  "tool": "zen-resume-watch",
+  "args": [
+    "--once"
+  ],
+  "stubs": {
+    "zen-rotate": [
+      {}
+    ],
+    "zen-inbox": [
+      {}
+    ],
+    "claude": [
+      {
+        "match": "-p",
+        "stdout": "OK\n",
+        "exit": 0
+      }
+    ],
+    "agent-manager": [
+      {
+        "match": "revive",
+        "stdout": "",
+        "exit": 1
+      },
+      {
+        "match": "send",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"running\": false, \"tool\": \"claude\", \"archived\": false}]",
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_RESUME_STATE": "$TMP/home/rw",
+    "ZEN_RESUME_PROBE_WAIT": "0"
+  },
+  "compare": {
+    "stamps": true
+  }
+}

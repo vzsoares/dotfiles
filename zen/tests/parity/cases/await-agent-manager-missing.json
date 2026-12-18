@@ -1,0 +1,7 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "w1"
+  ],
+  "stubs": {}
+}

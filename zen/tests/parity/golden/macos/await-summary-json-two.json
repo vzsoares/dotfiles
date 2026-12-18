@@ -1,0 +1,13 @@
+{
+  "exit": 10,
+  "stdout": "{\"session\": \"worker\", \"task_id\": \"1\", \"state\": \"done\", \"summary\": \"WORKER_DONE 1\"}\n{\"session\": \"second\", \"task_id\": null, \"state\": \"escalation\", \"summary\": \"tried failing cause needs\"}\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-repo/conv2.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"tried failing cause needs\"}]}}\n",
+    "home/.claude/projects/-work-repo/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"WORKER_DONE 1\"}]}}\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

@@ -1,0 +1,23 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "p1"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "wait",
+        "stdout": "{\"reached\": true, \"session\": {\"id\": \"p1\", \"name\": \"pi-w\", \"status\": \"finished\", \"directory\": \"/work/pi\", \"agent_session_id\": \"pc1\", \"running\": true, \"archived\": false, \"tool\": \"pi\"}}",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"p1\", \"name\": \"pi-w\", \"status\": \"finished\", \"directory\": \"/work/pi\", \"agent_session_id\": \"pc1\", \"running\": true, \"archived\": false, \"tool\": \"pi\"}]",
+        "exit": 0
+      }
+    ]
+  },
+  "files": {
+    "home/pi-box/agent/sessions/--work-pi--/2026-12-18_pc1.jsonl": "{\"type\": \"message\", \"id\": \"e9\", \"message\": {\"role\": \"assistant\", \"stopReason\": \"stop\", \"content\": [{\"type\": \"text\", \"text\": \"pi says WORKER_DONE 31\"}]}}\n"
+  }
+}

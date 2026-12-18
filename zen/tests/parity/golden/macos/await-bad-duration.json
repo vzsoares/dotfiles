@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Usage: zen-await [OPTIONS] {sessions}...\nTry 'zen-await --help' for help.\n╭─ Error ──────────────────────────────────────────────────────────────────────╮\n│ Invalid value: bad duration: 'soon'                                          │\n╰──────────────────────────────────────────────────────────────────────────────╯\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

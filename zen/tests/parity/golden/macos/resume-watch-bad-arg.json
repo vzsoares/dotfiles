@@ -1,0 +1,8 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "usage: zen-resume-watch [--once]\n\n  every minute   a session named chief that is not archived and not running\n                 gets `agent-manager revive` (at most once per 5 min);\n                 `zen-rotate tick` runs (not while a confirmed usage limit\n                 is waited out)\n  every 5 min    running claude sessions whose screen tail shows a usage limit\n                 are resumed once a `claude -p --model haiku` probe passes\n                 (re-probed every 10 min); a failed send is retried at the\n                 next 3 scans without a new probe;\n                 `zen-inbox delivery scan` logs agent-manager's delivery\n                 problems before its rows age out (the cockpit scans every\n                 minute; this covers the cockpit being closed)\n\n  --once         one pass of each check, then exit\n  -h, --help     show this help\n\nEnv: ZEN_RESUME_PROBE_WAIT  seconds between probes (default 600)\n     ZEN_RESUME_STATE       dir for the seen/pending files, kept on exit\n                            (default: a temp dir removed on exit)\n",
+  "files": {},
+  "calls": [],
+  "http": []
+}

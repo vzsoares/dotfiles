@@ -1,0 +1,15 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "nope"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"w1\", \"name\": \"worker\", \"status\": \"finished\", \"directory\": \"/work/repo\", \"agent_session_id\": \"conv1\", \"running\": true, \"archived\": false, \"tool\": \"claude\"}]",
+        "exit": 0
+      }
+    ]
+  }
+}

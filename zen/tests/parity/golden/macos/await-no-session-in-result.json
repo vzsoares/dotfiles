@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "stdout": "worker · done · #2 · WORKER_DONE 2\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-repo/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"WORKER_DONE 2\"}]}}\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [wait] [w1] [--timeout] [5m] [--json]",
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}
