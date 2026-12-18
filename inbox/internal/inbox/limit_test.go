@@ -48,3 +48,25 @@ func TestChiefChatOverTheLimitIsRefusedUnstored(t *testing.T) {
 		t.Fatalf("at the budget: %+v %v", c, err)
 	}
 }
+
+func TestChiefChatBudgetCountsTheTaskHeader(t *testing.T) {
+	ib, fake, _ := open(t)
+	withSendLimit(t, 1000)
+	title := strings.Repeat("t", 100)
+	if _, err := ib.SetBrief("s1", "7", &title, nil); err != nil {
+		t.Fatal(err)
+	}
+	budget := 1000 - SendMargin - len("[#7 "+title+"] ")
+	if _, err := ib.SendChat("7", strings.Repeat("x", budget+1)); err == nil {
+		t.Fatal("over the budget once the header is added, sent anyway")
+	}
+	if len(fake.chiefs) != 0 {
+		t.Fatal("sent anyway")
+	}
+	if c, err := ib.SendChat("7", strings.Repeat("x", budget)); err != nil || c.Status != "queued" {
+		t.Fatalf("at the budget: %+v %v", c, err)
+	}
+	if len(fake.chiefs[0]) > 1000-SendMargin {
+		t.Fatalf("sent %d bytes", len(fake.chiefs[0]))
+	}
+}
