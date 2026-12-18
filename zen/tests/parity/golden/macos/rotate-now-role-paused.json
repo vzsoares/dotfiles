@@ -1,0 +1,15 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: chief is not at rest: paused after 3 cancelled restarts (zen-rotate resume)\n",
+  "files": {
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"idle\",\n  \"session\": \"\",\n  \"conversation\": \"\",\n  \"saved\": \"\",\n  \"note\": \"\",\n  \"requests\": 0,\n  \"misses\": 0,\n  \"requested_at\": 0,\n  \"base_uuid\": \"\",\n  \"age\": 0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": true,\n  \"block\": \"\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/rotate/lock": "",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

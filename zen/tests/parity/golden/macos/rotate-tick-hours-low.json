@@ -1,0 +1,10 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: rotate.hours: must be at least 0.01, got 0\n",
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 0, \"roles\": {}}}"
+  },
+  "calls": [],
+  "http": []
+}

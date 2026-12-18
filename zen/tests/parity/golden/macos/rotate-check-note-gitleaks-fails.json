@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "gitleaks exited 2\n",
+  "stderr": "",
+  "files": {
+    "home/note.md": "# Handoff\n## State\nnone\n\n## Waiters and timers\nnone\n\n## Open asks and approvals\nnone\n\n## Standing rules\nnone\n\n## Mistakes not to repeat\nnone\n\n## Owed\nnone\n\n## Files\nnone\n\n## First actions\nnone\n\n"
+  },
+  "calls": [
+    "gitleaks [dir] [$TMP/home/note.md] [--config] [$TMP/repo/git/gitleaks.toml] [--redact] [--no-banner] [--exit-code] [3]"
+  ],
+  "http": []
+}

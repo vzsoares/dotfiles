@@ -1,0 +1,96 @@
+{
+  "tool": "zen-rotate",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}",
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"cleared\",\n  \"session\": \"c1\",\n  \"conversation\": \"conv1\",\n  \"saved\": \"\",\n  \"note\": \"$TMP/home/.cache/zen/handoff/chief/20261218-094500.md\",\n  \"requests\": 1,\n  \"misses\": 0,\n  \"requested_at\": 1797587700.0,\n  \"base_uuid\": \"u0\",\n  \"age\": 36000.0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": false,\n  \"block\": \"\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/handoff/chief/20260101-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260201-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260301-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260401-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260501-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260601-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260701-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260801-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20260901-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20261001-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20261101-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20261201-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250101-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250102-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250201-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250202-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250301-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250302-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250401-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250402-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250501-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250502-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250601-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250602-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250701-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250702-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250801-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250802-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250901-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20250902-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20251001-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20251002-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20251101-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20251102-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20251201-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20251202-000000.md": "x",
+    "home/.cache/zen/handoff/chief/20261218-094500.md": "# Handoff\n## State\nnone\n\n## Waiters and timers\nnone\n\n## Open asks and approvals\nnone\n\n## Standing rules\nnone\n\n## Mistakes not to repeat\nnone\n\n## Owed\nnone\n\n## Files\nnone\n\n## First actions\nnone\n\n"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "send",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "export",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"group\": \"chief\", \"status\": \"idle\", \"running\": true, \"tool\": \"claude\", \"directory\": \"/work/chief\", \"agent_session_id\": \"conv1\"}]",
+        "exit": 0
+      }
+    ],
+    "tmux": [
+      {
+        "match": "capture-pane",
+        "stdout": "work output\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+        "exit": 0
+      },
+      {
+        "match": "send-keys",
+        "exit": 0
+      }
+    ],
+    "zen-inbox": [
+      {
+        "match": "approval",
+        "stdout": "",
+        "exit": 1
+      }
+    ],
+    "gitleaks": [
+      {
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_ROTATE_NOW": "1797588000",
+    "TZ": "UTC",
+    "ZEN_ROTATE_CLEAR_WAIT": "0",
+    "ZEN_ROTATE_CLEAR_POLL": "0.01"
+  }
+}

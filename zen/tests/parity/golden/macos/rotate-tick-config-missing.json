@@ -1,0 +1,10 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: zen.json: rotate is missing\n",
+  "files": {
+    "repo/zen.json": "{}"
+  },
+  "calls": [],
+  "http": []
+}

@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "missing heading '## Waiters and timers'\nmissing heading '## Open asks and approvals'\nmissing heading '## Standing rules'\nmissing heading '## Mistakes not to repeat'\nmissing heading '## Files'\nmissing heading '## First actions'\n",
+  "stderr": "",
+  "files": {
+    "home/note.md": "## State\nx\n## Owed\n\n```\n## Files\n```\n"
+  },
+  "calls": [
+    "gitleaks [dir] [$TMP/home/note.md] [--config] [$TMP/repo/git/gitleaks.toml] [--redact] [--no-banner] [--exit-code] [3]"
+  ],
+  "http": []
+}

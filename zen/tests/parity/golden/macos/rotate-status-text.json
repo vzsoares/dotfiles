@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "chief · session c1 · age 10h00m · due in 0m · phase idle · block - · last rotation - · last cancel - · last note -\norchestrator (off) · session - · age - · due in - · phase idle · block - · last rotation - · last cancel - · last note -\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

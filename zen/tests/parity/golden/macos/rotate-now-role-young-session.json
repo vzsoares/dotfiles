@@ -1,0 +1,40 @@
+{
+  "exit": 0,
+  "stdout": "10:00 requested a handoff note from chief (c1): $TMP/home/.cache/zen/handoff/chief/20261218-100000.md\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T09:59:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hi\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"requested\",\n  \"session\": \"c1\",\n  \"conversation\": \"conv1\",\n  \"saved\": \"chief\",\n  \"note\": \"$TMP/home/.cache/zen/handoff/chief/20261218-100000.md\",\n  \"requests\": 1,\n  \"misses\": 0,\n  \"requested_at\": 1797588000.0,\n  \"base_uuid\": \"u0\",\n  \"age\": 60.0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": false,\n  \"block\": \"\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/rotate/lock": "",
+    "home/.cache/zen/rotate/rotate.log": "2026-12-18 10:00 requested a handoff note from chief (c1): $TMP/home/.cache/zen/handoff/chief/20261218-100000.md\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "tmux [-L] [agentmgr] [capture-pane] [-p] [-t] [am_c1]",
+    "zen-inbox [approval] [open]",
+    "agent-manager [send] [c1] [[zen-rotate] Restart request. This conversation is about to be cleared to drop its context; a fresh one starts from a handoff note that you write now, on your own.",
+    "",
+    "Write the note to $TMP/home/.cache/zen/handoff/chief/20261218-100000.md (the directory exists). Keep it under 12000 characters (hard limit 30000). No secrets: name tokens, keys and passwords by where they live, never copy them. Use exactly these headings, in this order; \"none\" is a valid body, an empty section is not:",
+    "",
+    "`## State`: every task in flight: id, title, stage, owner session id, repo and branch, next step",
+    "`## Waiters and timers`: each background run you stopped, with the exact command to re-run it; each session cron, with its time and what it does (zen-report one-shots survive the restart: do not list or re-arm them)",
+    "`## Open asks and approvals`: inbox ask ids still open, held answers, gates, approved prod actions not yet run (id, action, repo, sha or command)",
+    "`## Standing rules`: what the user said this session that still applies, with its end date when it has one (slots, model defaults, paused projects)",
+    "`## Mistakes not to repeat`: each correction you received this session and the right behaviour",
+    "`## Owed`: replies, notes and reports still owed, and questions asked of the user in chat with what each answer triggers",
+    "`## Files`: state files you keep (queue file, state.md, prompt dirs)",
+    "`## First actions`: a numbered list for the fresh conversation, starting with re-arming the waiters and re-creating the session crons",
+    "",
+    "As chief: do not copy the board (the fresh conversation re-reads it with `zen-board check`); list pending `go #<id>` entries and the state of the watchers (cockpit, resume-watch).",
+    "",
+    "Before you answer:",
+    "1. Stop every background run you started (TaskStop) and delete every session timer (CronDelete, a self-paced wakeup). List each under \"Waiters and timers\".",
+    "2. Do nothing else: no board writes, no messages, no new work.",
+    "",
+    "End your turn with the single line HANDOFF_READY",
+    "",
+    "Defer instead when a background run that is not a waiter is still running, a multi-step action is half done (a merge, a release, an approved prod action), or the user is mid-conversation with you. Then change nothing (stop no run, delete no timer, write no note) and end your turn with the single line HANDOFF_DEFER <reason>] [--from] [zen-rotate]"
+  ],
+  "http": []
+}

@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: $TMP/home/.cache/zen/rotate/state.json: not a JSON object\n",
+  "files": {
+    "home/.cache/zen/rotate/state.json": "[1]",
+    "home/.cache/zen/rotate/lock": "",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [],
+  "http": []
+}

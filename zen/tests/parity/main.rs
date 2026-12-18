@@ -261,7 +261,15 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         for (rel, content) in files {
             let p = root.join(rel);
             fs::create_dir_all(p.parent().unwrap_or(&root)).map_err(|e| e.to_string())?;
-            fs::write(&p, content.as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+            let content = content
+                .as_str()
+                .unwrap_or_default()
+                .replace("$TMP", &root.to_string_lossy());
+            fs::write(&p, content).map_err(|e| e.to_string())?;
+            if rel.starts_with("stubs/") {
+                fs::set_permissions(&p, fs::Permissions::from_mode(0o755))
+                    .map_err(|e| e.to_string())?;
+            }
         }
     }
     let hidden: Vec<&str> = case

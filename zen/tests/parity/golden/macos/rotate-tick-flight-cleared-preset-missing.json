@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "stdout": "10:00 no saved prompt 'chief' to hand chief; resuming without it\n10:00 rotated chief: 10h00m old, note $TMP/home/.cache/zen/handoff/chief/20261218-094500.md\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"idle\",\n  \"session\": \"c1\",\n  \"conversation\": \"\",\n  \"saved\": \"chief\",\n  \"note\": \"\",\n  \"requests\": 0,\n  \"misses\": 0,\n  \"requested_at\": 0,\n  \"base_uuid\": \"\",\n  \"age\": 36000.0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": false,\n  \"block\": \"\",\n  \"last_rotation\": 1797588000.0,\n  \"last_note\": \"$TMP/home/.cache/zen/handoff/chief/20261218-094500.md\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/rotate/lock": "",
+    "home/.cache/zen/rotate/rotate.log": "2026-12-18 10:00 no saved prompt 'chief' to hand chief; resuming without it\n2026-12-18 10:00 rotated chief: 10h00m old, note $TMP/home/.cache/zen/handoff/chief/20261218-094500.md\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [export] [--presets] [$TMP/home/.cache/zen/rotate/presets.json]",
+    "agent-manager [send] [c1] [[zen-rotate] You were restarted in place to drop context; your session id is unchanged. Read the handoff note at $TMP/home/.cache/zen/handoff/chief/20261218-094500.md and do its First actions in order. Then handle any message that arrived in this conversation before this one.] [--from] [zen-rotate]"
+  ],
+  "http": []
+}

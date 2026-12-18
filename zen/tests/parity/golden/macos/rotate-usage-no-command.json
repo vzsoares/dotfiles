@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "usage: zen-rotate [-h] {tick,status,now,check-note,done,resume} ...\nzen-rotate: error: the following arguments are required: command\n",
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [],
+  "http": []
+}

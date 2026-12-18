@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "10:00 chief closed as resumed by hand: note $TMP/home/.cache/zen/handoff/chief/20261218-094500.md\nchief: cycle ended as resumed\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"idle\",\n  \"session\": \"c1\",\n  \"conversation\": \"\",\n  \"saved\": \"chief\",\n  \"note\": \"\",\n  \"requests\": 0,\n  \"misses\": 0,\n  \"requested_at\": 0,\n  \"base_uuid\": \"\",\n  \"age\": 36000.0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": false,\n  \"block\": \"\",\n  \"last_rotation\": 1797588000.0,\n  \"last_note\": \"$TMP/home/.cache/zen/handoff/chief/20261218-094500.md\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/rotate/lock": "",
+    "home/.cache/zen/rotate/rotate.log": "2026-12-18 10:00 chief closed as resumed by hand: note $TMP/home/.cache/zen/handoff/chief/20261218-094500.md\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [],
+  "http": []
+}

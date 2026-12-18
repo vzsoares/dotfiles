@@ -1,0 +1,17 @@
+{
+  "exit": 0,
+  "stdout": "10:00 cancelled chief: no turn end within 20 minutes of the request\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"idle\",\n  \"session\": \"c1\",\n  \"conversation\": \"\",\n  \"saved\": \"chief\",\n  \"note\": \"\",\n  \"requests\": 0,\n  \"misses\": 0,\n  \"requested_at\": 0,\n  \"base_uuid\": \"\",\n  \"age\": 36000.0,\n  \"backoff_until\": 1797589800.0,\n  \"cancels\": 1,\n  \"paused\": false,\n  \"block\": \"cancelled: no turn end within 20 minutes of the request\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"2026-12-18T10:00:00+00:00 no turn end within 20 minutes of the request\"\n }\n}",
+    "home/.cache/zen/rotate/lock": "",
+    "home/.cache/zen/rotate/rotate.log": "2026-12-18 10:00 cancelled chief: no turn end within 20 minutes of the request\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c1] [[zen-rotate] No restart this time (no turn end within 20 minutes of the request). Re-arm any waiter or timer you stopped for it and carry on.] [--from] [zen-rotate]"
+  ],
+  "http": []
+}

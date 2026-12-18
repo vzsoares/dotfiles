@@ -1,0 +1,58 @@
+{
+  "tool": "zen-rotate",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}",
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "send",
+        "stdout": "",
+        "exit": 1
+      },
+      {
+        "match": "export",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"group\": \"chief\", \"status\": \"idle\", \"running\": true, \"tool\": \"claude\", \"directory\": \"/work/chief\", \"agent_session_id\": \"conv1\"}]",
+        "exit": 0
+      }
+    ],
+    "tmux": [
+      {
+        "match": "capture-pane",
+        "stdout": "work output\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+        "exit": 0
+      },
+      {
+        "match": "send-keys",
+        "exit": 0
+      }
+    ],
+    "zen-inbox": [
+      {
+        "match": "approval",
+        "stdout": "",
+        "exit": 1
+      }
+    ],
+    "gitleaks": [
+      {
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_ROTATE_NOW": "1797588000",
+    "TZ": "UTC",
+    "ZEN_ROTATE_CLEAR_WAIT": "0",
+    "ZEN_ROTATE_CLEAR_POLL": "0.01"
+  }
+}

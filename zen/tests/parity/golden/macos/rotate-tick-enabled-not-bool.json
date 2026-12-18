@@ -1,0 +1,10 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: rotate.roles.chief.enabled: expected true or false\n",
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"roles\": {\"chief\": {\"enabled\": \"yes\"}}}}"
+  },
+  "calls": [],
+  "http": []
+}

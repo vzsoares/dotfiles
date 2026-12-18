@@ -1,0 +1,12 @@
+{
+  "exit": 0,
+  "stdout": "[{\"role\": \"chief\", \"enabled\": true, \"session\": null, \"age_seconds\": null, \"due_in_seconds\": null, \"phase\": \"idle\", \"block\": \"\", \"cancels\": 0, \"last_rotation\": null, \"last_cancel\": null, \"last_note\": null}, {\"role\": \"orchestrator\", \"enabled\": false, \"session\": null, \"age_seconds\": null, \"due_in_seconds\": null, \"phase\": \"idle\", \"block\": \"\", \"cancels\": 0, \"last_rotation\": null, \"last_cancel\": null, \"last_note\": null}]\n",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

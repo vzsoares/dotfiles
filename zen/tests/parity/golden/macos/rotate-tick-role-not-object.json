@@ -1,0 +1,10 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: rotate.roles.chief: expected an object\n",
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"roles\": {\"chief\": 1}}}"
+  },
+  "calls": [],
+  "http": []
+}

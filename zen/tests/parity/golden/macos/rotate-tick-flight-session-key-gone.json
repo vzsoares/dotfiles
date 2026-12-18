@@ -1,0 +1,15 @@
+{
+  "exit": 0,
+  "stdout": "10:00 cancelled session:w1: the session is gone\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/rotate/state.json": "{}",
+    "home/.cache/zen/rotate/lock": "",
+    "home/.cache/zen/rotate/rotate.log": "2026-12-18 10:00 cancelled session:w1: the session is gone\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

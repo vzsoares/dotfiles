@@ -1,0 +1,20 @@
+{
+  "exit": 0,
+  "stdout": "10:00 cancelled chief: not at rest for 20 minutes (text typed in the prompt)\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu1\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"note written\\nHANDOFF_READY\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"idle\",\n  \"session\": \"c1\",\n  \"conversation\": \"\",\n  \"saved\": \"chief\",\n  \"note\": \"\",\n  \"requests\": 0,\n  \"misses\": 0,\n  \"requested_at\": 0,\n  \"base_uuid\": \"\",\n  \"age\": 36000.0,\n  \"backoff_until\": 1797589800.0,\n  \"cancels\": 1,\n  \"paused\": false,\n  \"block\": \"cancelled: not at rest for 20 minutes (text typed in the prompt)\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"2026-12-18T10:00:00+00:00 not at rest for 20 minutes (text typed in the prompt)\"\n }\n}",
+    "home/.cache/zen/rotate/lock": "",
+    "home/.cache/zen/rotate/rotate.log": "2026-12-18 10:00 cancelled chief: not at rest for 20 minutes (text typed in the prompt)\n",
+    "home/.cache/zen/handoff/chief/20261218-094500.md": "# Handoff\n## State\nnone\n\n## Waiters and timers\nnone\n\n## Open asks and approvals\nnone\n\n## Standing rules\nnone\n\n## Mistakes not to repeat\nnone\n\n## Owed\nnone\n\n## Files\nnone\n\n## First actions\nnone\n\n",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "gitleaks [dir] [$TMP/home/.cache/zen/handoff/chief/20261218-094500.md] [--config] [$TMP/repo/git/gitleaks.toml] [--redact] [--no-banner] [--exit-code] [3]",
+    "tmux [-L] [agentmgr] [capture-pane] [-p] [-t] [am_c1]",
+    "agent-manager [send] [c1] [[zen-rotate] No restart this time (not at rest for 20 minutes (text typed in the prompt)). Re-arm the waiters and timers listed in $TMP/home/.cache/zen/handoff/chief/20261218-094500.md and carry on.] [--from] [zen-rotate]"
+  ],
+  "http": []
+}

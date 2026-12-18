@@ -1,0 +1,10 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: rotate.hours: expected a number, got 'x'\n",
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": \"x\", \"roles\": {}}}"
+  },
+  "calls": [],
+  "http": []
+}

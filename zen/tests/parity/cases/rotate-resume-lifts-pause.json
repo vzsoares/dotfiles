@@ -1,0 +1,54 @@
+{
+  "tool": "zen-rotate",
+  "args": [
+    "resume",
+    "chief"
+  ],
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"idle\",\n  \"session\": \"\",\n  \"conversation\": \"\",\n  \"saved\": \"\",\n  \"note\": \"\",\n  \"requests\": 0,\n  \"misses\": 0,\n  \"requested_at\": 0,\n  \"base_uuid\": \"\",\n  \"age\": 0,\n  \"backoff_until\": 1797588099.0,\n  \"cancels\": 3,\n  \"paused\": true,\n  \"block\": \"x\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"y\"\n }\n}"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "send",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "export",
+        "stdout": "",
+        "exit": 0
+      }
+    ],
+    "tmux": [
+      {
+        "match": "capture-pane",
+        "stdout": "work output\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+        "exit": 0
+      },
+      {
+        "match": "send-keys",
+        "exit": 0
+      }
+    ],
+    "zen-inbox": [
+      {
+        "match": "approval",
+        "stdout": "",
+        "exit": 1
+      }
+    ],
+    "gitleaks": [
+      {
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_ROTATE_NOW": "1797588000",
+    "TZ": "UTC",
+    "ZEN_ROTATE_CLEAR_WAIT": "0",
+    "ZEN_ROTATE_CLEAR_POLL": "0.01"
+  }
+}

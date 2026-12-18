@@ -1,0 +1,36 @@
+{
+  "tool": "zen-rotate",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}",
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu1\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"note written\\nHANDOFF_READY\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"requested\",\n  \"session\": \"c1\",\n  \"conversation\": \"conv1\",\n  \"saved\": \"\",\n  \"note\": \"$TMP/home/.cache/zen/handoff/chief/20261218-094500.md\",\n  \"requests\": 1,\n  \"misses\": 0,\n  \"requested_at\": 1797587700.0,\n  \"base_uuid\": \"u0\",\n  \"age\": 36000.0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": false,\n  \"block\": \"\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/handoff/chief/20261218-094500.md": "# Handoff\n## State\nnone\n\n## Waiters and timers\nnone\n\n## Open asks and approvals\nnone\n\n## Standing rules\nnone\n\n## Mistakes not to repeat\nnone\n\n## Owed\nnone\n\n## Files\nnone\n\n## First actions\nnone\n\n",
+    "stubs/agent-manager": "#!/bin/bash\nR=$(dirname \"$HOME\")\n{ printf 'agent-manager'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>\"$R/calls.log\"\ncase \"$1\" in\n  sessions) if [ -e \"$R/tmp/cleared\" ]; then cat \"$R/fixtures/after.json\"; else cat \"$R/fixtures/before.json\"; fi ;;\nesac\nexit 0\n",
+    "stubs/tmux": "#!/bin/bash\nR=$(dirname \"$HOME\")\n{ printf 'tmux'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>\"$R/calls.log\"\ncase \"$*\" in\n  *send-keys*) : >\"$R/tmp/cleared\" ;;\n  *capture-pane*) cat \"$R/fixtures/screen.txt\" ;;\nesac\nexit 0\n",
+    "fixtures/before.json": "[{\"id\": \"c1\", \"name\": \"chief\", \"group\": \"chief\", \"status\": \"idle\", \"running\": true, \"tool\": \"claude\", \"directory\": \"/work/chief\", \"agent_session_id\": \"conv1\"}]",
+    "fixtures/after.json": "[{\"id\": \"c1\", \"name\": \"chief\", \"group\": \"chief\", \"status\": \"idle\", \"running\": true, \"tool\": \"claude\", \"directory\": \"/work/chief\", \"agent_session_id\": \"conv2\"}]",
+    "fixtures/screen.txt": "work output\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+  },
+  "stubs": {
+    "zen-inbox": [
+      {
+        "match": "approval",
+        "exit": 1
+      }
+    ],
+    "gitleaks": [
+      {
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_ROTATE_NOW": "1797588000",
+    "TZ": "UTC",
+    "ZEN_ROTATE_CLEAR_WAIT": "0",
+    "ZEN_ROTATE_CLEAR_POLL": "0.01"
+  }
+}

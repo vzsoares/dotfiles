@@ -1,0 +1,60 @@
+{
+  "tool": "zen-rotate",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}",
+    "home/.claude/projects/-work-chief/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu1\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"note written\\nHANDOFF_READY\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{\n \"chief\": {\n  \"phase\": \"requested\",\n  \"session\": \"c1\",\n  \"conversation\": \"conv1\",\n  \"saved\": \"chief\",\n  \"note\": \"$TMP/home/.cache/zen/handoff/chief/20261218-094500.md\",\n  \"requests\": 1,\n  \"misses\": 0,\n  \"requested_at\": 1797587700.0,\n  \"base_uuid\": \"u0\",\n  \"age\": 36000.0,\n  \"backoff_until\": 0,\n  \"cancels\": 0,\n  \"paused\": false,\n  \"block\": \"\",\n  \"last_rotation\": 0,\n  \"last_note\": \"\",\n  \"last_cancel\": \"\"\n }\n}",
+    "home/.cache/zen/handoff/chief/20261218-094500.md": "# Handoff\n## State\nnone\n\n## Waiters and timers\nnone\n\n## Open asks and approvals\nnone\n\n## Standing rules\nnone\n\n## Mistakes not to repeat\nnone\n\n## Owed\nnone\n\n## Files\nnone\n\n## First actions\nnone\n\n"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "send",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "export",
+        "stdout": "",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"group\": \"chief\", \"status\": \"idle\", \"running\": true, \"tool\": \"claude\", \"directory\": \"/work/chief\", \"agent_session_id\": \"conv1\"}]",
+        "exit": 0
+      }
+    ],
+    "tmux": [
+      {
+        "match": "capture-pane",
+        "stdout": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nwork output\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+        "exit": 0
+      },
+      {
+        "match": "send-keys",
+        "exit": 0
+      }
+    ],
+    "zen-inbox": [
+      {
+        "match": "approval",
+        "stdout": "",
+        "exit": 1
+      }
+    ],
+    "gitleaks": [
+      {
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_ROTATE_NOW": "1797588000",
+    "TZ": "UTC",
+    "ZEN_ROTATE_CLEAR_WAIT": "0",
+    "ZEN_ROTATE_CLEAR_POLL": "0.01"
+  }
+}

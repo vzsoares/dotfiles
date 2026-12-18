@@ -1,0 +1,16 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-rotate: session:w1 is not at rest: text typed in the prompt\n",
+  "files": {
+    "home/.claude/projects/-work-w/convw.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u0\", \"timestamp\": \"2026-12-18T00:00:00Z\", \"message\": {\"id\": \"mu0\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"hello\"}]}}\n",
+    "home/.cache/zen/rotate/state.json": "{}",
+    "home/.cache/zen/rotate/lock": "",
+    "repo/zen.json": "{\"rotate\": {\"hours\": 6, \"defer_minutes\": 30, \"roles\": {\"chief\": {\"enabled\": true, \"quiet_minutes\": 0}, \"orchestrator\": {\"enabled\": false}}}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "tmux [-L] [agentmgr] [capture-pane] [-p] [-t] [am_w1]"
+  ],
+  "http": []
+}
