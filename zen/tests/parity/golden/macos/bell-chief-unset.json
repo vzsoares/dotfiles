@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "calls": [],
+  "http": []
+}

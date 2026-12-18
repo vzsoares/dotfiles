@@ -1,0 +1,24 @@
+{
+  "tool": "zen-bell",
+  "args": [
+    "complete",
+    "-v"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "stubs": {
+    "afplay": [
+      {}
+    ],
+    "pw-play": [
+      {}
+    ],
+    "notify-send": [
+      {}
+    ]
+  },
+  "env": {
+    "ZEN_BELL_WHEN_FOCUSED": "1"
+  }
+}

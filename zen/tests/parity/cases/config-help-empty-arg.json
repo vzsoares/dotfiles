@@ -1,0 +1,9 @@
+{
+  "tool": "zen-config",
+  "args": [
+    ""
+  ],
+  "files": {
+    "repo/zen.json": "{\n  \"bell\": {\n    \"enabled\": false,\n    \"volume\": 0.4,\n    \"whenFocused\": false,\n    \"threshold\": 10,\n    \"ignore\": [\n      \"nvim\",\n      \"vim\",\n      \"less\"\n    ]\n  },\n  \"git\": {\n    \"fetchIntervalMinutes\": 10\n  },\n  \"report\": {\n    \"jobs\": [\n      {\n        \"id\": \"r\",\n        \"at\": \"06:00\"\n      }\n    ]\n  }\n}\n"
+  }
+}

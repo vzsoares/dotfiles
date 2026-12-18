@@ -1,0 +1,18 @@
+[package]
+name = "zen"
+description = "Multi-call binary for the zen-* tools"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+zen-core.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "parity"
+path = "../../tests/parity/main.rs"
+harness = false
+
+[lints]
+workspace = true

@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "calls": [
+    "terminal-notifier [-title] [T] [-message] [B] [-group] [zen-bell]",
+    "afplay [-v] [0.4] [/System/Library/Sounds/Glass.aiff]"
+  ],
+  "http": []
+}

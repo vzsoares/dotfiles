@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": "1.50\n",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"v\":1.50}"
+  },
+  "calls": [],
+  "http": []
+}

@@ -1,0 +1,10 @@
+{
+  "exit": 5,
+  "stdout": ": ${ZEN_BELL_THRESHOLD:='5'}\n",
+  "stderr": "jq: error (at <stdin>:6): Cannot iterate over string (\"vim\")\n",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"threshold\":5,\"ignore\":\"vim\"}}"
+  },
+  "calls": [],
+  "http": []
+}

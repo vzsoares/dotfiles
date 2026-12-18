@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-bell: -v needs a value\n",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "calls": [],
+  "http": []
+}

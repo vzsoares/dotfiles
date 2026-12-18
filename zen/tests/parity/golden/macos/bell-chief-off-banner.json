@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":false}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "terminal-notifier [-title] [T] [-message] [B] [-group] [zen-bell]"
+  ],
+  "http": []
+}

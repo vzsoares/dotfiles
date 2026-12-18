@@ -1,0 +1,13 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "get",
+    "bell.enabled"
+  ],
+  "files": {
+    "repo/zen.json": "{bad"
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

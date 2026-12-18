@@ -1,0 +1,9 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "env"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\": {\"threshold\": \"1'0\", \"ignore\": [\"it's\", 3, true, null]}, \"git\": {\"fetchIntervalMinutes\": {\"a\": 1}}}"
+  }
+}

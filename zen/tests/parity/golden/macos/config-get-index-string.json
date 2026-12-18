@@ -1,0 +1,10 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "jq: error (at <stdin>:3): Cannot index string with string \"x\"\n",
+  "files": {
+    "repo/zen.json": "{\"s\":\"str\"}"
+  },
+  "calls": [],
+  "http": []
+}

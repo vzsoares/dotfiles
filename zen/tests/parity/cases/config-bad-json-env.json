@@ -1,0 +1,12 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "env"
+  ],
+  "files": {
+    "repo/zen.json": "[1"
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "tool": "zen-bell",
+  "args": [
+    "complete",
+    "--notify",
+    "T"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "stubs": {
+    "afplay": [
+      {}
+    ],
+    "pw-play": [
+      {}
+    ],
+    "notify-send": [
+      {}
+    ],
+    "terminal-notifier": [
+      {}
+    ]
+  },
+  "env": {
+    "ZEN_BELL_WHEN_FOCUSED": "1"
+  }
+}

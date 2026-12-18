@@ -1,0 +1,10 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "get",
+    "x"
+  ],
+  "files": {
+    "repo/zen.json": "{\"x\":null}"
+  }
+}

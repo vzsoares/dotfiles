@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac  d/x.txt\n87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  a.txt\nc150e5a8a604acebd8d15bd7bf8ea96b2874bdcc91dee6319977d353251283b0  b.txt\n",
+  "stderr": "",
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "calls": [],
+  "http": []
+}

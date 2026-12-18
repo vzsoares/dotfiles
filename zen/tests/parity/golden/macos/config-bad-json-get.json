@@ -1,0 +1,10 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "jq: parse error: Invalid numeric literal at EOF at line 1, column 4\n",
+  "files": {
+    "repo/zen.json": "{bad"
+  },
+  "calls": [],
+  "http": []
+}

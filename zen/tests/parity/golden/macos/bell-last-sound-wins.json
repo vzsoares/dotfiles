@@ -1,0 +1,12 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "calls": [
+    "afplay [-v] [0.4] [/System/Library/Sounds/Basso.aiff]"
+  ],
+  "http": []
+}

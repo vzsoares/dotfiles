@@ -1,0 +1,13 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "Usage: zen-hash [file ...]\n       zen-hash [dir]      # interactive file picker (requires gum)\n",
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "calls": [],
+  "http": []
+}

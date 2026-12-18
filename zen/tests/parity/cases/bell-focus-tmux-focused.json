@@ -1,0 +1,59 @@
+{
+  "tool": "zen-bell",
+  "args": [
+    "complete",
+    "-n",
+    "T"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "stubs": {
+    "afplay": [
+      {}
+    ],
+    "pw-play": [
+      {}
+    ],
+    "notify-send": [
+      {}
+    ],
+    "terminal-notifier": [
+      {}
+    ],
+    "tmux": [
+      {
+        "match": "pane_active",
+        "stdout": "1\n"
+      },
+      {
+        "match": "client_pid",
+        "stdout": "4242\n"
+      }
+    ],
+    "ps": [
+      {
+        "match": "comm= -p 4242",
+        "stdout": "/Applications/Alacritty.app/Contents/MacOS/alacritty\n"
+      }
+    ],
+    "lsappinfo": [
+      {
+        "match": "front",
+        "stdout": "ASN:0x0-0x1:\n"
+      },
+      {
+        "match": "info",
+        "stdout": "\"LSDisplayName\"=\"alacritty\"\n"
+      }
+    ]
+  },
+  "env": {
+    "ZEN_BELL_WHEN_FOCUSED": null,
+    "TMUX": "/tmp/fake,1,0",
+    "TMUX_PANE": "%1"
+  },
+  "os": [
+    "macos"
+  ]
+}

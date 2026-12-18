@@ -1,0 +1,12 @@
+[package]
+name = "zen-core"
+description = "Paths, zen.json config, vault and secrets shared by the zen tools"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

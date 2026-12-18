@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": "café \"q\" tab\t\n",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"s\":\"caf\\u00e9 \\\"q\\\" tab\\t\"}"
+  },
+  "calls": [],
+  "http": []
+}

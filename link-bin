@@ -12,6 +12,10 @@ BIN_DIR="$HOME/.local/bin"
 # root. Both linking and --check read this table, so a symlink made by hand (or
 # one whose source later disappears) gets reported instead of quietly rotting
 # on PATH.
+#
+# A source of "zen:<script>" is a tool ported into the zen binary (zen/, Rust):
+# the name links to the built binary, and to <script> when there is no binary
+# or ZEN_RUST=0 is set (rollback: `ZEN_RUST=0 ./link-bin`).
 LINKS=(
     "zen-release:scripts/release.py"
     "zen-commit:scripts/commit.py"
@@ -30,11 +34,11 @@ LINKS=(
     "zen-cockpit:scripts/cockpit.sh"
     "zen-board:scripts/board.py"
     "zen-pgp:scripts/pgp.py"
-    "zen-hash:scripts/hash.sh"
+    "zen-hash:zen:scripts/hash.sh"
     "zen-env:scripts/env-build.py"
     "zen-ytdl:scripts/ytdl.py"
-    "zen-bell:scripts/bell.sh"
-    "zen-config:scripts/config.sh"
+    "zen-bell:zen:scripts/bell.sh"
+    "zen-config:zen:scripts/config.sh"
     "zen-cava:scripts/cava.sh"
     "zen-doc:scripts/doc.sh"
     "zen-wrapup:scripts/wrapup.sh"
@@ -47,8 +51,10 @@ usage() {
     cat <<'EOF'
 usage: link-bin [--check]
 
-  (no args)  link every zen-* command into ~/.local/bin, then report drift
+  (no args)  build zen, link every zen-* command into ~/.local/bin, then report drift
   --check    report only; make no changes. Exits 1 if anything is wrong.
+
+  ZEN_RUST=0 links the zen tools to their old scripts instead of the binary.
 
 Reported as drift:
   - a managed command whose source file is missing from the repo
@@ -56,6 +62,7 @@ Reported as drift:
   - a link that points somewhere other than this repo
   - a dangling link (target no longer exists)
   - a zen-* on PATH that this script does not manage
+  - the zen binary missing, or older than a file under zen/
 EOF
 }
 
@@ -95,15 +102,64 @@ build_clawd() {
     echo "built clawd"
 }
 
+ZEN_BIN="${XDG_CACHE_HOME:-$HOME/.cache}/zen/bin/zen"
+
+# The zen multi-call binary (zen/ workspace). Temp + rename, as for clawd.
+build_zen() {
+    local tmp
+    if [ "${ZEN_RUST:-}" = 0 ]; then
+        echo "  ZEN_RUST=0: zen tools link to their old scripts"
+        return 0
+    fi
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "  cargo not found: install rust (rustup / sudo pacman -S rust), then rerun ./link-bin to build zen; its tools link to their old scripts" >&2
+        return 0
+    fi
+    if ! cargo build --release --locked --manifest-path "$SCRIPT_DIR/zen/Cargo.toml" >&2; then
+        echo "  zen build failed; a previously built zen (else the old scripts) stays in use" >&2
+        return 0
+    fi
+    tmp="$(dirname "$ZEN_BIN")/.zen.$$"
+    if ! { mkdir -p "$(dirname "$ZEN_BIN")" && cp "$SCRIPT_DIR/zen/target/release/zen" "$tmp" && mv -f "$tmp" "$ZEN_BIN"; }; then
+        rm -f "$tmp"
+        echo "  zen install failed; a previously built zen (else the old scripts) stays in use" >&2
+        return 0
+    fi
+    echo "built zen"
+}
+
+# Absolute link target of a LINKS source.
+target_of() {
+    local src=$1
+    case "$src" in
+        zen | zen:*)
+            if [ "${ZEN_RUST:-}" != 0 ] && [ -x "$ZEN_BIN" ]; then
+                echo "$ZEN_BIN"
+            elif [ "$src" != zen ]; then
+                echo "$SCRIPT_DIR/${src#zen:}"
+            else
+                echo "$ZEN_BIN"
+            fi
+            ;;
+        *) echo "$SCRIPT_DIR/$src" ;;
+    esac
+}
+
 do_link() {
-    local entry name src
+    local entry name src want
     build_telemetry
     build_clawd
+    build_zen
     for entry in "${LINKS[@]}"; do
         name=${entry%%:*}
         src=${entry#*:}
-        ln -sf "$SCRIPT_DIR/$src" "$BIN_DIR/$name"
-        echo "linked $name -> $src"
+        want=$(target_of "$src")
+        if [ ! -e "$want" ]; then
+            echo "  skipped $name: $want is missing"
+            continue
+        fi
+        ln -sf "$want" "$BIN_DIR/$name"
+        echo "linked $name -> ${want#"$SCRIPT_DIR"/}"
     done
 
     if [ ! -d "$SCRIPT_DIR/mermaid/node_modules" ]; then
@@ -113,17 +169,18 @@ do_link() {
 
 # Returns 1 if any drift was found, so --check is usable from a shell or CI.
 do_check() {
-    local status=0 entry name src want have found e f
+    local status=0 entry name src want have found e f newer uses_zen=0
     local -a managed=()
 
     for entry in "${LINKS[@]}"; do
         name=${entry%%:*}
         src=${entry#*:}
-        want="$SCRIPT_DIR/$src"
+        want=$(target_of "$src")
         managed+=("$name")
+        case "$src" in zen | zen:*) uses_zen=1 ;; esac
 
         if [ ! -e "$want" ]; then
-            echo "  source missing: $name -> $src (not in the repo)"
+            echo "  source missing: $name -> ${want#"$SCRIPT_DIR"/}"
             status=1
         fi
 
@@ -148,6 +205,19 @@ do_check() {
             status=1
         fi
     done
+
+    if [ "$uses_zen" = 1 ] && [ "${ZEN_RUST:-}" != 0 ]; then
+        if [ ! -x "$ZEN_BIN" ]; then
+            echo "  zen not built:  $ZEN_BIN (run ./link-bin; its tools use the old scripts)"
+            status=1
+        else
+            newer=$(find "$SCRIPT_DIR/zen" -path "$SCRIPT_DIR/zen/target" -prune -o -type f -newer "$ZEN_BIN" -print | head -n 1)
+            if [ -n "$newer" ]; then
+                echo "  zen stale:      ${newer#"$SCRIPT_DIR"/} is newer than $ZEN_BIN (run ./link-bin)"
+                status=1
+            fi
+        fi
+    fi
 
     # Anything zen-* on PATH that this script does not know about. That is how a
     # hand-made `ln -sf` drifts out of the repo's knowledge and then breaks: the

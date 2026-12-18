@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "calls": [
+    "tmux [display-message] [-p] [-t] [%1] [#{&&:#{pane_active},#{window_active}}]",
+    "terminal-notifier [-title] [T] [-message] [T] [-group] [zen-bell]",
+    "afplay [-v] [0.4] [/System/Library/Sounds/Glass.aiff]"
+  ],
+  "http": []
+}

@@ -1,0 +1,16 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "find: nope: No such file or directory\n",
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "calls": [
+    "gum [style] [--foreground] [196] [No files found in nope]",
+    "stdin: "
+  ],
+  "http": []
+}

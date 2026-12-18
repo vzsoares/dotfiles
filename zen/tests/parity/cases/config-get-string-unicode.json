@@ -1,0 +1,10 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "get",
+    "s"
+  ],
+  "files": {
+    "repo/zen.json": "{\"s\":\"caf\\u00e9 \\\"q\\\" tab\\t\"}"
+  }
+}

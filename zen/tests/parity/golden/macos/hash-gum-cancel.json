@@ -1,0 +1,20 @@
+{
+  "exit": 130,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "calls": [
+    "gum [choose] [--no-limit] [--header] [Pick files to hash:]",
+    "stdin: ./a.txt",
+    "./b.txt",
+    "./d/sub/y.txt",
+    "./d/x.txt",
+    ""
+  ],
+  "http": []
+}

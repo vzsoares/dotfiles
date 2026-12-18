@@ -1,0 +1,10 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "jq: parse error: Unfinished JSON term at EOF at line 1, column 2\n",
+  "files": {
+    "repo/zen.json": "[1"
+  },
+  "calls": [],
+  "http": []
+}

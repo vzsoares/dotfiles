@@ -1,0 +1,20 @@
+{
+  "exit": 0,
+  "stdout": "3bb2abb69ebb27fbfe63c7639624c6ec5e331b841a5bc8c3ebc10b9285e90877  ./d/sub/y.txt\n87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  ./a.txt\n",
+  "stderr": "",
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "calls": [
+    "gum [choose] [--no-limit] [--header] [Pick files to hash:]",
+    "stdin: ./a.txt",
+    "./b.txt",
+    "./d/sub/y.txt",
+    "./d/x.txt",
+    ""
+  ],
+  "http": []
+}

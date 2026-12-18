@@ -1,0 +1,553 @@
+//! Parity runner: each case in cases/*.json runs against the old tool (the
+//! fallback script that link-bin's LINKS entry names) and against the zen
+//! binary, in a fresh temp root each, and both must match the golden for
+//! this OS in golden/<os>/. Without a golden, old and new must match each
+//! other.
+//!
+//!   cargo test --test parity                 check
+//!   cargo test --test parity -- --record     rewrite this OS's goldens from the old tool
+//!   cargo test --test parity -- NAME...      only cases whose name contains NAME
+
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use serde_json::{Map, Value, json};
+
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+const OS: &str = if cfg!(target_os = "macos") {
+    "macos"
+} else {
+    "linux"
+};
+/// Real commands the tools may run; everything else is absent unless stubbed.
+const REAL: &[&str] = &[
+    "awk",
+    "basename",
+    "bash",
+    "cat",
+    "cp",
+    "dirname",
+    "env",
+    "find",
+    "grep",
+    "head",
+    "jq",
+    "ls",
+    "mkdir",
+    "mktemp",
+    "mv",
+    "ps",
+    "python3",
+    "readlink",
+    "rm",
+    "sed",
+    "sha256sum",
+    "sort",
+    "tr",
+    "uname",
+    "xargs",
+];
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let record = args.iter().any(|a| a == "--record");
+    let filters: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
+    let dir = Path::new(ROOT).join("tests/parity");
+    let mut cases: Vec<PathBuf> = fs::read_dir(dir.join("cases"))
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "json"))
+                .collect()
+        })
+        .unwrap_or_default();
+    cases.sort();
+    let mut failed = 0;
+    let mut ran = 0;
+    if let Err(e) = self_test_http() {
+        println!("FAIL {e}");
+        failed += 1;
+    }
+    for path in cases {
+        let name = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+            continue;
+        }
+        let case: Value = match fs::read_to_string(&path).map(|t| serde_json::from_str(&t)) {
+            Ok(Ok(c)) => c,
+            _ => {
+                println!("FAIL {name}: unreadable case");
+                failed += 1;
+                continue;
+            }
+        };
+        if let Some(oses) = case.get("os").and_then(Value::as_array)
+            && !oses.iter().any(|o| o == OS)
+        {
+            println!("skip {name} (not on {OS})");
+            continue;
+        }
+        ran += 1;
+        match check(&dir, &name, &case, record) {
+            Ok(note) => println!("ok   {name}{note}"),
+            Err(e) => {
+                println!("FAIL {name}\n{e}");
+                failed += 1;
+            }
+        }
+    }
+    println!("\n{ran} cases, {failed} failed");
+    if failed > 0 || ran == 0 {
+        std::process::exit(1);
+    }
+}
+
+fn check(dir: &Path, name: &str, case: &Value, record: bool) -> Result<String, String> {
+    let tool = str_of(case, "tool");
+    let golden_path = dir.join("golden").join(OS).join(format!("{name}.json"));
+    let old = old_source(&tool)?;
+    let old_result = match &old {
+        Some(src) => Some(run_case(case, Impl::Old(src))?),
+        None => None,
+    };
+    if record {
+        let Some(result) = old_result else {
+            return Err(format!("{tool}: no old tool to record from"));
+        };
+        fs::create_dir_all(golden_path.parent().unwrap_or(dir)).map_err(|e| e.to_string())?;
+        let text = serde_json::to_string_pretty(&result).unwrap_or_default() + "\n";
+        fs::write(&golden_path, text).map_err(|e| e.to_string())?;
+        return Ok(" (recorded)".into());
+    }
+    let new_result = run_case(case, Impl::New)?;
+    let golden: Option<Value> = fs::read_to_string(&golden_path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok());
+    let mode = case
+        .pointer("/compare/stderr")
+        .and_then(Value::as_str)
+        .unwrap_or("exact");
+    let mut errs = Vec::new();
+    match (&golden, &old_result) {
+        (Some(g), old) => {
+            if let Some(o) = old {
+                diff("old vs golden", g, o, mode, &mut errs);
+            }
+            diff("new vs golden", g, &new_result, mode, &mut errs);
+        }
+        (None, Some(o)) => diff("new vs old", o, &new_result, mode, &mut errs),
+        (None, None) => {
+            return Err(format!(
+                "no golden at {} and no old tool",
+                golden_path.display()
+            ));
+        }
+    }
+    if !errs.is_empty() {
+        return Err(errs.join("\n"));
+    }
+    Ok(match (golden.is_some(), old.is_some()) {
+        (true, true) => String::new(),
+        (true, false) => " (new only: old tool gone)".into(),
+        _ => format!(" (no {OS} golden: old vs new live)"),
+    })
+}
+
+fn diff(label: &str, want: &Value, got: &Value, stderr_mode: &str, errs: &mut Vec<String>) {
+    for key in ["exit", "stdout", "stderr", "files", "calls", "http"] {
+        let (w, g) = (&want[key], &got[key]);
+        let same = match (key, stderr_mode) {
+            ("stderr", "ignore") => true,
+            ("stderr", "nonempty") => {
+                w.as_str().is_some_and(|s| !s.is_empty())
+                    == g.as_str().is_some_and(|s| !s.is_empty())
+            }
+            _ => w == g,
+        };
+        if !same {
+            errs.push(format!(
+                "  {label}: {key} differs\n    want: {w}\n    got:  {g}"
+            ));
+        }
+    }
+}
+
+/// The fallback script of `"zen-<tool>:zen:<script>"` in link-bin's LINKS, if it still exists.
+fn old_source(tool: &str) -> Result<Option<PathBuf>, String> {
+    let link_bin = Path::new(ROOT).join("../link-bin");
+    let text = fs::read_to_string(&link_bin).map_err(|e| format!("{}: {e}", link_bin.display()))?;
+    let prefix = format!("\"{tool}:");
+    for line in text.lines().map(str::trim) {
+        if let Some(entry) = line.strip_prefix(&prefix).and_then(|l| l.strip_suffix('"')) {
+            let mut parts = entry.splitn(2, ':');
+            return Ok(match (parts.next(), parts.next()) {
+                (Some("zen"), Some(old)) => {
+                    Some(Path::new(ROOT).join("..").join(old)).filter(|p| p.is_file())
+                }
+                (Some("zen"), None) => None,
+                _ => return Err(format!("{tool}: LINKS entry is not switched to zen")),
+            });
+        }
+    }
+    Err(format!("{tool}: not in link-bin LINKS"))
+}
+
+enum Impl<'a> {
+    Old(&'a Path),
+    New,
+}
+
+fn str_of(v: &Value, key: &str) -> String {
+    v.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
+    let tmp = TempDir::new()?;
+    let root = tmp.0.clone();
+    let tool = str_of(case, "tool");
+    for d in ["home", "repo", "tools", "stubs", "bin"] {
+        fs::create_dir_all(root.join(d)).map_err(|e| e.to_string())?;
+    }
+    let exe = match which {
+        Impl::Old(src) => {
+            // The script finds its siblings and zen.json from its own path, so it runs from a copy.
+            let scripts = root.join("repo/scripts");
+            fs::create_dir_all(&scripts).map_err(|e| e.to_string())?;
+            let real_scripts = src.parent().unwrap_or(Path::new("."));
+            for entry in fs::read_dir(real_scripts)
+                .map_err(|e| e.to_string())?
+                .flatten()
+            {
+                if entry.path().is_file() {
+                    fs::copy(entry.path(), scripts.join(entry.file_name()))
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+            scripts.join(src.file_name().unwrap_or_default())
+        }
+        Impl::New => PathBuf::from(env!("CARGO_BIN_EXE_zen")),
+    };
+    let entry = root.join("bin").join(&tool);
+    symlink(&exe, &entry).map_err(|e| e.to_string())?;
+
+    if let Some(files) = case.get("files").and_then(Value::as_object) {
+        for (rel, content) in files {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap_or(&root)).map_err(|e| e.to_string())?;
+            fs::write(&p, content.as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+        }
+    }
+    let hidden: Vec<&str> = case
+        .get("hide")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    for name in REAL.iter().filter(|n| !hidden.contains(n)) {
+        if let Some(real) = which_real(name) {
+            symlink(real, root.join("tools").join(name)).map_err(|e| e.to_string())?;
+        }
+    }
+    let log = root.join("calls.log");
+    if let Some(stubs) = case.get("stubs").and_then(Value::as_object) {
+        for (name, rules) in stubs {
+            write_stub(&root, name, rules, &log)?;
+        }
+    }
+
+    let server = match case.get("http").and_then(Value::as_array) {
+        Some(routes) => Some(FakeHttp::start(routes.clone())?),
+        None => None,
+    };
+    let home = root.join("home");
+    let mut cmd = Command::new(&entry);
+    let args = case
+        .get("args")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    cmd.args(args.iter().map(|a| {
+        a.as_str()
+            .unwrap_or_default()
+            .replace("$TMP", &root.to_string_lossy())
+    }))
+    .env_clear()
+    .env(
+        "PATH",
+        format!(
+            "{}:{}",
+            root.join("stubs").display(),
+            root.join("tools").display()
+        ),
+    )
+    .env("HOME", &home)
+    .env("XDG_CONFIG_HOME", home.join(".config"))
+    .env("XDG_CACHE_HOME", home.join(".cache"))
+    .env("XDG_DATA_HOME", home.join(".local/share"))
+    .env("XDG_RUNTIME_DIR", home.join("run"))
+    .env("ZEN_FLOW_DB", home.join("zen-flow.db"))
+    .env("ZEN_REPO", root.join("repo"))
+    .env("LC_ALL", "C")
+    .env("TMPDIR", root.join("tmp"))
+    .current_dir(root.join(case.get("cwd").and_then(Value::as_str).unwrap_or("")))
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    fs::create_dir_all(root.join("tmp")).map_err(|e| e.to_string())?;
+    if let Some(s) = &server {
+        cmd.env("ZEN_NOTION_API", format!("http://{}", s.addr));
+    }
+    if let Some(env) = case.get("env").and_then(Value::as_object) {
+        for (k, v) in env {
+            match v.as_str() {
+                Some(v) => cmd.env(k, v.replace("$TMP", &root.to_string_lossy())),
+                None => cmd.env_remove(k),
+            };
+        }
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("spawn {}: {e}", entry.display()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(str_of(case, "stdin").as_bytes());
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let http = server.map(FakeHttp::stop).unwrap_or_default();
+
+    let norm = |s: &str| normalize(s, &root);
+    let calls = fs::read_to_string(&log).unwrap_or_default();
+    let mut files = Map::new();
+    snapshot(&root, &root.join("home"), &mut files);
+    snapshot(&root, &root.join("repo"), &mut files);
+    let files = files
+        .into_iter()
+        .map(|(k, v)| (k, Value::String(norm(v.as_str().unwrap_or_default()))))
+        .collect();
+    Ok(json!({
+        "exit": out.status.code().unwrap_or(-1),
+        "stdout": norm(&String::from_utf8_lossy(&out.stdout)),
+        "stderr": norm(&String::from_utf8_lossy(&out.stderr)),
+        "files": Value::Object(files),
+        "calls": norm(&calls).lines().collect::<Vec<_>>(),
+        "http": http,
+    }))
+}
+
+fn normalize(s: &str, root: &Path) -> String {
+    let mut s = s.to_string();
+    if let Ok(canon) = root.canonicalize() {
+        s = s.replace(&*canon.to_string_lossy(), "$TMP");
+    }
+    s.replace(&*root.to_string_lossy(), "$TMP")
+}
+
+fn snapshot(root: &Path, dir: &Path, out: &mut Map<String, Value>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p == root.join("repo/scripts") {
+            continue;
+        }
+        if p.is_dir() {
+            snapshot(root, &p, out);
+        } else if let Ok(rel) = p.strip_prefix(root) {
+            let content = fs::read(&p)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default();
+            out.insert(rel.to_string_lossy().into_owned(), Value::String(content));
+        }
+    }
+}
+
+fn which_real(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|d| d.join(name))
+        .find(|p| fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+}
+
+/// A recording stub: logs `name [arg]...` (and stdin when asked), then answers
+/// with the first rule whose `match` is a substring of its arguments.
+fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), String> {
+    let data = root.join("stubdata").join(name);
+    fs::create_dir_all(&data).map_err(|e| e.to_string())?;
+    let rules = rules.as_array().cloned().unwrap_or_default();
+    let read_stdin = rules
+        .iter()
+        .any(|r| r.get("stdin").and_then(Value::as_bool).unwrap_or(false));
+    let mut script = format!(
+        "#!/bin/bash\n{{ printf '%s' {name}; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; }} >>'{log}'\n",
+        log = log.display()
+    );
+    if read_stdin {
+        script += &format!(
+            "{{ printf 'stdin: '; cat; printf '\\n'; }} >>'{}'\n",
+            log.display()
+        );
+    }
+    script += "args=\"$*\"\n";
+    for (i, rule) in rules.iter().enumerate() {
+        fs::write(data.join(format!("{i}.match")), str_of(rule, "match"))
+            .map_err(|e| e.to_string())?;
+        fs::write(data.join(format!("{i}.out")), str_of(rule, "stdout"))
+            .map_err(|e| e.to_string())?;
+        let code = rule.get("exit").and_then(Value::as_i64).unwrap_or(0);
+        script += &format!(
+            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then cat '{d}/{i}.out'; exit {code}; fi\n",
+            d = data.display()
+        );
+    }
+    script += "exit 0\n";
+    let path = root.join("stubs").join(name);
+    fs::write(&path, script).map_err(|e| e.to_string())?;
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
+}
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Result<Self, String> {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        let p = std::env::temp_dir().join(format!("zen-parity-{}-{n}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).map_err(|e| e.to_string())?;
+        Ok(Self(p.canonicalize().unwrap_or(p)))
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A local stand-in for the Notion API: canned `{method, path, status, body}`
+/// routes; every request is recorded as `METHOD PATH BODY`.
+struct FakeHttp {
+    addr: std::net::SocketAddr,
+    stop: Arc<AtomicBool>,
+    seen: Arc<Mutex<Vec<Value>>>,
+    handle: thread::JoinHandle<()>,
+}
+
+impl FakeHttp {
+    fn start(routes: Vec<Value>) -> Result<Self, String> {
+        let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+        let addr = listener.local_addr().map_err(|e| e.to_string())?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (stop2, seen2) = (stop.clone(), seen.clone());
+        let handle = thread::spawn(move || {
+            for stream in listener.incoming() {
+                if stop2.load(Ordering::SeqCst) {
+                    break;
+                }
+                if let Ok(s) = stream {
+                    serve(s, &routes, &seen2);
+                }
+            }
+        });
+        Ok(Self {
+            addr,
+            stop,
+            seen,
+            handle,
+        })
+    }
+
+    fn stop(self) -> Vec<Value> {
+        self.stop.store(true, Ordering::SeqCst);
+        let _ = TcpStream::connect(self.addr);
+        let _ = self.handle.join();
+        self.seen.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+}
+
+fn serve(stream: TcpStream, routes: &[Value], seen: &Mutex<Vec<Value>>) {
+    let mut reader = BufReader::new(&stream);
+    let mut line = String::new();
+    if reader.read_line(&mut line).unwrap_or(0) == 0 {
+        return;
+    }
+    let mut parts = line.split_whitespace();
+    let (method, path) = (
+        parts.next().unwrap_or("").to_string(),
+        parts.next().unwrap_or("").to_string(),
+    );
+    let mut len = 0;
+    let mut header = String::new();
+    while reader.read_line(&mut header).unwrap_or(0) > 0 && header.trim() != "" {
+        if let Some((k, v)) = header.split_once(':')
+            && k.eq_ignore_ascii_case("content-length")
+        {
+            len = v.trim().parse().unwrap_or(0);
+        }
+        header.clear();
+    }
+    let mut body = vec![0; len];
+    let _ = reader.read_exact(&mut body);
+    let body = String::from_utf8_lossy(&body).into_owned();
+    if let Ok(mut s) = seen.lock() {
+        s.push(Value::String(
+            format!("{method} {path} {body}").trim_end().to_string(),
+        ));
+    }
+    let route = routes
+        .iter()
+        .find(|r| str_of(r, "method") == method && str_of(r, "path") == path);
+    let (status, reply) = match route {
+        Some(r) => (
+            r.get("status").and_then(Value::as_u64).unwrap_or(200),
+            str_of(r, "body"),
+        ),
+        None => (404, r#"{"object":"error","status":404}"#.to_string()),
+    };
+    let mut stream = &stream;
+    let _ = write!(
+        stream,
+        "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
+        reply.len()
+    );
+}
+
+/// The fake server answers a route, 404s the rest and records both.
+fn self_test_http() -> Result<(), String> {
+    let server = FakeHttp::start(vec![
+        json!({"method": "POST", "path": "/v1/x", "status": 201, "body": "{}"}),
+    ])?;
+    let ask = |req: &str| -> String {
+        let mut reply = String::new();
+        if let Ok(mut s) = TcpStream::connect(server.addr) {
+            let _ = s.write_all(req.as_bytes());
+            let _ = s.read_to_string(&mut reply);
+        }
+        reply
+    };
+    let created = ask("POST /v1/x HTTP/1.1\r\ncontent-length: 2\r\n\r\nhi");
+    let missing = ask("GET /v1/y HTTP/1.1\r\n\r\n");
+    let seen = server.stop();
+    if created.starts_with("HTTP/1.1 201")
+        && created.ends_with("{}")
+        && missing.starts_with("HTTP/1.1 404")
+        && seen == vec![json!("POST /v1/x hi"), json!("GET /v1/y")]
+    {
+        Ok(())
+    } else {
+        Err(format!("fake http: {created:?} {missing:?} {seen:?}"))
+    }
+}

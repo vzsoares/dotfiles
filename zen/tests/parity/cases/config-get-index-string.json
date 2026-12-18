@@ -1,0 +1,13 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "get",
+    "s.x"
+  ],
+  "files": {
+    "repo/zen.json": "{\"s\":\"str\"}"
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

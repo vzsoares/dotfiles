@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": "{\n  \"z\": 1\n}\n",
+  "stderr": "",
+  "files": {
+    "home/.config/zen/config.json": "{\"z\":1}"
+  },
+  "calls": [],
+  "http": []
+}

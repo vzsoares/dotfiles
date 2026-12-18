@@ -1,0 +1,15 @@
+{
+  "tool": "zen-hash",
+  "args": [
+    "b.txt",
+    "a.txt",
+    "d/x.txt"
+  ],
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "cwd": "home"
+}

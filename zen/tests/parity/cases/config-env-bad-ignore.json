@@ -1,0 +1,12 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "env"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"threshold\":5,\"ignore\":\"vim\"}}"
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

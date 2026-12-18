@@ -1,0 +1,29 @@
+{
+  "tool": "zen-hash",
+  "args": [
+    "nope"
+  ],
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "cwd": "home",
+  "stubs": {
+    "gum": [
+      {
+        "match": "choose",
+        "stdout": "",
+        "exit": 0,
+        "stdin": true
+      },
+      {
+        "match": "style"
+      }
+    ]
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "env"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"ignore\":[]}}"
+  }
+}

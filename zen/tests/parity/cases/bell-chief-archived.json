@@ -1,0 +1,37 @@
+{
+  "tool": "zen-bell",
+  "args": [
+    "complete",
+    "--chief",
+    "-n",
+    "T"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "stubs": {
+    "afplay": [
+      {}
+    ],
+    "pw-play": [
+      {}
+    ],
+    "notify-send": [
+      {}
+    ],
+    "terminal-notifier": [
+      {}
+    ],
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"archived\": false}, {\"id\": \"c0\", \"name\": \"chief\", \"archived\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"archived\": false}]",
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_BELL_WHEN_FOCUSED": "1",
+    "AGENT_MANAGER_SESSION_ID": "c0"
+  }
+}

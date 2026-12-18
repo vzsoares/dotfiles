@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  a.txt\n",
+  "stderr": "sha256sum: nope: No such file or directory\n",
+  "files": {
+    "home/b.txt": "bee\n",
+    "home/a.txt": "a\n",
+    "home/d/x.txt": "x\n",
+    "home/d/sub/y.txt": "y\n"
+  },
+  "calls": [],
+  "http": []
+}

@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": "(( ${#ZEN_BELL_IGNORE} )) || ZEN_BELL_IGNORE=()\n",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"ignore\":[]}}"
+  },
+  "calls": [],
+  "http": []
+}

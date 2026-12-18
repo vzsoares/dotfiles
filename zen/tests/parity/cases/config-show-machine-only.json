@@ -1,0 +1,9 @@
+{
+  "tool": "zen-config",
+  "args": [
+    "show"
+  ],
+  "files": {
+    "home/.config/zen/config.json": "{\"z\":1}"
+  }
+}

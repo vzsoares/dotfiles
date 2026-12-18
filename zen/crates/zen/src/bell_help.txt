@@ -1,0 +1,42 @@
+
+zen-bell — play a short feedback sound, unless you are already looking at the
+terminal that triggered it.
+
+Used by two callers that share the same "don't nag me if I can see it" rule:
+  - zsh/custom.zsh   long-running command finished (pass/fail tones)
+  - .claude/settings.json  Claude Code Notification / Stop hooks
+
+Usage:
+  zen-bell <sound> [-f] [-N] [--chief] [-v N] [-n SUMMARY] [-b BODY] [-u URGENCY] [-t MS]
+
+  <sound>  a freedesktop sound name (complete, dialog-error, window-attention)
+           or an absolute path to a sound file. On macOS the names map to
+           system sounds (Glass, Basso, Ping).
+  -f       play even if the terminal is focused
+  -N       raise the notification even if the terminal is focused;
+           the sound stays gated
+  --chief  only act when $AGENT_MANAGER_SESSION_ID is the live, unarchived
+           agent-manager session named "chief"; otherwise exit silently.
+           The notification then fires even with bell.enabled=false (sound
+           stays muted); ZEN_BELL_OFF=1 and the focus gate still apply
+  -v N     volume, 0.0 - 1.0 (default: $ZEN_BELL_VOLUME, bell.volume, 0.4)
+  -n TEXT  also raise a desktop notification with this summary
+  -b TEXT  body text for the notification (needs -n)
+  -u LEVEL notification urgency: low | normal | critical  (Linux only)
+           critical does not auto-dismiss — use it for "needs your input"
+  -t MS    notification expire time in milliseconds; 0 = never expires.
+           Overrides the dunst per-urgency timeout (urgency_normal is 10s).
+           Ignored on macOS, where Notification Center owns the timing.
+
+bell.enabled=false in zen.json (see zen-config), or ZEN_BELL_OFF=1, silences
+everything: no sound, no notification, even with -f (--chief keeps its
+notification under bell.enabled=false).
+
+The notification is gated by the same focus check as the sound: if you are
+looking at the terminal, neither fires. Pass -f to always notify.
+
+Linux: notify-send + pw-play/paplay, focus via xdotool.
+macOS: terminal-notifier (if installed) or osascript + afplay, focus via
+       lsappinfo. No extra install needed.
+
+Exits 0 whether or not a sound was played — this is feedback, never a failure.

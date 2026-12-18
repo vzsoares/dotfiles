@@ -1,0 +1,17 @@
+
+zen-config — personal settings for the zen-* tools and zsh, as JSON.
+
+  zen.json (dotfiles root)     tracked, both machines. Public repo: no secrets.
+  ~/.config/zen/config.json    untracked, this machine only; deep-merged on top
+
+Usage:
+  zen-config get <key>       print one value, e.g. `zen-config get bell.enabled`;
+                             arrays print one item per line, unset prints nothing
+  zen-config show            print the merged config
+  zen-config env             zsh assignments for shell-side keys (.zshrc evals it)
+  zen-config edit [--local]  open the shared (or this machine's) file in $EDITOR
+
+Precedence: env var > machine file > zen.json > the tool's built-in default.
+Scripts read keys live, so edits apply on their next run; shell-side keys
+(`env`) apply to new shells.
+

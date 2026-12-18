@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": ": ${ZEN_BELL_THRESHOLD:='1'\\''0'}\n(( ${#ZEN_BELL_IGNORE} )) || ZEN_BELL_IGNORE=('it'\\''s' 3 true null)\n: ${ZEN_FETCH_INTERVAL:='{\"a\":1}'}\n",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\"bell\": {\"threshold\": \"1'0\", \"ignore\": [\"it's\", 3, true, null]}, \"git\": {\"fetchIntervalMinutes\": {\"a\": 1}}}"
+  },
+  "calls": [],
+  "http": []
+}

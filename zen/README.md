@@ -1,0 +1,53 @@
+# zen
+
+One Rust binary for the `zen-*` tools. Each ported tool's command name is a
+link to it, so callers see no change: `zen-config get bell.enabled` and
+`zen config get bell.enabled` run the same code (dispatch on `argv[0]`, else
+on the first argument). Names, flags, output and exit codes match the scripts
+they replace.
+
+| Crate | Holds |
+| --- | --- |
+| `zen-core` | paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell` |
+
+## Install and rollback
+
+`./link-bin` builds `cargo build --release --locked`, copies the binary to
+`~/.cache/zen/bin/zen` (temp + rename) and links every `LINKS` entry of the
+form `name:zen:<old script>` to it. Without cargo or a built binary those names
+link to the old script. `./link-bin --check` reports a missing binary, or one
+older than a file under `zen/`, as drift.
+
+Rollback, all ported tools at once: `ZEN_RUST=0 ./link-bin` (relinks the old
+scripts; `ZEN_RUST=0 ./link-bin --check` is then clean). Undo it with a plain
+`./link-bin`. The old scripts stay until their 7-day soak ends.
+
+## Tests
+
+```
+cd zen
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test                                  # unit tests + parity
+cargo test --test parity -- --record        # rewrite this OS's goldens from the old tools
+cargo test --test parity -- bell-chief      # only cases whose name contains it
+```
+
+The parity runner (`tests/parity/`) runs each `cases/*.json` against the old
+script named in the tool's `LINKS` entry and against the binary, each in a
+fresh temp root: `HOME`, the XDG dirs and `ZEN_FLOW_DB` inside it, `PATH`
+limited to recording stubs (the case's `stubs`, answered by the first rule
+whose `match` is in the arguments) plus a short list of real tools, and a
+local fake HTTP server (`http` routes, URL in `ZEN_NOTION_API`) for Notion
+clients. It compares exit code, stdout, stderr (`compare.stderr`: `exact`,
+`nonempty` or `ignore`), the files left under `home/` and `repo/`, the stub
+calls and the HTTP requests with `golden/<os>/<case>.json`. With no golden
+for this OS (Linux, until recorded there) old and new must match each other.
+
+Deliberate differences from the scripts: `zen-config` needs no `jq`;
+`zen-bell --help` strips the `# ` comment markers on macOS too (BSD sed kept
+them); `zen-hash` passes picked files to `sha256sum` one per line, so names
+with spaces work, and sorts bytewise (`sort` in the C locale).
+
+Bench: `uv run scripts/bench.py run -- ~/.cache/zen/bin/zen config get bell.enabled`.

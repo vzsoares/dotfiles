@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "stdout": "\nzen-config — personal settings for the zen-* tools and zsh, as JSON.\n\n  zen.json (dotfiles root)     tracked, both machines. Public repo: no secrets.\n  ~/.config/zen/config.json    untracked, this machine only; deep-merged on top\n\nUsage:\n  zen-config get <key>       print one value, e.g. `zen-config get bell.enabled`;\n                             arrays print one item per line, unset prints nothing\n  zen-config show            print the merged config\n  zen-config env             zsh assignments for shell-side keys (.zshrc evals it)\n  zen-config edit [--local]  open the shared (or this machine's) file in $EDITOR\n\nPrecedence: env var > machine file > zen.json > the tool's built-in default.\nScripts read keys live, so edits apply on their next run; shell-side keys\n(`env`) apply to new shells.\n\n",
+  "stderr": "",
+  "files": {
+    "repo/zen.json": "{\n  \"bell\": {\n    \"enabled\": false,\n    \"volume\": 0.4,\n    \"whenFocused\": false,\n    \"threshold\": 10,\n    \"ignore\": [\n      \"nvim\",\n      \"vim\",\n      \"less\"\n    ]\n  },\n  \"git\": {\n    \"fetchIntervalMinutes\": 10\n  },\n  \"report\": {\n    \"jobs\": [\n      {\n        \"id\": \"r\",\n        \"at\": \"06:00\"\n      }\n    ]\n  }\n}\n"
+  },
+  "calls": [],
+  "http": []
+}

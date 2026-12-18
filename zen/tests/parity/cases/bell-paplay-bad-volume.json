@@ -1,0 +1,19 @@
+{
+  "tool": "zen-bell",
+  "args": [
+    "-v",
+    "loud",
+    "complete"
+  ],
+  "files": {
+    "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
+  },
+  "stubs": {
+    "paplay": [
+      {}
+    ]
+  },
+  "env": {
+    "ZEN_BELL_WHEN_FOCUSED": "1"
+  }
+}
