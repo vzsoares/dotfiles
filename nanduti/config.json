@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "settings": {
+    "background": "terminal",
+    "default_tool": "claude",
+    "editor": "nvim",
+    "notify_finished": "off",
+    "theme": "rosé pine",
+    "worktree_default": "on"
+  },
+  "terminals": [
+    { "name": "cockpit", "group": "chief", "command": "zen-inbox watch" },
+    { "name": "resume-watch", "group": "chief", "command": "zen-resume-watch" }
+  ]
+}

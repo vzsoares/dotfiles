@@ -58,6 +58,12 @@ inbox/        # zen-inbox decision inbox (Go, Bubble Tea panel); the
               #   when a source changed -- see its README
 launchd/      # macOS launchd agent for zen-report (local.zen.report, every minute);
               #   `launchd/link` renders the plist into ~/Library/LaunchAgents
+nanduti/      # nanduti (Rust agent-manager) config: settings + startup
+              #   terminals (cockpit, resume-watch) in config.json; ./link
+              #   imports them with agent-manager/config.json's prompts, the
+              #   vault groups and `zen-role build --manager nanduti`.
+              #   Terminals only with --terminals (cutover). NANDUTI_TMUX_SOCKET
+              #   (.zshrc) keeps it off -L agentmgr until the cutover
 mermaid/      # zen-diagram: themed mermaid renderer (bun); screenshots and
               #   custom HTML in diagram nodes — see its README.
               #   Driven by the `diagram` skill in .claude/skills/
@@ -92,7 +98,7 @@ zen.json      # personal settings (bell, git fetch, wrapup) read via
 ```
 
 Config dirs (agent-manager, agents, aerospace, alacritty, cava, flameshot,
-gnupg, i3, launchd, nvim, pi-box, tmux) each have their own `link` script.
+gnupg, i3, launchd, nanduti, nvim, pi-box, tmux) each have their own `link` script.
 
 ## Linking
 

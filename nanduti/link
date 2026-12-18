@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+
+# nanduti keeps config in SQLite, so files here are imported, not linked.
+# Settings and startup terminals: config.json. Saved prompts: the shared
+# agent-manager/config.json. Groups: the vault file agent-manager/link uses.
+# Env profiles role-<name>: zen-role build --manager nanduti.
+#
+#   ./link               settings, prompts, groups, role profiles
+#   ./link --terminals   also the startup terminals (cockpit, resume-watch)
+#
+# --terminals waits for the cutover: a second desk `zen-inbox watch` next to
+# agent-manager's cockpit double-posts banners and ntfy pushes.
+# Before the cutover nanduti must not share agent-manager's tmux server:
+# with NANDUTI_TMUX_SOCKET unset or agentmgr, this refuses unless
+# agent-manager on PATH is nanduti itself.
+
+set -e
+
+usage() {
+  echo "usage: ./link [--terminals]" >&2
+  exit 1
+}
+
+terminals=
+case "${1:-}" in
+  "") ;;
+  --terminals) terminals=1 ;;
+  *) usage ;;
+esac
+[ $# -le 1 ] || usage
+
+if ! command -v nanduti >/dev/null; then
+  echo "nanduti not installed: cargo install --path crates/nanduti-cli --locked" >&2
+  exit 1
+fi
+if [ "${NANDUTI_TMUX_SOCKET:-agentmgr}" = agentmgr ] &&
+  ! [ "$(command -v agent-manager)" -ef "$(command -v nanduti)" ]; then
+  echo "nanduti would drive agent-manager's tmux server (-L agentmgr);" >&2
+  echo "set NANDUTI_TMUX_SOCKET until the cutover" >&2
+  exit 1
+fi
+
+cd "$(dirname "$0")"
+vault=$(sed -n 's/.*"vault": *"\(.*\)".*/\1/p' ~/.claude/second-brain.json 2>/dev/null)
+groups="$vault/config/agent-manager-groups.json"
+
+nanduti import --settings config.json
+nanduti import --presets ../agent-manager/config.json
+echo "imported settings + prompts"
+# Group paths are stored with a literal $HOME: macOS and Linux homes differ.
+if [ -f "$groups" ]; then
+  sed "s|\\\$HOME|$HOME|g" "$groups" | nanduti import --groups -
+  echo "imported groups from $groups"
+fi
+../scripts/role.py build --manager nanduti
+if [ -n "$terminals" ]; then
+  nanduti import --terminals config.json
+  echo "imported startup terminals"
+fi

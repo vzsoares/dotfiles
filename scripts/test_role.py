@@ -528,6 +528,16 @@ def test_build_refuses_a_linked_worktree(
     assert "linked worktree" in capsys.readouterr().err
 
 
+def test_build_into_another_manager(
+    repo: Path, manager: Path, tmp_path: Path
+) -> None:
+    os.replace(tmp_path / "bin" / "agent-manager", tmp_path / "bin" / "nanduti")
+    assert role.main(["build", "--manager", "nanduti"]) == 0
+    profiles = json.loads((manager / "profiles.json").read_text())
+    assert profiles["role-chief"]["ZEN_ROLE"] == "chief"
+    assert len(calls(manager, "set")) == 2
+
+
 def test_build_without_agent_manager(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

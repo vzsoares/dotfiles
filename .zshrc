@@ -186,6 +186,12 @@ export PATH="$HOME/code/personal/dotfiles/scripts:$PATH"
 export GOPATH="$HOME/go"
 export PATH="$GOPATH/bin:$PATH"
 
+# Rust: cargo install puts nanduti here; appended so it shadows nothing
+export PATH="$PATH:$HOME/.cargo/bin"
+# nanduti stays off agent-manager's tmux server (-L agentmgr) until the
+# cutover; nanduti/link refuses without this
+export NANDUTI_TMUX_SOCKET=nanduti
+
 # Linux-only: Android SDK
 # JAVA_HOME is not set here -- mise owns it (see mise/config.toml, activated
 # below). Hardcoding a /usr/lib/jvm path went stale when the system JDK was

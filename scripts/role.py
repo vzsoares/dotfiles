@@ -21,7 +21,7 @@
 #      zen-role list
 #      zen-role show <name> [--json]
 #      zen-role check
-#      zen-role build
+#      zen-role build [--manager agent-manager|nanduti]
 #
 #  DESCRIPTION
 #      agent-manager/roles.json declares each agent role: model, effort,
@@ -33,15 +33,16 @@
 #        show   what a role resolves to: flags and the settings overlay
 #        check  validate roles.json against the presets, the skill dirs and
 #               agent-manager/roles/
-#        build  create or update one agent-manager env profile `role-<name>`
-#               per role (ZEN_ROLE and a PATH led by agent-manager/shim)
+#        build  create or update one env profile `role-<name>` per role
+#               (ZEN_ROLE and a PATH led by agent-manager/shim) in
+#               --manager's store, agent-manager by default
 #
 #      `launch <real claude> <argv...>` is what agent-manager/shim/claude runs
 #      for a session with ZEN_ROLE set: it merges the launcher's --settings
 #      with the role overlay into ~/.cache/zen/roles/run/ and execs the CLI.
 #
 #  EXIT CODES
-#      0  ok      1  invalid role config, or agent-manager failed
+#      0  ok      1  invalid role config, or the manager failed
 #
 #  AUTHOR
 #      vzsoares.
@@ -698,21 +699,21 @@ def cmd_show(name: str, as_json: bool) -> int:
     return 0
 
 
-def _manager(*args: str) -> str:
+def _manager(manager: str, *args: str) -> str:
     proc = subprocess.run(
-        ["agent-manager", *args], capture_output=True, text=True, check=False
+        [manager, *args], capture_output=True, text=True, check=False
     )
     if proc.returncode != 0:
         detail = proc.stderr.strip() or f"exit {proc.returncode}"
-        raise RoleError(f"agent-manager {' '.join(args[:3])}: {detail}")
+        raise RoleError(f"{manager} {' '.join(args[:3])}: {detail}")
     return proc.stdout
 
 
-def _manager_json(*args: str) -> object:
+def _manager_json(manager: str, *args: str) -> object:
     try:
-        return json.loads(_manager(*args))
+        return json.loads(_manager(manager, *args))
     except ValueError as exc:
-        raise RoleError(f"agent-manager {' '.join(args[:3])}: not JSON: {exc}") from exc
+        raise RoleError(f"{manager} {' '.join(args[:3])}: not JSON: {exc}") from exc
 
 
 def profile_path(shim: str, path: str) -> str:
@@ -725,20 +726,20 @@ def profile_path(shim: str, path: str) -> str:
     return ":".join([shim, *rest])
 
 
-def cmd_build() -> int:
+def cmd_build(manager: str = "agent-manager") -> int:
     roles = load_roles()
     if (REPO / ".git").is_file():
         raise RoleError(
             f"build runs from the main checkout; {REPO} is a linked worktree "
             "and its shim path would not outlive it"
         )
-    if shutil.which("agent-manager") is None:
-        raise RoleError("agent-manager is not on PATH")
+    if shutil.which(manager) is None:
+        raise RoleError(f"{manager} is not on PATH")
     shim = str(shim_dir())
     path = profile_path(shim, host_env(dict(os.environ)).get("PATH", ""))
-    listed = _manager_json("env", "list", "--json")
+    listed = _manager_json(manager, "env", "list", "--json")
     if not isinstance(listed, list):
-        raise RoleError("agent-manager env list --json: not a list of profiles")
+        raise RoleError(f"{manager} env list --json: not a list of profiles")
     existing = {
         entry["name"]
         for entry in listed
@@ -748,14 +749,14 @@ def cmd_build() -> int:
         profile = PROFILE_PREFIX + role.name
         wanted = {"ZEN_ROLE": role.name, "PATH": path}
         if profile in existing:
-            shown = _manager_json("env", "show", profile, "--json")
+            shown = _manager_json(manager, "env", "show", profile, "--json")
             current = shown.get("vars") if isinstance(shown, dict) else None
             if isinstance(current, dict) and all(
                 current.get(key) == value for key, value in wanted.items()
             ):
                 print(f"unchanged {profile}")
                 continue
-        _manager("env", "set", profile, *(f"{k}={v}" for k, v in wanted.items()))
+        _manager(manager, "env", "set", profile, *(f"{k}={v}" for k, v in wanted.items()))
         print(f"set       {profile}")
     names = {PROFILE_PREFIX + role.name for role in roles}
     for profile in sorted(existing - names):
@@ -781,7 +782,12 @@ def main(argv: list[str]) -> int:
         show.add_argument("name")
         show.add_argument("--json", action="store_true")
         sub.add_parser("check", help="validate agent-manager/roles.json")
-        sub.add_parser("build", help="set the role-<name> env profiles")
+        build = sub.add_parser("build", help="set the role-<name> env profiles")
+        build.add_argument(
+            "--manager",
+            default="agent-manager",
+            help="the manager CLI holding the profiles (agent-manager or nanduti)",
+        )
         opts = parser.parse_args(argv)
         if opts.command == "list":
             return cmd_list()
@@ -789,7 +795,7 @@ def main(argv: list[str]) -> int:
             return cmd_show(opts.name, opts.json)
         if opts.command == "check":
             return cmd_check()
-        return cmd_build()
+        return cmd_build(opts.manager)
     except RoleError as exc:
         print(f"zen-role: {exc}", file=sys.stderr)
         return 1
