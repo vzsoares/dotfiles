@@ -10,5 +10,5 @@ scripts/telemetry/parse_test.go timeout-bump
 scripts/test_inbox.py test-deleted
 # worker-rules text defines the shortcut marker; not a code shortcut
 agent-manager/config.json shortcut
-# zen-bell's own -t/--timeout flag (notification expire time), kept for parity
+# zen-bell's own -t flag (notification expire time), kept for parity
 zen/crates/zen/src/bell.rs timeout-bump
