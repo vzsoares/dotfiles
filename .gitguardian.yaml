@@ -8,3 +8,10 @@ secret:
     - scripts/telemetry/testdata/**
     - scripts/test_commit.py
     - scripts/test_board.py
+  ignored_matches:
+    # zen telemetry redact.rs unit-test fixtures (hunter3pw, pw-123-xyz) that
+    # prove redaction; not real credentials.
+    - match: f213c56b04a3c43dc577d944fc14434c2441273d0a444a4d060412a3164de356
+      name: Generic CLI Option Secret - commit://3f176580b515fb903dcf1d0581f0bd869171343d/zen/crates/zen/src/telemetry/redact.rs
+    - match: 3f22f86ea760f9465d64539d711f505fa84f02549c7e8a4b30269c03fbfbb140
+      name: Generic Password - commit://3f176580b515fb903dcf1d0581f0bd869171343d/zen/crates/zen/src/telemetry/redact.rs
