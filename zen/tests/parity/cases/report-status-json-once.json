@@ -1,0 +1,16 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "status",
+    "--json"
+  ],
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}, {\"id\": \"weekly\", \"at\": \"10:00\", \"weekday\": \"mon\", \"window_until\": \"next-week\", \"prompt\": \"weekly survey\", \"spawn\": false}]}}",
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-18T09:01:00\",\n    \"id\": \"s1\",\n    \"via\": \"spawn\"\n  }\n}\n",
+    "home/.cache/zen/report/once.json": "{\n  \"next\": 4,\n  \"jobs\": [\n    {\n      \"to_id\": \"c1\",\n      \"to_name\": \"chief\",\n      \"creator\": \"user\",\n      \"creator_id\": \"\",\n      \"created\": \"2026-12-18T08:00\",\n      \"key\": \"\",\n      \"expires\": 0,\n      \"status\": \"pending\",\n      \"finished\": \"\",\n      \"mid\": \"\",\n      \"fallback\": \"\",\n      \"reason\": \"\",\n      \"unresolved_since\": \"\",\n      \"id\": \"o2\",\n      \"due\": \"2026-12-19T08:00\",\n      \"prompt\": \"later\"\n    },\n    {\n      \"to_id\": \"w1\",\n      \"to_name\": \"worker\",\n      \"creator\": \"user\",\n      \"creator_id\": \"\",\n      \"created\": \"2026-12-18T08:00\",\n      \"key\": \"\",\n      \"expires\": 0,\n      \"status\": \"pending\",\n      \"finished\": \"\",\n      \"mid\": \"\",\n      \"fallback\": \"\",\n      \"reason\": \"\",\n      \"unresolved_since\": \"\",\n      \"id\": \"o1\",\n      \"due\": \"2026-12-18T10:00\",\n      \"prompt\": \"soon\"\n    },\n    {\n      \"to_id\": \"c1\",\n      \"to_name\": \"chief\",\n      \"creator\": \"user\",\n      \"creator_id\": \"\",\n      \"created\": \"2026-12-18T08:00\",\n      \"key\": \"\",\n      \"expires\": 0,\n      \"status\": \"sent\",\n      \"finished\": \"2026-12-17T10:00:05\",\n      \"mid\": \"m9\",\n      \"fallback\": \"\",\n      \"reason\": \"\",\n      \"unresolved_since\": \"\",\n      \"id\": \"o3\",\n      \"due\": \"2026-12-17T10:00\",\n      \"prompt\": \"old\"\n    }\n  ]\n}\n"
+  },
+  "stubs": {},
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-18T09:30:00"
+  }
+}

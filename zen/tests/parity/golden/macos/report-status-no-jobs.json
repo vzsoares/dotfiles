@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-report: zen.json: report.jobs is missing or empty\n",
+  "files": {
+    "repo/zen.json": "{}"
+  },
+  "calls": [],
+  "http": []
+}

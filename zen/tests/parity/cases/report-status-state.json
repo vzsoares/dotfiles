@@ -1,0 +1,14 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "status"
+  ],
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}, {\"id\": \"weekly\", \"at\": \"10:00\", \"weekday\": \"mon\", \"window_until\": \"next-week\", \"prompt\": \"weekly survey\", \"spawn\": false}, {\"id\": \"x\", \"at\": \"07:30\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}",
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-18T09:01:00\",\n    \"id\": \"s1\",\n    \"via\": \"spawn\"\n  },\n  \"weekly\": {\n    \"slot\": \"2026-12-14T10:00\",\n    \"result\": \"failed\",\n    \"reason\": \"zen-chief not found\",\n    \"at\": \"2026-12-14T10:01:00\"\n  },\n  \"x\": {\n    \"slot\": \"2026-12-18T07:30\",\n    \"result\": \"sent\",\n    \"id\": \"m5\",\n    \"via\": \"chief\",\n    \"at\": \"2026-12-18T07:31:00\"\n  }\n}\n"
+  },
+  "stubs": {},
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-18T09:30:00"
+  }
+}

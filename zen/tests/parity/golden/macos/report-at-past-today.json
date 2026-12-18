@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-report: 09:00 is already past today; give the date\n",
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [],
+  "http": []
+}

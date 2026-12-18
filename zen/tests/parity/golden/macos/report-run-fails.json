@@ -1,0 +1,16 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"failed\",\n    \"at\": \"2026-12-18T09:30:00\",\n    \"reason\": \"spawn: boom; chief: no\"\n  }\n}\n",
+    "home/.cache/zen/report/report.log": "2026-12-18T09:30:00 daily 2026-12-18T09:00 fallback: chief (boom)\n2026-12-18T09:30:00 daily 2026-12-18T09:00 failed: spawn: boom; chief: no\n",
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [spawn] [--name] [daily-1218] [--group] [me] [--env] [role-worker] [--saved] [routine] [--prompt] [[zen-report] daily 2026-12-18T09:00 (late by 30m): do the daily] [--json]",
+    "zen-chief [[zen-report] daily 2026-12-18T09:00: do the daily] [--json]"
+  ],
+  "http": []
+}

@@ -1,0 +1,27 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "",
+        "exit": 1
+      }
+    ],
+    "zen-chief": [
+      {
+        "stdout": "{\"id\": \"m7\"}",
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-18T09:30:00"
+  }
+}

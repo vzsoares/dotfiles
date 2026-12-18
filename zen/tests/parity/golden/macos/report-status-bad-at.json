@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-report: daily.at: expected HH:MM, got '9am'\n",
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"9am\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [],
+  "http": []
+}

@@ -1,0 +1,33 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}, {\"id\": \"weekly\", \"at\": \"10:00\", \"weekday\": \"mon\", \"window_until\": \"next-week\", \"prompt\": \"weekly survey\", \"spawn\": false}]}}",
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-14T10:01:00\",\n    \"id\": \"m3\"\n  },\n  \"weekly\": {\n    \"slot\": \"2026-12-07T10:00\",\n    \"result\": \"sent\",\n    \"id\": \"m1\",\n    \"at\": \"x\"\n  }\n}\n"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "send",
+        "stdout": "{\"message_id\": \"m1\"}",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\"}, {\"id\": \"w1\", \"name\": \"worker\"}]",
+        "exit": 0
+      }
+    ],
+    "zen-chief": [
+      {
+        "stdout": "{\"id\": \"m7\"}",
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-23T10:00:00"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "status"
+  ],
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}",
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-18T09:01:00\",\n    \"id\": \"s1\",\n    \"via\": \"spawn\"\n  }\n}\n",
+    "home/.cache/zen/report/once.json": "{\n  \"next\": 2,\n  \"jobs\": [\n    {\n      \"to_id\": \"c1\",\n      \"to_name\": \"chief\",\n      \"creator\": \"user\",\n      \"creator_id\": \"\",\n      \"created\": \"2026-12-18T08:00\",\n      \"key\": \"\",\n      \"expires\": 0,\n      \"status\": \"pending\",\n      \"finished\": \"\",\n      \"mid\": \"\",\n      \"fallback\": \"\",\n      \"reason\": \"\",\n      \"unresolved_since\": \"\",\n      \"id\": \"o1\",\n      \"due\": \"2026-12-18T10:00\",\n      \"prompt\": \"soon\"\n    }\n  ]\n}\n"
+  },
+  "stubs": {},
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-18T09:30:00"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "o4\n",
+  "stderr": "zen-report: warning: no launchd agent installed, nothing will fire this job (run launchd/link on the Mac)\n",
+  "files": {
+    "home/.cache/zen/report/once.json": "{\n  \"next\": 5,\n  \"jobs\": [\n    {\n      \"id\": \"o4\",\n      \"due\": \"2026-12-18T10:00\",\n      \"to_id\": \"c1\",\n      \"to_name\": \"chief\",\n      \"creator\": \"user\",\n      \"creator_id\": \"\",\n      \"created\": \"2026-12-18T08:00\",\n      \"prompt\": \"same\",\n      \"key\": \"\",\n      \"expires\": 0,\n      \"status\": \"pending\",\n      \"finished\": \"\",\n      \"mid\": \"\",\n      \"fallback\": \"\",\n      \"reason\": \"\",\n      \"unresolved_since\": \"\"\n    }\n  ]\n}\n",
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": []
+}

@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "stdout": "zen-lock: report exit 0 · waited Ns · ran Ns · log $TMP/home/.cache/zen/lock-logs/report-STAMP.log\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"missed\",\n    \"at\": \"2026-12-18T13:00:00\"\n  }\n}\n",
+    "home/.cache/zen/report/report.log": "2026-12-18T13:00:00 daily 2026-12-18T09:00 missed\n",
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [
+    "terminal-notifier [-title] [zen-report] [-message] [daily 2026-12-18T09:00 missed: window closed undelivered]"
+  ],
+  "http": []
+}

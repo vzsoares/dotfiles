@@ -1,0 +1,16 @@
+{
+  "exit": 0,
+  "stdout": "zen-lock: report exit 0 · waited Ns · ran Ns · log $TMP/home/.cache/zen/lock-logs/report-STAMP.log\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-18T09:01:00\",\n    \"id\": \"s1\",\n    \"via\": \"spawn\"\n  }\n}\n",
+    "home/.cache/zen/report/report.log": "2026-12-18T09:30:00 once o1 sent m1 to chief\n",
+    "home/.cache/zen/report/once.json": "{\n  \"next\": 2,\n  \"jobs\": [\n    {\n      \"id\": \"o1\",\n      \"due\": \"2026-12-18T09:20\",\n      \"to_id\": \"c1\",\n      \"to_name\": \"chief\",\n      \"creator\": \"worker\",\n      \"creator_id\": \"\",\n      \"created\": \"2026-12-18T08:00\",\n      \"prompt\": \"now\",\n      \"key\": \"\",\n      \"expires\": 0,\n      \"status\": \"sent\",\n      \"finished\": \"2026-12-18T09:30:00\",\n      \"mid\": \"m1\",\n      \"fallback\": \"\",\n      \"reason\": \"\",\n      \"unresolved_since\": \"\"\n    }\n  ]\n}\n",
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c1] [[zen-report] once o1 due 2026-12-18 09:20 (late by 10m), set by worker at 2026-12-18 08:00: now] [--json] [--from] [zen-report]"
+  ],
+  "http": []
+}

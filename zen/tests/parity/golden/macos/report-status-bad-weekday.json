@@ -1,0 +1,10 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-report: daily: weekday must be one of mon, tue, wed, thu, fri, sat, sun\n",
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\", \"weekday\": \"someday\"}]}}"
+  },
+  "calls": [],
+  "http": []
+}

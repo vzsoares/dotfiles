@@ -1,0 +1,16 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "status"
+  ],
+  "files": {
+    "repo/zen.json": "{}"
+  },
+  "stubs": {},
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-18T09:30:00"
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "exit": 2,
+  "stdout": "zen-report: $TMP/home/.cache/zen/report/once.json: unreadable, fix or remove it\nzen-lock: report exit 2 · waited Ns · ran Ns · log $TMP/home/.cache/zen/lock-logs/report-STAMP.log\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-18T09:01:00\",\n    \"id\": \"s1\",\n    \"via\": \"spawn\"\n  }\n}\n",
+    "home/.cache/zen/report/once.json": "{nope",
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
+  },
+  "calls": [],
+  "http": []
+}
