@@ -64,7 +64,10 @@ message.
    ```
 
    Talk-resolved and withdrawn decisions are left out. Questions are clipped, then
-   dropped, when the message nears agent-manager's 8000-byte send limit. The message
+   dropped, when the message nears agent-manager's send limit (`SendLimit`: read once
+   from `agent-manager limits --json`, 8000 bytes when that fails, at most 124 KiB
+   since the message is one argv string). A chief chat over it is refused, unsent,
+   and the draft stays in the box. The message
    goes to the asking session while it is live, else to the one live session with its
    name; an asker that is only down keeps the answers `waiting` (see Waiting).
 6. **delivery check** — see Stuck paste below.

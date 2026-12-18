@@ -102,6 +102,9 @@ func (ib *Inbox) AddChat(task, text string) (Chat, error) {
 // SendChat stores text for chief and sends it: queued with its message id,
 // waiting when chief is down or earlier chats wait, else failed.
 func (ib *Inbox) SendChat(task, text string) (Chat, error) {
+	if budget := SendLimit() - SendMargin; len(text) > budget {
+		return Chat{}, errf(2, "message is %d bytes, over the %d byte limit; shorten it or point chief at a file", len(text), budget)
+	}
 	c, err := ib.AddChat(task, text)
 	if err != nil || c.Status == "waiting" {
 		return c, err

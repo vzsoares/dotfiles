@@ -198,8 +198,8 @@ func TestReplyOnceMarksReadAndFormats(t *testing.T) {
 
 func TestReplyMessageTruncatesAtUTF8Boundary(t *testing.T) {
 	n := Note{ID: 3, Task: "707", Title: "t"}
-	msg := ReplyMessage(n, strings.Repeat("é", SendLimit))
-	if len(msg) > SendLimit || !utf8.ValidString(msg) || !strings.HasPrefix(msg, ReplyHeader(n)+"\n") {
+	msg := ReplyMessage(n, strings.Repeat("é", SendLimit()))
+	if len(msg) > SendLimit() || !utf8.ValidString(msg) || !strings.HasPrefix(msg, ReplyHeader(n)+"\n") {
 		t.Fatalf("%d bytes, valid %v", len(msg), utf8.ValidString(msg))
 	}
 	if short := ReplyMessage(n, "hi"); short != ReplyHeader(n)+"\nhi" {

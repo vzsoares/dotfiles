@@ -5,14 +5,17 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vzsoares/dotfiles/inbox/internal/am"
 	"github.com/vzsoares/dotfiles/inbox/internal/pyfmt"
 )
 
+// SendLimit is agent-manager's message cap, asked once per process.
+var SendLimit = sync.OnceValue(am.MaxMessageBytes)
+
 const (
-	SendLimit  = 8000
 	SendMargin = 200
 	Header     = "[zen-inbox] Answers to your decisions:"
 	LeftOpen   = "Left open: "
@@ -595,7 +598,7 @@ func (ib *Inbox) send(t target, sid string, batch []Decision, open []string) (*D
 	if line := leftOpenLine(open); line != "" {
 		reserve = len(line) + 1
 	}
-	groups := packAnswers(batch, SendLimit-reserve)
+	groups := packAnswers(batch, SendLimit()-reserve)
 	res := &Delivery{SessionID: sid, Target: t.id, IDs: ids(batch), OK: true, LeftOpen: open}
 	for i, g := range groups {
 		r, err := ib.sendGroup(t, sid, g, open)
@@ -659,7 +662,7 @@ func (ib *Inbox) settle(batch []Decision, state, mid, errText string) error {
 // there is no target and it is down or the send was deferred, else failed.
 func (ib *Inbox) sendGroup(t target, sid string, batch []Decision, open []string) (*Delivery, error) {
 	ok, mid, errText, deferred := false, "", t.reason, false
-	text := buildMessage(batch, open, SendLimit)
+	text := buildMessage(batch, open, SendLimit())
 	if t.id != "" {
 		var err error
 		ok, mid, errText, deferred, err = ib.attempt(t.id, outgoing{name: batch[0].SessionName, body: text, key: "answers:" + sid + ":" + batch[0].ID}, func() (bool, string, string) {
@@ -783,7 +786,7 @@ func (ib *Inbox) handBack(sid string, ids, open []string) (*Delivery, error) {
 		}
 		batch = append(batch, d)
 	}
-	msg := buildMessage(batch, open, SendLimit)
+	msg := buildMessage(batch, open, SendLimit())
 	err := ib.immediate(func() error {
 		now := stamp()
 		for _, id := range ids {
@@ -921,9 +924,9 @@ func (ib *Inbox) RetryToChief(session string) (*Delivery, error) {
 	prod := slices.ContainsFunc(batch, func(d Decision) bool { return d.Prod != nil })
 	header := ToChiefHeader(name, sid, prod)
 	res := &Delivery{SessionID: sid, Target: chief[0], IDs: ids(batch), OK: true}
-	groups := packAnswers(batch, SendLimit-len(header)-1)
+	groups := packAnswers(batch, SendLimit()-len(header)-1)
 	for i, g := range groups {
-		text := header + "\n" + BuildMessage(g, SendLimit-len(header)-1)
+		text := header + "\n" + BuildMessage(g, SendLimit()-len(header)-1)
 		ok, mid, errText, _, err := ib.attempt(chief[0], outgoing{name: am.ChiefName, body: text, key: "tochief:" + sid + ":" + g[0].ID}, func() (bool, string, string) {
 			return ib.AM.Send(chief[0], text)
 		})

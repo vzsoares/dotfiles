@@ -481,8 +481,8 @@ func TestOversizeBatchTrimmedUnderLimit(t *testing.T) {
 	for range 4 {
 		ask(t, ib, "7", "s1", false, strings.Repeat("Q", 3000))
 	}
-	msg := BuildMessage(held(t, ib, "7.1", "7.2", "7.3", "7.4"), SendLimit)
-	if len(msg) >= SendLimit {
+	msg := BuildMessage(held(t, ib, "7.1", "7.2", "7.3", "7.4"), SendLimit())
+	if len(msg) >= SendLimit() {
 		t.Fatal(len(msg))
 	}
 	for _, id := range []string{"7.1", "7.2", "7.3", "7.4"} {
@@ -502,8 +502,8 @@ func TestHugeFreeTextHardTruncatedAtUTF8Boundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	ds, _ := ib.Select("1")
-	msg := BuildMessage(ds, SendLimit)
-	if len(msg) >= SendLimit || !strings.HasSuffix(msg, "zen-inbox show <id>") || !utf8.ValidString(msg) {
+	msg := BuildMessage(ds, SendLimit())
+	if len(msg) >= SendLimit() || !strings.HasSuffix(msg, "zen-inbox show <id>") || !utf8.ValidString(msg) {
 		t.Fatal(len(msg))
 	}
 }
@@ -513,7 +513,7 @@ func TestMessageIDsInNumericOrder(t *testing.T) {
 	for range 10 {
 		ask(t, ib, "7", "s1", false, "Q?")
 	}
-	msg := BuildMessage(held(t, ib, "7.10", "7.2"), SendLimit)
+	msg := BuildMessage(held(t, ib, "7.10", "7.2"), SendLimit())
 	if strings.Index(msg, "7.2 ") > strings.Index(msg, "7.10 ") {
 		t.Fatal(msg)
 	}

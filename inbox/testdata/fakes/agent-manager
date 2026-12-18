@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Fake agent-manager: sessions from $FAKE_AM/sessions.json; each send's argv
-# saved NUL-separated under $FAKE_AM/sends, in call order.
+# saved NUL-separated under $FAKE_AM/sends, in call order; limits prints
+# $FAKE_AM/limits.json, or fails like an agent-manager without it.
 case "$1" in
+limits)
+    [ -f "$FAKE_AM/limits.json" ] || exit 2
+    cat "$FAKE_AM/limits.json"
+    ;;
 sessions) cat "$FAKE_AM/sessions.json" ;;
 send)
     n=$(find "$FAKE_AM/sends" -type f | wc -l | tr -d ' ')

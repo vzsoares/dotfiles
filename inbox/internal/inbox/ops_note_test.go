@@ -21,8 +21,8 @@ func TestBuildMessageCountsNoteInBudget(t *testing.T) {
 	for _, id := range []string{"1.1", "1.2", "1.3"} {
 		ds = append(ds, Decision{ID: id, Question: "Q", AnswerKind: "text", AnswerText: "a", Note: long})
 	}
-	msg := BuildMessage(ds, SendLimit)
-	if len(msg) > SendLimit-SendMargin {
+	msg := BuildMessage(ds, SendLimit())
+	if len(msg) > SendLimit()-SendMargin {
 		t.Fatalf("message %d bytes over budget", len(msg))
 	}
 	if strings.Contains(msg, "truncated") {
@@ -50,8 +50,8 @@ func TestBuildMessageSharedNoteNamesItsAnswers(t *testing.T) {
 
 func TestBuildMessageTruncationKeepsLeftOpen(t *testing.T) {
 	ds := []Decision{{ID: "1.1", Question: "Q", AnswerKind: "text", AnswerText: strings.Repeat("a", 9000)}}
-	msg := buildMessage(ds, []string{"1.2", "1.3"}, SendLimit)
-	if len(msg) > SendLimit-SendMargin {
+	msg := buildMessage(ds, []string{"1.2", "1.3"}, SendLimit())
+	if len(msg) > SendLimit()-SendMargin {
 		t.Fatalf("message %d bytes over budget", len(msg))
 	}
 	if !strings.Contains(msg, "truncated") || !strings.HasSuffix(msg, "\nLeft open: 1.2, 1.3") {

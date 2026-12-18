@@ -459,7 +459,7 @@ func ReplyMessage(n Note, text string) string {
 		head += " (written " + age + " ago)"
 	}
 	msg := head + "\n" + text
-	if budget := SendLimit - SendMargin; len(msg) > budget {
+	if budget := SendLimit() - SendMargin; len(msg) > budget {
 		msg = strings.ToValidUTF8(msg[:budget], "")
 	}
 	return msg
