@@ -56,12 +56,13 @@ Deliberate differences from the scripts: `zen-config` needs no `jq`;
 `zen-bell --help` strips the `# ` comment markers on macOS too (BSD sed kept
 them); `zen-hash` passes picked files to `sha256sum` one per line, so names
 with spaces work, and sorts bytewise (`sort` in the C locale). `--help` and usage-error wording of `zen-await`, `zen-report` and `zen-rotate` is its own (argparse/typer text is not reproduced; exit codes match). `zen-resume-watch` keeps its seen/pending state in memory unless `ZEN_RESUME_STATE` is set, and stays quiet on unreadable session JSON instead of printing a Python traceback; SIGINT/SIGTERM end it with exit 0, as the script's trap did (crates/zen/tests/resume_signal.rs). `zen-report` and `zen-rotate` call `zen-lock`, found on `PATH`.
-`zen telemetry` runs no DDL: with tables missing the hook writes nothing and
-the other subcommands exit 3, and a missing `zen-flow.db` exits 3 too, where
-the Go tool created both. Its redaction `(?i)` folds ASCII only (RE2 also folds
-U+212A and U+017F), and its JSON input does not match keys case-insensitively
-as Go's `encoding/json` does. `ZEN_TELEMETRY_NOW` (RFC 3339) pins the clock in
-both, for tests.
+`zen telemetry` runs no DDL: telemetry exits 3 (hook silent) if
+`zen-flow.db` is missing or lacks its tables; zen-inbox creates them. Its
+redaction `(?i)` folds ASCII only (RE2 also folds U+212A and U+017F). Its JSON
+input does not match keys case-insensitively, and the hook writes no row for
+a payload with a duplicate key or invalid UTF-8 (Go keeps the last value and
+writes U+FFFD).
+`ZEN_TELEMETRY_NOW` (RFC 3339) pins the clock in both, for tests.
 
 Bench: `uv run scripts/bench.py run -- ~/.cache/zen/bin/zen config get bell.enabled`.
 On macOS each `zen` process pays about 2 ms of wall time to load CoreFoundation. chrono's local time zone pulls it in, through iana-time-zone.
