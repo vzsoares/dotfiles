@@ -12,3 +12,7 @@ scripts/test_inbox.py test-deleted
 agent-manager/config.json shortcut
 # zen-bell's own -t flag (notification expire time), kept for parity
 zen/crates/zen/src/bell.rs timeout-bump
+# zen-await's own --timeout / --bg-grace flags, ported with their parity cases
+zen/crates/zen/src/await_.rs timeout-bump
+zen/tests/parity/cases/await-*.json timeout-bump
+zen/tests/parity/golden/macos/await-*.json timeout-bump

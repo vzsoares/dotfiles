@@ -132,8 +132,11 @@ fn summarize(text: &str) -> String {
     if n <= SUMMARY_MAX {
         return text.to_string();
     }
-    let tail: String = text.chars().skip(n - SUMMARY_MAX).collect();
-    format!("…{tail}")
+    let start = text
+        .char_indices()
+        .nth(n - SUMMARY_MAX)
+        .map_or(0, |(i, _)| i);
+    format!("…{}", &text[start..])
 }
 
 /// `90s`, `30m`, `4h`, `1h30m`; a bare number is seconds.
