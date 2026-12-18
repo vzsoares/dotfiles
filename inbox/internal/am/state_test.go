@@ -105,3 +105,44 @@ func TestStateUnavailable(t *testing.T) {
 		}
 	}
 }
+
+func TestStatePathFollowsTheManagerOnPath(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv(am.StateEnv, "")
+	t.Setenv("NANDUTI_HOME", "")
+	t.Setenv("PATH", bin)
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := func(name string) string {
+		p := filepath.Join(bin, name)
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	am1 := exe("agent-manager")
+	if got, want := am.StatePath(), filepath.Join(cfg, "agent-manager", "state.db"); got != want {
+		t.Errorf("agent-manager: %q, want %q", got, want)
+	}
+	if err := os.Remove(am1); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(exe("nanduti"), am1); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := am.StatePath(), filepath.Join(cfg, "nanduti", "state.db"); got != want {
+		t.Errorf("nanduti: %q, want %q", got, want)
+	}
+	t.Setenv("NANDUTI_HOME", "/n/home")
+	if got, want := am.StatePath(), "/n/home/state.db"; got != want {
+		t.Errorf("NANDUTI_HOME: %q, want %q", got, want)
+	}
+	t.Setenv(am.StateEnv, "/x/state.db")
+	if got := am.StatePath(); got != "/x/state.db" {
+		t.Errorf("override: %q", got)
+	}
+}

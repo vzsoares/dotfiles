@@ -37,13 +37,9 @@ run() {
 }
 
 LINK_ARGS=()
-run env -u NANDUTI_HOME NANDUTI_TMUX_SOCKET=t
-rc=$?
-check "refuses without NANDUTI_HOME" "$([ $rc = 1 ] && [ ! -s "$TMP/log" ] && grep -q 'set NANDUTI_HOME' "$TMP/out"; echo $?)"
-
 run env -u NANDUTI_TMUX_SOCKET
 rc=$?
-check "refuses on agent-manager's socket" "$([ $rc = 1 ] && [ ! -s "$TMP/log" ] && grep -q 'set NANDUTI_TMUX_SOCKET' "$TMP/out"; echo $?)"
+check "refuses on agent-manager's socket" "$([ $rc = 1 ] && [ ! -s "$TMP/log" ] && grep -q 'link agent-manager to nanduti first' "$TMP/out"; echo $?)"
 
 run env NANDUTI_TMUX_SOCKET=agentmgr
 rc=$?
@@ -69,8 +65,8 @@ check "--terminals imports them last" "$(tail -1 "$TMP/log" | grep -qx 'nanduti 
 
 ln -sf nanduti "$TMP/bin/agent-manager"
 LINK_ARGS=()
-run env -u NANDUTI_TMUX_SOCKET
-check "after install-alias agentmgr is allowed" "$?"
+run env -u NANDUTI_TMUX_SOCKET -u NANDUTI_HOME
+check "after install-alias agentmgr is allowed, default home" "$?"
 
 if [ "$FAILS" != 0 ]; then
   echo "$FAILS failed"

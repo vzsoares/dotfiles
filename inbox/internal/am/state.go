@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,8 +18,9 @@ import (
 // StateEnv overrides where agent-manager's state.db is read from.
 const StateEnv = "ZEN_AM_STATE_DB"
 
-// StatePath is $ZEN_AM_STATE_DB, else agent-manager's state.db in the user
-// config dir.
+// StatePath is $ZEN_AM_STATE_DB, else the state.db of the manager that
+// `agent-manager` on PATH runs: nanduti's ($NANDUTI_HOME, else the user config
+// dir's nanduti) when it links to nanduti, else agent-manager's own.
 func StatePath() string {
 	if v := os.Getenv(StateEnv); v != "" {
 		return v
@@ -27,7 +29,22 @@ func StatePath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "agent-manager", "state.db")
+	if !runsNanduti() {
+		return filepath.Join(dir, "agent-manager", "state.db")
+	}
+	if home := os.Getenv("NANDUTI_HOME"); home != "" {
+		return filepath.Join(home, "state.db")
+	}
+	return filepath.Join(dir, "nanduti", "state.db")
+}
+
+func runsNanduti() bool {
+	p, err := exec.LookPath("agent-manager")
+	if err != nil {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(p)
+	return err == nil && filepath.Base(real) == "nanduti"
 }
 
 // Unavailable is why agent-manager's state.db cannot be read as expected.

@@ -12,8 +12,6 @@
 #
 # --terminals waits for the cutover: a second desk `zen-inbox watch` next to
 # agent-manager's cockpit double-posts banners and ntfy pushes.
-# NANDUTI_HOME must be set (.zshrc: ~/.local/state/nanduti), else nanduti
-# in an agent-manager pane takes AGENT_MANAGER_CONFIG_DIR as its home.
 # Before the cutover nanduti must not share agent-manager's tmux server:
 # with NANDUTI_TMUX_SOCKET unset or agentmgr, this refuses unless
 # agent-manager on PATH is nanduti itself.
@@ -37,15 +35,10 @@ if ! command -v nanduti >/dev/null; then
   echo "nanduti not installed: cargo install --path crates/nanduti-cli --locked" >&2
   exit 1
 fi
-if [ -z "${NANDUTI_HOME:-}" ]; then
-  echo "set NANDUTI_HOME (.zshrc): without it nanduti inside an agent-manager" >&2
-  echo "pane uses AGENT_MANAGER_CONFIG_DIR, agent-manager's own state" >&2
-  exit 1
-fi
 if [ "${NANDUTI_TMUX_SOCKET:-agentmgr}" = agentmgr ] &&
   ! [ "$(command -v agent-manager)" -ef "$(command -v nanduti)" ]; then
   echo "nanduti would drive agent-manager's tmux server (-L agentmgr);" >&2
-  echo "set NANDUTI_TMUX_SOCKET until the cutover" >&2
+  echo "link agent-manager to nanduti first (the cutover), or set NANDUTI_TMUX_SOCKET" >&2
   exit 1
 fi
 

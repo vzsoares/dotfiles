@@ -27,6 +27,7 @@ import contextlib
 import importlib.util
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -57,13 +58,20 @@ class PruneError(Exception):
 
 
 def state_db_path() -> Path:
+    """$ZEN_AM_STATE_DB, else the state.db of the manager `agent-manager` on
+    PATH runs: nanduti's when it links to nanduti, else agent-manager's."""
     if p := os.environ.get("ZEN_AM_STATE_DB"):
         return Path(p)
     if sys.platform == "darwin":
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return base / "agent-manager" / "state.db"
+    found = shutil.which("agent-manager")
+    if not found or Path(found).resolve().name != "nanduti":
+        return base / "agent-manager" / "state.db"
+    if home := os.environ.get("NANDUTI_HOME"):
+        return Path(home) / "state.db"
+    return base / "nanduti" / "state.db"
 
 
 def flow_db_path() -> Path:

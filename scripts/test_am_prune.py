@@ -12,6 +12,7 @@ Run with:  uv run scripts/test_am_prune.py
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sqlite3
@@ -271,6 +272,40 @@ def test_missing_flow_db_deletes_nothing(
     r = prune("--apply")
     assert r.returncode == 1
     assert calls(fake, "delete") == []
+
+
+def test_state_db_follows_the_manager_on_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = importlib.util.spec_from_file_location("am_prune", SCRIPT)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "am_prune", mod)
+    spec.loader.exec_module(mod)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.delenv("ZEN_AM_STATE_DB", raising=False)
+    monkeypatch.delenv("NANDUTI_HOME", raising=False)
+    base = tmp_path / (
+        "Library/Application Support" if sys.platform == "darwin" else ".config"
+    )
+    am = bin_dir / "agent-manager"
+    am.write_text("#!/bin/sh\n")
+    am.chmod(0o755)
+    assert mod.state_db_path() == base / "agent-manager" / "state.db"
+    am.unlink()
+    nanduti = bin_dir / "nanduti"
+    nanduti.write_text("#!/bin/sh\n")
+    nanduti.chmod(0o755)
+    am.symlink_to(nanduti)
+    assert mod.state_db_path() == base / "nanduti" / "state.db"
+    monkeypatch.setenv("NANDUTI_HOME", "/n/home")
+    assert mod.state_db_path() == Path("/n/home/state.db")
+    monkeypatch.setenv("ZEN_AM_STATE_DB", "/x/state.db")
+    assert mod.state_db_path() == Path("/x/state.db")
 
 
 if __name__ == "__main__":

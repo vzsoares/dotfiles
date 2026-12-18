@@ -188,12 +188,9 @@ export PATH="$GOPATH/bin:$PATH"
 
 # Rust: cargo install puts nanduti here; appended so it shadows nothing
 export PATH="$PATH:$HOME/.cargo/bin"
-# nanduti's own state; set so agent-manager panes (AGENT_MANAGER_CONFIG_DIR)
-# never point it at agent-manager's dir. nanduti/link refuses without it.
-export NANDUTI_HOME="$HOME/.local/state/nanduti"
-# Off agent-manager's tmux server (-L agentmgr) until the cutover, which
-# drops this line
-export NANDUTI_TMUX_SOCKET=nanduti
+# nanduti keeps its default home and socket (-L agentmgr), so panes started
+# before the cutover, with no NANDUTI_* env, reach the same daemon. While the
+# Go agent-manager runs, nanduti refuses that socket.
 
 # Linux-only: Android SDK
 # JAVA_HOME is not set here -- mise owns it (see mise/config.toml, activated
