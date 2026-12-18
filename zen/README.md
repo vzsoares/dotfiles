@@ -8,8 +8,9 @@ they replace.
 
 | Crate | Holds |
 | --- | --- |
+| `zen-am` | the agent-manager client (`--json` CLI contract) and session transcript parsing (port of `scripts/lib/sessions.py`) |
 | `zen-core` | paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell` |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch` |
 
 ## Install and rollback
 
@@ -48,6 +49,6 @@ for this OS (Linux, until recorded there) old and new must match each other.
 Deliberate differences from the scripts: `zen-config` needs no `jq`;
 `zen-bell --help` strips the `# ` comment markers on macOS too (BSD sed kept
 them); `zen-hash` passes picked files to `sha256sum` one per line, so names
-with spaces work, and sorts bytewise (`sort` in the C locale).
+with spaces work, and sorts bytewise (`sort` in the C locale). `--help` and usage-error wording of `zen-await`, `zen-report` and `zen-rotate` is its own (argparse/typer text is not reproduced; exit codes match). `zen-resume-watch` keeps its seen/pending state in memory unless `ZEN_RESUME_STATE` is set, and stays quiet on unreadable session JSON instead of printing a Python traceback; it does not trap SIGINT/SIGTERM (exits 130/143, not 0). `zen-report` and `zen-rotate` call `zen-lock`, found on `PATH`.
 
 Bench: `uv run scripts/bench.py run -- ~/.cache/zen/bin/zen config get bell.enabled`.
