@@ -700,9 +700,7 @@ def cmd_show(name: str, as_json: bool) -> int:
 
 
 def _manager(manager: str, *args: str) -> str:
-    proc = subprocess.run(
-        [manager, *args], capture_output=True, text=True, check=False
-    )
+    proc = subprocess.run([manager, *args], capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         detail = proc.stderr.strip() or f"exit {proc.returncode}"
         raise RoleError(f"{manager} {' '.join(args[:3])}: {detail}")
@@ -756,7 +754,9 @@ def cmd_build(manager: str = "agent-manager") -> int:
             ):
                 print(f"unchanged {profile}")
                 continue
-        _manager(manager, "env", "set", profile, *(f"{k}={v}" for k, v in wanted.items()))
+        _manager(
+            manager, "env", "set", profile, *(f"{k}={v}" for k, v in wanted.items())
+        )
         print(f"set       {profile}")
     names = {PROFILE_PREFIX + role.name for role in roles}
     for profile in sorted(existing - names):
