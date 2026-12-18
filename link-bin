@@ -111,6 +111,13 @@ build_zen() {
         echo "  ZEN_RUST=0: zen tools link to their old scripts"
         return 0
     fi
+    # The binary reads zen.json from the checkout it is built in, and a worktree goes away.
+    local dirs
+    dirs=$(git -C "$SCRIPT_DIR" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || dirs=""
+    if [ -n "$dirs" ] && [ "$(sed -n 1p <<<"$dirs")" != "$(sed -n 2p <<<"$dirs")" ]; then
+        echo "  linked worktree: zen is built and installed only from the main checkout" >&2
+        return 0
+    fi
     if ! command -v cargo >/dev/null 2>&1; then
         echo "  cargo not found: install rust (rustup / sudo pacman -S rust), then rerun ./link-bin to build zen; its tools link to their old scripts" >&2
         return 0

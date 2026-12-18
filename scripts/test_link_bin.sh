@@ -58,6 +58,14 @@ PATH=$WITH_CARGO ZEN_RUST=0 "$REPO/link-bin" >/dev/null 2>&1
 check "$WITH_CARGO" 0 && ok "ZEN_RUST=0: --check clean" || bad "ZEN_RUST=0 --check: $(cat "$TMP/out")"
 if check "$WITH_CARGO"; then bad "rolled back but --check without ZEN_RUST=0 passed"; else grep -q "wrong target" "$TMP/out" && ok "rollback visible to a plain --check" || bad "plain --check: $(cat "$TMP/out")"; fi
 
+G=(git -c user.name=t -c user.email=t@t)
+"${G[@]}" -C "$REPO" init -q && "${G[@]}" -C "$REPO" commit -q --allow-empty -m i && "${G[@]}" -C "$REPO" worktree add -q "$TMP/wt" 2>/dev/null
+(cd "$REPO" && find . -path ./.git -prune -o -type f -print | while read -r f; do mkdir -p "$TMP/wt/$(dirname "$f")" && cp "$f" "$TMP/wt/$f"; done)
+rm -rf "$TMP/wt/zen/target" "$XDG_CACHE_HOME/zen"
+PATH=$WITH_CARGO XDG_CACHE_HOME="$TMP/wtcache" "$TMP/wt/link-bin" >/dev/null 2>&1
+[ ! -e "$TMP/wtcache/zen/bin/zen" ] && ok "worktree: zen not installed" || bad "worktree: zen installed from a linked worktree"
+[ ! -e "$TMP/wt/zen/target/release/zen" ] && ok "worktree: zen not built" || bad "worktree: zen built"
+
 echo
 if [ "$FAILS" = 0 ]; then
 	echo "all passed"
