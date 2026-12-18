@@ -63,8 +63,9 @@ nanduti/      # nanduti (Rust agent-manager) config: settings, launch
               #   resume-watch) in config.json; ./link
               #   imports them with agent-manager/config.json's prompts, the
               #   vault groups and `zen-role build --manager nanduti`.
-              #   Terminals only with --terminals (cutover). NANDUTI_TMUX_SOCKET
-              #   (.zshrc) keeps it off -L agentmgr until the cutover;
+              #   Terminals only with --terminals (cutover). NANDUTI_HOME
+              #   (~/.local/state/nanduti) and NANDUTI_TMUX_SOCKET=nanduti
+              #   (.zshrc) keep it off agent-manager's state and -L agentmgr;
               #   test: `bash nanduti/test/link.sh`
 mermaid/      # zen-diagram: themed mermaid renderer (bun); screenshots and
               #   custom HTML in diagram nodes — see its README.

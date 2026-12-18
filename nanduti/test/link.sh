@@ -32,11 +32,15 @@ done
 
 run() {
   : >"$TMP/log"
-  env HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" "$@" \
+  env HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" NANDUTI_HOME="$TMP/nh" "$@" \
     "$TMP/repo/nanduti/link" "${LINK_ARGS[@]}" >"$TMP/out" 2>&1 </dev/null
 }
 
 LINK_ARGS=()
+run env -u NANDUTI_HOME NANDUTI_TMUX_SOCKET=t
+rc=$?
+check "refuses without NANDUTI_HOME" "$([ $rc = 1 ] && [ ! -s "$TMP/log" ] && grep -q 'set NANDUTI_HOME' "$TMP/out"; echo $?)"
+
 run env -u NANDUTI_TMUX_SOCKET
 rc=$?
 check "refuses on agent-manager's socket" "$([ $rc = 1 ] && [ ! -s "$TMP/log" ] && grep -q 'set NANDUTI_TMUX_SOCKET' "$TMP/out"; echo $?)"

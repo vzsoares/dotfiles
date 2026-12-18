@@ -188,8 +188,11 @@ export PATH="$GOPATH/bin:$PATH"
 
 # Rust: cargo install puts nanduti here; appended so it shadows nothing
 export PATH="$PATH:$HOME/.cargo/bin"
-# nanduti stays off agent-manager's tmux server (-L agentmgr) until the
-# cutover; nanduti/link refuses without this
+# nanduti's own state; set so agent-manager panes (AGENT_MANAGER_CONFIG_DIR)
+# never point it at agent-manager's dir. nanduti/link refuses without it.
+export NANDUTI_HOME="$HOME/.local/state/nanduti"
+# Off agent-manager's tmux server (-L agentmgr) until the cutover, which
+# drops this line
 export NANDUTI_TMUX_SOCKET=nanduti
 
 # Linux-only: Android SDK
