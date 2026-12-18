@@ -11,6 +11,7 @@ publish = false
 zen-core = { path = "crates/zen-core" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 regex = "1"
+signal-hook = "0.3"
 zen-am = { path = "crates/zen-am" }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
 

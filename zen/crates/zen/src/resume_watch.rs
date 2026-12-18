@@ -356,6 +356,18 @@ impl Watch {
     }
 }
 
+/// INT and TERM end the watcher with exit 0, as the script's `trap 'exit 0'` did.
+fn exit_zero_on_signals() {
+    use signal_hook::consts::{SIGINT, SIGTERM};
+    if let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM]) {
+        thread::spawn(move || {
+            if signals.forever().next().is_some() {
+                std::process::exit(0);
+            }
+        });
+    }
+}
+
 pub fn run(args: Vec<OsString>) -> i32 {
     let args: Vec<String> = args
         .iter()
@@ -403,6 +415,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         w.delivery_scan();
         return 0;
     }
+    exit_zero_on_signals();
     print(&format!(
         "{} resume-watch started: chief revive check every minute, limit scan and delivery scan every 5\n",
         Local::now().format("%F %H:%M")
