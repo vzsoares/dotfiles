@@ -209,6 +209,22 @@ def test_survey_window(env: dict[str, str]) -> None:
     assert len(sent(env, "survey")) == 2
 
 
+def test_new_weekly_job_skips_old_slot_then_runs_next_week(env: dict[str, str]) -> None:
+    assert zr(env, f"{WED}T10:00:00", "tick").returncode == 0
+    assert not sent(env, "survey")
+    assert state(env)["survey"]["result"] == "stale"
+    assert state(env)["survey"]["reason"] == "new job"
+    assert zr(env, "2026-11-23T09:20:00", "tick").returncode == 0
+    assert len(sent(env, "survey")) == 1
+    assert state(env)["survey"]["result"] == "sent"
+
+
+@pytest.mark.parametrize("time", ["09:20:00", "10:07:00"])
+def test_new_weekly_job_runs_within_grace(env: dict[str, str], time: str) -> None:
+    assert zr(env, f"2026-11-23T{time}", "tick").returncode == 0
+    assert len(sent(env, "survey")) == 1
+
+
 def test_board_sweep_is_weekly_on_monday(env: dict[str, str]) -> None:
     seed(
         env,

@@ -47,6 +47,10 @@ if args[0] == "sessions":
                 r["archived"], r["running"], r["status"] = False, True, "idle"
     print(json.dumps(rows))
 elif args[0] == "delete":
+    if args[1] == "old1" and os.path.exists(os.path.join(d, "delete-gone")):
+        json.dump([r for r in rows if r["id"] != args[1]], open(path, "w"))
+        sys.stderr.write("session old1 does not exist; refresh the list\\n")
+        sys.exit(1)
     if os.path.exists(os.path.join(d, "delete-fail")):
         sys.stderr.write("worktree has unpushed work\\n")
         sys.exit(1)
@@ -231,6 +235,15 @@ def test_apply_stops_at_the_first_failed_delete(fake: Path) -> None:
     assert r.returncode == 1
     assert calls(fake, "delete") == [["delete", "old1"]]
     assert "unpushed work" in r.stderr
+
+
+def test_apply_continues_when_delete_target_is_gone(fake: Path) -> None:
+    (fake / "delete-gone").touch()
+    r = prune("--apply")
+    assert r.returncode == 0, r.stderr
+    assert calls(fake, "delete") == [["delete", "old1"], ["delete", "old2"]]
+    assert set(lines(r.stdout, "gone")) == {"old1"}
+    assert "deleted 1; kept 10" in r.stdout
 
 
 def test_apply_skips_a_row_that_came_back(fake: Path) -> None:

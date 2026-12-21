@@ -541,7 +541,14 @@ def tick(jobs: list[Job], state_path: Path) -> int:
     for job, slot, open_ in plan:
         prev = state.get(job.id, {})
         was_failed = prev.get("slot") == iso(slot) and prev.get("result") == "failed"
-        if open_ and job.weekday is None and slot != newest_daily:
+        if (
+            job.until is None
+            and job.weekday is not None
+            and job.id not in state
+            and at - slot > timedelta(hours=1)
+        ):
+            record(state, job.id, slot, "stale", reason="new job")
+        elif open_ and job.weekday is None and slot != newest_daily:
             record(state, job.id, slot, "stale", reason="superseded")
         elif open_:
             failed |= not attempt(state, job, slot)

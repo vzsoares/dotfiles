@@ -253,6 +253,11 @@ def apply(days: float, now: float) -> int:
                 text=True,
                 check=False,
             )
+            if r.returncode != 0 and f"session {sid} does not exist" in (
+                r.stderr + r.stdout
+            ):
+                print(f"gone    {label(s)}")
+                continue
             err = (
                 ""
                 if r.returncode == 0

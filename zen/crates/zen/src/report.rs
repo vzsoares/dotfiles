@@ -880,7 +880,13 @@ fn tick(jobs: &[Job], state_path: &Path) -> Res<i32> {
     for (job, slot, open) in plan {
         let was_failed = entry_str(&state, &job.id, "slot") == Some(iso(slot).as_str())
             && entry_str(&state, &job.id, "result") == Some("failed");
-        if open && job.weekday.is_none() && Some(slot) != newest_daily {
+        if job.until.is_none()
+            && job.weekday.is_some()
+            && !state.contains_key(&job.id)
+            && at - slot > TimeDelta::hours(1)
+        {
+            record(&mut state, &job.id, slot, "stale", None, "new job", "")?;
+        } else if open && job.weekday.is_none() && Some(slot) != newest_daily {
             record(&mut state, &job.id, slot, "stale", None, "superseded", "")?;
         } else if open {
             failed |= !attempt(&mut state, job, slot)?;
