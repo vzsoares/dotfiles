@@ -47,6 +47,13 @@ message.
    at open, confirm and apply). A busy session holds the change in memory
    (`YOLO on · waits for idle`), applied on the first idle poll; Nanduti's busy refusal
    keeps it waiting, any other error drops it; `x` cancels. Lost when the panel exits.
+   **Where prod asks can be answered** (#1326): in a plain user terminal (`guard.Current`)
+   or the cockpit verified by `agent-manager user-terminal`. Nanduti exports
+   `AGENT_MANAGER_SESSION_ID` into every pane it launches, startup terminals included, so
+   `guard.Current` alone refuses the cockpit; `openToUser` retries through
+   `guard.YoloCockpit` + `am.VerifyCockpit` (no marker, an agent marker or ancestor, or a
+   failed verification stays locked) and the typed Approve `y` verifies again. The
+   marker's presence or absence proves nothing beyond what `guard.Current` already says.
 3. **session screen** — per task a context block (`#task title`, the brief, `asked by
    name (group, repo) · status · age`; without a brief just `#task` and the asker),
    then the questions in ID order.

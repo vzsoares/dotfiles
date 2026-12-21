@@ -26,6 +26,13 @@ in this panel's memory only, so quitting the panel drops it. Nanduti refuses a
 busy session too, and the panel keeps waiting on that; any other refusal (stale
 conversation, stopped session, guard) drops the change with a message.
 
+Prod asks (run, push, tag, release, deploy) can be answered in a plain user
+terminal and in the cockpit that `agent-manager user-terminal` verifies (the
+socket peer's process ancestry, never env vars); an agent session, or a
+cockpit that fails verification, sees them locked. The cockpit is verified when
+the panel starts and again at the typed `y` of an Approve; a failure there locks
+the panel's prod asks for the rest of the run.
+
 Only the user changes YOLO: the watcher must run outside any agent, or in the
 cockpit that `agent-manager user-terminal` verifies, checked when the screen
 opens, at confirmation and again when a waiting change applies. A cockpit an

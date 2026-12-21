@@ -82,7 +82,7 @@ func yoloGate(user bool, blocked string, verify func() (bool, string)) (bool, st
 }
 
 func (m *Model) allowYolo() bool {
-	ok, why := yoloGate(m.ib.User, m.prodBlock, m.verifyYoloCockpit)
+	ok, why := yoloGate(m.ib.User && !m.cockpit, m.prodBlock, m.verifyYoloCockpit)
 	if !ok {
 		m.flash, m.flashOK, m.flashAt = "YOLO blocked: "+why, false, m.now()
 	}
@@ -260,7 +260,7 @@ func (m *Model) applyCmd(id string, p pendingChange) tea.Cmd {
 	}
 	m.applying[id] = true
 	ib, client, w := m.ib, m.am, m.watched()
-	user, blocked, verify := m.ib.User, m.prodBlock, m.verifyYoloCockpit
+	user, blocked, verify := m.ib.User && !m.cockpit, m.prodBlock, m.verifyYoloCockpit
 	return func() tea.Msg {
 		reload := func() snapshot { return load(ib, client, w, nil, true) }
 		if p.set.Kind == "yolo" {

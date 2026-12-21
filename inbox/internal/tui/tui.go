@@ -290,6 +290,9 @@ type Model struct {
 	// while ib.User is false.
 	prodBlock         string
 	verifyYoloCockpit func() (bool, string)
+	// cockpit is set when ib.User rests on the verified-cockpit check, which
+	// runs again before a prod approve and a YOLO change.
+	cockpit bool
 	// pending are session settings waiting for idle; applying are the ids
 	// whose restart is in flight. Both live in memory only.
 	pending  map[string]pendingChange
@@ -360,17 +363,31 @@ func New(ib *inbox.Inbox, client am.Client) *Model {
 	}
 }
 
+// openToUser is whether this watcher is the user's: a plain terminal by
+// current, else a cockpit that verify (the verified-cockpit check) confirms.
+// A cockpit carries AGENT_MANAGER_SESSION_ID, so current refuses it; the
+// reason kept is current's, and viaCockpit says verify opened it.
+func openToUser(current, verify func() (bool, string)) (ok bool, reason string, viaCockpit bool) {
+	ok, reason = current()
+	if ok {
+		return true, "", false
+	}
+	if verified, _ := verify(); verified {
+		return true, "", true
+	}
+	return false, reason, false
+}
+
 // Watch runs the panel until the user quits.
 func Watch(client am.Client) func(*inbox.Inbox) error {
 	return func(ib *inbox.Inbox) error {
-		ok, reason := guard.Current()
+		verify := func() (bool, string) { return guard.YoloCockpit(am.VerifyCockpit) }
+		ok, reason, viaCockpit := openToUser(guard.Current, verify)
 		ib.User = ok
 		m := New(ib, client)
 		m.lookup = inbox.BoardLookup(boardBin())
 		m.prodBlock = reason
-		if reason == "AGENT_MANAGER_SESSION_ID is set" {
-			m.verifyYoloCockpit = func() (bool, string) { return guard.YoloCockpit(am.VerifyCockpit) }
-		}
+		m.verifyYoloCockpit, m.cockpit = verify, viaCockpit
 		_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 		if errors.Is(err, tea.ErrInterrupted) {
 			return nil
@@ -2273,6 +2290,13 @@ func (m *Model) keyConfirm(k string) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.scr = scWalk
+	if ok && k == "y" && m.cockpit && m.ib.User && d.NeedsConfirm(m.confirm) {
+		if verified, why := m.verifyYoloCockpit(); !verified {
+			m.ib.User, m.cockpit, m.prodBlock = false, false, why
+			m.flash, m.flashOK, m.flashAt = "cockpit no longer verified: "+why, false, m.now()
+			return m, nil
+		}
+	}
 	if ok && k == "y" && d.Rev != m.confirmRev {
 		m.p.notes = append(m.p.notes, d.ID+" changed: read it again before confirming")
 		return m, nil
