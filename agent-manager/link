@@ -17,6 +17,7 @@ cd "$(dirname "$0")"
 case "${1:-import}" in
   import)
     vault=$(sed -n 's/.*"vault": *"\(.*\)".*/\1/p' ~/.claude/second-brain.json 2>/dev/null || true)
+    vault=${vault/#\~/$HOME}
     groups="$vault/config/agent-manager-groups.json"
     agent-manager import config.json
     echo "imported settings + prompts from agent-manager/config.json"

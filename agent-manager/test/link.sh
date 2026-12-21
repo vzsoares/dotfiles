@@ -25,7 +25,9 @@ args = sys.argv[1:]
 groups = "--groups" in args
 state = Path(os.environ["DAEMON"]) / ("groups.json" if groups else "config.json")
 if args[0] == "export":
+    print("warning: exported values are not redacted", file=sys.stderr)
     if (state.parent / (state.stem + ".fail")).exists():
+        print(f"export of {state.stem} broke", file=sys.stderr)
         sys.exit(1)
     if groups:
         print(state.read_text(), end="")
@@ -182,7 +184,7 @@ unchanged
 run 3 export --force
 unchanged
 # Force can export the groups entry independently, without changing its stamp.
-grep -q 'export' "$TMP/err"
+grep -q 'export of config broke' "$TMP/err"
 echo 'ok   failed export preserves original file and stamp'
 
 reset
@@ -328,6 +330,48 @@ PY
 run 0 sync
 silent
 echo 'ok   missing files exported with mode 0644'
+
+reset
+rm "$groups"
+run 0
+[ ! -e "$groups" ]
+python3 - "$stamp" "$config" <<'PY'
+import json
+import sys
+from pathlib import Path
+assert list(json.loads(Path(sys.argv[1]).read_text())) == [sys.argv[2]]
+PY
+echo 'ok   import with a vault lacking a groups file succeeds'
+
+reset
+rm -rf "$TMP/vault"
+run 0 sync
+silent
+[ ! -e "$TMP/vault" ]
+echo 'ok   absent vault directory is not created'
+
+reset
+echo '{"vault": "relative/vault"}' >"$HOME/.claude/second-brain.json"
+run 3 sync
+grep -q 'not absolute' "$TMP/err"
+[ ! -e "$TMP/repo/agent-manager/relative" ]
+echo 'ok   relative vault path is refused'
+
+reset
+mkdir -p "$HOME/vault/config"
+echo '{"vault": "~/vault"}' >"$HOME/.claude/second-brain.json"
+echo '{"version":1,"groups":[{"name":"tilde"}]}' >"$HOME/vault/config/agent-manager-groups.json"
+run 0
+grep -q 'tilde' "$DAEMON/groups.json"
+[ ! -e "$TMP/repo/agent-manager/~" ]
+echo 'ok   tilde vault path is expanded'
+
+reset
+run 0 sync
+echo '{"version":1,"groups":[{"name":"h"}]}' >"$groups"
+run 0 sync
+grep -q 'extra groups in the app: g' "$TMP/out"
+echo 'ok   group removed from the file is named'
 
 run 1 bogus
 run 1 sync --force

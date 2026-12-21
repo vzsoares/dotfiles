@@ -29,6 +29,12 @@ def canonical(data: str) -> tuple[str, set[str]]:
             raise ValueError("invalid presets list")
         value["presets"] = sorted(presets, key=lambda preset: preset["name"])
         names = {preset["name"] for preset in presets}
+    elif isinstance(value.get("groups"), list):
+        names = {
+            group["name"]
+            for group in value["groups"]
+            if isinstance(group, dict) and isinstance(group.get("name"), str)
+        }
     digest = hashlib.sha256(
         json.dumps(value, sort_keys=True, allow_nan=False).encode()
     ).hexdigest()
@@ -52,16 +58,22 @@ def atomic_write(path: Path, data: str, mode: int) -> None:
 
 def daemon_export(groups: bool) -> str:
     if groups:
-        data = subprocess.check_output(
-            ["agent-manager", "export", "--groups"], text=True, encoding="utf-8"
-        )
+        data = subprocess.run(
+            ["agent-manager", "export", "--groups"],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        ).stdout
         return data.replace(str(HOME), "$HOME")
     with tempfile.TemporaryDirectory() as directory:
         target = Path(directory) / "config.json"
         subprocess.run(
             ["agent-manager", "export", "--settings", "--presets", str(target)],
             check=True,
-            stdout=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
         )
         return target.read_text(encoding="utf-8")
 
@@ -93,7 +105,7 @@ def skipped(label: str, reason: str) -> None:
 
 def sync_entry(
     path: Path, label: str, groups: bool, command: str, previous: dict[str, str] | None
-) -> dict[str, str]:
+) -> dict[str, str] | None:
     data = daemon_export(groups)
     daemon_hash, _ = canonical(data)
     file_data = None
@@ -105,7 +117,7 @@ def sync_entry(
 
     if file_data is None:
         if command == "record":
-            raise ValueError("file is missing")
+            return previous
         atomic_write(path, data, 0o644)
         print(f"am: exported app changes to {label}, review with git diff")
         return {"file": daemon_hash, "daemon": daemon_hash}
@@ -135,8 +147,9 @@ def sync_entry(
         print(f"am: imported {label} into the daemon")
         extras = daemon_names - file_names
         if extras:
+            kind = "groups" if groups else "presets"
             print(
-                f"am: extra presets in the app: {', '.join(sorted(extras))}; "
+                f"am: extra {kind} in the app: {', '.join(sorted(extras))}; "
                 "delete in the app, or the next app change writes them back"
             )
     elif daemon_changed:
@@ -169,10 +182,13 @@ def main() -> int:
             (HOME / ".claude/second-brain.json").read_text(encoding="utf-8")
         )
         if isinstance(settings, dict) and settings.get("vault"):
-            path = (
-                Path(settings["vault"]) / "config/agent-manager-groups.json"
-            ).resolve()
-            entries.append((path, str(path), True))
+            vault = Path(settings["vault"]).expanduser()
+            if not vault.is_absolute():
+                raise ValueError(f"vault path is not absolute: {vault}")
+            # An absent vault is never created: it would block a later clone.
+            if vault.is_dir():
+                path = (vault / "config/agent-manager-groups.json").resolve()
+                entries.append((path, str(path), True))
     except FileNotFoundError:
         pass
     except (OSError, ValueError, TypeError) as exc:
@@ -189,9 +205,12 @@ def main() -> int:
                 or not all(isinstance(previous.get(k), str) for k in ("file", "daemon"))
             ):
                 raise ValueError("invalid sync stamp entry")
-            updated[key] = sync_entry(path, label, groups, " ".join(args), previous)
+            stamp = sync_entry(path, label, groups, " ".join(args), previous)
+            if stamp is not None:
+                updated[key] = stamp
         except (OSError, ValueError, TypeError, subprocess.CalledProcessError) as exc:
-            skipped(label, str(exc))
+            stderr = getattr(exc, "stderr", None)
+            skipped(label, f"{exc}\n{stderr.strip()}" if stderr else str(exc))
             rc = 3
     if updated != stamps:
         try:
