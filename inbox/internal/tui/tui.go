@@ -308,10 +308,13 @@ type Model struct {
 	chief   chiefMsg
 	// replyFor is the note the textarea holds a reply for.
 	replyFor int64
-	// quota is the Claude rate-limit file each poll reads from quotaFile;
+	// quota is quota.json each poll reads from quotaFile, else claudeQuotaFile;
+	// collect refreshes it at most every QuotaCollectEvery (nil: never).
 	// loc is where its reset times are shown.
-	quota     quota
-	quotaFile string
+	quota                      quota
+	quotaFile, claudeQuotaFile string
+	collect                    func()
+	collectAt                  time.Time
 	// lookup asks the board for a task's project; nil turns the pass off.
 	// projTried is when each task was last asked, projBusy a pass in flight.
 	lookup    inbox.Lookup
@@ -355,7 +358,7 @@ func New(ib *inbox.Inbox, client am.Client) *Model {
 	ti := newInput("note (optional)")
 	return &Model{
 		ib: ib, am: client, now: inbox.Now, ta: ta, ti: ti, chiefTA: newChiefBox(), md: md.New(lipgloss.DefaultRenderer()), clip: copyText,
-		prodBlock: "guard not run", drafts: map[string]view.Staged{}, pending: map[string]pendingChange{}, applying: map[string]bool{}, threadsOpen: map[string]bool{}, nagged: map[string]bool{}, chatMisses: map[int64]int{}, visited: map[string][]string{}, quotaFile: quotaPath(), stateFile: statePath(), loc: time.Local,
+		prodBlock: "guard not run", drafts: map[string]view.Staged{}, pending: map[string]pendingChange{}, applying: map[string]bool{}, threadsOpen: map[string]bool{}, nagged: map[string]bool{}, chatMisses: map[int64]int{}, visited: map[string][]string{}, quotaFile: quotaPath(), claudeQuotaFile: claudeQuotaPath(), collect: collectQuota, stateFile: statePath(), loc: time.Local,
 		sp: spinner.New(spinner.WithSpinner(spinner.MiniDot)),
 		after: func(d time.Duration, msg tea.Msg) tea.Cmd {
 			return tea.Tick(d, func(time.Time) tea.Msg { return msg })
@@ -505,9 +508,16 @@ func (m *Model) loadCmd(refresh bool) tea.Cmd {
 		refresh = !m.refreshing
 		m.refreshing = true
 	}
-	ib, client, w, sessions, gen, qpath := m.ib, m.am, m.watched(), m.snap.sessions, m.draftGen, m.quotaFile
+	ib, client, w, sessions, gen, qpath, cpath := m.ib, m.am, m.watched(), m.snap.sessions, m.draftGen, m.quotaFile, m.claudeQuotaFile
+	collect := m.collect
+	if !m.collectDue() {
+		collect = nil
+	}
 	prev, now, loaded := m.snap, m.now(), m.loaded
 	return func() tea.Msg {
+		if collect != nil {
+			collect()
+		}
 		stamp, key := ib.DBStamp(), w.key()
 		if loaded && prev.err == nil && prev.stamp == stamp && prev.key == key && now.Sub(prev.readAt) < RereadEvery {
 			s := prev
@@ -515,11 +525,11 @@ func (m *Model) loadCmd(refresh bool) tea.Cmd {
 			if refresh {
 				s.sessions, s.refreshed = client.Sessions(), true
 			}
-			return loadedMsg{s, readQuota(qpath), refresh}
+			return loadedMsg{s, readQuota(qpath, cpath), refresh}
 		}
 		s := load(ib, client, w, sessions, refresh)
 		s.gen, s.stamp, s.key, s.readAt = gen, stamp, key, now
-		return loadedMsg{s, readQuota(qpath), refresh}
+		return loadedMsg{s, readQuota(qpath, cpath), refresh}
 	}
 }
 

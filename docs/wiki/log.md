@@ -222,3 +222,7 @@ Pages updated: architecture/zen-report-oneshots.md, architecture/decision-inbox.
 ## [2026-12-18] feat | zen telemetry in Rust (#1274 phase 4a)
 `zen telemetry` ports every subcommand of the Go `zen-telemetry` (hook, import, fill, report, filed, mark-done, sink-task, entry). The new `zen-flowdb` crate opens `zen-flow.db` in WAL mode, runs no DDL and never creates the file. 70 parity cases recorded from Go compare the rows of every table. A test runs concurrent writers on a temp WAL DB, and import and usage writes use IMMEDIATE transactions. Redaction compiles a rule only when its literals are present. LINKS and the hook are not switched yet.
 Pages updated: architecture/agent-telemetry.md
+
+## [2026-12-21] feat | quota at a glance (#1325)
+`zen quota collect` writes `~/.cache/zen/quota.json` for the providers enabled in `agents/routing.json` that have a collector (Claude from the statusline file, Codex from rollout `rate_limits`). The cockpit header shows each provider's windows, reset times, stale and limit-hit warnings and collects at most every 30 s.
+Pages updated: architecture/decision-inbox.md

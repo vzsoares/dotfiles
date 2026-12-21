@@ -366,12 +366,17 @@ func (m *Model) viewBusy() []section {
 	return []section{{lines: view.WrapRest(m.sp.View()+" "+m.busy, m.w, "", "  "), style: &busyStyle}}
 }
 
-// headerLine is the header with the Claude quota on its right when both fit.
+// headerLine is the header with the quota on its right when both fit; a
+// limit-hit warning is kept by clipping the left text.
 func (m *Model) headerLine() string {
 	line, style := m.header()
+	const gap = 2
+	now := m.now()
+	if need := m.quota.warnWidth(now, m.loc); need > 0 && lipgloss.Width(line)+gap+need > m.w {
+		line = pyfmt.Clip(line, max(m.w-need-gap, 0))
+	}
 	left := style.Render(line)
-	gap := 2
-	q := m.quota.text(m.now(), m.loc, m.w-lipgloss.Width(line)-gap)
+	q := m.quota.text(now, m.loc, m.w-lipgloss.Width(line)-gap)
 	if q == "" {
 		return left
 	}

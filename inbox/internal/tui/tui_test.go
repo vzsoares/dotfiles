@@ -209,7 +209,9 @@ func newDrvWith(t *testing.T, w, h int, setup func(*drv)) *drv {
 	t.Setenv(am.StateEnv, d.state)
 	t.Setenv(am.ProjectsEnv, d.projects)
 	d.m = New(ib, fake)
-	d.m.quotaFile, d.m.loc = filepath.Join(t.TempDir(), "claude-quota.json"), time.UTC
+	qdir := t.TempDir()
+	d.m.quotaFile, d.m.claudeQuotaFile = filepath.Join(qdir, "quota.json"), filepath.Join(qdir, "claude-quota.json")
+	d.m.collect, d.m.loc = nil, time.UTC
 	d.m.stateFile = filepath.Join(t.TempDir(), "inbox-panel.json")
 	d.m.after = func(time.Duration, tea.Msg) tea.Cmd { return nil }
 	if setup != nil {

@@ -156,12 +156,22 @@ message.
   raw source by OSC 52 (plus `pbcopy` on a local Mac) and toasts `copied n`; another
   key cancels, an out-of-range number does nothing. No click-to-copy: the panel
   already captures the mouse, and a click target would not survive a drag.
-- **Claude quota (#790).** Each poll reads `~/.cache/zen/claude-quota.json`, which
-  the clawd-status statusline writes from Claude Code's `rate_limits`; the header
-  shows it on the right: `5h 42% · resets 15:20  ·  week 63% · resets Fri` (local
-  time), yellow from 80 %, red from 95 %, dimmed with `· <age> old` past 15 min,
-  `quota n/a` when the file is missing or unreadable. A long status gets `5h 42%  ·
-  week 63%`, and a narrower header drops the quota.
+- **Quota (#790, #1325).** `zen quota collect` (`zen/crates/zen/src/quota.rs`)
+  atomically writes `~/.cache/zen/quota.json` for every provider with `enabled: true`
+  in `agents/routing.json` that has a collector in its `COLLECTORS` table (one fn per
+  provider; an enabled one without it shows `<id> ?`). Claude reads the statusline's
+  `claude-quota.json`; Codex reads the newest `rate_limits` with `limit_id` `codex`
+  from the last 256 KB of `~/.codex/sessions` rollouts modified in the last 2 days.
+  No network, no provider process; Codex updates only when a turn runs, so it lags
+  like Claude and the stale marker covers it. The panel runs the collect at most every
+  30 s (own timer, in the load command) and reads `quota.json` each poll, falling
+  back to `claude-quota.json` while it is missing. The header shows each provider
+  on the right: `claude 5h 42% · resets 15:20 · week 63% · resets Fri`, yellow from
+  80 %, red from 95 %, `5h reset` once `resets_at` has passed, dimmed with
+  `· <age> old` past 15 min, `<id> n/a` for a missing source, `quota n/a` when
+  nothing is readable. A provider at 100 % (or with `rate_limit_reached_type`) adds
+  a red `⚠ <id> limit hit · back 15:22`; the warnings come first and survive any
+  width by clipping the left text, while the providers shorten, then drop from the right.
 - **`c` message chief.** On the list, `c` opens a multi-line compose box sized to the
   pane (crush-style): `ctrl+d` sends (as in free text), `enter` adds a line, `esc`
   cancels and keeps the draft for the next `c`. Sending runs `zen-chief --json`
