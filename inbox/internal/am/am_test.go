@@ -424,3 +424,34 @@ func TestConfigureRefusesValueThatLooksLikeAFlag(t *testing.T) {
 		t.Fatal(paths)
 	}
 }
+
+func statusCalls(t *testing.T, data string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(data, "status_calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestMessageStatusAsksAsZenInbox(t *testing.T) {
+	data := fakes(t, live)
+	if got, errText := (Exec{}).MessageStatus("42"); got != "queued" || errText != "" {
+		t.Fatal(got, errText)
+	}
+	if got, want := statusCalls(t, data), "message-status 42 --from zen-inbox --json\n"; got != want {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestMessageStatusInsideASessionDropsFrom(t *testing.T) {
+	data := fakes(t, live)
+	touch(t, filepath.Join(data, "refuse_from"))
+	if got, errText := (Exec{}).MessageStatus("42"); got != "queued" || errText != "" {
+		t.Fatal(got, errText)
+	}
+	want := "message-status 42 --from zen-inbox --json\nmessage-status 42 --json\n"
+	if got := statusCalls(t, data); got != want {
+		t.Fatalf("%q", got)
+	}
+}

@@ -42,6 +42,13 @@ send)
         echo '{"message_id": 42}'
     fi
     ;;
-message-status) echo "{\"status\": \"$(cat "$FAKE_AM/msg_status" 2>/dev/null || echo queued)\"}" ;;
+message-status)
+    printf '%s\n' "$*" >>"$FAKE_AM/status_calls"
+    if [ -f "$FAKE_AM/refuse_from" ] && [[ " $* " == *" --from "* ]]; then
+        echo "agent-manager: a sender name is for a caller with no session on this machine" >&2
+        exit 1
+    fi
+    echo "{\"state\": \"$(cat "$FAKE_AM/msg_status" 2>/dev/null || echo queued)\"}"
+    ;;
 *) exit 2 ;;
 esac

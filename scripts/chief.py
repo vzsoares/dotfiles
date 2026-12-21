@@ -88,16 +88,18 @@ def send(message: str) -> tuple[str, str]:
 
 
 def status(message_id: str) -> str:
-    r = _run("message-status", message_id, "--json")
+    r = _run("message-status", message_id, "--from", SENDER, "--json")
+    if r.returncode != 0 and _sessions.SENDER_REFUSED in r.stderr:
+        r = _run("message-status", message_id, "--json")
     if r.returncode != 0:
         raise ChiefError(_error_text(r))
     try:
         data = json.loads(r.stdout)
     except json.JSONDecodeError:
         raise ChiefError("message-status printed no JSON") from None
-    value = data.get("status") if isinstance(data, dict) else None
+    value = data.get("state") if isinstance(data, dict) else None
     if not isinstance(value, str) or not value:
-        raise ChiefError("message-status printed no status")
+        raise ChiefError("message-status printed no state")
     return value
 
 

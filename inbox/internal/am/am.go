@@ -397,7 +397,11 @@ func (Exec) ChiefStatus(messageID string) (string, string) {
 }
 
 func (Exec) MessageStatus(messageID string) (string, string) {
-	r, err := run([]string{"agent-manager", "message-status", messageID, "--json"})
+	argv := []string{"agent-manager", "message-status", messageID, "--from", "zen-inbox"}
+	r, err := run(append(argv[:5:5], "--json"))
+	if err == nil && r.code != 0 && strings.Contains(r.stderr, SenderRefused) {
+		r, err = run(append(argv[:3:3], "--json"))
+	}
 	switch {
 	case errors.Is(err, errTimeout):
 		return "", "agent-manager message-status timed out"
@@ -412,10 +416,10 @@ func (Exec) MessageStatus(messageID string) (string, string) {
 	}
 	v, err := decode(r.stdout)
 	data, ok := v.(map[string]any)
-	if err != nil || !ok || !pyfmt.Truthy(data["status"]) {
-		return "", "message-status printed no status"
+	if err != nil || !ok || !pyfmt.Truthy(data["state"]) {
+		return "", "message-status printed no state"
 	}
-	return pyfmt.Str(data["status"]), ""
+	return pyfmt.Str(data["state"]), ""
 }
 
 // AttachCommand attaches on agent-manager's own server, whatever $TMUX names.

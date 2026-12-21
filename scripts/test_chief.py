@@ -45,7 +45,10 @@ elif args[0] == "send":
         sys.exit(1)
     print('{"message_id": 77}')
 elif args[0] == "message-status":
-    print('{"status": "delivered"}')
+    if os.path.exists(os.path.join(d, "refuse_from")) and "--from" in args:
+        sys.stderr.write("a sender name is for a caller with no session\\n")
+        sys.exit(1)
+    print('{"state": "delivered"}')
 """
 
 
@@ -161,6 +164,19 @@ def test_status(am, capsys) -> None:
     am()
     assert chief.main(["--status", "77"]) == 0
     assert capsys.readouterr().out == "delivered\n"
+
+
+def test_status_asks_as_the_sender(am) -> None:
+    am()
+    assert chief.status("77") == "delivered"
+    assert am.calls()[-1] == ["message-status", "77", "--from", "zenha", "--json"]
+
+
+def test_status_drops_from_inside_a_session(am) -> None:
+    am()
+    (am.dir / "refuse_from").write_text("1")
+    assert chief.status("77") == "delivered"
+    assert am.calls()[-1] == ["message-status", "77", "--json"]
 
 
 def test_usage_errors() -> None:
