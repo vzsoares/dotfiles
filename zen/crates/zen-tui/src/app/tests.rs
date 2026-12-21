@@ -46,7 +46,7 @@ fn pinned(test: &str) -> bool {
 
 /// The outside world: what was sent and what it answers.
 #[derive(Default)]
-struct World {
+pub(crate) struct World {
     sessions: Vec<zen_am::Session>,
     options: SwitchOptions,
     sends: Vec<(String, String)>,
@@ -66,7 +66,7 @@ struct World {
 }
 
 #[derive(Default)]
-struct Fake(Mutex<World>);
+pub(crate) struct Fake(Mutex<World>);
 
 impl Fake {
     fn w(&self) -> std::sync::MutexGuard<'_, World> {

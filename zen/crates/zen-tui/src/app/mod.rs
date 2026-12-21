@@ -12,7 +12,7 @@ mod render;
 mod state;
 mod talk;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod thread;
 
 use std::collections::{HashMap, HashSet};
@@ -619,6 +619,12 @@ impl App {
 
     pub(crate) fn set_dark(&mut self, dark: bool) {
         self.dark = dark;
+    }
+
+    /// Turns the delivery scan off: it reads the live agent-manager's db.
+    #[cfg(test)]
+    pub(crate) fn quiet_scans(&mut self) {
+        self.dl_scanning = true;
     }
 
     /// The first reads.

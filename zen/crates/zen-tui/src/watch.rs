@@ -275,13 +275,13 @@ pub fn run(mut ctx: Ctx) -> Result<(), String> {
     pump(&mut app, &mut term, &ctx, &tx, &rx).map_err(io)
 }
 
-fn pump(
+fn pump<B: Backend>(
     app: &mut App,
-    term: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    term: &mut Terminal<B>,
     ctx: &Arc<Ctx>,
     tx: &Sender<Msg>,
     rx: &Receiver<Msg>,
-) -> io::Result<()> {
+) -> Result<(), B::Error> {
     let colour = std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     let (mut db, mut sessions) = (Hold::default(), Hold::default());
     let mut wake = Instant::now() + app.next_wake();
@@ -311,9 +311,10 @@ fn pump(
                 Msg::SessionsChanged => sessions.note(now, DB_SETTLE, SESSIONS_GAP),
                 Msg::Hangup => return Ok(()),
                 Msg::Term(Event::Resize(..)) => {
-                    // The size now: a drag queues many.
+                    // The size now: a drag queues many. Drawing at a new size
+                    // clears the screen; `Terminal::clear` would ask for the
+                    // cursor, and the key reader would eat the answer.
                     let s = term.size()?;
-                    term.clear()?;
                     last.clear();
                     app.update(Msg::Term(Event::Resize(s.width, s.height)));
                 }
@@ -409,6 +410,151 @@ mod tests {
             thread::sleep(Duration::from_millis(200));
             while rx.try_recv().is_ok() {}
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A terminal whose size the test changes, and that answers no cursor
+    /// query: in the real one the key reader would eat the reply.
+    struct Tty {
+        inner: ratatui::backend::TestBackend,
+        size: Arc<Mutex<(u16, u16)>>,
+        shown: Arc<Mutex<Vec<String>>>,
+    }
+
+    fn held<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+        m.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn sure<T>(r: Result<T, std::convert::Infallible>) -> io::Result<T> {
+        let Ok(v) = r;
+        Ok(v)
+    }
+
+    impl Backend for Tty {
+        type Error = io::Error;
+        fn draw<'a, I>(&mut self, content: I) -> io::Result<()>
+        where
+            I: Iterator<Item = (u16, u16, &'a ratatui::buffer::Cell)>,
+        {
+            sure(self.inner.draw(content))?;
+            let b = self.inner.buffer();
+            *held(&self.shown) = b
+                .content
+                .chunks(usize::from(b.area.width).max(1))
+                .map(|r| {
+                    let s: String = r.iter().map(ratatui::buffer::Cell::symbol).collect();
+                    s.trim_end().to_owned()
+                })
+                .collect();
+            Ok(())
+        }
+        fn hide_cursor(&mut self) -> io::Result<()> {
+            sure(self.inner.hide_cursor())
+        }
+        fn show_cursor(&mut self) -> io::Result<()> {
+            sure(self.inner.show_cursor())
+        }
+        fn get_cursor_position(&mut self) -> io::Result<ratatui::layout::Position> {
+            Err(io::Error::other("the cursor position could not be read"))
+        }
+        fn set_cursor_position<P: Into<ratatui::layout::Position>>(
+            &mut self,
+            p: P,
+        ) -> io::Result<()> {
+            sure(self.inner.set_cursor_position(p))
+        }
+        fn clear(&mut self) -> io::Result<()> {
+            sure(self.inner.clear())
+        }
+        fn clear_region(&mut self, t: ratatui::backend::ClearType) -> io::Result<()> {
+            let (w, h) = *held(&self.size);
+            self.inner.resize(w, h);
+            sure(self.inner.clear_region(t))
+        }
+        fn size(&self) -> io::Result<ratatui::layout::Size> {
+            let (w, h) = *held(&self.size);
+            Ok(ratatui::layout::Size::new(w, h))
+        }
+        fn window_size(&mut self) -> io::Result<ratatui::backend::WindowSize> {
+            sure(self.inner.window_size())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            sure(self.inner.flush())
+        }
+    }
+
+    /// The loop itself: it starts, resizes live, draws a db write it was only
+    /// told of, takes a paste and quits.
+    #[test]
+    fn the_loop_runs_a_panel_through_resizes() {
+        let dir = std::env::temp_dir().join(format!("zen-tui-loop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        let db = dir.join("zen-flow.db");
+        let conn = zen_flowdb::rusqlite::Connection::open(&db);
+        assert!(
+            conn.as_ref()
+                .is_ok_and(|c| c.execute_batch(zen_flowdb::INBOX_SCHEMA).is_ok())
+        );
+        let client = Arc::new(crate::app::tests::Fake::default());
+        let mut ctx = Ctx::new(db, client, Box::new(|c| c.verify_cockpit()));
+        ctx.cache = dir.join("cache");
+        ctx.quota = (dir.join("q"), dir.join("cq"));
+        let ctx = Arc::new(ctx);
+        let size = Arc::new(Mutex::new((92, 29)));
+        let shown: Arc<Mutex<Vec<String>>> = Arc::default();
+        let tty = Tty {
+            inner: ratatui::backend::TestBackend::new(92, 29),
+            size: Arc::clone(&size),
+            shown: Arc::clone(&shown),
+        };
+        let (tx, rx) = mpsc::channel();
+        let to = tx.clone();
+        let state = dir.join("state.json");
+        let panel = thread::spawn(move || {
+            let mut app = App::new(&ctx, &guard::Access::default(), state);
+            app.quiet_scans();
+            app.start(92, 29);
+            let mut term = Terminal::new(tty)?;
+            pump(&mut app, &mut term, &ctx, &tx, &rx)
+        });
+        let wait = |what: &str, rows: usize| {
+            let until = Instant::now() + Duration::from_secs(20);
+            loop {
+                let v = held(&shown).clone();
+                if v.len() == rows && v.iter().any(|l| l.contains(what)) {
+                    return;
+                }
+                assert!(Instant::now() < until, "no {what:?} in {v:#?}");
+                thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait("Inbox · all clear", 29);
+        for (w, h) in [(44, 24), (20, 8), (140, 40), (60, 20)] {
+            *held(&size) = (w, h);
+            assert!(to.send(Msg::Term(Event::Resize(w, h))).is_ok());
+            wait("Inbox · all clear", h.into());
+        }
+        let wrote = conn.and_then(|c| {
+            c.execute_batch(
+                "INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at) \
+                 VALUES ('7.1', '7', 1, 's1', 'spec', 'Go?', 'open', '2026-12-01T11:59:00+00:00', '')",
+            )
+        });
+        assert!(wrote.is_ok());
+        assert!(to.send(Msg::DbChanged).is_ok());
+        wait("spec · #7 · 1 open", 20);
+        let press =
+            |c: char, m| Msg::Term(Event::Key(event::KeyEvent::new(event::KeyCode::Char(c), m)));
+        assert!(to.send(press('c', event::KeyModifiers::NONE)).is_ok());
+        assert!(
+            to.send(Msg::Term(Event::Paste("1\n2\n3\n4\n5".into())))
+                .is_ok()
+        );
+        wait("[Pasted text #1 +5 lines]", 20);
+        assert!(to.send(press('c', event::KeyModifiers::CONTROL)).is_ok());
+        let end = panel.join();
+        assert!(matches!(end, Ok(Ok(()))), "{end:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
