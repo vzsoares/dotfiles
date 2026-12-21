@@ -36,6 +36,17 @@ message.
    from `$__CFBundleIdentifier`) and falls back to `osascript` when it exits non-zero,
    e.g. notifications are off for it (exit 3; `terminal-notifier -diagnose`); Linux
    goes through `zen-bell window-attention -n`.
+   **Session picker** (`S`): `enter`/`a` switches account profile (same conversation),
+   `p` provider (fresh conversation with handoff), and for a running session with a
+   conversation `y` YOLO, `m` model, `e` effort (#1321): `agent-manager switch <id>
+   --expect-conversation <c> --json` with one of `--yolo=<bool>`, `--model`, `--effort`;
+   the restart resumes the same conversation (Codex reports its real thread as
+   `previous_agent_session_id`) and the panel re-reads the row to check id, running,
+   conversation and the new value. Enabling YOLO needs a typed `y`; only the user may
+   change it (`ib.User`, or the cockpit `agent-manager user-terminal` verifies, checked
+   at open, confirm and apply). A busy session holds the change in memory
+   (`YOLO on · waits for idle`), applied on the first idle poll; Nanduti's busy refusal
+   keeps it waiting, any other error drops it; `x` cancels. Lost when the panel exits.
 3. **session screen** — per task a context block (`#task title`, the brief, `asked by
    name (group, repo) · status · age`; without a brief just `#task` and the asker),
    then the questions in ID order.

@@ -159,3 +159,11 @@ func TestYoloCockpit(t *testing.T) {
 		})
 	}
 }
+
+func TestYoloCockpitNeedsSessionMarker(t *testing.T) {
+	called := false
+	ok, reason := yoloCockpit(env(nil), tree(nil), 40, func() (bool, string) { called = true; return true, "" })
+	if ok || reason != "missing cockpit session ID" || called {
+		t.Fatal(ok, reason, called)
+	}
+}

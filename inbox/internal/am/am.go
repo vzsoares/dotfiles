@@ -20,9 +20,11 @@ import (
 	"github.com/vzsoares/dotfiles/inbox/internal/pyfmt"
 )
 
+// SendTimeout bounds each agent-manager call; a var so tests can shorten it.
+var SendTimeout = 30 * time.Second
+
 const (
-	SendTimeout = 30 * time.Second
-	Socket      = "agentmgr"
+	Socket = "agentmgr"
 	// SenderRefused is agent-manager's error for --from inside an agent pane.
 	SenderRefused = "a sender name is for a caller with no session"
 	// Sound is zen-bell's window-attention sound on macOS.
@@ -75,8 +77,25 @@ type Client interface {
 type Switcher interface {
 	Options() (SwitchOptions, string)
 	Switch(sessionID, tool, profile string) (ok bool, errText string)
-	SetYolo(id, conversation string, enabled bool) (string, string)
+	// Configure restarts the session with one changed setting, resuming the
+	// conversation it was shown with. It returns the resumed conversation id.
+	Configure(id, conversation string, s Setting) (resumed, errText string)
 }
+
+// Setting is one launch setting a restart changes: Kind is "yolo" (Value
+// "true" or "false"), "model" or "effort".
+type Setting struct{ Kind, Value string }
+
+func (s Setting) args() []string {
+	if s.Kind == "yolo" {
+		return []string{"--yolo=" + s.Value}
+	}
+	return []string{"--" + s.Kind, s.Value}
+}
+
+// Busy is whether a switch error is Nanduti's retryable busy refusal.
+// Assumes the daemon text "session <id> is busy: ...".
+func Busy(errText string) bool { return strings.Contains(strings.ToLower(errText), "is busy") }
 
 // Exec is the real Client.
 type Exec struct {
@@ -179,8 +198,9 @@ func (Exec) Switch(sessionID, tool, profile string) (bool, string) {
 	return msg == "", msg
 }
 
-func (Exec) SetYolo(id, conversation string, enabled bool) (string, string) {
-	raw, msg := runSwitch([]string{"agent-manager", "switch", id, "--expect-conversation", conversation, "--yolo=" + strconv.FormatBool(enabled)})
+func (Exec) Configure(id, conversation string, set Setting) (string, string) {
+	argv := append([]string{"agent-manager", "switch", id, "--expect-conversation", conversation}, set.args()...)
+	raw, msg := runSwitch(argv)
 	if msg != "" {
 		return "", msg
 	}
@@ -190,7 +210,8 @@ func (Exec) SetYolo(id, conversation string, enabled bool) (string, string) {
 		Conversation string `json:"agent_session_id"`
 		Previous     string `json:"previous_agent_session_id"`
 	}
-	if json.Unmarshal([]byte(raw), &reply) != nil || reply.ID != id || reply.Conversation == "" || (reply.Conversation != conversation && (reply.Tool != "codex" || reply.Previous != conversation)) {
+	if json.Unmarshal([]byte(raw), &reply) != nil || reply.ID != id || reply.Conversation == "" ||
+		(reply.Conversation != conversation && (reply.Tool != "codex" || reply.Previous != conversation)) {
 		return "", "Could not verify restarted conversation"
 	}
 	return reply.Conversation, ""

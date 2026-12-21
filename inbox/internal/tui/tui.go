@@ -41,6 +41,9 @@ const (
 	scList screen = iota
 	scAgents
 	scYolo
+	scYoloConfirm
+	scModel
+	scEffort
 	scSwitchTools
 	scSwitchProfiles
 	scSession
@@ -150,6 +153,7 @@ type draftsSavedMsg struct{ err error }
 type switchChoicesMsg struct {
 	screen  screen
 	choices []string
+	current string
 	err     string
 }
 type switchDoneMsg struct {
@@ -286,6 +290,10 @@ type Model struct {
 	// while ib.User is false.
 	prodBlock         string
 	verifyYoloCockpit func() (bool, string)
+	// pending are session settings waiting for idle; applying are the ids
+	// whose restart is in flight. Both live in memory only.
+	pending  map[string]pendingChange
+	applying map[string]bool
 	// confirm is the letter scConfirm stages on y, confirmRev the rev it was
 	// shown at.
 	confirm    string
@@ -344,7 +352,7 @@ func New(ib *inbox.Inbox, client am.Client) *Model {
 	ti := newInput("note (optional)")
 	return &Model{
 		ib: ib, am: client, now: inbox.Now, ta: ta, ti: ti, chiefTA: newChiefBox(), md: md.New(lipgloss.DefaultRenderer()), clip: copyText,
-		prodBlock: "guard not run", drafts: map[string]view.Staged{}, threadsOpen: map[string]bool{}, nagged: map[string]bool{}, chatMisses: map[int64]int{}, visited: map[string][]string{}, quotaFile: quotaPath(), stateFile: statePath(), loc: time.Local,
+		prodBlock: "guard not run", drafts: map[string]view.Staged{}, pending: map[string]pendingChange{}, applying: map[string]bool{}, threadsOpen: map[string]bool{}, nagged: map[string]bool{}, chatMisses: map[int64]int{}, visited: map[string][]string{}, quotaFile: quotaPath(), stateFile: statePath(), loc: time.Local,
 		sp: spinner.New(spinner.WithSpinner(spinner.MiniDot)),
 		after: func(d time.Duration, msg tea.Msg) tea.Cmd {
 			return tea.Tick(d, func(time.Time) tea.Msg { return msg })
@@ -552,6 +560,9 @@ func (m *Model) apply(s snapshot) []tea.Cmd {
 		m.flash, m.flashOK = "", false
 	}
 	cmds := append(m.ring(), m.nag()...)
+	if c := m.applyDue(); c != nil {
+		cmds = append(cmds, c)
+	}
 	m.expireChief()
 	if c := m.chiefPoll(); c != nil {
 		cmds = append(cmds, c)
@@ -1480,6 +1491,13 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scr = scAgents
 			return m, nil
 		}
+		if msg.screen == scModel {
+			m.scr, m.cursor = scModel, 0
+			m.ti.Reset()
+			m.ti.Placeholder = "model"
+			m.ti.SetValue(msg.current)
+			return m, m.ti.Focus()
+		}
 		if len(msg.choices) == 0 {
 			m.flash = "no other options are configured"
 			m.flashOK = false
@@ -1494,6 +1512,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.busy, m.snap, m.scr, m.cursor = "", msg.snap, scAgents, 0
 		m.flash, m.flashOK, m.flashAt = msg.flash, msg.ok, m.now()
 		return m, nil
+	case configureDoneMsg:
+		return m, m.onConfigured(msg)
 	case projectsMsg:
 		m.projBusy = false
 		return m, m.loadCmd(false)
@@ -1547,7 +1567,7 @@ func (m *Model) menuLen() int {
 		return len(m.listItems())
 	case scAgents:
 		return len(m.agentItems())
-	case scYolo, scSwitchTools, scSwitchProfiles:
+	case scYolo, scEffort, scSwitchTools, scSwitchProfiles:
 		return len(m.switchChoices)
 	case scSession:
 		return len(sessionMenu)
@@ -1607,6 +1627,7 @@ func (m *Model) agentItems() []item {
 		if profile := field(s, "environment"); profile != "" {
 			label += " · " + profile
 		}
+		label += m.pendingNote(id)
 		items = append(items, item{label, id})
 	}
 	return items
@@ -1618,8 +1639,8 @@ func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
 		m.flash, m.flashOK, m.flashAt = "session switching is unavailable", false, m.now()
 		return nil
 	}
-	if want == scYolo && !m.allowYolo() {
-		return nil
+	if want == scYolo || want == scModel || want == scEffort {
+		return m.openConfigure(switcher, target, want)
 	}
 	m.switchTarget = target
 	m.busy = "Loading switch options…"
@@ -1630,25 +1651,7 @@ func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
 			return switchChoicesMsg{err: errText}
 		}
 		choices := make([]string, 0)
-		if want == scYolo {
-			if target["running"] != true || target["archived"] == true || !hasConversation(target) {
-				return switchChoicesMsg{err: "YOLO requires a running session with a conversation"}
-			}
-			enabled, known := target["yolo"].(bool)
-			if !known {
-				return switchChoicesMsg{err: "YOLO state unavailable. Update agent-manager and its daemon."}
-			}
-			for _, tool := range options.Tools {
-				if tool.Name == current && tool.Yolo {
-					action := "Enable YOLO"
-					if enabled {
-						action = "Disable YOLO"
-					}
-					return switchChoicesMsg{screen: want, choices: []string{"Cancel", action + " and restart"}}
-				}
-			}
-			return switchChoicesMsg{err: "YOLO is unavailable for " + current}
-		} else if want == scSwitchProfiles {
+		if want == scSwitchProfiles {
 			active, _ := target["environment"].(string)
 			for _, profile := range options.Profiles {
 				if profile != active {
@@ -1663,59 +1666,6 @@ func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
 			}
 		}
 		return switchChoicesMsg{screen: want, choices: choices}
-	}
-}
-
-func hasConversation(target am.Session) bool {
-	id, _ := target["id"].(string)
-	conversation, _ := target["agent_session_id"].(string)
-	return id != "" && strings.TrimSpace(conversation) != ""
-}
-
-func (m *Model) allowYolo() bool {
-	if m.ib.User {
-		return true
-	}
-	reason := m.prodBlock
-	if m.verifyYoloCockpit != nil {
-		ok, why := m.verifyYoloCockpit()
-		if ok {
-			return true
-		}
-		reason = why
-	}
-	m.flash, m.flashOK, m.flashAt = "YOLO blocked: "+reason, false, m.now()
-	return false
-}
-
-func (m *Model) yoloCmd() tea.Cmd {
-	if !m.allowYolo() {
-		m.scr, m.cursor = scAgents, 0
-		return nil
-	}
-	switcher := m.am.(am.Switcher)
-	id := m.switchTarget["id"].(string)
-	conversation := m.switchTarget["agent_session_id"].(string)
-	enabled := !m.switchTarget["yolo"].(bool)
-	name, _ := m.switchTarget["name"].(string)
-	m.busy = "Restarting " + name + "…"
-	ib, client, w := m.ib, m.am, m.watched()
-	return func() tea.Msg {
-		resumed, flash := switcher.SetYolo(id, conversation, enabled)
-		ok := resumed != "" && flash == ""
-		snap := load(ib, client, w, nil, true)
-		if ok {
-			row := am.Find(snap.sessions, id)
-			ok = row["id"] == id && row["running"] == true && row["agent_session_id"] == resumed && row["yolo"] == enabled
-			flash = "Could not verify restart or YOLO setting for " + name
-			if ok {
-				flash = "YOLO disabled for " + name
-				if enabled {
-					flash = "YOLO enabled for " + name
-				}
-			}
-		}
-		return switchDoneMsg{flash: flash, ok: ok, snap: snap}
 	}
 }
 
@@ -1760,6 +1710,9 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.scr == scConfirm {
 		return m.keyConfirm(k)
 	}
+	if m.scr == scYoloConfirm {
+		return m.keyYoloConfirm(k)
+	}
 	m.copied = ""
 	if m.keyYank(k) {
 		return m, nil
@@ -1786,6 +1739,8 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyChief(msg)
 	case scRefile:
 		return m.keyRefile(msg)
+	case scModel:
+		return m.keyModel(msg)
 	}
 	n := m.menuLen()
 	switch k {
@@ -1810,7 +1765,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch m.scr {
 	case scAgents:
 		return m.keyAgents(k)
-	case scYolo, scSwitchTools, scSwitchProfiles:
+	case scYolo, scEffort, scSwitchTools, scSwitchProfiles:
 		return m.keySwitchChoices(k)
 	case scList:
 		return m.keyList(k)
@@ -1875,7 +1830,7 @@ func (m *Model) scrollBy(k string) int {
 	case "pgup":
 		return -half
 	}
-	if m.scr == scFree || m.scr == scTalkNote || m.scr == scReviewNote || m.scr == scReply || m.scr == scChief || m.scr == scRefile {
+	if m.scr == scFree || m.scr == scTalkNote || m.scr == scReviewNote || m.scr == scReply || m.scr == scChief || m.scr == scRefile || m.scr == scModel {
 		return 0
 	}
 	if m.scr == scThread {
@@ -2201,6 +2156,12 @@ func (m *Model) keyAgents(k string) (tea.Model, tea.Cmd) {
 	switch k {
 	case "y":
 		return m, m.loadSwitchChoices(target, scYolo)
+	case "m":
+		return m, m.loadSwitchChoices(target, scModel)
+	case "e":
+		return m, m.loadSwitchChoices(target, scEffort)
+	case "x":
+		m.cancelPending(target)
 	case "enter", "a":
 		return m, m.loadSwitchChoices(target, scSwitchProfiles)
 	case "p":
@@ -2215,12 +2176,8 @@ func (m *Model) keySwitchChoices(k string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if k == "enter" && m.cursor < len(m.switchChoices) {
-		if m.scr == scYolo {
-			if m.cursor == 0 {
-				m.scr, m.cursor = scAgents, 0
-				return m, nil
-			}
-			return m, m.yoloCmd()
+		if m.scr == scYolo || m.scr == scEffort {
+			return m, m.chooseSetting()
 		}
 		choice := m.switchChoices[m.cursor]
 		if m.scr == scSwitchProfiles {

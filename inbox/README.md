@@ -10,13 +10,27 @@ press `enter` or `a` to switch account profiles while resuming its conversation;
 press `p` to change providers and start a fresh conversation with Nanduti's
 automatic handoff. The session detail screen has the same `S` and `p` keys.
 
-In the session picker, press `y` to review YOLO for a running session.
-Select Enable or Disable and press Enter to confirm. Cancel is selected
-by default. YOLO bypasses permission prompts. The change interrupts active
-work and restarts the same provider with its existing conversation.
-Both the CLI and daemon must support guarded conversation switching.
-A managed cockpit also needs `agent-manager user-terminal` verification at
-selection and confirmation. This exception applies only to YOLO.
+In the session picker, `y` changes YOLO, `m` the model and `e` the effort of a
+running session that has a conversation. Each restarts the session on the same
+conversation (`agent-manager switch --expect-conversation`), one setting at a
+time. `y` opens Cancel (selected) and Enable or Disable; enabling asks for a
+typed `y`, disabling needs only enter. Model is free text prefilled with the
+current one (empty keeps it); effort lists the tool's levels from
+`agent-manager options --json`. Tools without a YOLO flag, and stopped or
+conversation-less sessions, say so and change nothing.
+
+A change waits until the session is idle: a busy session shows
+`YOLO on · waits for idle` on its row and the change applies on the first poll
+that finds it idle. `x` on the row cancels it; a new confirm replaces it. It lives
+in this panel's memory only, so quitting the panel drops it. Nanduti refuses a
+busy session too, and the panel keeps waiting on that; any other refusal (stale
+conversation, stopped session, guard) drops the change with a message.
+
+Only the user changes YOLO: the watcher must run outside any agent, or in the
+cockpit that `agent-manager user-terminal` verifies, checked when the screen
+opens, at confirmation and again when a waiting change applies. A cockpit an
+agent recreated fails verification; restart it from Nanduti's startup
+terminals. Model and effort need no guard.
 
 ## Build
 

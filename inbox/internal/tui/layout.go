@@ -161,7 +161,10 @@ var spare = map[string]bool{"t talk": true, "v full": true, "T refile": true, "c
 // ? adds the longer explanation. The list builds its own from the cursor.
 var footers = map[screen][]key{
 	scYolo:           {{"↑↓", "move"}, {"enter", "select"}, {"esc", "cancel"}, {"?", "help"}},
-	scAgents:         {{"↑↓", "move"}, {"enter/a", "account"}, {"p", "provider"}, {"y", "YOLO"}, {"esc", "back"}, {"?", "help"}},
+	scYoloConfirm:    {{"y", "enable"}, {"n/esc", "back"}},
+	scModel:          {{"ctrl+d", "save"}, {"esc", "cancel"}},
+	scEffort:         {{"↑↓", "move"}, {"enter", "apply"}, {"esc", "cancel"}, {"?", "help"}},
+	scAgents:         {{"↑↓", "move"}, {"enter/a", "account"}, {"p", "provider"}, {"y", "YOLO"}, {"m", "model"}, {"e", "effort"}, {"x", "cancel"}, {"esc", "back"}, {"?", "help"}},
 	scSwitchTools:    {{"↑↓", "move"}, {"enter", "switch"}, {"esc", "back"}, {"?", "help"}},
 	scSwitchProfiles: {{"↑↓", "move"}, {"enter", "switch"}, {"esc", "back"}, {"?", "help"}},
 	scSession:        {{"↑↓", ""}, {"enter", ""}, {"r", "review"}, {"t", "talk"}, {"S", "account"}, {"p", "provider"}, {"esc", "back"}, {"?", "help"}},
@@ -197,8 +200,11 @@ var helps = map[screen]string{
 		" tab and shift+tab move the › mark; enter opens the marked note or open ask; f replies to the marked note (else the newest)," +
 		" m marks the thread's notes read, a answers its open asks, c writes to chief about it, T moves the marked note to another task. J/K scroll 3 lines; g and G jump to the top and end; y then a number copies that code block.",
 	scRefile:         "Type the task to move this note to, then ctrl+d; - or empty moves it to No task.",
-	scYolo:           "Confirm a restart to change YOLO for this conversation.",
-	scAgents:         "Press y to review and change YOLO. All active and stopped agent sessions, chief and orchestrator first. Enter or a picks another account profile for the same CLI and resumes the conversation; p changes provider and starts a fresh conversation with an automatic handoff.",
+	scYolo:           "Choose Cancel or the YOLO change. Enabling asks for a typed y; disabling needs only enter. The restart resumes the same conversation once the session is idle.",
+	scYoloConfirm:    "y enables YOLO for this session; any other key goes back.",
+	scModel:          "Type the model name, then ctrl+d; empty keeps the current model. The restart resumes the same conversation once the session is idle.",
+	scEffort:         "Choose an effort level. The restart resumes the same conversation once the session is idle.",
+	scAgents:         "y changes YOLO, m the model, e the effort: the session restarts on the same conversation once it is idle, and a change waiting for idle shows on its row (x cancels it; it is lost if this panel exits). All active and stopped agent sessions, chief and orchestrator first. Enter or a picks another account profile for the same CLI and resumes the conversation; p changes provider and starts a fresh conversation with an automatic handoff.",
 	scSwitchTools:    "Choose a different provider. Nanduti starts a fresh provider conversation and passes the original task and latest request as handoff context.",
 	scSwitchProfiles: "Choose another account profile. Nanduti restarts the same CLI and resumes the current conversation.",
 	scSession:        "Answer walks the questions one by one; Review all shows every open decision on one screen; Talk opens the agent in a popup. S changes account profile; p changes provider. y then a number copies that code block.",
@@ -264,7 +270,7 @@ func packKeys(keys []key, width int) [][]key {
 // scrollKey is the scroll hint; ctrl+u/d edit text on the input screens,
 // so only pgup/dn scroll there.
 func scrollKeys(s screen) []key {
-	if s == scFree || s == scFreeBlank || s == scTalkNote || s == scReviewNote || s == scReply || s == scChief || s == scRefile {
+	if s == scFree || s == scFreeBlank || s == scTalkNote || s == scReviewNote || s == scReply || s == scChief || s == scRefile || s == scModel {
 		return []key{{"pgup/dn", "scroll"}}
 	}
 	return []key{{"^u/^d J/K", "scroll"}, {"g/G", "top/bottom"}}

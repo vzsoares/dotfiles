@@ -1,0 +1,29 @@
+cockpit · all clear                                                                quota n/a
+chief (codex) · effort is medium. Choose a new level. The restart resumes the same
+conversation and waits until the session is idle.
+› low
+  high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move · enter apply · esc cancel · ? help

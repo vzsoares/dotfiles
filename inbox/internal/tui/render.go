@@ -237,8 +237,12 @@ func (m *Model) frame() frame {
 		return m.viewList()
 	case scAgents:
 		return m.viewAgents()
-	case scYolo, scSwitchTools, scSwitchProfiles:
+	case scYolo, scEffort, scSwitchTools, scSwitchProfiles:
 		return m.viewSwitchChoices()
+	case scYoloConfirm:
+		return m.viewYoloConfirm()
+	case scModel:
+		return m.viewModel()
 	case scSession:
 		return m.viewSession()
 	case scWalk:
@@ -286,7 +290,7 @@ func (m *Model) frame() frame {
 
 func (m *Model) viewAgents() frame {
 	items := m.agentItems()
-	body := []section{{lines: view.WrapRest("Choose a session to change account, provider or YOLO settings.", m.w, "", "")}}
+	body := []section{{lines: view.WrapRest("Choose a session to change account, provider, YOLO, model or effort.", m.w, "", "")}}
 	if m.flash != "" {
 		style := &bannerStyle
 		if m.flashOK {
@@ -308,14 +312,22 @@ func (m *Model) viewSwitchChoices() frame {
 	}
 	heading := "Choose a new account profile. The current provider conversation will resume."
 	scr := scSwitchProfiles
-	if m.scr == scYolo {
+	switch m.scr {
+	case scYolo:
 		state := "off"
 		if m.switchTarget["yolo"] == true {
 			state = "on"
 		}
-		heading = fmt.Sprintf("%s (%s) · YOLO is %s. YOLO bypasses permission prompts. Restarting interrupts active work and resumes the same conversation.", m.switchTarget["name"], m.switchTarget["tool"], state)
+		heading = fmt.Sprintf("%s (%s) · YOLO is %s. YOLO bypasses permission prompts. %s", m.switchTarget["name"], m.switchTarget["tool"], state, restartNote)
 		scr = scYolo
-	} else if m.scr == scSwitchTools {
+	case scEffort:
+		current, _ := m.switchTarget["effort"].(string)
+		if current == "" {
+			current = "default"
+		}
+		heading = fmt.Sprintf("%s (%s) · effort is %s. Choose a new level. %s", m.switchTarget["name"], m.switchTarget["tool"], current, restartNote)
+		scr = scEffort
+	case scSwitchTools:
 		heading = "Choose a provider. Nanduti starts a new conversation with an automatic handoff."
 		scr = scSwitchTools
 	}
@@ -325,6 +337,27 @@ func (m *Model) viewSwitchChoices() frame {
 	}
 	menuH := menuRows(len(items), count(body), m.rows()-m.footRows(scr))
 	return frame{s: scr, body: body, menu: menuSection(items, m.cursor, menuH, m.w), cur: -1, help: true}
+}
+
+const restartNote = "The restart resumes the same conversation and waits until the session is idle."
+
+func (m *Model) viewYoloConfirm() frame {
+	head := fmt.Sprintf("Enable YOLO for %s (%s)?", m.switchTarget["name"], m.switchTarget["tool"])
+	body := view.WrapRest("YOLO bypasses permission prompts: the agent runs commands without asking. "+restartNote+" Press y to enable; any other key goes back.", m.w, "", "")
+	return frame{s: scYoloConfirm, top: []section{{lines: []string{pyfmt.Clip(head, m.w)}}}, body: []section{{lines: body}}, cur: -1, help: true}
+}
+
+func (m *Model) viewModel() frame {
+	current, _ := m.switchTarget["model"].(string)
+	if current == "" {
+		current = "default"
+	}
+	head := fmt.Sprintf("%s (%s) · model is %s. Type a new model; empty keeps it. %s", m.switchTarget["name"], m.switchTarget["tool"], current, restartNote)
+	top := []section{{lines: view.WrapRest(head, m.w, "", "")}}
+	if m.flash != "" {
+		top = append(top, section{lines: view.WrapRest("» "+m.flash, m.w, "", "  "), style: &bannerStyle})
+	}
+	return frame{s: scModel, top: top, body: []section{{lines: strings.Split(m.ti.View(), "\n")}}, cur: -1, help: true}
 }
 
 // viewBusy is the whole screen while a send, retry or talk is in flight: no

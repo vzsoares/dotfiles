@@ -1,0 +1,29 @@
+cockpit · all clear                                                                quota n/a
+chief (codex) · YOLO is off. YOLO bypasses permission prompts. The restart resumes the same
+conversation and waits until the session is idle.
+› Cancel
+  Enable YOLO and restart
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move · enter select · esc cancel · ? help

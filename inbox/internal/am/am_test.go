@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakes puts testdata/fakes first on PATH and returns the $FAKE_AM dir.
@@ -269,43 +270,101 @@ func TestTransient(t *testing.T) {
 	}
 }
 
-func TestSetYoloArgv(t *testing.T) {
-	for _, value := range []bool{true, false} {
+func switchArgs(t *testing.T, data string) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(data, "sends", "switch.*"))
+	if err != nil || len(paths) != 1 {
+		t.Fatal(paths, err)
+	}
+	raw, err := os.ReadFile(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
+}
+
+func TestConfigureArgv(t *testing.T) {
+	for _, tc := range []struct {
+		set  Setting
+		want []string
+	}{
+		{Setting{"yolo", "true"}, []string{"--yolo=true"}},
+		{Setting{"yolo", "false"}, []string{"--yolo=false"}},
+		{Setting{"model", "opus"}, []string{"--model", "opus"}},
+		{Setting{"effort", "high"}, []string{"--effort", "high"}},
+	} {
 		data := fakes(t, live)
 		reply := `{"id":"s1","tool":"codex","agent_session_id":"real","previous_agent_session_id":"c1"}`
 		if err := os.WriteFile(filepath.Join(data, "switch.json"), []byte(reply), 0600); err != nil {
 			t.Fatal(err)
 		}
-		resumed, msg := (Exec{}).SetYolo("s1", "c1", value)
+		resumed, msg := (Exec{}).Configure("s1", "c1", tc.set)
 		if resumed != "real" {
 			t.Fatal(msg)
 		}
-		paths, err := filepath.Glob(filepath.Join(data, "sends", "switch.*"))
-		if err != nil || len(paths) != 1 {
-			t.Fatal(paths, err)
-		}
-		raw, err := os.ReadFile(paths[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := "--yolo=false"
-		if value {
-			want = "--yolo=true"
-		}
-		if !slices.Equal(strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00"), []string{"switch", "s1", "--expect-conversation", "c1", want, "--json"}) {
-			t.Fatal(string(raw))
+		want := append([]string{"switch", "s1", "--expect-conversation", "c1"}, tc.want...)
+		want = append(want, "--json")
+		if got := switchArgs(t, data); !slices.Equal(got, want) {
+			t.Fatal(got)
 		}
 	}
 }
 
-func TestSetYoloRejectsUnrelatedConversation(t *testing.T) {
+func TestConfigureVerifiesReply(t *testing.T) {
+	for _, tc := range []struct{ name, reply string }{
+		{"unrelated conversation", `{"id":"s1","tool":"codex","agent_session_id":"other"}`},
+		{"claude minted a new id", `{"id":"s1","tool":"claude","agent_session_id":"other","previous_agent_session_id":"c1"}`},
+		{"other session", `{"id":"s2","tool":"claude","agent_session_id":"c1"}`},
+		{"no conversation", `{"id":"s1","tool":"claude"}`},
+		{"not json", `{}x`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := fakes(t, live)
+			if err := os.WriteFile(filepath.Join(data, "switch.json"), []byte(tc.reply), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if resumed, msg := (Exec{}).Configure("s1", "c1", Setting{"yolo", "true"}); resumed != "" || msg == "" {
+				t.Fatal(resumed, msg)
+			}
+		})
+	}
 	data := fakes(t, live)
-	reply := `{"id":"s1","tool":"codex","agent_session_id":"other"}`
+	reply := `{"id":"s1","tool":"claude","agent_session_id":"c1"}`
 	if err := os.WriteFile(filepath.Join(data, "switch.json"), []byte(reply), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if resumed, msg := (Exec{}).SetYolo("s1", "c1", true); resumed != "" || msg == "" {
+	if resumed, msg := (Exec{}).Configure("s1", "c1", Setting{"effort", "low"}); resumed != "c1" || msg != "" {
 		t.Fatal(resumed, msg)
+	}
+}
+
+func TestConfigureRefusedAndBusy(t *testing.T) {
+	data := fakes(t, live)
+	if err := os.WriteFile(filepath.Join(data, "switch_rc"), []byte("1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	resumed, msg := (Exec{}).Configure("s1", "c1", Setting{"yolo", "true"})
+	if resumed != "" || msg == "" || Busy(msg) {
+		t.Fatal(resumed, msg)
+	}
+	if err := os.WriteFile(filepath.Join(data, "switch_err"), []byte("session s1 is busy: working; try again once it is idle"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg := (Exec{}).Configure("s1", "c1", Setting{"model", "opus"}); !Busy(msg) {
+		t.Fatal(msg)
+	}
+}
+
+func TestConfigureTimeout(t *testing.T) {
+	data := fakes(t, live)
+	if err := os.WriteFile(filepath.Join(data, "switch_sleep"), []byte("5"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	old := SendTimeout
+	SendTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { SendTimeout = old })
+	if _, msg := (Exec{}).Configure("s1", "c1", Setting{"yolo", "true"}); msg != "agent-manager switch timed out" {
+		t.Fatal(msg)
 	}
 }
 

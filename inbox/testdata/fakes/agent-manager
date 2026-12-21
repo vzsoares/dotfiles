@@ -13,8 +13,9 @@ options) cat "$FAKE_AM/options.json" ;;
 switch)
     f=$(mktemp "$FAKE_AM/sends/switch.XXXXXX")
     printf '%s\0' "$@" >"$f"
+    [ -f "$FAKE_AM/switch_sleep" ] && sleep "$(cat "$FAKE_AM/switch_sleep")"
     if [ -f "$FAKE_AM/switch_rc" ]; then
-        echo "switch refused" >&2
+        if [ -f "$FAKE_AM/switch_err" ]; then cat "$FAKE_AM/switch_err" >&2; else echo "switch refused" >&2; fi
         exit "$(cat "$FAKE_AM/switch_rc")"
     fi
     if [ -f "$FAKE_AM/switch.json" ]; then

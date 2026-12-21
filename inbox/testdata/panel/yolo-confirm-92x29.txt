@@ -1,0 +1,29 @@
+cockpit · all clear                                                                quota n/a
+Enable YOLO for chief (codex)?
+YOLO bypasses permission prompts: the agent runs commands without asking. The restart
+resumes the same conversation and waits until the session is idle. Press y to enable; any
+other key goes back.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+y enable · n/esc back

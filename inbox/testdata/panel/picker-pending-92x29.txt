@@ -1,0 +1,29 @@
+cockpit · all clear                                                                quota n/a
+Choose a session to change account, provider, YOLO, model or effort.
+» YOLO on for chief waits for idle (x cancels)
+› chief · codex · working · YOLO on · waits for idle
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move · enter/a account · p provider · y YOLO · m model · e effort · x cancel · esc back
+? help
