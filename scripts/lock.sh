@@ -296,8 +296,10 @@ cmd_run() {
     # and the trap runs while the command is still going.
     local status=0
     set -m
-    "$@" 0<&0 >"$LOG" 2>&1 &
+    # macOS race: any fork under set -m can print "child setpgid" to stderr.
+    { "$@" 0<&0 >"$LOG" 2>&1 & } 2>/dev/null
     CHILD=$!
+    set +m
     wait "$CHILD" || status=$?
     CHILD=
     finish "$status"

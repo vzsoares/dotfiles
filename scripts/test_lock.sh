@@ -290,6 +290,16 @@ wait
     [ "$(sed -n '2p' "$TMP/log" | cut -d' ' -f1)" = end ]
 check "concurrent runs do not overlap" $?
 
+# stderr stays zen-lock's own; the command keeps stdin and logs its stderr
+reset
+for _ in $(seq 1 100); do bash "$LOCK" t -- true >/dev/null; done 2>"$TMP/err"
+[ ! -s "$TMP/err" ]
+check "100 runs leave stderr empty" $?
+reset
+echo piped | bash "$LOCK" t -- bash -c 'cat >&2' >/dev/null 2>"$TMP/err"
+grep -qx piped "$(find "$ZEN_LOCK_DIR/lock-logs" -name 't-*.log' | head -n 1)" && [ ! -s "$TMP/err" ]
+check "stdin reaches the command and its stderr lands in the log" $?
+
 # quiet output: tail + summary on stdout, full output in the log
 reset
 bash "$LOCK" t -- bash -c 'seq 1 100; echo oops >&2' >"$TMP/out"
