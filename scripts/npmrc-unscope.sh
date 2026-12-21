@@ -37,9 +37,10 @@ if [ "$count" -eq 0 ]; then
 fi
 if [ "$check" -eq 1 ]; then
 	echo "npmrc-unscope: $count default-registry line(s) pointing at CodeArtifact"
+	# Greedy: a password with a raw / or @ must stay inside the mask.
 	awk "$match" "$file" | sed -E \
 		-e 's/(_authToken[[:space:]]*=).*/\1***/' \
-		-e 's#//[^/]*@#//***@#' \
+		-e 's#//.*@#//***@#' \
 		-e 's/[0-9]{12,}/<acct>/g'
 	exit 10
 fi

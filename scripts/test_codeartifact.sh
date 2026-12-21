@@ -154,6 +154,11 @@ registry=https://d-<acct>.d.codeartifact.us-east-1.amazonaws.com/npm/x/:_authTok
 check "--check masks token, userinfo and account id" '[ "$out" = "$masked" ]'
 check "--check masked run exits 10" '[ $rc -eq 10 ]'
 check "--check masked run never edits" '[ "$(cat "$NPM_CONFIG_USERCONFIG")" = "$before" ]'
+for url in "https://u:FAKE/PASS@$HOST/" "https://u:FAKE@PASS@$HOST/" "https://$HOST/ https://u:FAKEPASS@$HOST/"; do
+	echo "registry=$url" >"$NPM_CONFIG_USERCONFIG"
+	out=$("$CLEAN" --check 2>&1)
+	check "--check masks userinfo in '$url'" '! printf %s "$out" | grep -qE "FAKE|PASS"'
+done
 "$CLEAN" >/dev/null 2>&1
 "$CLEAN" --check >/dev/null 2>&1
 check "--check exits 0 when clean" '[ $? -eq 0 ]'
