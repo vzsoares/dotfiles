@@ -348,12 +348,16 @@ def log(message: str) -> None:
 # --------------------------------------------------------------------------- #
 
 
-def run(*argv: str) -> tuple[int, str]:
+def run(*argv: str, timeout: float | None = None) -> tuple[int, str]:
     """(exit code, stdout); 127 when the binary is missing."""
     try:
-        r = subprocess.run(list(argv), capture_output=True, text=True, check=False)
+        r = subprocess.run(
+            list(argv), capture_output=True, text=True, check=False, timeout=timeout
+        )
     except FileNotFoundError:
         return 127, ""
+    except subprocess.TimeoutExpired:
+        return 124, ""
     return r.returncode, r.stdout
 
 
@@ -656,7 +660,8 @@ def resume_text(note: str, preset: str = "") -> str:
 def preset_text(name: str) -> str:
     """The saved prompt `name` from agent-manager, or "" when unavailable."""
     out = ensure_state_dir() / "presets.json"
-    code, _ = run("agent-manager", "export", "--presets", str(out))
+    timeout = float(os.environ.get("ZEN_ROTATE_EXPORT_TIMEOUT", "30"))
+    code, _ = run("agent-manager", "export", "--presets", str(out), timeout=timeout)
     try:
         data = json.loads(out.read_text()) if code == 0 else {}
     except (OSError, ValueError):

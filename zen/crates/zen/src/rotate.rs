@@ -657,13 +657,12 @@ fn prune_notes(key: &str) {
 /// The saved prompt `name` from agent-manager, or "" when unavailable.
 fn preset_text(name: &str) -> String {
     let out = ensure_state_dir().join("presets.json");
-    let (code, _) = run_cmd(&[
-        "agent-manager",
-        "export",
-        "--presets",
-        &out.to_string_lossy(),
-    ]);
-    let data: Option<Value> = (code == 0)
+    let timeout = Duration::try_from_secs_f64(env_seconds("ZEN_ROTATE_EXPORT_TIMEOUT", 30.0))
+        .unwrap_or(Duration::from_secs(30));
+    let mut cmd = Command::new("agent-manager");
+    cmd.args(["export", "--presets"]).arg(&out);
+    let ok = run_proc(&mut cmd, Some(timeout)).is_ok_and(|r| r.code == 0);
+    let data: Option<Value> = ok
         .then(|| fs::read_to_string(&out).ok())
         .flatten()
         .and_then(|t| serde_json::from_str(&t).ok());

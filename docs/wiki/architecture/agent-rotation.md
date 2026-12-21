@@ -97,7 +97,8 @@ ends with its owner; a second `tick` exits 0 at once. The directory is 0700:
 `rotate.log` can hold a pane tail.
 
 Sends go out as `--from zen-rotate`, and again without the name when that fails:
-agent-manager refuses a sender name from a caller that has a session.
+agent-manager refuses a sender name from a caller that has a session. Nanduti also
+refuses self-sends, so run `zen-rotate now chief` from outside the chief session.
 
 ## What blocks and for how long
 

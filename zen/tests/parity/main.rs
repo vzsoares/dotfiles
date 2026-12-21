@@ -600,6 +600,10 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
             .map_err(|e| e.to_string())?;
         let code = rule.get("exit").and_then(Value::as_i64).unwrap_or(0);
         let d = data.display();
+        let sleep = rule
+            .get("sleep")
+            .and_then(Value::as_u64)
+            .map_or_else(String::new, |n| format!("sleep {n}; "));
         // `count` limits a rule to its first N matching calls.
         let (open, close) = match rule.get("count").and_then(Value::as_u64) {
             Some(n) => (
@@ -611,7 +615,7 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
             None => (String::new(), ""),
         };
         script += &format!(
-            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then {open}cat '{d}/{i}.out'; exit {code}; {close}fi\n",
+            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then {open}{sleep}cat '{d}/{i}.out'; exit {code}; {close}fi\n",
         );
     }
     script += "exit 0\n";

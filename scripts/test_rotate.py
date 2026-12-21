@@ -37,7 +37,7 @@ HOUR = 3600.0
 
 # One script under four names; $FAKE holds its inputs and the recorded calls.
 STUB = """#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 d = os.environ["FAKE"]
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
 has = lambda f: os.path.exists(os.path.join(d, f))
@@ -60,6 +60,8 @@ if name == "agent-manager":
         if not has("presets.json"):
             sys.exit(1)
         open(args[-1], "w").write(read("presets.json"))
+        if has("export_hangs"):
+            time.sleep(3)
 elif name == "tmux":
     if "capture-pane" in args:
         if has("tmux_fail"):
@@ -951,6 +953,21 @@ def test_resume_without_a_preset_still_goes_out(env: Env) -> None:
     (resume,) = env.sends()
     assert "role instructions" not in resume[2] and str(note) in resume[2]
     assert "no saved prompt 'orchestrator'" in env.log()
+
+
+def test_resume_after_export_timeout(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    presets(env, orchestrator="rules")
+    env.flag("export_hangs")
+    monkeypatch.setenv("ZEN_ROTATE_EXPORT_TIMEOUT", "1")
+    note = request(env)
+    ready(env, note)
+    env.sessions(orch(agent_session_id="conv-2"), after=True)
+    env.forget()
+    assert tick() == 0
+    (resume,) = env.sends()
+    assert "role instructions" not in resume[2] and str(note) in resume[2]
+    assert not (env.state / "presets.json").exists()
+    assert not (note.parent / "preset.txt").exists()
 
 
 def test_done_ends_a_cleared_cycle_without_sending(env: Env) -> None:
