@@ -33,7 +33,7 @@ case "${1:-import}" in
     exec python3 sync.py "$@"
     ;;
   *)
-    echo "usage: ./link [import|sync|export [--force]]" >&2
+    echo "usage: ./link [import|sync|export [--force]] (export --force overwrites BOTH config.json and the vault groups file)" >&2
     exit 1
     ;;
 esac

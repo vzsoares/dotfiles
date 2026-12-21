@@ -59,3 +59,7 @@ if [ -n "$terminals" ]; then
   nanduti import --terminals config.json
   echo "imported startup terminals"
 fi
+
+if [ "$(command -v agent-manager)" -ef "$(command -v nanduti)" ]; then
+  python3 ../agent-manager/sync.py record
+fi

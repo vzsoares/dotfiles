@@ -139,6 +139,7 @@ for action in sync export; do
   run 3 "$action"
   unchanged
   grep -q 'changed both' "$TMP/err"
+  grep -q 'BOTH config.json and the vault groups file' "$TMP/err"
 done
 run 0 export --force
 cmp "$config" "$DAEMON/config.json"
@@ -374,6 +375,7 @@ grep -q 'extra groups in the app: g' "$TMP/out"
 echo 'ok   group removed from the file is named'
 
 run 1 bogus
+grep -q 'BOTH config.json and the vault groups file' "$TMP/err"
 run 1 sync --force
 run 1 export --unknown
 echo 'ok   invalid usage'

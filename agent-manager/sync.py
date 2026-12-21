@@ -98,7 +98,7 @@ def skipped(label: str, reason: str) -> None:
         f"am: NOT synced: {label}\n"
         f"    {reason}\n"
         f"    keep the file: {ROOT}/link import\n"
-        f"    keep the app:  {ROOT}/link export --force",
+        f"    keep the app:  {ROOT}/link export --force (overwrites BOTH config.json and the vault groups file)",
         file=sys.stderr,
     )
 

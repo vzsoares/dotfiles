@@ -29,6 +29,11 @@ echo "$(basename "$f") \$* \$(cat 2>/dev/null)" >>"$TMP/log"
 FAKE
   chmod +x "$dest"
 done
+cat >"$TMP/repo/agent-manager/sync.py" <<FAKE
+import sys
+with open("$TMP/log", "a") as log:
+    log.write("sync.py " + " ".join(sys.argv[1:]) + "\\n")
+FAKE
 
 run() {
   : >"$TMP/log"
@@ -57,6 +62,7 @@ check "imports settings and launch options" "$(grep -qx 'nanduti import --settin
 check "imports agent-manager's prompts" "$(grep -qx 'nanduti import --presets ../agent-manager/config.json ' "$TMP/log"; echo $?)"
 check "imports vault groups with \$HOME expanded" "$(grep -q "nanduti import --groups - .*\"$TMP/home/x\"" "$TMP/log"; echo $?)"
 check "builds role profiles into nanduti" "$(grep -qx 'role.py build --manager nanduti ' "$TMP/log"; echo $?)"
+check "does not record before alias" "$(! grep -q 'sync.py' "$TMP/log"; echo $?)"
 check "leaves terminals out" "$(! grep -q -- --terminals "$TMP/log"; echo $?)"
 
 LINK_ARGS=(--terminals)
@@ -67,6 +73,7 @@ ln -sf nanduti "$TMP/bin/agent-manager"
 LINK_ARGS=()
 run env -u NANDUTI_TMUX_SOCKET -u NANDUTI_HOME
 check "after install-alias agentmgr is allowed, default home" "$?"
+check "records after importing through alias" "$(tail -1 "$TMP/log" | grep -qx 'sync.py record'; echo $?)"
 
 if [ "$FAILS" != 0 ]; then
   echo "$FAILS failed"
