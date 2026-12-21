@@ -1,0 +1,34 @@
+{
+  "exit": 0,
+  "stdout": "Send an open entry's message again: to its recipient, else its one live namesake; --to-chief sends it to the one live chief.\n\nUsage:\n  zen-inbox delivery resend ENTRY_ID [--to-chief] [--json] [flags]\n\nFlags:\n  -h, --help       help for resend\n      --json       print the entry as JSON\n      --to-chief   send the message to the one live chief, noting whom it was meant for\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

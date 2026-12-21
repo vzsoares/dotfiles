@@ -1,0 +1,19 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "delivery",
+    "resend",
+    "--help"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [],
+  "stubs": {},
+  "compare": {
+    "stdout": "ignore"
+  }
+}

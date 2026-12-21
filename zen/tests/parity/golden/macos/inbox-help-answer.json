@@ -1,0 +1,34 @@
+{
+  "exit": 0,
+  "stdout": "Record an answer; it is sent once the session has no open decision.\n\nUsage:\n  zen-inbox answer ID (LETTER | --text TEXT) [--note TEXT] [flags]\n\nFlags:\n  -h, --help          help for answer\n      --json          print the decision as JSON\n      --note string   note sent with the answer\n      --text string   free-text answer\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

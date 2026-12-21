@@ -1,0 +1,32 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "delivery",
+    "list",
+    "--all"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1",
+    "TZ": "UTC"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO delivery_log (id, kind, source, source_id, sender, recipient_id, recipient_name, body, reason, sent_at, first_seen, last_seen, state) VALUES (1, 'lost', 'am_inbox', '21', 'worker', 's1', 'spec-s1', 'synthetic body\nsecond line', 'dropped; not in its transcripts', '2026-11-10T11:00:00+00:00', '2026-11-10T11:30:00+00:00', '2026-11-10T11:30:00+00:00', 'open');",
+    "INSERT INTO delivery_log (id, kind, source, source_id, sender, recipient_id, recipient_name, body, reason, sent_at, first_seen, last_seen, state, resolution, closed_at) VALUES (2, 'false_drop', 'am_inbox', '22', 'worker', 's1', 'spec-s1', '', 'dropped; not in its transcripts', '2026-11-10T11:00:00+00:00', '2026-11-10T11:30:00+00:00', '2026-11-10T11:30:00+00:00', 'resolved', 'auto', '2026-11-10T11:30:00+00:00');",
+    "INSERT INTO delivery_log (id, kind, source, source_id, sender, recipient_id, recipient_name, body, reason, sent_at, first_seen, last_seen, state) VALUES (3, 'held', 'am_inbox', '23', 'worker', 's1', '', 'synthetic body\nsecond line', 'a dialog on screen', '2026-11-10T11:00:00+00:00', '2026-11-10T11:30:00+00:00', '2026-11-10T11:30:00+00:00', 'open');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      },
+      {
+        "match": "send ",
+        "stdout": "{\"message_id\": \"m-9\"}"
+      }
+    ]
+  }
+}

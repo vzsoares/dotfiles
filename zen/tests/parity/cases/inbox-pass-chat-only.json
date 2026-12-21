@@ -1,0 +1,35 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "retry",
+    "--waiting"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "w1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO chats (id, task, text, sent_at, status, claimed_at) VALUES (1, '7', 'hello chief', '2026-11-08T12:00:00+00:00', 'sending', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_briefs (session_id, task, title, brief, updated_at) VALUES ('s1', '7', 'Port', '', '2026-11-10T11:00:00+00:00');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      },
+      {
+        "match": "send ",
+        "stdout": "{\"message_id\": \"m-9\"}"
+      }
+    ],
+    "zen-chief": [
+      {
+        "match": "--json",
+        "stdout": "{\"id\": \"q-1\"}"
+      }
+    ]
+  }
+}

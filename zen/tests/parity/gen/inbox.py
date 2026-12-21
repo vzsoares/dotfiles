@@ -632,4 +632,262 @@ case("projects-board-env", ["projects", "7"], db=PROJDB, stubs=BOARD, env={"ZEN_
 case("projects-no-board", ["projects", "7"], db=PROJDB)
 case("projects-none", ["projects"])
 
+# ---------------------------------------------------------------- delivery (part 2a)
+def sessions(*extra, s1=None):
+    base = [{"id": "s1", "name": "spec-s1", "status": "idle", "running": True},
+            {"id": "s3", "name": None, "status": "dead", "running": False, "archived": True},
+            {"id": "c1", "name": "chief", "status": "idle", "running": True},
+            {"id": "w1", "name": "worker-1", "status": "busy", "running": True}]
+    if s1 is not None:
+        base[0] = s1
+    return json.dumps(base + list(extra))
+
+
+def am(*rules, sess=SESSIONS, limits=None):
+    r = [{"match": "sessions", "stdout": sess}]
+    if limits is not None:
+        r.append({"match": "limits", "stdout": limits})
+    return {"agent-manager": r + list(rules) + [{"match": "send ", "stdout": "{\"message_id\": \"m-9\"}"}]}
+
+
+UTC = {"TZ": "UTC"}
+DOWN = sessions(s1={"id": "s1", "name": "spec-s1", "status": "idle", "running": False})
+MOVED = sessions({"id": "s9", "name": "spec-s1", "status": "idle", "running": True},
+                 s1={"id": "s1", "name": "spec-s1", "status": "dead", "running": False, "archived": True})
+TWIN = sessions({"id": "s8", "name": "spec-s1", "status": "idle", "running": True},
+                {"id": "s9", "name": "spec-s1", "status": "idle", "running": True},
+                s1={"id": "s1", "name": "spec-s1", "status": "dead", "running": False, "archived": True})
+GONE = sessions(s1={"id": "s1", "name": "spec-s1", "status": "dead", "running": False, "archived": True})
+NOCHIEF = sessions(s1={"id": "s1", "name": "spec-s1", "status": "idle", "running": True}).replace("\"chief\"", "\"x\"")
+OK = am()
+FAIL = {"agent-manager": [{"match": "sessions", "stdout": SESSIONS}, {"match": "send ", "exit": 1}]}
+REFUSED = am()
+REFUSED["agent-manager"][1:1] = [{"match": "send ", "exit": 1, "stdout": "too many messages to s1"}]
+SENDER = {"agent-manager": [{"match": "sessions", "stdout": SESSIONS},
+                            {"match": "--from", "exit": 2, "stdout": ""},
+                            {"match": "send ", "stdout": "{\"id\": \"m-7\"}"}]}
+HELD = (D("7.1", status="answered", answer_kind="pick", answer_option="a", delivery="held", answered_at=T1, note="go")
+        + D("7.2") + D("7.3", question="Port it?", options=("Now", "Later", "Never"))
+        + D("8.1") + BRIEF("s1", "7", title="Port"))
+HB = (D("7.1", status="answered", answer_kind="pick", answer_option="a", delivery="held", answered_at=T1, note="go")
+      + D("7.2") + D("7.3", status="withdrawn") + PROD("7.5"))
+case("withdraw-own-hands-back", ["withdraw", "7.2"], db=HB, stubs=OK)
+case("withdraw-own-held-until", ["withdraw", "7.3"], db=HELD, stubs=OK)
+case("withdraw-other-refused", ["withdraw", "8.1"], db=HELD, stubs=OK, me="w1")
+case("withdraw-force-sends", ["withdraw", "7.2", "--force"], db=HB, stubs=OK, me="w1")
+case("withdraw-force-fails", ["withdraw", "7.2", "--force"], db=HB, stubs=FAIL, me="w1")
+case("withdraw-not-found", ["withdraw", "7.99"], db=HELD, stubs=OK)
+case("withdraw-closed", ["withdraw", "7.1"], db=HELD, stubs=OK)
+case("withdraw-no-args", ["withdraw"], db=HELD, stderr=SUSAGE)
+case("withdraw-no-caller", ["withdraw", "8.1"], db=HELD, stubs=OK, me=None)
+ONE = D("7.1", question="Ship it?" + " now" * 3, options=("Yes", "No")) + D("7.2", status="answered", answer_kind="text",
+      answer_text="later", delivery="held", answered_at=T1, note="go") + BRIEF("s1", "7", title="Port")
+case("answer-pick-sends", ["answer", "7.1", "a", "--note", "go"], db=ONE, stubs=OK, me="w1")
+case("answer-text-sends", ["answer", "7.1", "--text", "ship it\nnow"], db=ONE, stubs=OK, me="w1")
+case("answer-json", ["answer", "7.1", "b", "--json"], db=ONE, stubs=OK, me="w1")
+case("answer-limits", ["answer", "7.1", "a"], db=ONE, stubs=am(limits="{\"max_message_bytes\": 65536}"), me="w1")
+case("answer-sender-refused", ["answer", "7.1", "a"], db=ONE, stubs=SENDER, me="w1")
+case("answer-held-until", ["answer", "7.2", "a"], db=HELD, stubs=OK, me="w1")
+case("answer-both", ["answer", "7.1", "a", "--text", "x"], db=ONE, stubs=OK)
+case("answer-neither", ["answer", "7.1"], db=ONE, stubs=OK)
+case("answer-empty-text", ["answer", "7.1", "--text", "  "], db=ONE, stubs=OK)
+case("answer-bad-option", ["answer", "7.1", "z"], db=ONE, stubs=OK)
+case("answer-closed", ["answer", "7.2", "a"], db=ONE, stubs=OK)
+case("answer-prod", ["answer", "7.5", "a"], db=PROD("7.5"), stubs=OK)
+case("answer-manual-done", ["answer", "7.1", "a"], db=D("7.1", kind="manual", options=("Done", "Skip")), stubs=OK)
+case("answer-manual-skip", ["answer", "7.1", "b"], db=D("7.1", kind="manual", options=("Done", "Skip")), stubs=OK, me="w1")
+case("answer-agent-runs", ["answer", "7.1", "a", "--json"], db=D("7.1", kind="agent-runs", confirmed_at=T1), stubs=OK, me="w1")
+case("answer-self", ["answer", "7.1", "a"], db=ONE, stubs=OK)
+case("answer-send-fails", ["answer", "7.1", "a"], db=ONE, stubs=FAIL, me="w1")
+case("answer-send-fails-json", ["answer", "7.1", "a", "--json"], db=ONE, stubs=FAIL, me="w1")
+case("answer-refused-defers", ["answer", "7.1", "a"], db=ONE, stubs=REFUSED, me="w1", env=UTC)
+case("answer-asker-down", ["answer", "7.1", "a"], db=ONE, stubs=am(sess=DOWN), me="w1")
+case("answer-asker-moved", ["answer", "7.1", "a"], db=ONE, stubs=am(sess=MOVED), me="w1")
+case("answer-asker-twins", ["answer", "7.1", "a"], db=ONE, stubs=am(sess=TWIN), me="w1")
+case("answer-asker-gone", ["answer", "7.1", "a"], db=ONE, stubs=am(sess=GONE), me="w1")
+case("answer-am-missing", ["answer", "7.1", "a"], db=ONE, stubs={}, me="w1")
+case("answer-am-broken", ["answer", "7.1", "a"], db=ONE, stubs={"agent-manager": [{"match": "sessions", "stdout": "nope"}]}, me="w1")
+case("answer-left-open", ["answer", "7.1", "a"], db=ONE + PROD("7.5"), stubs=OK, me="w1")
+case("answer-other-task-open", ["answer", "7.1", "a"], db=ONE + D("8.1"), stubs=OK, me="w1")
+case("answer-shared-note", ["answer", "7.1", "a", "--note", "go"], db=ONE, stubs=OK, me="w1")
+BIG = D("7.1", question="Q" * 3000) + D("7.2", status="answered", answer_kind="text", answer_text="t" * 5000,
+        delivery="held", answered_at=T1, note="n" * 4000) + D("7.3", status="answered", answer_kind="pick",
+        answer_option="a", delivery="held", answered_at=T1)
+case("answer-packs-groups", ["answer", "7.1", "--text", "x" * 3000], db=BIG, stubs=OK, me="w1")
+case("answer-packs-fail", ["answer", "7.1", "--text", "x" * 3000], db=BIG, stubs=FAIL, me="w1")
+PACED = ONE + [ins("send_log", target="s1", at=f"2026-11-10T11:59:{s}+00:00") for s in ("10", "20", "30", "40")]
+case("answer-paced", ["answer", "7.1", "a"], db=PACED, stubs=OK, me="w1", env=UTC)
+case("answer-pace-off", ["answer", "7.1", "a"], db=PACED, stubs=OK, me="w1", env={"ZEN_INBOX_PACE": "off", "TZ": "UTC"})
+BACKOFF = ONE + [ins("send_retry", target="s1", attempts=2, first_at=T1, next_at="2026-11-10T12:00:20+00:00", error="too many messages")]
+case("answer-backoff", ["answer", "7.1", "a"], db=BACKOFF, stubs=OK, me="w1", env=UTC)
+EXPIRED = ONE + [ins("send_retry", target="s1", attempts=2, first_at=T1, next_at="2026-11-10T11:59:00+00:00", error="too many messages")]
+case("answer-retry-expired-ok", ["answer", "7.1", "a"], db=EXPIRED, stubs=OK, me="w1", env=UTC)
+case("answer-retry-again", ["answer", "7.1", "a"], db=EXPIRED, stubs=REFUSED, me="w1", env=UTC)
+GIVEUP = ONE + [ins("send_retry", target="s1", attempts=6, first_at=T0, next_at="2026-11-10T11:59:00+00:00", error="too many messages")]
+case("answer-gives-up", ["answer", "7.1", "a"], db=GIVEUP, stubs=REFUSED, me="w1", env=UTC)
+IDLE = ONE + [ins("send_retry", target="s1", attempts=4, first_at=T0, next_at=T1, error="too many messages")]
+case("answer-stale-chain", ["answer", "7.1", "a"], db=IDLE, stubs=REFUSED, me="w1", env=UTC)
+REFLOG = ONE + [ins("delivery_log", kind="refused", source="zen_inbox_send", source_id="answers:s1:7.0", sender="zen-inbox",
+                    recipient_id="s1", recipient_name="spec-s1", body="b", reason="r", sent_at=T0, first_seen=T0,
+                    last_seen=T0, state="open"),
+                ins("delivery_log", kind="refused", source="zen_inbox_send", source_id="retry:s1:" + T0 + ":x", sender="zen-inbox",
+                    recipient_id="s1", recipient_name="spec-s1", body="b", reason="attempt 1", sent_at=T0, first_seen=T0,
+                    last_seen=T0, state="open"),
+                ins("delivery_log", kind="refused", source="zen_inbox_send", source_id="retry:s1:" + OLD + ":y", sender="zen-inbox",
+                    recipient_id="s1", recipient_name="spec-s1", body="b", reason="gave up after 9 attempts: x", sent_at=T0,
+                    first_seen=T0, last_seen=T0, state="open")]
+case("answer-closes-refusals", ["answer", "7.1", "a"], db=REFLOG, stubs=OK, me="w1")
+case("answer-logs-refusal", ["answer", "7.1", "a"], db=REFLOG, stubs=FAIL, me="w1")
+case("resolve", ["resolve", "7.1", "--note", "talked"], db=ONE, stubs=OK, me="w1")
+case("resolve-held-until", ["resolve", "7.2"], db=HELD, stubs=OK, me="w1")
+case("resolve-prod", ["resolve", "7.5"], db=PROD("7.5"), stubs=OK, me="w1")
+case("resolve-closed", ["resolve", "7.1"], db=HELD, stubs=OK, me="w1")
+case("resolve-no-args", ["resolve"], db=HELD, stderr=SUSAGE)
+
+UNDELIVERED = (D("7.1", status="answered", answer_kind="pick", answer_option="a", delivery="failed", answered_at=T1,
+                 delivery_error="boom")
+               + D("7.2", status="answered", answer_kind="text", answer_text="t", delivery="waiting", answered_at=T1)
+               + D("7.3", status="answered", answer_kind="pick", answer_option="b", delivery="sending", updated_at=T0)
+               + D("7.4", status="answered", answer_kind="pick", answer_option="b", delivery="sending", updated_at=FRESH)
+               + D("7.5", status="answered", answer_kind="pick", answer_option="a", delivery="sent")
+               + D("8.1", status="answered", answer_kind="pick", answer_option="a", delivery="held", answered_at=T1)
+               + D("9.1", sid="w1", name="worker-1", status="answered", answer_kind="pick", answer_option="a", delivery="failed")
+               + PROD("10.1", answer={"status": "answered", "answer_kind": "pick", "answer_option": "a", "delivery": "failed"})
+               + D("7.6") + BRIEF("s1", "7", title="Port"))
+case("retry-session", ["retry", "s1"], db=UNDELIVERED, stubs=OK, me="w1")
+case("retry-by-name", ["retry", "worker-1"], db=UNDELIVERED, stubs=OK, me="c1")
+case("retry-own", ["retry", "s1"], db=UNDELIVERED, stubs=OK)
+case("retry-fails", ["retry", "s1"], db=UNDELIVERED, stubs=FAIL, me="w1")
+case("retry-none", ["retry", "s2"], db=UNDELIVERED, stubs=OK, me="w1")
+case("retry-usage-none", ["retry"], db=UNDELIVERED, stderr=SUSAGE)
+case("retry-usage-both", ["retry", "s1", "--waiting"], db=UNDELIVERED, stderr=SUSAGE)
+case("retry-two-args", ["retry", "s1", "s2"], db=UNDELIVERED, stderr=SUSAGE)
+case("retry-to-chief", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs=am(sess=GONE), me="w1")
+case("retry-to-chief-prod", ["retry", "s1", "--to-chief"], db=PROD("10.1", answer={"status": "answered", "answer_kind": "pick",
+     "answer_option": "a", "delivery": "failed"}), stubs=am(sess=GONE), me="w1")
+case("retry-to-chief-none", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs=am(sess=NOCHIEF), me="w1")
+case("retry-to-chief-am-down", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs={}, me="w1")
+case("retry-to-chief-nothing", ["retry", "s2", "--to-chief"], db=UNDELIVERED, stubs=OK, me="w1")
+case("retry-to-chief-fails", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs=FAIL, me="w1")
+
+REPLIES = (NOTE(1, title="Plan", task="7", sid="w1", name="worker-1", replies=[("do it", T0)], delivery="failed",
+                delivery_error="x", replied_at=T0)
+           + NOTE(2, title="More", sid="w1", name="worker-1", replies=[("a", OLD), ("b", T1)], delivery="waiting",
+                  replied_at=T1, message_id="m-1")
+           + NOTE(3, sid="w1", name="worker-1", replies=[("c", FRESH)], delivery="sending", replied_at=FRESH,
+                  claimed_at=FRESH)
+           + NOTE(4, sid="w1", name="worker-1", replies=[("d", T0)], delivery="sent", replied_at=T0)
+           + BRIEF("w1", "7", title="Port"))
+STATUS = [{"match": "message-status m-1", "stdout": "{\"status\": \"delivered\"}"}]
+case("retry-notes", ["retry", "w1"], db=REPLIES, stubs=OK, me="s1")
+case("retry-notes-accepted", ["retry", "worker-1"], db=REPLIES, stubs=am(*STATUS), me="s1")
+case("retry-notes-dropped", ["retry", "w1"], db=REPLIES, stubs=am({"match": "message-status", "stdout": "{\"status\": \"dropped\"}"}), me="s1")
+case("retry-notes-fail", ["retry", "w1"], db=REPLIES, stubs=FAIL, me="s1")
+case("retry-notes-down", ["retry", "w1"], db=REPLIES,
+     stubs=am(sess=SESSIONS.replace("\"busy\", \"running\": true", "\"busy\", \"running\": false")), me="s1")
+case("retry-answers-and-notes", ["retry", "s1"], db=UNDELIVERED + NOTE(5, sid="s1", name="spec-s1", replies=[("e", T0)],
+     delivery="failed", replied_at=T0), stubs=OK, me="w1")
+
+WAITING = (D("7.1", status="answered", answer_kind="pick", answer_option="a", delivery="waiting", answered_at=T1)
+           + D("7.2")
+           + D("9.1", sid="w1", name="worker-1", status="answered", answer_kind="pick", answer_option="b", delivery="waiting")
+           + NOTE(1, sid="w1", name="worker-1", replies=[("r", T0)], delivery="waiting", replied_at=T0)
+           + NOTE(2, sid="s2", name="", replies=[("r2", OLD)], delivery="waiting", replied_at=OLD)
+           + CHAT(1, task="7", sent=OLD, status="waiting", error="no live session named chief")
+           + CHAT(2, sent=T1, status="waiting")
+           + BRIEF("s1", "7", title="Port"))
+CHIEF = {"zen-chief": [{"match": "--json", "stdout": "{\"id\": \"q-1\"}"}]}
+case("pass-nothing", ["retry", "--waiting"], stubs=OK)
+case("pass-all", ["retry", "--waiting"], db=WAITING, stubs={**OK, **CHIEF}, me="c1")
+case("pass-self", ["retry", "--waiting"], db=WAITING, stubs={**OK, **CHIEF}, me="s1")
+case("pass-am-down", ["retry", "--waiting"], db=WAITING, stubs={"agent-manager": [{"match": "sessions", "exit": 1}]}, me="c1")
+case("pass-no-chief", ["retry", "--waiting"], db=WAITING, stubs={**am(sess=NOCHIEF), **CHIEF}, me="w1")
+case("pass-chief-down", ["retry", "--waiting"], db=WAITING,
+     stubs={**OK, "zen-chief": [{"match": "--json", "exit": 3, "stdout": "{\"error\": \"chief is down\"}"}]}, me="w1")
+case("pass-chief-fails", ["retry", "--waiting"], db=WAITING,
+     stubs={**OK, "zen-chief": [{"match": "--json", "exit": 1, "stdout": "boom"}]}, me="w1")
+case("pass-send-fails", ["retry", "--waiting"], db=WAITING, stubs={**FAIL, **CHIEF}, me="c1")
+case("pass-paced", ["retry", "--waiting"], db=WAITING + [ins("send_log", target="w1", at=f"2026-11-10T11:59:{s}+00:00")
+     for s in ("10", "20", "30", "40")], stubs={**OK, **CHIEF}, me="c1", env=UTC)
+case("pass-chat-only", ["retry", "--waiting"], db=CHAT(1, task="7", sent=OLD, status="sending", claimed_at=T0)
+     + BRIEF("s1", "7", title="Port"), stubs={**OK, **CHIEF}, me="w1")
+case("pass-asker-down", ["retry", "--waiting"], db=WAITING, stubs={**am(sess=DOWN), **CHIEF}, me="c1")
+
+for cmd in ("withdraw", "answer", "resolve", "retry"):
+    case(f"help-{cmd}", [cmd, "--help"], stubs={}, stdout="ignore")
+case("answer-three-args", ["answer", "7.1", "a", "b"], db=ONE, stderr=SUSAGE)
+case("answer-text-flag-no-value", ["answer", "7.1", "--text"], db=ONE, stderr=SUSAGE)
+case("retry-unknown-flag", ["retry", "s1", "--bogus"], db=ONE, stderr=SUSAGE)
+
+# Delivery log and list summary.
+case("list-summary-empty", ["list"])
+case("list-summary-mixed", ["list"], db=LISTDB, env={"COLUMNS": "45"})
+case("list-summary-failures", ["list"], db=UNDELIVERED, env={"COLUMNS": "32"})
+case("list-summary-details", ["list"], db=D("7.1", question="A long question " * 5,
+     body="line one\n  two  spaces\n\n" + "abcdefgh" * 10, context="context\nsecond", rec="a",
+     amended=1) + D("7.g", question="Gate?") + BRIEF("s1", "7", title="**Port**",
+     brief="A brief with tabs\tand multiple spaces"), env={"COLUMNS":"28"},
+     stubs=am(sess=json.dumps([{"id":"s1","name":"spec-s1","group":"me","directory":"/repo/project/","status":"waiting","running":True}])))
+
+def E(id, kind="lost", state="open", **kw):
+    cols = dict(id=id, kind=kind, source="am_inbox", source_id=str(id+20), sender="worker",
+                recipient_id="s1", recipient_name="spec-s1", body="synthetic body\nsecond line",
+                reason="dropped; not in its transcripts", sent_at=T0, first_seen=T1,
+                last_seen=T1, state=state)
+    cols.update(kw)
+    return ins("delivery_log", **cols)
+
+ENTRIES = [E(1), E(2, "false_drop", "resolved", body="", resolution="auto", closed_at=T1),
+           E(3, "held", reason="a dialog on screen", recipient_name="")]
+MISSING_STATE = {"ZEN_AM_STATE_DB": "$TMP/missing.db"}
+STATE_ENV = {"ZEN_AM_STATE_DB": "$TMP/home/zen-flow.db", "ZEN_CLAUDE_PROJECTS": "$TMP/home/projects", **UTC}
+STATE = [
+    "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, tool TEXT, cwd TEXT, status TEXT, archived INTEGER, agent_session_id TEXT, retired_agent_session_id TEXT, released_agent_session_id TEXT);",
+    "CREATE TABLE session_inbox (id INTEGER PRIMARY KEY, session_id TEXT, sender_id TEXT, sender_name TEXT, body TEXT, sent_at INTEGER, delivered_at INTEGER, dropped_at INTEGER);",
+]
+def S(sid, name, tool="claude", status="idle", archived=0, agent="", cwd=""):
+    return ins("sessions", id=sid, name=name, tool=tool, cwd=cwd, status=status, archived=archived,
+               agent_session_id=agent, retired_agent_session_id="", released_agent_session_id="")
+def M(id, sid, body, sent=1794308400, delivered=0, dropped=0):
+    return ins("session_inbox", id=id, session_id=sid, sender_id="w1", sender_name="worker",
+               body=body, sent_at=sent, delivered_at=delivered, dropped_at=dropped)
+TRANSCRIPT = {"home/projects/-w-s1/a-s1.jsonl": json.dumps({"type":"user","timestamp":T1,
+              "message":{"content":[{"type":"text","text":"[agent-manager] Message from worker: synthetic arrived"}]}})}
+STATE += [S("s1","spec-s1",agent="a-s1",cwd="/w/s1"), S("s2","spec-s2",status="waiting"),
+          S("s3","codex-worker",tool="codex"), S("r1","audit-1110",archived=1),
+          M(21,"s1","synthetic arrived",dropped=1), M(22,"s1","synthetic vanished",dropped=1),
+          M(23,"s2","synthetic waiting"), M(24,"gone","synthetic lost"), M(25,"s3","synthetic codex",dropped=1),
+          M(26,"s1","delivered",delivered=1), M(27,"s1","pending",sent=1794311980),
+          M(28,"r1","routine result")]
+for name, args in [("list",["list"]),("list-all",["list","--all"]),("list-json",["list","--json"]),
+                   ("list-all-json",["list","--all","--json"]),("dismiss",["dismiss","1"]),("dismiss-json",["dismiss","1","--json"]),
+                   ("dismiss-closed",["dismiss","2"]),("dismiss-missing",["dismiss","99"]),("dismiss-bad-id",["dismiss","x"]),
+                   ("resend",["resend","1"]),("resend-json",["resend","1","--json"]),
+                   ("resend-chief",["resend","1","--to-chief"]),("resend-closed",["resend","2"]),
+                   ("resend-missing",["resend","99"])]:
+    case("delivery-"+name, ["delivery", *args], db=ENTRIES, stubs=OK, env=UTC)
+case("delivery-list-empty", ["delivery","list"])
+case("delivery-resend-no-body", ["delivery","resend","1"], db=[E(1,body="")])
+case("delivery-resend-down", ["delivery","resend","1"], db=ENTRIES, stubs=am(sess=DOWN))
+case("delivery-resend-failed", ["delivery","resend","1"], db=ENTRIES, stubs=FAIL)
+case("delivery-scan-missing", ["delivery","scan"], env=MISSING_STATE)
+case("delivery-scan-missing-json", ["delivery","scan","--json"], db=ENTRIES, env=MISSING_STATE)
+case("delivery-scan-schema-missing", ["delivery","scan"], env=STATE_ENV)
+case("delivery-scan-state", ["delivery","scan","--json"], db=STATE, files=TRANSCRIPT, env=STATE_ENV, stubs=OK)
+case("delivery-scan-prune-close", ["delivery","scan"], db=STATE + [E(8,source_id="26"),E(9,state="dismissed",closed_at=ANCIENT),E(10,source_id="22",state="dismissed",closed_at=T1)], files=TRANSCRIPT, env=STATE_ENV, stubs=OK)
+for mid in ("21","22","23","24","25","26","27","28","99","not-id"):
+    case("delivery-check-"+mid, ["delivery","check",mid,"--json"], db=STATE, files=TRANSCRIPT, env=STATE_ENV)
+case("delivery-check-fallback", ["delivery","check","21","--json"], db=ENTRIES, env=MISSING_STATE)
+case("delivery-check-unavailable", ["delivery","check","99"], env=MISSING_STATE)
+case("delivery-check-delivered-late", ["delivery","check","26"], db=STATE+[E(1,source_id="26")], env=STATE_ENV)
+calls = [ins("tool_calls", id=i, session_id="a", tool_use_id=str(i), am_session="s1",
+             ts=ts, tool="send_session", mcp_server="agent-manager", ok=ok, error="synthetic refusal", source="hook")
+         for i,ts,ok in [(1,"2026-11-10T11:00:00.000Z",0),(2,"2026-11-10T11:05:00.000Z",1),
+                         (3,"2026-11-10T11:30:00.000Z",0),(4,"2026-11-08T11:00:00.000Z",0)]]
+case("delivery-scan-telemetry", ["delivery","scan","--json"], db=calls, env=MISSING_STATE)
+for cmd in ("scan","list","check","dismiss","resend"):
+    case("delivery-help-"+cmd, ["delivery",cmd,"--help"], stubs={}, stdout="ignore")
+case("delivery-help", ["delivery","--help"], stubs={}, stdout="ignore")
+case("delivery-no-args", ["delivery"], stubs={}, stdout="ignore")
+
 print(n, "cases")

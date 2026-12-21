@@ -1,0 +1,34 @@
+{
+  "exit": 2,
+  "stdout": "Log of agent-manager delivery problems: lost, false drop, refused, held, unverified.\n\nUsage:\n  zen-inbox delivery (scan | list | check | dismiss | resend) [flags]\n  zen-inbox delivery [command]\n\nAvailable Commands:\n  check       What became of an agent-manager message, whoever sent it: delivered, false drop, lost, held: <why> or unknown.\n  dismiss     Close an open entry without acting on it.\n  list        Open entries, newest first; --all adds the closed ones.\n  resend      Send an open entry's message again: to its recipient, else its one live namesake; --to-chief sends it to the one live chief.\n  scan        Copy agent-manager's delivery problems into the log; prune closed entries past 30 days.\n\nFlags:\n  -h, --help   help for delivery\n\nUse \"zen-inbox delivery [command] --help\" for more information about a command.\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

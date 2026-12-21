@@ -1,0 +1,56 @@
+{
+  "exit": 0,
+  "stdout": "{\"message_id\": \"24\", \"status\": \"lost\", \"why\": \"\", \"entry\": {\"id\": 1, \"kind\": \"lost\", \"source\": \"am_inbox\", \"source_id\": \"24\", \"sender\": \"worker\", \"recipient_id\": \"gone\", \"recipient_name\": \"\", \"body\": \"synthetic lost\", \"reason\": \"undelivered; recipient session is gone\", \"sent_at\": \"2026-11-10T11:00:00+00:00\", \"first_seen\": \"2026-11-10T12:00:00+00:00\", \"last_seen\": \"2026-11-10T12:00:00+00:00\", \"state\": \"open\", \"resolution\": \"\", \"closed_at\": \"\"}}\n",
+  "stderr": "",
+  "files": {
+    "home/projects/-w-s1/a-s1.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-11-10T11:30:00+00:00\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"[agent-manager] Message from worker: synthetic arrived\"}]}}"
+  },
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [
+      "[1,\"lost\",\"am_inbox\",\"24\",\"worker\",\"gone\",\"\",\"synthetic lost\",\"undelivered; recipient session is gone\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "session_inbox": [
+      "[21,\"s1\",\"w1\",\"worker\",\"synthetic arrived\",1794308400,0,1]",
+      "[22,\"s1\",\"w1\",\"worker\",\"synthetic vanished\",1794308400,0,1]",
+      "[23,\"s2\",\"w1\",\"worker\",\"synthetic waiting\",1794308400,0,0]",
+      "[24,\"gone\",\"w1\",\"worker\",\"synthetic lost\",1794308400,0,0]",
+      "[25,\"s3\",\"w1\",\"worker\",\"synthetic codex\",1794308400,0,1]",
+      "[26,\"s1\",\"w1\",\"worker\",\"delivered\",1794308400,1,0]",
+      "[27,\"s1\",\"w1\",\"worker\",\"pending\",1794311980,0,0]",
+      "[28,\"r1\",\"w1\",\"worker\",\"routine result\",1794308400,0,0]"
+    ],
+    "sessions": [
+      "[\"r1\",\"audit-1110\",\"claude\",\"\",\"idle\",1,\"\",\"\",\"\"]",
+      "[\"s1\",\"spec-s1\",\"claude\",\"/w/s1\",\"idle\",0,\"a-s1\",\"\",\"\"]",
+      "[\"s2\",\"spec-s2\",\"claude\",\"\",\"waiting\",0,\"\",\"\",\"\"]",
+      "[\"s3\",\"codex-worker\",\"codex\",\"\",\"idle\",0,\"\",\"\",\"\"]"
+    ],
+    "sqlite_sequence": [
+      "[\"delivery_log\",1]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

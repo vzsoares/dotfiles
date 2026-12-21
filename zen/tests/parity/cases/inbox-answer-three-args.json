@@ -1,0 +1,35 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "answer",
+    "7.1",
+    "a",
+    "b"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', 'Ship it? now now now', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, answer_kind, answer_text, delivery, answered_at, note) VALUES ('7.2', '7', 2, 0, 's1', 'spec-s1', 'Ship it?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'text', 'later', 'held', '2026-11-10T11:30:00+00:00', 'go');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'b', 'No');",
+    "INSERT INTO decision_briefs (session_id, task, title, brief, updated_at) VALUES ('s1', '7', 'Port', '', '2026-11-10T11:00:00+00:00');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  },
+  "compare": {
+    "stderr": "nonempty"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "list"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1",
+    "COLUMNS": "28"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, body, context, rec, amended) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', 'A long question A long question A long question A long question A long question ', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'line one\n  two  spaces\n\nabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefgh', 'context\nsecond', 'a', 1);",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('7.g', '7', 1, 1, 's1', 'spec-s1', 'Gate?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.g', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.g', 'b', 'No');",
+    "INSERT INTO decision_briefs (session_id, task, title, brief, updated_at) VALUES ('s1', '7', '**Port**', 'A brief with tabs\tand multiple spaces', '2026-11-10T11:00:00+00:00');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"group\": \"me\", \"directory\": \"/repo/project/\", \"status\": \"waiting\", \"running\": true}]"
+      },
+      {
+        "match": "send ",
+        "stdout": "{\"message_id\": \"m-9\"}"
+      }
+    ]
+  }
+}

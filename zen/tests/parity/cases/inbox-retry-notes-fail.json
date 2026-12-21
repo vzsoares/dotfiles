@@ -1,0 +1,37 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "retry",
+    "w1"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, delivery, delivery_error, replied_at) VALUES (1, '7', 'w1', 'worker-1', 'Plan', '', '2026-11-10T11:00:00+00:00', 'failed', 'x', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO note_replies (note_id, text, replied_at) VALUES (1, 'do it', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, delivery, replied_at, message_id) VALUES (2, '', 'w1', 'worker-1', 'More', '', '2026-11-10T11:00:00+00:00', 'waiting', '2026-11-10T11:30:00+00:00', 'm-1');",
+    "INSERT INTO note_replies (note_id, text, replied_at) VALUES (2, 'a', '2026-11-08T12:00:00+00:00');",
+    "INSERT INTO note_replies (note_id, text, replied_at) VALUES (2, 'b', '2026-11-10T11:30:00+00:00');",
+    "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, delivery, replied_at, claimed_at) VALUES (3, '', 'w1', 'worker-1', 'Heads up', '', '2026-11-10T11:00:00+00:00', 'sending', '2026-11-10T11:59:40+00:00', '2026-11-10T11:59:40+00:00');",
+    "INSERT INTO note_replies (note_id, text, replied_at) VALUES (3, 'c', '2026-11-10T11:59:40+00:00');",
+    "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, delivery, replied_at) VALUES (4, '', 'w1', 'worker-1', 'Heads up', '', '2026-11-10T11:00:00+00:00', 'sent', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO note_replies (note_id, text, replied_at) VALUES (4, 'd', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_briefs (session_id, task, title, brief, updated_at) VALUES ('w1', '7', 'Port', '', '2026-11-10T11:00:00+00:00');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      },
+      {
+        "match": "send ",
+        "exit": 1
+      }
+    ]
+  }
+}

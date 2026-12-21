@@ -1,0 +1,68 @@
+{
+  "exit": 0,
+  "stdout": "scanned 8 messages · 3 open entries (1 lost) · 1 false drop this week\n",
+  "stderr": "",
+  "files": {
+    "home/projects/-w-s1/a-s1.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-11-10T11:30:00+00:00\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"[agent-manager] Message from worker: synthetic arrived\"}]}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c1] [(resent from the cockpit: worker's message 28, meant for audit-1110 (r1), of 11:00) routine result] [--from] [zen-inbox] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [
+      "[10,\"lost\",\"am_inbox\",\"22\",\"worker\",\"s1\",\"spec-s1\",\"synthetic body\\nsecond line\",\"dropped; not in its transcripts\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"dismissed\",\"\",\"2026-11-10T11:30:00+00:00\"]",
+      "[11,\"false_drop\",\"am_inbox\",\"21\",\"worker\",\"s1\",\"spec-s1\",\"\",\"marked dropped\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"resolved\",\"auto\",\"2026-11-10T12:00:00+00:00\"]",
+      "[12,\"held\",\"am_inbox\",\"23\",\"worker\",\"s2\",\"spec-s2\",\"synthetic waiting\",\"a dialog on screen\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]",
+      "[13,\"lost\",\"am_inbox\",\"24\",\"worker\",\"gone\",\"\",\"synthetic lost\",\"undelivered; recipient session is gone\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]",
+      "[14,\"unverified\",\"am_inbox\",\"25\",\"worker\",\"s3\",\"codex-worker\",\"synthetic codex\",\"dropped; recipient runs codex\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]",
+      "[15,\"lost\",\"am_inbox\",\"28\",\"worker\",\"r1\",\"audit-1110\",\"routine result\",\"undelivered; recipient is archived (routine session: falls back to chief)\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"resolved\",\"resent\",\"2026-11-10T12:00:00+00:00\"]",
+      "[8,\"lost\",\"am_inbox\",\"26\",\"worker\",\"s1\",\"spec-s1\",\"synthetic body\\nsecond line\",\"dropped; not in its transcripts\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"resolved\",\"delivered_late\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [
+      "[\"c1\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "send_retry": [],
+    "session_inbox": [
+      "[21,\"s1\",\"w1\",\"worker\",\"synthetic arrived\",1794308400,0,1]",
+      "[22,\"s1\",\"w1\",\"worker\",\"synthetic vanished\",1794308400,0,1]",
+      "[23,\"s2\",\"w1\",\"worker\",\"synthetic waiting\",1794308400,0,0]",
+      "[24,\"gone\",\"w1\",\"worker\",\"synthetic lost\",1794308400,0,0]",
+      "[25,\"s3\",\"w1\",\"worker\",\"synthetic codex\",1794308400,0,1]",
+      "[26,\"s1\",\"w1\",\"worker\",\"delivered\",1794308400,1,0]",
+      "[27,\"s1\",\"w1\",\"worker\",\"pending\",1794311980,0,0]",
+      "[28,\"r1\",\"w1\",\"worker\",\"routine result\",1794308400,0,0]"
+    ],
+    "sessions": [
+      "[\"r1\",\"audit-1110\",\"claude\",\"\",\"idle\",1,\"\",\"\",\"\"]",
+      "[\"s1\",\"spec-s1\",\"claude\",\"/w/s1\",\"idle\",0,\"a-s1\",\"\",\"\"]",
+      "[\"s2\",\"spec-s2\",\"claude\",\"\",\"waiting\",0,\"\",\"\",\"\"]",
+      "[\"s3\",\"codex-worker\",\"codex\",\"\",\"idle\",0,\"\",\"\",\"\"]"
+    ],
+    "sqlite_sequence": [
+      "[\"delivery_log\",15]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

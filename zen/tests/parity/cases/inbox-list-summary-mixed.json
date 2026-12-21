@@ -1,0 +1,63 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "list"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1",
+    "COLUMNS": "45"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, answer_kind, answer_option, delivery) VALUES ('7.2', '7', 2, 0, 's1', 'spec-s1', 'Ship it?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'pick', 'a', 'held');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, answer_kind, answer_text, delivery) VALUES ('7.3', '7', 3, 0, 's1', 'spec-s1', 'Ship it?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'text', 'hi', 'sent');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.3', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.3', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, answer_kind, answer_option, delivery, delivery_error) VALUES ('7.4', '7', 4, 0, 's1', 'spec-s1', 'Ship it?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'pick', 'b', 'failed', 'boom');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.4', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.4', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('10.1', '10', 1, 0, 'w1', 'worker-1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('10.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('10.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('9.g', '9', 1, 1, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.g', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.g', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('9.g2', '9', 2, 1, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.g2', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.g2', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('9.10', '9', 10, 0, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.10', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.10', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('9.2', '9', 2, 0, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.2', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.2', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('x.1', 'x', 1, 0, 's1', 'spec-s1', 'Ship it?', 'withdrawn', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('x.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('x.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, deleted_at) VALUES ('7.5', '7', 5, 0, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', '2026-11-10T11:30:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.5', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.5', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, answer_kind, answer_option, delivery) VALUES ('8.1', '8', 1, 0, 's1', 'spec-s1', 'Ship it?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'pick', 'a', 'waiting');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('8.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('8.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, answer_kind, answer_option, delivery) VALUES ('8.2', '8', 2, 0, 's1', 'spec-s1', 'Ship it?', 'answered', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'pick', 'a', 'sending');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('8.2', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('8.2', 'b', 'No');",
+    "INSERT INTO decision_briefs (session_id, task, title, brief, updated_at) VALUES ('s1', '7', 'Seven', 'brief 7', '2026-11-10T11:00:00+00:00');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

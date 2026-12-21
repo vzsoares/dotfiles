@@ -1,0 +1,34 @@
+{
+  "exit": 0,
+  "stdout": "Resend a session's failed or waiting answers as one message, and its note replies; --waiting sends what waits for any session that is back.\n\nUsage:\n  zen-inbox retry (SESSION [--to-chief] | --waiting) [flags]\n\nFlags:\n  -h, --help       help for retry\n      --to-chief   send the answers of a gone session to the one live chief, with a note that they were meant for it\n      --waiting    one delivery pass over everything that waits for a session that was down\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

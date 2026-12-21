@@ -40,6 +40,8 @@ pub struct Note {
     pub replied_at: String,
     pub claimed_at: String,
     pub delivery: String,
+    pub message_id: String,
+    pub delivery_error: String,
     pub deleted_at: String,
     /// (text, replied_at), oldest first.
     pub replies: Vec<(String, String)>,
@@ -438,7 +440,7 @@ impl Inbox {
         self.note(id)
     }
 
-    fn notes_any(&self, cond: &str, p: impl Params) -> Result<Vec<Note>> {
+    pub fn notes_any(&self, cond: &str, p: impl Params) -> Result<Vec<Note>> {
         let mut out = {
             let mut q = self.conn.prepare(&format!(
                 "SELECT {NOTE_COLUMNS} FROM notes WHERE {cond} ORDER BY created_at DESC, id DESC"
@@ -457,6 +459,8 @@ impl Inbox {
                     replied_at: r.get(9)?,
                     claimed_at: r.get(10)?,
                     delivery: r.get(11)?,
+                    message_id: r.get(12)?,
+                    delivery_error: r.get(13)?,
                     deleted_at: r.get(14)?,
                     replies: Vec::new(),
                 })
@@ -545,7 +549,7 @@ impl Inbox {
         })
     }
 
-    fn chats_any(&self, cond: &str, p: impl Params) -> Result<Vec<Chat>> {
+    pub fn chats_any(&self, cond: &str, p: impl Params) -> Result<Vec<Chat>> {
         let mut q = self.conn.prepare(&format!(
             "SELECT {CHAT_COLUMNS} FROM chats WHERE {cond} ORDER BY id"
         ))?;

@@ -1,0 +1,46 @@
+{
+  "exit": 0,
+  "stdout": "message c1 sent to chief\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "zen-chief [--json] [--] [[#7 Port] (written 2d ago) hello chief]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [
+      "[1,\"7\",\"hello chief\",\"2026-11-08T12:00:00+00:00\",\"q-1\",\"queued\",\"\",\"2026-11-10T12:00:00+00:00\",\"\"]"
+    ],
+    "decision_briefs": [
+      "[\"s1\",\"7\",\"Port\",\"\",\"2026-11-10T11:00:00+00:00\"]"
+    ],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [
+      "[\"c1\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"chats\",1]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "exit": 0,
+  "stdout": "{\"unavailable\": \"no agent-manager state.db at $TMP/missing.db\", \"rows\": 0, \"open\": 2, \"lost\": 1, \"false_drops_week\": 1}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [
+      "[1,\"lost\",\"am_inbox\",\"21\",\"worker\",\"s1\",\"spec-s1\",\"synthetic body\\nsecond line\",\"dropped; not in its transcripts\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"open\",\"\",\"\"]",
+      "[2,\"false_drop\",\"am_inbox\",\"22\",\"worker\",\"s1\",\"spec-s1\",\"\",\"dropped; not in its transcripts\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"resolved\",\"auto\",\"2026-11-10T11:30:00+00:00\"]",
+      "[3,\"held\",\"am_inbox\",\"23\",\"worker\",\"s1\",\"\",\"synthetic body\\nsecond line\",\"a dialog on screen\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"open\",\"\",\"\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"delivery_log\",3]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "exit": 3,
+  "stdout": "",
+  "stderr": "retrying (attempt 1, next 12:00:15): too many messages to s1; the panel sends 7.1, 7.2 by itself\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [limits] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [s1] [[zen-inbox] Answers to your decisions:",
+    "7.1 Ship it? now now now → a: Yes",
+    "7.2 Ship it? → free text: later",
+    "  Note: go] [--from] [zen-inbox] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [
+      "[\"s1\",\"7\",\"Port\",\"\",\"2026-11-10T11:00:00+00:00\"]"
+    ],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.1\",\"a\",\"Yes\"]",
+      "[\"7.1\",\"b\",\"No\"]",
+      "[\"7.2\",\"a\",\"Yes\"]",
+      "[\"7.2\",\"b\",\"No\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"Ship it? now now now\",\"\",\"\",\"answered\",0,\"pick\",\"a\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"waiting\",\"\",\"retrying (attempt 1, next 12:00:15): too many messages to s1\",3,\"\",\"\",\"\",\"\"]",
+      "[\"7.2\",\"7\",2,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"answered\",0,\"text\",\"\",\"later\",\"go\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T11:30:00+00:00\",\"waiting\",\"\",\"retrying (attempt 1, next 12:00:15): too many messages to s1\",2,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [
+      "[1,\"refused\",\"zen_inbox_send\",\"retry:s1:2026-11-10T12:00:00+00:00:answers:s1:7.1\",\"zen-inbox\",\"s1\",\"spec-s1\",\"[zen-inbox] Answers to your decisions:\\n7.1 Ship it? now now now → a: Yes\\n7.2 Ship it? → free text: later\\n  Note: go\",\"attempt 1: too many messages to s1\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [
+      "[\"s1\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "send_retry": [
+      "[\"s1\",1,\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:15+00:00\",\"too many messages to s1\"]"
+    ],
+    "sqlite_sequence": [
+      "[\"delivery_log\",1]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

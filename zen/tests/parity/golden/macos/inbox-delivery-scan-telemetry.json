@@ -1,0 +1,44 @@
+{
+  "exit": 0,
+  "stdout": "{\"unavailable\": \"no agent-manager state.db at $TMP/missing.db\", \"rows\": 0, \"open\": 1, \"lost\": 0, \"false_drops_week\": 0}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [
+      "[1,\"refused\",\"telemetry\",\"1\",\"s1\",\"\",\"\",\"\",\"send_session failed: synthetic refusal\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"resolved\",\"retried\",\"2026-11-10T12:00:00+00:00\"]",
+      "[2,\"refused\",\"telemetry\",\"3\",\"s1\",\"\",\"\",\"\",\"send_session failed: synthetic refusal\",\"2026-11-10T11:30:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"delivery_log\",2]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"a\",\"1\",\"s1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00.000Z\",null,\"send_session\",\"agent-manager\",\"\",\"\",\"\",0,null,\"synthetic refusal\",0,0,0,0,0,\"hook\"]",
+      "[2,\"a\",\"2\",\"s1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T11:05:00.000Z\",null,\"send_session\",\"agent-manager\",\"\",\"\",\"\",1,null,\"synthetic refusal\",0,0,0,0,0,\"hook\"]",
+      "[3,\"a\",\"3\",\"s1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-10T11:30:00.000Z\",null,\"send_session\",\"agent-manager\",\"\",\"\",\"\",0,null,\"synthetic refusal\",0,0,0,0,0,\"hook\"]",
+      "[4,\"a\",\"4\",\"s1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"2026-11-08T11:00:00.000Z\",null,\"send_session\",\"agent-manager\",\"\",\"\",\"\",0,null,\"synthetic refusal\",0,0,0,0,0,\"hook\"]"
+    ],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

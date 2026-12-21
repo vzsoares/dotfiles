@@ -1,0 +1,29 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "delivery",
+    "scan",
+    "--json"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1",
+    "ZEN_AM_STATE_DB": "$TMP/missing.db"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO tool_calls (id, session_id, tool_use_id, am_session, ts, tool, mcp_server, ok, error, source) VALUES (1, 'a', '1', 's1', '2026-11-10T11:00:00.000Z', 'send_session', 'agent-manager', 0, 'synthetic refusal', 'hook');",
+    "INSERT INTO tool_calls (id, session_id, tool_use_id, am_session, ts, tool, mcp_server, ok, error, source) VALUES (2, 'a', '2', 's1', '2026-11-10T11:05:00.000Z', 'send_session', 'agent-manager', 1, 'synthetic refusal', 'hook');",
+    "INSERT INTO tool_calls (id, session_id, tool_use_id, am_session, ts, tool, mcp_server, ok, error, source) VALUES (3, 'a', '3', 's1', '2026-11-10T11:30:00.000Z', 'send_session', 'agent-manager', 0, 'synthetic refusal', 'hook');",
+    "INSERT INTO tool_calls (id, session_id, tool_use_id, am_session, ts, tool, mcp_server, ok, error, source) VALUES (4, 'a', '4', 's1', '2026-11-08T11:00:00.000Z', 'send_session', 'agent-manager', 0, 'synthetic refusal', 'hook');"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "exit": 0,
+  "stdout": "reply n1 sent to worker-1\nreply n2 sent to worker-1\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [limits] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [w1] [[zen-inbox] Reply to your note n1 (#7 Plan): (written 1h ago)",
+    "] [--from] [zen-inbox] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [message-status] [m-1] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [w1] [[zen-inbox] Reply 2 to your note n2 (More): (written 30m ago)",
+    "] [--from] [zen-inbox] [--json]",
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [
+      "[\"w1\",\"7\",\"Port\",\"\",\"2026-11-10T11:00:00+00:00\"]"
+    ],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [
+      "[1,1,\"do it\",\"2026-11-10T11:00:00+00:00\"]",
+      "[2,2,\"a\",\"2026-11-08T12:00:00+00:00\"]",
+      "[3,2,\"b\",\"2026-11-10T11:30:00+00:00\"]",
+      "[4,3,\"c\",\"2026-11-10T11:59:40+00:00\"]",
+      "[5,4,\"d\",\"2026-11-10T11:00:00+00:00\"]"
+    ],
+    "notes": [
+      "[1,\"7\",\"w1\",\"worker-1\",\"Plan\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"2026-11-10T11:00:00+00:00\",\"sent\",\"m-9\",\"\",\"2026-11-10T12:00:00+00:00\",\"\"]",
+      "[2,\"\",\"w1\",\"worker-1\",\"More\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"2026-11-10T11:30:00+00:00\",\"sent\",\"m-9\",\"\",\"2026-11-10T12:00:00+00:00\",\"\"]",
+      "[3,\"\",\"w1\",\"worker-1\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"\",\"\",\"2026-11-10T11:59:40+00:00\",\"sending\",\"\",\"\",\"2026-11-10T11:59:40+00:00\",\"\"]",
+      "[4,\"\",\"w1\",\"worker-1\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"sent\",\"\",\"\",\"\",\"\"]"
+    ],
+    "prod_actions": [],
+    "send_log": [
+      "[\"w1\",\"2026-11-10T12:00:00+00:00\"]",
+      "[\"w1\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"note_replies\",5]",
+      "[\"notes\",4]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

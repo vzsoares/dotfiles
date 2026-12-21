@@ -1,0 +1,45 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "delivery",
+    "check",
+    "28",
+    "--json"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1",
+    "ZEN_AM_STATE_DB": "$TMP/home/zen-flow.db",
+    "ZEN_CLAUDE_PROJECTS": "$TMP/home/projects",
+    "TZ": "UTC"
+  },
+  "schema": "inbox",
+  "db": [
+    "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, tool TEXT, cwd TEXT, status TEXT, archived INTEGER, agent_session_id TEXT, retired_agent_session_id TEXT, released_agent_session_id TEXT);",
+    "CREATE TABLE session_inbox (id INTEGER PRIMARY KEY, session_id TEXT, sender_id TEXT, sender_name TEXT, body TEXT, sent_at INTEGER, delivered_at INTEGER, dropped_at INTEGER);",
+    "INSERT INTO sessions (id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, released_agent_session_id) VALUES ('s1', 'spec-s1', 'claude', '/w/s1', 'idle', 0, 'a-s1', '', '');",
+    "INSERT INTO sessions (id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, released_agent_session_id) VALUES ('s2', 'spec-s2', 'claude', '', 'waiting', 0, '', '', '');",
+    "INSERT INTO sessions (id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, released_agent_session_id) VALUES ('s3', 'codex-worker', 'codex', '', 'idle', 0, '', '', '');",
+    "INSERT INTO sessions (id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, released_agent_session_id) VALUES ('r1', 'audit-1110', 'claude', '', 'idle', 1, '', '', '');",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (21, 's1', 'w1', 'worker', 'synthetic arrived', 1794308400, 0, 1);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (22, 's1', 'w1', 'worker', 'synthetic vanished', 1794308400, 0, 1);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (23, 's2', 'w1', 'worker', 'synthetic waiting', 1794308400, 0, 0);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (24, 'gone', 'w1', 'worker', 'synthetic lost', 1794308400, 0, 0);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (25, 's3', 'w1', 'worker', 'synthetic codex', 1794308400, 0, 1);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (26, 's1', 'w1', 'worker', 'delivered', 1794308400, 1, 0);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (27, 's1', 'w1', 'worker', 'pending', 1794311980, 0, 0);",
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (28, 'r1', 'w1', 'worker', 'routine result', 1794308400, 0, 0);"
+  ],
+  "files": {
+    "home/projects/-w-s1/a-s1.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-11-10T11:30:00+00:00\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"[agent-manager] Message from worker: synthetic arrived\"}]}}"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

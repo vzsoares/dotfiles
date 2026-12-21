@@ -17,7 +17,7 @@ serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision
 serde = { version = "1", features = ["derive"] }
 zen-flowdb = { path = "crates/zen-flowdb" }
 rusqlite = { version = "0.37", features = ["bundled"] }
-rustix = { version = "1", features = ["system"] }
+rustix = { version = "1", features = ["system", "termios"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

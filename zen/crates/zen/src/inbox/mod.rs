@@ -2,11 +2,17 @@
 //! the user answers from the Go watcher. Output and exit codes match the Go
 //! binary; cobra's own usage text does not.
 
+mod am;
 mod approval;
 mod args;
 mod ask;
+mod delivery;
+mod delivery_state;
 mod notes;
+mod pass;
+mod send;
 mod store;
+mod summary;
 mod text;
 
 use std::ffi::OsString;
@@ -28,11 +34,9 @@ Exit codes: 0 ok · 1 not found or wrong state · 2 usage ·
 3 answer recorded, delivery failed or waiting for a session that is down ·
 4 vault or db unavailable.";
 
-/// Subcommands the Go binary still owns until the delivery half is ported.
-/// shortcut: they refuse here; port them with delivery and retry (#1274 phase 4b part 2).
-const GO_ONLY: &[&str] = &[
-    "withdraw", "answer", "resolve", "retry", "watch", "delivery",
-];
+/// Subcommands the Go binary still owns.
+/// shortcut: watch stays on Go until phase 4c of #1274.
+const GO_ONLY: &[&str] = &["watch"];
 
 const COMMANDS: &[(&str, &str)] = &[
     ("ask", "Record a decision; print its ID."),
@@ -188,7 +192,12 @@ fn dispatch(argv: &[String]) -> Out {
         "ask" => cmd_ask(rest),
         "brief" => cmd_brief(rest),
         "amend" => cmd_amend(rest),
+        "withdraw" => cmd_withdraw(rest),
+        "answer" => cmd_answer(rest),
+        "resolve" => cmd_resolve(rest),
+        "retry" => cmd_retry(rest),
         "list" => cmd_list(rest),
+        "delivery" => delivery::command(rest),
         "show" => cmd_show(rest),
         "projects" => cmd_projects(rest),
         "approval" => cmd_approval(rest),
@@ -219,6 +228,7 @@ enum Arity {
     None,
     Exact(usize),
     Max(usize),
+    Range(usize, usize),
     Any,
 }
 
@@ -244,6 +254,9 @@ fn parse(
         )),
         Arity::Exact(k) if n != k => Some(format!("accepts {k} arg(s), received {n}")),
         Arity::Max(k) if n > k => Some(format!("accepts at most {k} arg(s), received {n}")),
+        Arity::Range(lo, hi) if n < lo || n > hi => Some(format!(
+            "accepts between {lo} and {hi} arg(s), received {n}"
+        )),
         _ => None,
     };
     match bad {
@@ -511,6 +524,165 @@ fn cmd_amend(argv: &[String]) -> Out {
     Ok(())
 }
 
+/// Prints a close's outcome; a failed send goes to stderr and exits 3.
+fn report(ib: &Inbox, res: Option<&send::Delivery>, sid: &str, task: &str) -> Out {
+    let msg = ib.describe(res, sid, task, "")?;
+    if res.is_some_and(|r| !r.ok) {
+        eprintln!("{msg}");
+        return Err(Fail::Exit(3));
+    }
+    out(&msg);
+    Ok(())
+}
+
+fn cmd_withdraw(argv: &[String]) -> Out {
+    const FLAGS: &[Flag] = &[b("force", "withdraw another session's")];
+    let Some(p) = parse("withdraw", about("withdraw"), argv, FLAGS, Arity::Exact(1))? else {
+        return Ok(());
+    };
+    let ib = open()?;
+    let id = &p.args[0];
+    let res = ib.withdraw(id, &caller(), p.flag("force"))?;
+    let d = ib.get(id)?;
+    out(&format!("withdrew {id}"));
+    match res {
+        None => Ok(()),
+        Some(r) if !r.message.is_empty() => {
+            out(&r.message);
+            Ok(())
+        }
+        Some(r) => report(&ib, Some(&r), &d.session_id, &d.task),
+    }
+}
+
+fn cmd_answer(argv: &[String]) -> Out {
+    const FLAGS: &[Flag] = &[
+        s("text", "free-text answer"),
+        s("note", "note sent with the answer"),
+        b("json", "print the decision as JSON"),
+    ];
+    let Some(p) = parse("answer", about("answer"), argv, FLAGS, Arity::Range(1, 2))? else {
+        return Ok(());
+    };
+    let ib = open()?;
+    let id = &p.args[0];
+    let text = p.opt("text");
+    let res = ib.answer(
+        id,
+        p.args.get(1).map(String::as_str),
+        text.as_deref(),
+        &p.str("note"),
+    )?;
+    let d = ib.get(id)?;
+    if p.flag("json") {
+        dumps(&d.json());
+        if res.as_ref().is_some_and(|r| !r.ok) {
+            return Err(Fail::Exit(3));
+        }
+        return Ok(());
+    }
+    report(&ib, res.as_ref(), &d.session_id, &d.task)
+}
+
+fn cmd_resolve(argv: &[String]) -> Out {
+    const FLAGS: &[Flag] = &[s("note", "what the talk settled")];
+    let Some(p) = parse("resolve", about("resolve"), argv, FLAGS, Arity::Exact(1))? else {
+        return Ok(());
+    };
+    let ib = open()?;
+    let id = &p.args[0];
+    let res = ib.resolve(id, &p.str("note"))?;
+    let d = ib.get(id)?;
+    out(&format!("resolved {id}"));
+    match res {
+        None => Ok(()),
+        Some(r) => report(&ib, Some(&r), &d.session_id, &d.task),
+    }
+}
+
+fn cmd_retry(argv: &[String]) -> Out {
+    const FLAGS: &[Flag] = &[
+        b(
+            "to-chief",
+            "send the answers of a gone session to the one live chief, with a note that they were meant for it",
+        ),
+        b(
+            "waiting",
+            "one delivery pass over everything that waits for a session that was down",
+        ),
+    ];
+    let Some(p) = parse("retry", about("retry"), argv, FLAGS, Arity::Max(1))? else {
+        return Ok(());
+    };
+    let waiting = p.flag("waiting");
+    if waiting == (p.args.len() == 1) {
+        return Err(usage_err("give a session or --waiting"));
+    }
+    let ib = open()?;
+    if waiting {
+        return pass_waiting(&ib);
+    }
+    let session = &p.args[0];
+    if p.flag("to-chief") {
+        let res = ib.retry_to_chief(session)?;
+        out(&format!(
+            "sent {} to chief as {}",
+            res.ids.join(", "),
+            res.message_id
+        ));
+        return Ok(());
+    }
+    let res = ib.retry(session)?;
+    let rep = match &res {
+        Some(r) => report(&ib, Some(r), &r.session_id, ""),
+        None => Ok(()),
+    };
+    let (replies, rerr) = ib.retry_notes(session);
+    let mut failed = false;
+    for r in &replies {
+        if r.ok {
+            out(&r.describe());
+        } else {
+            eprintln!("{}", r.describe());
+            failed = true;
+        }
+    }
+    rerr?;
+    if res.is_none() && replies.is_empty() {
+        return Err(Fail::Inbox(Error {
+            msg: format!("no failed delivery for session {session}"),
+            code: 1,
+        }));
+    }
+    rep?;
+    if failed {
+        return Err(Fail::Exit(3));
+    }
+    Ok(())
+}
+
+/// One delivery pass: a line per item sent or left waiting; a failed send exits 3.
+fn pass_waiting(ib: &Inbox) -> Out {
+    let (outcomes, res) = ib.pass();
+    let mut failed = false;
+    for o in &outcomes {
+        if o.failed {
+            eprintln!("{}", o.text);
+            failed = true;
+        } else {
+            out(&o.text);
+        }
+    }
+    res?;
+    if failed {
+        return Err(Fail::Exit(3));
+    }
+    if outcomes.is_empty() {
+        out("nothing waiting");
+    }
+    Ok(())
+}
+
 fn cmd_list(argv: &[String]) -> Out {
     const FLAGS: &[Flag] = &[
         b("all", "every decision ever asked"),
@@ -520,12 +692,10 @@ fn cmd_list(argv: &[String]) -> Out {
         return Ok(());
     };
     let all = p.flag("all");
-    if !all && !p.flag("json") {
-        return Err(usage_err(
-            "list without --json or --all is not in the Rust zen-inbox yet; run the Go zen-inbox",
-        ));
-    }
     let ib = open()?;
+    if !all && !p.flag("json") {
+        return Ok(summary::render(&ib)?);
+    }
     let cond = if all {
         "1"
     } else {
