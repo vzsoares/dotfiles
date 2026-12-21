@@ -1,0 +1,861 @@
+=== start
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
+=== S
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a new account profile. The current provider conversation will resume.
+[1;35m› main[0m
+  second
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter[0m switch[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== p
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a provider. Nanduti starts a new conversation with an automatic handoff.
+[1;35m› codex[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter[0m switch[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== y
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+chief (claude) · YOLO is off. YOLO bypasses permission prompts. The restart resumes the same
+conversation and waits until the session is idle.
+[1;35m› Cancel[0m
+  Enable YOLO and restart
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter[0m select[2m · [0m[1mesc[0m cancel[2m · [0m[1m?[0m help
+=== down
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+chief (claude) · YOLO is off. YOLO bypasses permission prompts. The restart resumes the same
+conversation and waits until the session is idle.
+  Cancel
+[1;35m› Enable YOLO and restart[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter[0m select[2m · [0m[1mesc[0m cancel[2m · [0m[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Enable YOLO for chief (claude)?
+YOLO bypasses permission prompts: the agent runs commands without asking. The restart
+resumes the same conversation and waits until the session is idle. Press y to enable; any
+other key goes back.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1my[0m enable[2m · [0m[1mn/esc[0m back
+=== n
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== e
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+chief (claude) · effort is high. Choose a new level. The restart resumes the same
+conversation and waits until the session is idle.
+[1;35m› low[0m
+  max
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter[0m apply[2m · [0m[1mesc[0m cancel[2m · [0m[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;32m» chief: effort set to low[0m
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== down
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;32m» chief: effort set to low[0m
+  chief · claude · idle · role-chief
+[1;35m› spec-s1 · claude · working · main[0m
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== e
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+spec-s1 (claude) · effort is high. Choose a new level. The restart resumes the same
+conversation and waits until the session is idle.
+[1;35m› low[0m
+  max
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter[0m apply[2m · [0m[1mesc[0m cancel[2m · [0m[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;32m» effort low for spec-s1 waits for idle (x cancels)[0m
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main · effort low · waits for idle
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== down
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;32m» effort low for spec-s1 waits for idle (x cancels)[0m
+  chief · claude · idle · role-chief
+[1;35m› spec-s1 · claude · working · main · effort low · waits for idle[0m
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== x
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;32m» cancelled effort low for spec-s1[0m
+  chief · claude · idle · role-chief
+[1;35m› spec-s1 · claude · working · main[0m
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== m
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+spec-s1 (claude) · model is opus. Type a new model; empty keeps it. The restart resumes the
+same conversation and waits until the session is idle.
+[33m» cancelled effort low for spec-s1[0m
+[40m[37m┃ [0m[0m[40mopus[0m[40m[7m [0m[0m[40m[0m[40m                                                                                     [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[1mctrl+d[0m save[2m · [0m[1mesc[0m cancel
+=== type:-5
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+spec-s1 (claude) · model is opus. Type a new model; empty keeps it. The restart resumes the
+same conversation and waits until the session is idle.
+[33m» cancelled effort low for spec-s1[0m
+[40m[37m┃ [0m[0m[40mopus-5[0m[40m[7m [0m[0m[40m[0m[40m                                                                                   [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[1mctrl+d[0m save[2m · [0m[1mesc[0m cancel
+=== ctrl+d
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+Choose a session to change account, provider, YOLO, model or effort.
+[1;32m» model opus-5 for spec-s1 waits for idle (x cancels)[0m
+[1;35m› chief · claude · idle · role-chief[0m
+  spec-s1 · claude · working · main · model opus-5 · waits for idle
+  spec-s2 · claude · idle
+  spec-s3 · codex · idle
+  spec-s4 · claude · waiting
+  spec-s9 · claude · gone
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m move[2m · [0m[1menter/a[0m account[2m · [0m[1mp[0m provider[2m · [0m[1my[0m YOLO[2m · [0m[1mm[0m model[2m · [0m[1me[0m effort[2m · [0m[1mx[0m cancel[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;32m» model opus-5 for spec-s1 waits for idle (x cancels)[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit

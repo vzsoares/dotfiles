@@ -1,0 +1,9 @@
+{"sessions": [
+  {"id": "s1", "name": "spec-s1", "status": "working", "running": true, "tool": "claude", "group": "work", "directory": "/code/dotfiles", "agent_session_id": "conv1", "yolo": false, "model": "opus", "effort": "high", "environment": "main"},
+  {"id": "s2", "name": "spec-s2", "status": "idle", "running": true, "tool": "claude"},
+  {"id": "s3", "name": "spec-s3", "status": "idle", "running": true, "tool": "codex"},
+  {"id": "s4", "name": "spec-s4", "status": "waiting", "running": true, "tool": "claude"},
+  {"id": "s9", "name": "spec-s9", "status": "dead", "running": false, "tool": "claude"},
+  {"id": "c1", "name": "chief", "status": "idle", "running": true, "tool": "claude", "environment": "role-chief", "agent_session_id": "convc", "yolo": false, "model": "opus", "effort": "high"}],
+ "tools": [{"name": "claude", "effort": ["low", "high", "max"], "model": true, "yolo": true}, {"name": "codex", "effort": [], "model": true, "yolo": true}],
+ "profiles": ["main", "second"]}

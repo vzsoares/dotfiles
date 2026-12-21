@@ -34,7 +34,7 @@ pub struct Batch {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ThreadItem {
-    Decision(Decision),
+    Decision(Box<Decision>),
     Note(Note),
     Chat(Chat),
 }
@@ -178,7 +178,7 @@ impl Inbox {
         let mut items: Vec<ThreadItem> = self
             .select("task = ?1", [task])?
             .into_iter()
-            .map(ThreadItem::Decision)
+            .map(|d| ThreadItem::Decision(Box::new(d)))
             .collect();
         items.extend(
             self.sel_notes("task = ?1", [task])?

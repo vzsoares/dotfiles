@@ -1,0 +1,250 @@
+=== start
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== open 570
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+#570 Zen board
+  Briefs live in the db today and are read
+  by every panel once a poll. The board has
+  them too.
+asked by spec-s1 (work, dotfiles) · working
+· 2h
+
+570.1  Where do [1mbriefs[0m live?[0m
+│ Both options keep the panel fast. The db
+│ is [36;100mWAL[0m and has one writer at a time, and[0m
+│ files need their own locks to be safe when
+│ two panels run.
+a) a file per task, written next to the db
+   and removed when the task closes
+b) keep them in the db  ← rec
+[2m↓ 7 more[0m
+[1;35m› Answer[0m
+  Review all
+  Talk
+  Back
+[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mr[0m review[2m · [0m[1mS[0m account
+[1mp[0m provider[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+[1m^u/^d J/K[0m scroll[2m · [0m[1mg/G[0m top/bottom
+=== t
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+Talk about which? (space marks, none means
+all)
+[1;35m› [ ] 570.1  Where do briefs live?[0m
+  [ ] 570.2  Which cache?
+  [ ] 570.g  Go ahead with the spec?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1mspace[0m mark[2m · [0m[1menter[0m talk[2m · [0m[1mesc[0m back
+=== space
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+Talk about which? (space marks, none means
+all)
+[1;35m› [x] 570.1  Where do briefs live?[0m
+  [ ] 570.2  Which cache?
+  [ ] 570.g  Go ahead with the spec?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1mspace[0m mark[2m · [0m[1menter[0m talk[2m · [0m[1mesc[0m back
+=== enter
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+Which did the talk settle? (space marks,
+none leaves all open)
+[1;35m› [ ] 570.1  Where do briefs live?[0m
+  [ ] 570.2  Which cache?
+  [ ] 570.g  Go ahead with the spec?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1mspace[0m mark[2m · [0m[1menter[0m done[2m · [0m[1mesc[0m none
+=== down
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+Which did the talk settle? (space marks,
+none leaves all open)
+  [ ] 570.1  Where do briefs live?
+[1;35m› [ ] 570.2  Which cache?[0m
+  [ ] 570.g  Go ahead with the spec?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1mspace[0m mark[2m · [0m[1menter[0m done[2m · [0m[1mesc[0m none
+=== space
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+Which did the talk settle? (space marks,
+none leaves all open)
+  [ ] 570.1  Where do briefs live?
+[1;35m› [x] 570.2  Which cache?[0m
+  [ ] 570.g  Go ahead with the spec?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1mspace[0m mark[2m · [0m[1menter[0m done[2m · [0m[1mesc[0m none
+=== enter
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+note (optional)
+[40m[37m┃ [0m[0m[40m[7mn[0m[0m[40m[38;5;240mote (optional)[0m[0m                           
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                         
+
+
+[1mctrl+d[0m done[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m no note
+=== type:agreed
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+note (optional)
+[40m[37m┃ [0m[0m[40magreed[0m[40m[7m [0m[0m[40m[0m[40m                                   [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+[37m┃ [0m[30m                                          [0m
+
+
+[1mctrl+d[0m done[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m no note
+=== ctrl+d
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[33m» resolved 570.2[0m
+[1;35m› Inbox · 6 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 2 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit

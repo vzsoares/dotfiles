@@ -1,0 +1,325 @@
+=== start
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== down
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[1;35m› Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== down
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[1;35m› [0m[1;38;5;203mapproval[0m[1;35m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1ma[0m answer[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== G
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[1;35m› [0m[1;38;5;75mnote[0m[1;35m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mm[0m unread[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== k
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1;35m› [0m[1;38;5;75mnote[0m[1;35m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== z
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[1;35m› No task · 1 unread[0m
+
+
+
+
+
+
+
+
+
+
+
+[1menter[0m expand[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== enter
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1;35m› [0m[1;38;5;75mnote[0m[1;35m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== down
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[1;35m› [0m[1;38;5;75mnote[0m[1;35m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mm[0m unread[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== enter
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;38;5;75mnote[0m [33mn4 · chief · 5h[0m [2m✓ read[0m
+Nightly report is ready
+
+All green.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m read · back[2m · [0m[1mm[0m mark[2m · [0m[1mf[0m reply
+[1mT[0m refile[2m · [0m[1my[0m copy[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[1;35m› [0m[1;38;5;75mnote[0m[1;35m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mm[0m unread[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== g
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== ?
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+[2mFailed deliveries, one thread per task (prod[0m
+[2mfirst) holding its asks and notes, notes[0m
+[2mwithout a task, then held answers, most[0m
+[2murgent first. S opens every agent session,[0m
+[2mincluding roles without an open ask. enter[0m
+[2mopens the row under the cursor (a thread[0m
+[2mopens its timeline), z or →← folds a thread,[0m
+[2ma answers a session's asks, f replies to a[0m
+[2m↓ 5 more[0m
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== ?
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit

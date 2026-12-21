@@ -1,0 +1,250 @@
+=== start
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== down
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[1;35m› Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== enter
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery · 2 open · 1 false drop this week[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+[1;35m› refused · spec-s2 → ? · 1h · send_session…[0m
+[31m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mr[0m resend[2m · [0m[1mR[0m to chief
+[1mx[0m dismiss[2m · [0m[1ma[0m closed[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery entry 2[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+kind      refused
+state     open
+from      spec-s2
+to        ?
+sent      2026-12-01T10:20:00+00:00 (1h ago)
+source    telemetry 91
+reason    send_session failed: too long
+
+(no body kept)
+
+
+
+
+
+
+
+
+
+[1mr[0m resend[2m · [0m[1mR[0m to chief[2m · [0m[1mx[0m dismiss[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery · 2 open · 1 false drop this week[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+[1;35m› refused · spec-s2 → ? · 1h · send_session…[0m
+[31m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mr[0m resend[2m · [0m[1mR[0m to chief
+[1mx[0m dismiss[2m · [0m[1ma[0m closed[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== down
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery · 2 open · 1 false drop this week[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+  refused · spec-s2 → ? · 1h · send_session…
+[1;35m› lost · chief → spec-s1 · 1h · dropped; no…[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mr[0m resend[2m · [0m[1mR[0m to chief
+[1mx[0m dismiss[2m · [0m[1ma[0m closed[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== r
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery · 1 open · 1 false drop this week[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+[1;32m» resent entry 1 to spec-s1 as message 42[0m
+[1;35m› refused · spec-s2 → ? · 1h · send_session…[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mr[0m resend[2m · [0m[1mR[0m to chief
+[1mx[0m dismiss[2m · [0m[1ma[0m closed[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== a
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery · 1 open · 1 false drop this week …[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+[1;32m» resent entry 1 to spec-s1 as message 42[0m
+[1;35m› refused · spec-s2 → ? · 1h · send_session…[0m
+[2m  false drop · chief → spec-s2 · 2h · marke…[0m
+[2m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mr[0m resend[2m · [0m[1mR[0m to chief
+[1mx[0m dismiss[2m · [0m[1ma[0m closed[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== x
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1mDelivery · 0 open · 1 false drop this week …[0m
+[31munavailable: no agent-manager state.db at[0m
+[31m  /nonexistent/state.db[0m
+[1;32m» dismissed entry 2[0m
+[1;35m› false drop · chief → spec-s2 · 2h · marke…[0m
+[2m  refused · spec-s2 → ? · 1h · send_session…[0m
+[2m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mr[0m resend[2m · [0m[1mR[0m to chief
+[1mx[0m dismiss[2m · [0m[1ma[0m closed[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit

@@ -21,13 +21,51 @@ const TOOLS: &[(&str, Run)] = &[
     ("bell", bell::run),
     ("config", config::run),
     ("hash", hash::run),
-    ("inbox", zen_inbox::run),
+    ("inbox", inbox),
     ("quota", quota::run),
     ("report", report::run),
     ("resume-watch", resume_watch::run),
     ("rotate", rotate::run),
     ("telemetry", telemetry::run),
 ];
+
+/// `zen inbox watch` runs the panel; every other subcommand is the CLI's.
+fn inbox(args: Vec<OsString>) -> i32 {
+    if args.first().is_none_or(|a| a != "watch") {
+        return zen_inbox::run(args);
+    }
+    match &args[1..] {
+        [] => {}
+        [a] if a == "-h" || a == "--help" => {
+            zen_core::out::print(
+                "Live view, one row per task and asking session.\n\nUsage:\n  zen inbox watch\n",
+            );
+            return 0;
+        }
+        _ => {
+            eprintln!("zen-inbox: watch takes no arguments\nTry 'zen-inbox --help' for help.");
+            return 2;
+        }
+    }
+    let db = match zen_inbox::store::db_path(&zen_core::paths::home()) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("zen-inbox: {}", e.msg);
+            return e.code;
+        }
+    };
+    let client = std::sync::Arc::new(zen_inbox::client::Exec::default());
+    let mut ctx = zen_tui::Ctx::new(db, client, Box::new(zen_tui::guard::cockpit));
+    ctx.self_id = std::env::var("AGENT_MANAGER_SESSION_ID").unwrap_or_default();
+    ctx.collect = Some(quota::refresh);
+    match zen_tui::run(ctx) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("zen-inbox: {e}");
+            4
+        }
+    }
+}
 
 fn usage() -> String {
     let names: Vec<&str> = TOOLS.iter().map(|(n, _)| *n).collect();

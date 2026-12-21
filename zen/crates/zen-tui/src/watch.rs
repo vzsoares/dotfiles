@@ -1,0 +1,412 @@
+//! Runs the panel: the terminal, the event sources and the loop between them.
+//! Nothing polls the db. A write to its WAL file, a line of agent-manager's
+//! event stream, a key or a deadline wakes the loop; else it sleeps.
+
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event};
+use crossterm::execute;
+use crossterm::terminal::{
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+};
+use notify::{RecursiveMode, Watcher};
+use ratatui::Terminal;
+use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::style::Style;
+use serde_json::Value;
+use zen_inbox::store::Inbox;
+
+use crate::app::{App, Ctx, Msg};
+use crate::guard;
+use crate::line::L;
+
+/// Writes to the db come in bursts, and other tools log to it: one read
+/// covers all that land within the first, reads stay the second apart.
+const DB_SETTLE: Duration = Duration::from_millis(60);
+const DB_GAP: Duration = Duration::from_secs(1);
+const SESSIONS_GAP: Duration = Duration::from_secs(1);
+/// How long a lost event stream stays down before it is started again.
+const STREAM_RETRY: Duration = Duration::from_secs(30);
+
+/// Mouse clicks and the wheel, not motion: each report wakes the panel.
+const MOUSE_ON: &str = "\x1b[?1000h\x1b[?1006h";
+const MOUSE_OFF: &str = "\x1b[?1006l\x1b[?1000l";
+
+/// Puts the terminal back however the panel ends.
+struct Screen;
+
+impl Screen {
+    fn enter() -> io::Result<Self> {
+        enable_raw_mode()?;
+        let s = Screen;
+        execute!(io::stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
+        print!("{MOUSE_ON}");
+        io::stdout().flush()?;
+        Ok(s)
+    }
+
+    fn leave() {
+        print!("{MOUSE_OFF}");
+        let _ = execute!(io::stdout(), DisableBracketedPaste, LeaveAlternateScreen);
+        let _ = disable_raw_mode();
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        Screen::leave();
+    }
+}
+
+/// agent-manager's event stream; its child goes with the panel.
+struct Stream {
+    child: Arc<Mutex<Option<Child>>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Stream {
+    /// Follows `agent-manager __watch` (nanduti) and starts it again when it
+    /// ends. While it is down, or on an agent-manager without it, the panel
+    /// polls the sessions.
+    fn start(tx: Sender<Msg>) -> Self {
+        let s = Stream {
+            child: Arc::default(),
+            stop: Arc::default(),
+        };
+        let (child, stop) = (Arc::clone(&s.child), Arc::clone(&s.stop));
+        thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                follow(&tx, &child, &stop);
+                if tx.send(Msg::Events(false)).is_err() {
+                    return;
+                }
+                thread::sleep(STREAM_RETRY);
+            }
+        });
+        s
+    }
+}
+
+impl Drop for Stream {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        let mut slot = self.child.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(mut c) = slot.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+fn follow(tx: &Sender<Msg>, slot: &Mutex<Option<Child>>, stop: &AtomicBool) {
+    let spawned = Command::new("agent-manager")
+        .arg("__watch")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = spawned else {
+        return;
+    };
+    let out = child.stdout.take();
+    {
+        let mut slot = slot.lock().unwrap_or_else(PoisonError::into_inner);
+        if stop.load(Ordering::Relaxed) {
+            let _ = child.kill();
+        }
+        *slot = Some(child);
+    }
+    for l in out
+        .into_iter()
+        .flat_map(|o| BufReader::new(o).lines())
+        .map_while(Result::ok)
+    {
+        if let Some(m) = session_event(&l)
+            && tx.send(m).is_err()
+        {
+            break;
+        }
+    }
+    let ended = slot.lock().unwrap_or_else(PoisonError::into_inner).take();
+    if let Some(mut c) = ended {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
+
+/// What one line of the stream means for the panel; None for nothing.
+fn session_event(line: &str) -> Option<Msg> {
+    let v: Value = serde_json::from_str(line).ok()?;
+    if v.get("subscribed").and_then(Value::as_bool) == Some(true) {
+        return Some(Msg::Events(true));
+    }
+    let text = |k: &str| v.get(k).and_then(Value::as_str);
+    match (text("event")?, text("id"), text("status")) {
+        ("status", Some(id), Some(status)) => Some(Msg::Status(id.into(), status.into())),
+        ("changed" | "sessions" | "status", ..) => Some(Msg::SessionsChanged),
+        _ => None,
+    }
+}
+
+fn wal(db: &Path) -> PathBuf {
+    let mut p = db.as_os_str().to_owned();
+    p.push("-wal");
+    p.into()
+}
+
+/// Wakes the panel on each commit. Only the WAL file is watched: a watch opens
+/// it, and closing any handle on the db file itself would drop sqlite's locks.
+fn watch_db(db: &Path, tx: Sender<Msg>) -> notify::Result<impl Watcher + use<>> {
+    let mut w = notify::recommended_watcher(move |e: notify::Result<notify::Event>| {
+        if e.is_ok_and(|e| !e.kind.is_access()) {
+            let _ = tx.send(Msg::DbChanged);
+        }
+    })?;
+    w.watch(&wal(db), RecursiveMode::NonRecursive)?;
+    Ok(w)
+}
+
+/// Holds a kind of event back so a burst of them costs one read.
+#[derive(Default)]
+struct Hold {
+    due: Option<Instant>,
+    last: Option<Instant>,
+}
+
+impl Hold {
+    fn note(&mut self, now: Instant, settle: Duration, gap: Duration) {
+        let open = self.last.map_or(now, |t| t + gap);
+        self.due.get_or_insert((now + settle).max(open));
+    }
+
+    fn take(&mut self, now: Instant) -> bool {
+        let ready = self.due.is_some_and(|t| t <= now);
+        if ready {
+            self.due = None;
+            self.last = Some(now);
+        }
+        ready
+    }
+}
+
+pub(crate) fn draw<B: Backend>(
+    term: &mut Terminal<B>,
+    rows: &[L],
+    colour: bool,
+) -> Result<(), B::Error> {
+    term.draw(|f| {
+        let area = f.area();
+        for (y, l) in (area.top()..area.bottom()).zip(rows) {
+            f.buffer_mut().set_line(area.left(), y, l, area.width);
+        }
+        if !colour {
+            f.buffer_mut().set_style(area, Style::reset());
+        }
+    })
+    .map(drop)
+}
+
+/// Starts the commands the panel queued, each on a thread of its own.
+fn start(app: &mut App, ctx: &Arc<Ctx>, tx: &Sender<Msg>) {
+    for cmd in app.out.drain(..) {
+        let (ctx, tx) = (Arc::clone(ctx), tx.clone());
+        thread::spawn(move || {
+            if let Some(m) = cmd(&ctx) {
+                let _ = tx.send(m);
+            }
+        });
+    }
+}
+
+fn read_keys(tx: Sender<Msg>) {
+    thread::spawn(move || {
+        while let Ok(e) = event::read() {
+            if tx.send(Msg::Term(e)).is_err() {
+                return;
+            }
+        }
+        // The terminal is gone.
+        let _ = tx.send(Msg::Hangup);
+    });
+}
+
+/// A dark terminal unless `$COLORFGBG` names a light background; tmux, where
+/// the cockpit runs, answers no colour query.
+fn dark() -> bool {
+    let v = std::env::var("COLORFGBG").unwrap_or_default();
+    !matches!(v.rsplit(';').next(), Some("7" | "15"))
+}
+
+/// Runs the panel until the user quits.
+pub fn run(mut ctx: Ctx) -> Result<(), String> {
+    let access = guard::access(&*ctx.client);
+    ctx.board = true;
+    // Fails before the screen changes, and leaves the WAL file in place.
+    ctx.read(|ib: &Inbox| ib.notes(false).map(drop))
+        .map_err(|e| e.msg)?;
+    let state = zen_core::paths::home().join(".cache/zen/inbox-panel.json");
+    let mut app = App::new(&ctx, &access, state);
+    app.set_dark(dark());
+    let (tx, rx) = mpsc::channel();
+    let ctx = Arc::new(ctx);
+    // Without a watcher the panel still reads every half minute.
+    let _db = watch_db(&ctx.db, tx.clone());
+    let _stream = Stream::start(tx.clone());
+    let io = |e: io::Error| format!("terminal: {e}");
+    let _screen = Screen::enter().map_err(io)?;
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        Screen::leave();
+        hook(info);
+    }));
+    let mut term = Terminal::new(CrosstermBackend::new(io::stdout())).map_err(io)?;
+    let size = term.size().map_err(io)?;
+    app.start(size.width.into(), size.height.into());
+    read_keys(tx.clone());
+    pump(&mut app, &mut term, &ctx, &tx, &rx).map_err(io)
+}
+
+fn pump(
+    app: &mut App,
+    term: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    ctx: &Arc<Ctx>,
+    tx: &Sender<Msg>,
+    rx: &Receiver<Msg>,
+) -> io::Result<()> {
+    let colour = std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
+    let (mut db, mut sessions) = (Hold::default(), Hold::default());
+    let mut wake = Instant::now() + app.next_wake();
+    let mut last: Vec<L> = Vec::new();
+    loop {
+        start(app, ctx, tx);
+        let rows = app.view();
+        if rows != last {
+            draw(term, &rows, colour)?;
+            last = rows;
+        }
+        if app.quit {
+            return Ok(());
+        }
+        let until = [Some(wake), db.due, sessions.due];
+        let until = until.into_iter().flatten().min().unwrap_or(wake);
+        let first = match rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(m) => Some(m),
+            Err(RecvTimeoutError::Timeout) => None,
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+        };
+        // A held key or a paste typed fast draws once.
+        for m in first.into_iter().chain(rx.try_iter()) {
+            let now = Instant::now();
+            match m {
+                Msg::DbChanged => db.note(now, DB_SETTLE, DB_GAP),
+                Msg::SessionsChanged => sessions.note(now, DB_SETTLE, SESSIONS_GAP),
+                Msg::Hangup => return Ok(()),
+                Msg::Term(Event::Resize(..)) => {
+                    // The size now: a drag queues many.
+                    let s = term.size()?;
+                    term.clear()?;
+                    last.clear();
+                    app.update(Msg::Term(Event::Resize(s.width, s.height)));
+                }
+                m => app.update(m),
+            }
+        }
+        let now = Instant::now();
+        if db.take(now) {
+            app.update(Msg::DbChanged);
+        }
+        if sessions.take(now) {
+            app.update(Msg::SessionsChanged);
+        }
+        if now >= wake {
+            app.update(Msg::Wake);
+        }
+        wake = now + app.next_wake();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stream_lines_become_messages() {
+        let kind = |l: &str| match session_event(l) {
+            Some(Msg::Events(true)) => "up",
+            Some(Msg::Status(id, st)) if id == "a" && st == "idle" => "status",
+            Some(Msg::SessionsChanged) => "read",
+            None => "",
+            Some(_) => "other",
+        };
+        assert_eq!(kind(r#"{"subscribed":true}"#), "up");
+        assert_eq!(
+            kind(r#"{"event":"status","id":"a","status":"idle"}"#),
+            "status"
+        );
+        assert_eq!(kind(r#"{"event":"changed","id":"a"}"#), "read");
+        assert_eq!(kind(r#"{"event":"sessions"}"#), "read");
+        assert_eq!(kind(r#"{"event":"message","id":4,"session":"a"}"#), "");
+        assert_eq!(kind("usage: agent-manager"), "");
+    }
+
+    #[test]
+    fn a_burst_costs_one_read_and_reads_keep_apart() {
+        let t0 = Instant::now();
+        let ms = Duration::from_millis;
+        let mut h = Hold::default();
+        for i in 0..20 {
+            h.note(t0 + ms(i), DB_SETTLE, DB_GAP);
+        }
+        assert!(!h.take(t0 + ms(59)));
+        assert!(h.take(t0 + ms(60)));
+        assert!(!h.take(t0 + ms(61)));
+        h.note(t0 + ms(70), DB_SETTLE, DB_GAP);
+        assert!(!h.take(t0 + ms(1059)));
+        assert!(h.take(t0 + ms(1060)));
+        h.note(t0 + ms(9000), DB_SETTLE, DB_GAP);
+        assert!(h.take(t0 + ms(9060)));
+    }
+
+    /// The real watcher sees another connection's commit, and nothing while
+    /// the db rests.
+    #[test]
+    fn a_commit_wakes_the_panel() {
+        let dir = std::env::temp_dir().join(format!("zen-tui-watch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        let db = dir.join("zen-flow.db");
+        let open = || zen_flowdb::rusqlite::Connection::open(&db);
+        let seeded = open().and_then(|c| c.execute_batch(zen_flowdb::INBOX_SCHEMA));
+        assert!(seeded.is_ok());
+        let reader = Inbox::open(&db);
+        assert!(reader.as_ref().is_ok_and(|ib| ib.notes(false).is_ok()));
+        let (tx, rx) = mpsc::channel();
+        let w = watch_db(&db, tx);
+        assert!(w.is_ok(), "{:?}", w.err());
+        thread::sleep(Duration::from_millis(300));
+        while rx.try_recv().is_ok() {}
+        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
+        for i in 0..2 {
+            // Its own connection each time: closing one must not end the watch.
+            let wrote = Inbox::open(&db).and_then(|ib| {
+                ib.exec(
+                    "INSERT INTO chats (task, text, sent_at) VALUES ('7', 'x', '')",
+                    [],
+                )
+            });
+            assert!(wrote.is_ok());
+            let got = rx.recv_timeout(Duration::from_secs(5));
+            assert!(matches!(got, Ok(Msg::DbChanged)), "commit {i}");
+            thread::sleep(Duration::from_millis(200));
+            while rx.try_recv().is_ok() {}
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

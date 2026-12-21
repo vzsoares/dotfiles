@@ -1,0 +1,1498 @@
+//! The panel's state and its update loop. Every db write and subprocess runs
+//! in a [`Cmd`] off the UI thread and answers with a [`Msg`].
+
+mod agents;
+mod chief;
+mod delivery;
+mod layout;
+mod list;
+mod notes;
+mod pass;
+mod render;
+mod state;
+mod talk;
+#[cfg(test)]
+mod tests;
+mod thread;
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind};
+use zen_inbox::am::Sessions;
+use zen_inbox::client::{Client, Cockpit, Setting};
+use zen_inbox::delivery::Entry;
+use zen_inbox::notes::{Chat, Note};
+use zen_inbox::panel::{Batch, Draft, Thread};
+use zen_inbox::store::{self, Decision, Inbox, Result};
+
+use crate::guard::Access;
+use crate::line::L;
+use crate::md::Md;
+use crate::quota::{self, Quota};
+use crate::textbox::{Edit, TextBox};
+use crate::view::{self, Now};
+use agents::Agents;
+use chief::ChiefMsg;
+use pass::Pass;
+use thread::ThreadView;
+
+/// The longest an unchanged db goes without a read: ages and visible notes move on.
+const REREAD: i64 = 30;
+/// How long a success flash or a final chief status stays.
+const FLASH: i64 = 6;
+const COLLECT_EVERY: i64 = 30;
+const PASS_EVERY: i64 = 15;
+const SCAN_EVERY: i64 = 60;
+const CHIEF_POLL_EVERY: i64 = 2;
+/// The sessions poll while agent-manager's event stream is not up, and the
+/// safety reread while it is.
+const SESSIONS_POLL: i64 = 30;
+const SESSIONS_SAFETY: i64 = 300;
+/// How long a task the board failed on waits before it is asked again.
+const PROJECT_RETRY: i64 = 5 * 60;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Screen {
+    List,
+    Agents,
+    Yolo,
+    YoloConfirm,
+    Model,
+    Effort,
+    SwitchTools,
+    SwitchProfiles,
+    Session,
+    Walk,
+    Free,
+    Full,
+    Review,
+    Jump,
+    All,
+    TalkWho,
+    TalkPick,
+    TalkNote,
+    ReviewNote,
+    Confirm,
+    Note,
+    Reply,
+    Chief,
+    Thread,
+    Refile,
+    Delivery,
+    DeliveryEntry,
+    /// The last three are never the current screen: they name the footer of a
+    /// locked prod ask, an empty free-text box and a manual ask's confirm.
+    Locked,
+    FreeBlank,
+    ConfirmManual,
+}
+
+/// Work off the UI thread; None has nothing to report.
+pub(crate) type Cmd = Box<dyn FnOnce(&Ctx) -> Option<Msg> + Send>;
+
+type Verify = Box<dyn Fn(&dyn Client) -> (Cockpit, String) + Send + Sync>;
+
+/// What commands work with.
+pub struct Ctx {
+    pub db: PathBuf,
+    pub client: Arc<dyn Client>,
+    /// Whether the panel is the user's; shared with every store handle.
+    pub user: Arc<AtomicBool>,
+    pub self_id: String,
+    pub verify: Verify,
+    /// Refreshes quota.json.
+    pub collect: Option<fn()>,
+    /// quota.json and the statusline's claude-quota.json.
+    pub quota: (PathBuf, PathBuf),
+    /// Where images and over-cap messages are saved.
+    pub cache: PathBuf,
+    /// Whether to ask the board for projects.
+    pub board: bool,
+    /// Open for the panel's life: sqlite then never deletes the WAL file the
+    /// watcher follows.
+    reader: Mutex<Option<Inbox>>,
+}
+
+impl Ctx {
+    pub fn new(db: PathBuf, client: Arc<dyn Client>, verify: Verify) -> Self {
+        let cache = zen_core::paths::home().join(".cache/zen");
+        Ctx {
+            db,
+            client,
+            user: Arc::default(),
+            self_id: String::new(),
+            verify,
+            collect: None,
+            quota: (cache.join("quota.json"), cache.join("claude-quota.json")),
+            cache: crate::input::cache_dir(),
+            board: false,
+            reader: Mutex::default(),
+        }
+    }
+
+    /// A store handle of the command's own, so a slow send blocks no read.
+    pub(crate) fn inbox(&self) -> Result<Inbox> {
+        let mut ib = Inbox::open(&self.db)?;
+        ib.am = Arc::clone(&self.client);
+        ib.user = Arc::clone(&self.user);
+        ib.self_id.clone_from(&self.self_id);
+        Ok(ib)
+    }
+
+    /// Runs `f` on the shared read handle.
+    pub(crate) fn read<T>(&self, f: impl FnOnce(&Inbox) -> Result<T>) -> Result<T> {
+        let mut slot = self
+            .reader
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slot.is_none() {
+            *slot = Some(self.inbox()?);
+        }
+        match slot.as_ref() {
+            Some(ib) => f(ib),
+            None => store::err(4, "db unavailable"),
+        }
+    }
+
+    pub(crate) fn load(&self, w: &Watch) -> Snap {
+        self.read(|ib| load(ib, w)).map(Box::new).map_err(|e| e.msg)
+    }
+}
+
+/// What a read fetches beyond the list.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Watch {
+    ids: Vec<String>,
+    /// The open thread's task.
+    task: String,
+    /// Closed delivery entries too.
+    closed: bool,
+}
+
+/// One read of everything the panel shows.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Snapshot {
+    open: Vec<Decision>,
+    held: Vec<Decision>,
+    undelivered: Vec<Batch>,
+    by_id: HashMap<String, Decision>,
+    drafts: HashMap<String, Draft>,
+    notes: Vec<Note>,
+    failed_notes: Vec<Note>,
+    /// Kept for a session that is down; the delivery pass sends them.
+    waiting: Vec<Batch>,
+    waiting_notes: Vec<Note>,
+    waiting_chats: Vec<Chat>,
+    /// A task's board project, and the tasks the board has not answered for.
+    projects: HashMap<String, String>,
+    unresolved: Vec<String>,
+    titles: HashMap<String, String>,
+    thread: Option<Thread>,
+    /// Newest first; the closed ones only while the Delivery screen shows them.
+    delivery: Vec<Entry>,
+    false_week: i64,
+    /// The latest close or note read, for the empty list.
+    last_closed: String,
+    /// Whether a delivery pass has something to send or a chat to ask about.
+    pass_due: bool,
+}
+
+type Snap = std::result::Result<Box<Snapshot>, String>;
+
+fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
+    let mut s = Snapshot {
+        open: ib.select("status = 'open'", [])?,
+        held: ib.select("delivery = 'held'", [])?,
+        undelivered: ib.undelivered()?,
+        drafts: ib.drafts()?,
+        // A failed read leaves rows untagged; it must not hide the inbox.
+        projects: ib.projects().unwrap_or_default(),
+        unresolved: ib.unresolved().unwrap_or_default(),
+        notes: ib.notes(false)?,
+        failed_notes: ib.failed_notes()?,
+        waiting: ib.waiting()?,
+        waiting_notes: ib.waiting_notes()?,
+        waiting_chats: ib.waiting_chats()?,
+        titles: ib.task_titles()?,
+        delivery: zen_inbox::delivery::list(ib, w.closed)?,
+        false_week: zen_inbox::delivery::false_drops_week(ib)?,
+        pass_due: ib.pass_due()? || !ib.pending_chats(chief::CHAT_DONE)?.is_empty(),
+        ..Snapshot::default()
+    };
+    if !w.task.is_empty() {
+        s.thread = Some(ib.thread(&w.task)?);
+    }
+    if s.open.is_empty() && s.notes.is_empty() {
+        s.last_closed = ib.last_closed()?;
+    }
+    for id in &w.ids {
+        if let Ok(d) = ib.get(id) {
+            s.by_id.insert(id.clone(), d);
+        }
+    }
+    Ok(s)
+}
+
+/// What a verified cockpit check goes on to do, bound to what was on screen.
+#[derive(Clone, Debug)]
+pub(crate) enum Then {
+    Send {
+        pass: u64,
+        note: String,
+    },
+    Stage {
+        pass: u64,
+        id: String,
+        choice: String,
+        rev: i64,
+    },
+    MarkRan {
+        pass: u64,
+        id: String,
+        rev: i64,
+    },
+    OpenYolo {
+        id: String,
+        conversation: String,
+    },
+    QueueYolo {
+        id: String,
+        name: String,
+        conversation: String,
+        set: Setting,
+    },
+}
+
+pub(crate) enum Msg {
+    Term(Event),
+    /// The terminal is gone.
+    Hangup,
+    /// zen-flow.db was written to.
+    DbChanged,
+    /// A deadline passed.
+    Wake,
+    /// The sessions changed: read them again.
+    SessionsChanged,
+    /// One session's new status.
+    Status(String, String),
+    /// Whether agent-manager's event stream is up.
+    Events(bool),
+    Sessions(Sessions),
+    Loaded {
+        snap: Snap,
+        quota: Quota,
+        /// The panel's draft generation when the read started.
+        draft_gen: u64,
+    },
+    Projects,
+    Verified {
+        check: (Cockpit, String),
+        /// Whether the panel rested on the cockpit check when it was asked.
+        cockpit: bool,
+        then: Then,
+    },
+    Sent(pass::Sent),
+    DraftsSaved(std::result::Result<(), String>),
+    Marked(String),
+    Talked(talk::Talked),
+    Resolved {
+        ids: Vec<String>,
+        flash: String,
+        snap: Snap,
+    },
+    Retried {
+        flash: String,
+        ok: bool,
+        snap: Snap,
+    },
+    Choices(agents::Choices),
+    Switched {
+        flash: String,
+        ok: bool,
+        sessions: Sessions,
+    },
+    Configured(agents::Configured),
+    ChiefSent(chief::ChiefSent),
+    ChiefStatus {
+        id: String,
+        status: String,
+        error: String,
+    },
+    ChiefPass(chief::PassDone),
+    Notes {
+        error: String,
+        snap: Snap,
+    },
+    NoteSent {
+        res: std::result::Result<zen_inbox::pass::NoteDelivery, String>,
+        snap: Snap,
+    },
+    Refiled {
+        res: std::result::Result<Note, String>,
+        snap: Snap,
+    },
+    Scanned(std::result::Result<zen_inbox::delivery::ScanReport, String>),
+    DeliveryDone {
+        flash: String,
+        ok: bool,
+        snap: Snap,
+    },
+    /// The clipboard, read for ctrl+v: an image, else its text.
+    Clipboard(Option<Vec<u8>>, Option<String>),
+}
+
+/// The line of outcome a screen shows; a good one goes after [`FLASH`] seconds.
+#[derive(Clone, Debug, Default)]
+struct Flash {
+    text: String,
+    ok: bool,
+    at: Now,
+}
+
+pub(crate) struct App {
+    /// Commands to start, drained by the runtime after each message.
+    pub(crate) out: Vec<Cmd>,
+    pub(crate) quit: bool,
+    user: Arc<AtomicBool>,
+    now: Box<dyn Fn() -> Now>,
+    copy: Box<dyn Fn(&str)>,
+    dark: bool,
+
+    w: usize,
+    h: usize,
+    scr: Screen,
+    show_help: bool,
+    busy: String,
+    spin: usize,
+
+    snap: Snapshot,
+    sessions: Sessions,
+    loaded: bool,
+    /// One read is in flight at a time; `again` asks for another after it.
+    loading: bool,
+    again: bool,
+    loaded_at: Option<Now>,
+    fetching: bool,
+    fetch_again: bool,
+    fetched_at: Option<Now>,
+    events: bool,
+    seen: Option<HashSet<String>>,
+
+    cursor: usize,
+    scroll: usize,
+    /// The walk's offset kept while a screen opened from it is up.
+    walk_scroll: usize,
+    /// How many body rows the last layout showed (a page is half), and how
+    /// many there were.
+    shown: usize,
+    body_rows: usize,
+    flash: Flash,
+
+    /// The raw code blocks of the last layout, and y pressed before a number.
+    blocks: Vec<String>,
+    yank: bool,
+    copied: String,
+    /// The --agent-runs ask whose block was just copied, and its rev: the
+    /// next key answers "Did you run it?".
+    ran_ask: Option<(String, i64)>,
+
+    sid: String,
+    sname: String,
+    known: HashMap<String, bool>,
+    markers: Vec<String>,
+    /// Every decision a pass showed, per session, so its list still names
+    /// those closed while the user was away.
+    visited: HashMap<String, Vec<String>>,
+    p: Option<Pass>,
+    passes: u64,
+    drafts: HashMap<String, Draft>,
+    /// Counts local draft changes, so an older read cannot undo one.
+    draft_gen: u64,
+    draft_ops: Vec<pass::DraftOp>,
+    saving: bool,
+    quitting: bool,
+    jump_from: Screen,
+
+    /// Free text and replies; review, talk and refile notes; chief's message.
+    ta: TextBox,
+    ti: TextBox,
+    chief_ta: TextBox,
+    free_id: String,
+    free_rev: i64,
+    md: Md,
+
+    talk_from: Screen,
+    talk_cursor: usize,
+    talk_told: String,
+    talk_open: Vec<Decision>,
+    marked: HashSet<String>,
+
+    /// Why prod asks are locked here while the panel is not the user's.
+    prod_block: String,
+    /// Set when the user's access rests on the verified-cockpit check, which
+    /// runs again before each prod or YOLO action.
+    cockpit: bool,
+    confirm: String,
+    confirm_rev: i64,
+
+    note: Note,
+    reply_for: i64,
+    refile_note: Note,
+    refile_from: Screen,
+    chief: Option<ChiefMsg>,
+    chief_task: String,
+    /// Where leaving a walk, a note or the chief box goes: list or thread.
+    pass_from: Screen,
+    note_from: Screen,
+    chief_from: Screen,
+
+    quota: Quota,
+    collect: Option<fn()>,
+    collect_at: Option<Now>,
+    board: bool,
+    proj_tried: HashMap<String, Now>,
+    proj_busy: bool,
+
+    state_file: PathBuf,
+    notes_folded: bool,
+    threads_open: HashSet<String>,
+    /// The flat Inbox list in place of the cockpit, and the row an item was
+    /// opened from.
+    inbox_open: bool,
+    list_at: usize,
+
+    passing: bool,
+    pass_at: Option<Now>,
+    chat_misses: Arc<Mutex<HashMap<i64, u32>>>,
+    /// The down targets already bannered.
+    nagged: HashSet<String>,
+    thread: ThreadView,
+
+    dl_all: bool,
+    dl_entry: i64,
+    dl_why: String,
+    dl_scanning: bool,
+    dl_at: Option<Now>,
+    agents: Agents,
+}
+
+/// A key press named as the footers name it.
+fn key_name(k: &KeyEvent) -> String {
+    let base = match k.code {
+        KeyCode::Char(' ') => "space".into(),
+        KeyCode::Char(c) => c.to_string(),
+        KeyCode::Enter => "enter".into(),
+        KeyCode::Esc => "esc".into(),
+        KeyCode::Up => "up".into(),
+        KeyCode::Down => "down".into(),
+        KeyCode::Left => "left".into(),
+        KeyCode::Right => "right".into(),
+        KeyCode::PageUp => "pgup".into(),
+        KeyCode::PageDown => "pgdown".into(),
+        KeyCode::Tab if k.modifiers.contains(KeyModifiers::SHIFT) => "shift+tab".into(),
+        KeyCode::BackTab => "shift+tab".into(),
+        KeyCode::Tab => "tab".into(),
+        KeyCode::Backspace => "backspace".into(),
+        _ => String::new(),
+    };
+    if base.is_empty() {
+        return base;
+    }
+    let mut mods = String::new();
+    if k.modifiers.contains(KeyModifiers::CONTROL) {
+        mods += "ctrl+";
+    }
+    if k.modifiers.contains(KeyModifiers::ALT) {
+        mods += "alt+";
+    }
+    mods + &base
+}
+
+fn since(at: Option<Now>, now: Now) -> i64 {
+    at.map_or(i64::MAX, |t| (now - t).num_seconds())
+}
+
+impl App {
+    pub(crate) fn new(ctx: &Ctx, access: &Access, state_file: PathBuf) -> Self {
+        ctx.user.store(access.open, Ordering::Relaxed);
+        let st = state::read(&state_file);
+        let tb = |hint| TextBox::new(hint, ctx.cache.clone());
+        App {
+            out: Vec::new(),
+            quit: false,
+            user: Arc::clone(&ctx.user),
+            now: Box::new(store::now),
+            copy: Box::new(crate::clipboard::copy),
+            dark: true,
+            w: 0,
+            h: 0,
+            scr: Screen::List,
+            show_help: false,
+            busy: String::new(),
+            spin: 0,
+            snap: Snapshot::default(),
+            sessions: None,
+            loaded: false,
+            loading: false,
+            again: false,
+            loaded_at: None,
+            fetching: false,
+            fetch_again: false,
+            fetched_at: None,
+            events: false,
+            seen: None,
+            cursor: 0,
+            scroll: 0,
+            walk_scroll: 0,
+            shown: 0,
+            body_rows: 0,
+            flash: Flash::default(),
+            blocks: Vec::new(),
+            yank: false,
+            copied: String::new(),
+            ran_ask: None,
+            sid: String::new(),
+            sname: String::new(),
+            known: HashMap::new(),
+            markers: Vec::new(),
+            visited: HashMap::new(),
+            p: None,
+            passes: 0,
+            drafts: HashMap::new(),
+            draft_gen: 0,
+            draft_ops: Vec::new(),
+            saving: false,
+            quitting: false,
+            jump_from: Screen::Walk,
+            ta: tb(pass::FREE_HINT),
+            ti: tb(pass::NOTE_HINT),
+            chief_ta: tb("message to chief"),
+            free_id: String::new(),
+            free_rev: 0,
+            md: Md::default(),
+            talk_from: Screen::Session,
+            talk_cursor: 0,
+            talk_told: String::new(),
+            talk_open: Vec::new(),
+            marked: HashSet::new(),
+            prod_block: access.reason.clone(),
+            cockpit: access.via_cockpit,
+            confirm: String::new(),
+            confirm_rev: 0,
+            note: Note::default(),
+            reply_for: 0,
+            refile_note: Note::default(),
+            refile_from: Screen::List,
+            chief: None,
+            chief_task: String::new(),
+            pass_from: Screen::List,
+            note_from: Screen::List,
+            chief_from: Screen::List,
+            quota: Quota::default(),
+            collect: ctx.collect,
+            collect_at: None,
+            board: ctx.board,
+            proj_tried: HashMap::new(),
+            proj_busy: false,
+            notes_folded: st.notes_folded,
+            threads_open: st.threads_open.into_iter().collect(),
+            state_file,
+            inbox_open: false,
+            list_at: 0,
+            passing: false,
+            pass_at: None,
+            chat_misses: Arc::default(),
+            nagged: HashSet::new(),
+            thread: ThreadView::default(),
+            dl_all: false,
+            dl_entry: 0,
+            dl_why: String::new(),
+            dl_scanning: false,
+            dl_at: None,
+            agents: Agents::default(),
+        }
+    }
+
+    pub(crate) fn set_dark(&mut self, dark: bool) {
+        self.dark = dark;
+    }
+
+    /// The first reads.
+    pub(crate) fn start(&mut self, w: usize, h: usize) {
+        (self.w, self.h) = (w, h);
+        self.fetch();
+        self.reload();
+    }
+
+    fn is_user(&self) -> bool {
+        self.user.load(Ordering::Relaxed)
+    }
+
+    fn now(&self) -> Now {
+        (self.now)()
+    }
+
+    fn cmd(&mut self, f: impl FnOnce(&Ctx) -> Option<Msg> + Send + 'static) {
+        self.out.push(Box::new(f));
+    }
+
+    fn say(&mut self, text: impl Into<String>, ok: bool) {
+        self.flash = Flash {
+            text: text.into(),
+            ok,
+            at: self.now(),
+        };
+    }
+
+    fn hush(&mut self) {
+        self.flash = Flash::default();
+    }
+
+    // ------------------------------------------------------------ loading --
+
+    fn watch(&self) -> Watch {
+        let mut ids: Vec<String> = self.known.keys().cloned().collect();
+        if let Some(p) = &self.p {
+            ids.extend(p.order.iter().cloned());
+        }
+        ids.extend(self.talk_open.iter().map(|d| d.id.clone()));
+        ids.sort_unstable();
+        ids.dedup();
+        Watch {
+            ids,
+            task: self.thread.task.clone(),
+            closed: self.dl_all,
+        }
+    }
+
+    fn reload(&mut self) {
+        if self.loading {
+            self.again = true;
+            return;
+        }
+        self.loading = true;
+        let now = self.now();
+        let collect = self
+            .collect
+            .filter(|_| since(self.collect_at, now) >= COLLECT_EVERY);
+        if collect.is_some() {
+            self.collect_at = Some(now);
+        }
+        let (w, draft_gen) = (self.watch(), self.draft_gen);
+        self.cmd(move |c| {
+            if let Some(f) = collect {
+                f();
+            }
+            Some(Msg::Loaded {
+                snap: c.load(&w),
+                quota: quota::read(&c.quota.0, &c.quota.1),
+                draft_gen,
+            })
+        });
+    }
+
+    /// Reads the sessions again.
+    fn fetch(&mut self) {
+        if self.fetching {
+            self.fetch_again = true;
+            return;
+        }
+        self.fetching = true;
+        self.cmd(|c| Some(Msg::Sessions(c.client.sessions())));
+    }
+
+    /// The freshest copy of a decision: from the open list, else by id.
+    fn decision(&self, id: &str) -> Option<&Decision> {
+        self.snap
+            .open
+            .iter()
+            .find(|d| d.id == id)
+            .or_else(|| self.snap.by_id.get(id))
+    }
+
+    fn session_open(&self) -> Vec<Decision> {
+        self.snap
+            .open
+            .iter()
+            .filter(|d| d.session_id == self.sid)
+            .cloned()
+            .collect()
+    }
+
+    /// Takes a command's snapshot, keeping the list cursor on its row; a
+    /// failed read keeps the old one and says so.
+    fn take(&mut self, snap: Snap) {
+        match snap {
+            Ok(s) => {
+                let focused = self.focused_row();
+                let had = self.inbox_count() != (0, 0);
+                self.snap = *s;
+                self.loaded = true;
+                if had {
+                    self.close_empty_inbox();
+                }
+                self.refresh_note();
+                self.refresh_thread();
+                self.refocus(&focused);
+            }
+            Err(e) => self.say(e, false),
+        }
+    }
+
+    fn on_loaded(&mut self, snap: Snap, quota: Quota, draft_gen: u64) {
+        self.loading = false;
+        self.quota = quota;
+        self.loaded_at = Some(self.now());
+        let ok = snap.is_ok();
+        self.take(snap);
+        if ok {
+            if draft_gen == self.draft_gen && !self.saving && self.draft_ops.is_empty() {
+                self.drafts.clone_from(&self.snap.drafts);
+            }
+            self.ring();
+            self.nag();
+            self.projects_due();
+            self.prune_threads_open();
+            // A send or talk in flight changes the db under the pass; its own
+            // answer reconciles the screen instead.
+            if self.busy.is_empty() {
+                if self.p.is_some() {
+                    self.live_pass();
+                } else if matches!(self.scr, Screen::Session | Screen::All | Screen::TalkWho) {
+                    self.live_session();
+                }
+            }
+            self.clamp_cursor();
+        }
+        if std::mem::take(&mut self.again) {
+            self.reload();
+        }
+        self.tick();
+    }
+
+    fn clamp_cursor(&mut self) {
+        let n = self.menu_len();
+        if n > 0 {
+            self.cursor = self.cursor.min(n - 1);
+        }
+    }
+
+    fn on_sessions(&mut self, sessions: Sessions) {
+        self.fetching = false;
+        self.fetched_at = Some(self.now());
+        let had = self.sessions.is_some();
+        self.sessions = sessions;
+        self.apply_due();
+        // A session that came back may be what a delivery waits for.
+        if had && self.snap.pass_due {
+            self.run_pass();
+        }
+        if std::mem::take(&mut self.fetch_again) {
+            self.fetch();
+        }
+    }
+
+    /// One banner per decision or unread note not seen before; the first
+    /// read only learns what is already there.
+    fn ring(&mut self) {
+        let new = match &self.seen {
+            Some(seen) => view::notices(&self.snap.open, &self.snap.notes, seen),
+            None => Vec::new(),
+        };
+        let seen = self.seen.get_or_insert_default();
+        seen.extend(self.snap.open.iter().map(|d| d.id.clone()));
+        seen.extend(self.snap.notes.iter().map(Note::label));
+        for n in new {
+            self.cmd(move |c| {
+                c.client.notify(&n.title, &n.body);
+                c.client.push(&n.push);
+                None
+            });
+        }
+    }
+
+    /// Starts one board pass over the tasks without an answer that were not
+    /// tried lately; rows show the answer once a later read finds it.
+    fn projects_due(&mut self) {
+        if !self.board || self.proj_busy {
+            return;
+        }
+        let now = self.now();
+        let tasks: Vec<String> = self
+            .snap
+            .unresolved
+            .iter()
+            .filter(|t| since(self.proj_tried.get(*t).copied(), now) >= PROJECT_RETRY)
+            .cloned()
+            .collect();
+        if tasks.is_empty() {
+            return;
+        }
+        self.proj_tried
+            .extend(tasks.iter().map(|t| (t.clone(), now)));
+        self.proj_busy = true;
+        self.cmd(move |c| {
+            if let Ok(ib) = c.inbox() {
+                ib.resolve_projects(&tasks);
+            }
+            Some(Msg::Projects)
+        });
+    }
+
+    // -------------------------------------------------------------- timers --
+
+    /// Starts everything whose time has come.
+    fn tick(&mut self) {
+        let now = self.now();
+        if !self.busy.is_empty() {
+            self.spin += 1;
+        }
+        if self.flash.ok && since(Some(self.flash.at), now) >= FLASH {
+            self.hush();
+        }
+        self.tick_chief(now);
+        if !self.loaded {
+            return;
+        }
+        if since(self.loaded_at, now) >= REREAD {
+            self.reload();
+        }
+        if since(self.fetched_at, now) >= self.fetch_every() && !self.fetching {
+            self.fetch();
+        }
+        if self.snap.pass_due && since(self.pass_at, now) >= PASS_EVERY {
+            self.run_pass();
+        }
+        if !self.dl_scanning && since(self.dl_at, now) >= SCAN_EVERY {
+            self.scan_delivery();
+        }
+        self.apply_due();
+    }
+
+    fn fetch_every(&self) -> i64 {
+        if self.events {
+            SESSIONS_SAFETY
+        } else {
+            SESSIONS_POLL
+        }
+    }
+
+    /// How long the runtime may sleep before the next [`Msg::Wake`].
+    pub(crate) fn next_wake(&self) -> Duration {
+        let now = self.now();
+        let mut due: Vec<i64> = Vec::new();
+        let mut after = |at: Option<Now>, secs: i64| {
+            if let Some(t) = at {
+                due.push((t - now).num_milliseconds() + secs * 1000);
+            }
+        };
+        if !self.loading {
+            after(self.loaded_at, REREAD);
+        }
+        if self.flash.ok {
+            after(Some(self.flash.at), FLASH);
+        }
+        if !self.fetching {
+            after(self.fetched_at, self.fetch_every());
+        }
+        if self.snap.pass_due && !self.passing {
+            after(self.pass_at.or(Some(now)), PASS_EVERY);
+        }
+        if !self.dl_scanning {
+            after(self.dl_at, SCAN_EVERY);
+        }
+        match &self.chief {
+            Some(c) if c.done_at.is_some() => after(c.done_at, FLASH),
+            Some(c) if !c.checking => after(c.checked_at, CHIEF_POLL_EVERY),
+            _ => {}
+        }
+        for at in self.agents.retries() {
+            after(Some(at), 0);
+        }
+        if !self.busy.is_empty() {
+            due.push(83);
+        }
+        // Never spin on a due item that something else is holding up.
+        let ms = due.into_iter().min().unwrap_or(REREAD * 1000).max(50);
+        Duration::from_millis(ms.unsigned_abs())
+    }
+
+    // ------------------------------------------------------- cockpit check --
+
+    /// Runs `then` once agent-manager verified the cockpit again, or at once
+    /// when `needed` is false.
+    fn check_cockpit(&mut self, needed: bool, then: Then) {
+        if !needed {
+            self.go(then);
+            return;
+        }
+        self.busy = "Verifying cockpit…".into();
+        let cockpit = self.cockpit;
+        self.cmd(move |c| {
+            Some(Msg::Verified {
+                check: (c.verify)(&*c.client),
+                cockpit,
+                then,
+            })
+        });
+    }
+
+    fn go(&mut self, then: Then) {
+        match then {
+            Then::Send { pass, note } => self.send_checked(pass, note),
+            Then::Stage {
+                pass,
+                id,
+                choice,
+                rev,
+            } => self.stage_confirmed(pass, &id, choice, rev),
+            Then::MarkRan { pass, id, rev } => self.mark_ran(pass, id, rev),
+            Then::OpenYolo { id, conversation } => self.open_yolo(&id, &conversation),
+            Then::QueueYolo {
+                id,
+                name,
+                conversation,
+                set,
+            } => self.queue_yolo(id, name, conversation, set),
+        }
+    }
+
+    /// A refusal locks prod asks until a restart and drops the staged picks
+    /// that rested on it; a failed check changes nothing.
+    fn reject_cockpit(&mut self, (verdict, why): (Cockpit, String)) {
+        let text = if verdict == Cockpit::Refused {
+            self.user.store(false, Ordering::Relaxed);
+            self.cockpit = false;
+            self.prod_block.clone_from(&why);
+            self.unstage_confirmed();
+            format!("cockpit no longer verified: {why}")
+        } else {
+            format!("cockpit check failed: {why}; try again")
+        };
+        self.copied.clone_from(&text);
+        self.say(text, false);
+    }
+
+    // -------------------------------------------------------------- update --
+
+    /// Handles one message; the runtime draws and drains `out` after it.
+    pub(crate) fn update(&mut self, msg: Msg) {
+        let (scr, cursor) = (self.scr, self.cursor);
+        let resized = matches!(msg, Msg::Term(Event::Resize(..)));
+        self.handle(msg);
+        if self.scr != scr {
+            self.scroll = match (scr, self.scr) {
+                // A thread places itself as it opens.
+                (_, Screen::Thread) => self.scroll,
+                (Screen::Walk, _) => {
+                    self.walk_scroll = self.scroll;
+                    0
+                }
+                (Screen::Full | Screen::Free | Screen::Confirm | Screen::TalkWho, Screen::Walk) => {
+                    self.walk_scroll
+                }
+                _ => 0,
+            };
+        }
+        if self.w == 0 || self.h == 0 || !self.busy.is_empty() {
+            return;
+        }
+        let old = self.body_rows;
+        let mut l = self.layout(self.scr != scr || self.cursor != cursor || resized);
+        let kept = self.scr == Screen::Thread && !self.thread.moved;
+        if resized && !kept && old > 0 && l.body_rows != old && self.scroll > 0 {
+            // Rewrapped text has other row numbers: keep the same place in it.
+            self.scroll = self.scroll.saturating_mul(l.body_rows) / old;
+            l = self.layout(true);
+        }
+        (self.scroll, self.shown, self.body_rows) = (l.scroll, l.shown, l.body_rows);
+        self.blocks = l.blocks;
+    }
+
+    fn handle(&mut self, msg: Msg) {
+        match msg {
+            Msg::Term(e) => self.on_term(e),
+            Msg::Hangup => self.quit = true,
+            Msg::DbChanged => self.reload(),
+            Msg::Wake => self.tick(),
+            Msg::SessionsChanged => self.fetch(),
+            Msg::Status(id, status) => {
+                self.set_status(&id, status);
+                self.apply_due();
+            }
+            Msg::Events(up) => {
+                self.events = up;
+                if up {
+                    // Whatever changed while the stream was down.
+                    self.fetch();
+                }
+            }
+            Msg::Sessions(s) => self.on_sessions(s),
+            Msg::Loaded {
+                snap,
+                quota,
+                draft_gen,
+            } => self.on_loaded(snap, quota, draft_gen),
+            Msg::Projects => {
+                self.proj_busy = false;
+                self.reload();
+            }
+            Msg::Verified {
+                check,
+                cockpit,
+                then,
+            } => {
+                self.busy.clear();
+                if check.0 != Cockpit::Verified {
+                    self.reject_cockpit(check);
+                } else if !self.quitting && cockpit == self.cockpit {
+                    self.go(then);
+                }
+            }
+            Msg::Sent(m) => self.on_sent(m),
+            Msg::DraftsSaved(r) => self.on_drafts_saved(r),
+            Msg::Marked(text) => {
+                self.copied = text;
+                self.reload();
+            }
+            Msg::Talked(m) => self.on_talked(m),
+            Msg::Resolved { ids, flash, snap } => {
+                self.busy.clear();
+                self.take(snap);
+                self.finish_talk(&ids, flash);
+            }
+            Msg::Retried { flash, ok, snap } => {
+                self.busy.clear();
+                self.take(snap);
+                self.show_list(flash);
+                self.flash.ok = ok;
+            }
+            Msg::Choices(c) => self.on_choices(c),
+            Msg::Switched {
+                flash,
+                ok,
+                sessions,
+            } => {
+                self.busy.clear();
+                self.sessions = sessions;
+                self.scr = Screen::Agents;
+                self.cursor = 0;
+                self.say(flash, ok);
+            }
+            Msg::Configured(c) => self.on_configured(c),
+            Msg::ChiefSent(m) => self.on_chief_sent(m),
+            Msg::ChiefStatus { id, status, error } => self.on_chief_status(&id, status, &error),
+            Msg::ChiefPass(m) => self.on_chief_pass(m),
+            Msg::Notes { error, snap } => {
+                self.take(snap);
+                if !error.is_empty() {
+                    self.say(error, false);
+                }
+                self.clamp_cursor();
+            }
+            Msg::NoteSent { res, snap } => self.on_note_sent(res, snap),
+            Msg::Refiled { res, snap } => self.on_refiled(res, snap),
+            Msg::Scanned(r) => self.on_scanned(r),
+            Msg::DeliveryDone { flash, ok, snap } => self.on_delivery_done(flash, ok, snap),
+            Msg::Clipboard(image, text) => self.on_clipboard(image, text),
+        }
+    }
+
+    fn set_status(&mut self, id: &str, status: String) {
+        let found = self
+            .sessions
+            .iter_mut()
+            .flatten()
+            .find(|s| s.get("id").and_then(serde_json::Value::as_str) == Some(id));
+        if let Some(s) = found {
+            s.insert("status".into(), status.into());
+        }
+    }
+
+    fn on_term(&mut self, e: Event) {
+        match e {
+            Event::Resize(w, h) => {
+                (self.w, self.h) = (w.into(), h.into());
+                self.thread_resized();
+            }
+            Event::Mouse(m) if self.busy.is_empty() => match m.kind {
+                MouseEventKind::ScrollUp => self.scroll_by(-3),
+                MouseEventKind::ScrollDown => self.scroll_by(3),
+                _ => {}
+            },
+            Event::Paste(text) => self.on_paste(&text),
+            Event::Key(k) if k.kind != KeyEventKind::Release => self.on_key(k),
+            _ => {}
+        }
+    }
+
+    fn scroll_by(&mut self, n: isize) {
+        self.scroll = self.scroll.saturating_add_signed(n);
+        self.thread.follow = false;
+        self.thread.moved = true;
+    }
+
+    /// The text box of the screen, None where keys are commands.
+    fn text_box(&mut self) -> Option<&mut TextBox> {
+        match self.scr {
+            Screen::Free | Screen::Reply => Some(&mut self.ta),
+            Screen::TalkNote | Screen::ReviewNote | Screen::Refile | Screen::Model => {
+                Some(&mut self.ti)
+            }
+            Screen::Chief => Some(&mut self.chief_ta),
+            _ => None,
+        }
+    }
+
+    fn on_paste(&mut self, text: &str) {
+        if !self.busy.is_empty() || self.text_box().is_none() {
+            return;
+        }
+        if text.is_empty() {
+            // What a terminal sends for a clipboard with no text on it.
+            self.read_clipboard();
+            return;
+        }
+        if let Some(Err(e)) = self.text_box().map(|b| b.paste(text)) {
+            self.say(format!("could not paste: {e}"), false);
+        }
+    }
+
+    fn read_clipboard(&mut self) {
+        self.cmd(|_| {
+            let image = crate::clipboard::image();
+            let text = if image.is_none() {
+                crate::clipboard::text()
+            } else {
+                None
+            };
+            Some(Msg::Clipboard(image, text))
+        });
+    }
+
+    fn on_clipboard(&mut self, image: Option<Vec<u8>>, text: Option<String>) {
+        let Some(b) = self.text_box() else {
+            return;
+        };
+        let done = match (image, text) {
+            (Some(png), _) => b.paste_image(&png),
+            (None, Some(t)) => b.paste(&t),
+            (None, None) => {
+                self.say("nothing to paste: the clipboard is empty", false);
+                return;
+            }
+        };
+        if let Err(e) = done {
+            self.say(format!("could not paste: {e}"), false);
+        }
+    }
+
+    fn on_key(&mut self, k: KeyEvent) {
+        let name = key_name(&k);
+        if name == "ctrl+c" {
+            if self.quitting {
+                self.quit = true;
+            } else {
+                self.leave();
+            }
+            return;
+        }
+        if !self.busy.is_empty() {
+            return;
+        }
+        match self.scr {
+            Screen::Confirm => return self.key_confirm(&name),
+            Screen::YoloConfirm => return self.key_yolo_confirm(&name),
+            _ => {}
+        }
+        self.copied.clear();
+        if self.key_yank(&name) {
+            return;
+        }
+        let w = self.w;
+        if let Some(b) = self.text_box() {
+            // pgup and pgdn have no use in a box that follows its cursor.
+            match b.key(k, w) {
+                Edit::Submit => self.submit(),
+                Edit::Cancel => self.cancel(),
+                Edit::Clipboard => self.read_clipboard(),
+                Edit::Typed => {}
+            }
+            return;
+        }
+        if self.jump_ends(&name) {
+            return;
+        }
+        let n = self.scroll_step(&name);
+        if n != 0 {
+            self.scroll_by(n);
+            return;
+        }
+        let last = self.menu_len().saturating_sub(1);
+        match name.as_str() {
+            "up" | "k" if self.wraps() && self.cursor == 0 => self.cursor = last,
+            "down" | "j" if self.wraps() && self.cursor >= last => self.cursor = 0,
+            "up" | "k" => self.cursor = self.cursor.saturating_sub(1),
+            "down" | "j" => self.cursor = (self.cursor + 1).min(last),
+            "?" => self.show_help = !self.show_help,
+            k => self.key_screen(k),
+        }
+    }
+
+    fn key_screen(&mut self, k: &str) {
+        match self.scr {
+            Screen::Agents => self.key_agents(k),
+            Screen::Yolo | Screen::Effort | Screen::SwitchTools | Screen::SwitchProfiles => {
+                self.key_choices(k);
+            }
+            Screen::List => self.key_list(k),
+            Screen::Session => self.key_session(k),
+            Screen::Walk => self.key_walk(k),
+            Screen::Full => {
+                if matches!(k, "esc" | "q" | "v") {
+                    self.scr = Screen::Walk;
+                }
+            }
+            Screen::Review => self.key_review(k),
+            Screen::Jump => self.key_jump(k),
+            Screen::All => self.key_all(k),
+            Screen::TalkWho => self.key_talk_who(k),
+            Screen::TalkPick => self.key_talk_pick(k),
+            Screen::Note => self.key_note(k),
+            Screen::Thread => self.key_thread(k),
+            Screen::Delivery | Screen::DeliveryEntry => self.key_delivery(k),
+            _ => {}
+        }
+    }
+
+    /// ctrl+d in a text box.
+    fn submit(&mut self) {
+        match self.scr {
+            Screen::Free => self.save_free(true),
+            Screen::Reply => self.send_reply(),
+            Screen::TalkNote => {
+                let note = self.ti.value().trim().to_owned();
+                self.resolve(note);
+            }
+            Screen::ReviewNote => {
+                let note = self.ti.value().trim().to_owned();
+                if let Some(p) = &mut self.p {
+                    p.note.clone_from(&note);
+                }
+                self.send(note);
+            }
+            Screen::Refile => self.refile(),
+            Screen::Model => self.submit_model(),
+            Screen::Chief => self.send_chief(),
+            _ => {}
+        }
+    }
+
+    /// esc in a text box.
+    fn cancel(&mut self) {
+        match self.scr {
+            Screen::Free => self.save_free(false),
+            Screen::Reply => self.scr = Screen::Note,
+            Screen::TalkNote => self.resolve(String::new()),
+            Screen::ReviewNote => {
+                self.scr = Screen::Review;
+                self.cursor = 0;
+            }
+            Screen::Refile => self.leave_refile("", false),
+            Screen::Model => {
+                self.scr = Screen::Agents;
+                self.cursor = 0;
+            }
+            Screen::Chief => self.leave_chief("", false),
+            _ => {}
+        }
+    }
+
+    fn menu_len(&self) -> usize {
+        match self.scr {
+            Screen::List => self.list_rows().len(),
+            Screen::Agents => self.agent_items().len(),
+            Screen::Yolo | Screen::Effort | Screen::SwitchTools | Screen::SwitchProfiles => {
+                self.agents.choices.len()
+            }
+            Screen::Session => pass::SESSION_MENU.len(),
+            Screen::Walk => self
+                .walk_decision()
+                .map_or(0, |d| layout::question_menu(d, self.locked(d)).len()),
+            Screen::Review => pass::REVIEW_MENU.len(),
+            Screen::Jump => self.jump_items().len(),
+            Screen::All | Screen::TalkWho => self.session_open().len(),
+            Screen::TalkPick => self.talk_open.len(),
+            Screen::Delivery => self.delivery_shown().len(),
+            _ => 0,
+        }
+    }
+
+    /// Whether up and down wrap around: only in the Inbox list.
+    fn wraps(&self) -> bool {
+        self.scr == Screen::List && self.inbox_open
+    }
+
+    /// g and G: the top and bottom of the cursor lists and the body screens.
+    fn jump_ends(&mut self, k: &str) -> bool {
+        if k != "g" && k != "G" {
+            return false;
+        }
+        let bottom = k == "G";
+        match self.scr {
+            Screen::Full | Screen::Note | Screen::Confirm | Screen::DeliveryEntry => {
+                self.scroll = if bottom { usize::MAX } else { 0 };
+                return true;
+            }
+            Screen::Thread => return false,
+            _ => {}
+        }
+        let n = self.menu_len();
+        if n == 0 {
+            return false;
+        }
+        self.cursor = if bottom { n - 1 } else { 0 };
+        self.scroll = 0;
+        true
+    }
+
+    /// How far k scrolls the body, 0 when it does not scroll here.
+    fn scroll_step(&self, k: &str) -> isize {
+        let half = isize::try_from((self.shown / 2).max(1)).unwrap_or(1);
+        let reads = matches!(
+            self.scr,
+            Screen::Full | Screen::Note | Screen::Thread | Screen::Confirm | Screen::DeliveryEntry
+        );
+        match k {
+            "pgdown" | "ctrl+d" | "ctrl+f" => half,
+            "pgup" | "ctrl+u" | "ctrl+b" => -half,
+            "J" => 3,
+            "K" => -3,
+            "down" | "j" if reads => 1,
+            "up" | "k" if reads => -1,
+            _ => 0,
+        }
+    }
+
+    /// q: leaves once every queued draft write has landed.
+    fn leave(&mut self) {
+        self.quitting = true;
+        if !self.saving && self.draft_ops.is_empty() {
+            self.quit = true;
+        } else {
+            self.write_drafts();
+        }
+    }
+
+    fn project_of(&self, task: &str) -> &str {
+        self.snap.projects.get(task).map_or("", String::as_str)
+    }
+
+    /// A prod-action ask this panel may not answer.
+    fn locked(&self, d: &Decision) -> bool {
+        d.prod.is_some() && !self.is_user()
+    }
+
+    // ---------------------------------------------------------------- copy --
+
+    /// y then a block's number copies it; reports whether k was consumed. Any
+    /// other key after y cancels the copy and acts as usual.
+    fn key_yank(&mut self, k: &str) -> bool {
+        if let Some((id, rev)) = self.ran_ask.take() {
+            if k != "y" {
+                return false;
+            }
+            let pass = self.p.as_ref().map_or(0, |p| p.n);
+            self.check_cockpit(self.cockpit, Then::MarkRan { pass, id, rev });
+            return true;
+        }
+        let pending = std::mem::take(&mut self.yank);
+        let copies = matches!(
+            self.scr,
+            Screen::Note
+                | Screen::Walk
+                | Screen::Full
+                | Screen::Thread
+                | Screen::Session
+                | Screen::All
+        );
+        if !copies || (!pending && k != "y") {
+            return false;
+        }
+        self.blocks = self.layout(false).blocks;
+        if !pending {
+            self.yank = !self.blocks.is_empty();
+            self.copied = if self.yank {
+                "copy which block? press its number".into()
+            } else {
+                "no code block here".into()
+            };
+            return true;
+        }
+        let Ok(n) = k.parse::<usize>() else {
+            return false;
+        };
+        if let Some(src) = n.checked_sub(1).and_then(|i| self.blocks.get(i)) {
+            (self.copy)(src);
+            self.copied = format!("copied {k}");
+            let runs = self
+                .walk_decision()
+                .filter(|_| self.scr == Screen::Walk)
+                .filter(|d| d.kind == store::KIND_AGENT_RUNS && d.confirmed_at.is_empty())
+                .map(|d| (d.id.clone(), d.rev));
+            if runs.is_some() {
+                self.copied += " · Did you run it? type y (any other key: no, copy another)";
+                self.ran_ask = runs;
+            }
+        }
+        true
+    }
+
+    fn mark_ran(&mut self, pass: u64, id: String, rev: i64) {
+        let live = !self.cockpit || self.session_live(&id);
+        let same = self.p.as_ref().map_or(0, |p| p.n) == pass;
+        let now = match self.decision(&id) {
+            Some(d) if d.status == "open" && live && same => d.rev,
+            _ => return,
+        };
+        if now != rev {
+            self.copied = format!("{id} changed: read it again before confirming");
+            return;
+        }
+        self.cmd(move |c| {
+            Some(Msg::Marked(
+                match c.inbox().and_then(|ib| ib.mark_ran(&id, rev)) {
+                    Ok(()) => "recorded: you ran it; the agent skips its run".into(),
+                    Err(e) => e.msg,
+                },
+            ))
+        });
+    }
+
+    /// Whether the session that asked `id` can still receive.
+    fn session_live(&self, id: &str) -> bool {
+        self.decision(id).is_some_and(|d| {
+            zen_inbox::am::live(zen_inbox::am::find(&self.sessions, &d.session_id))
+        })
+    }
+
+    /// The question on screen while walking.
+    fn walk_decision(&self) -> Option<&Decision> {
+        if !matches!(
+            self.scr,
+            Screen::Walk | Screen::Free | Screen::Full | Screen::Confirm
+        ) {
+            return None;
+        }
+        self.decision(&self.p.as_ref()?.cur)
+    }
+
+    /// The screen as rows of the pane.
+    pub(crate) fn view(&self) -> Vec<L> {
+        self.render()
+    }
+}

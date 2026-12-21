@@ -1,0 +1,210 @@
+=== start
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
+=== open 680
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+#680 Ship it
+asked by spec-s2 · idle · 1h
+
+680.1  release dotfiles prod@0123456789ab?
+│ Tests pass.
+a) Approve  ← rec
+b) Hold
+
+680.2  run in core: just migrate --env prod?
+  [90m[1] copy[0m
+  [100m [36m[0m[100m[36m[0m[100m[36mjust migrate --env prod[0m[100m [0m
+a) Approve  ← rec
+b) Hold
+[1;35m› Answer[0m
+  Review all
+  Talk
+  Back
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mr[0m review[2m · [0m[1mt[0m talk[2m · [0m[1mS[0m account[2m · [0m[1mp[0m provider[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.
+#680 Ship it
+asked by spec-s2 · idle · 1h
+
+680.1  release dotfiles prod@0123456789ab?
+prod approvals only from the cockpit terminal (CLAUDECODE is set)
+│ Tests pass.
+a) Approve  ← rec
+b) Hold
+[1;35m› Skip[0m
+  Talk
+  View full
+  Back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
+=== a
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.
+#680 Ship it
+asked by spec-s2 · idle · 1h
+
+680.1  release dotfiles prod@0123456789ab?
+prod approvals only from the cockpit terminal (CLAUDECODE is set)
+│ Tests pass.
+a) Approve  ← rec
+b) Hold
+[1;35m› Skip[0m
+  Talk
+  View full
+  Back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
+=== f
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.
+#680 Ship it
+asked by spec-s2 · idle · 1h
+
+680.1  release dotfiles prod@0123456789ab?
+prod approvals only from the cockpit terminal (CLAUDECODE is set)
+│ Tests pass.
+a) Approve  ← rec
+b) Hold
+[1;35m› Skip[0m
+  Talk
+  View full
+  Back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
+=== ?
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.
+#680 Ship it
+asked by spec-s2 · idle · 1h
+
+680.1  release dotfiles prod@0123456789ab?
+prod approvals only from the cockpit terminal (CLAUDECODE is set)
+│ Tests pass.
+a) Approve  ← rec
+b) Hold
+[2mThis panel runs inside an agent session, so it cannot answer a prod ask; answer it from the[0m
+[2mcockpit terminal. y then a number copies that code block.[0m
+[1;35m› Skip[0m
+  Talk
+  View full
+  Back
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1mspec-s2 · decisions · 0/2 drafted[0m
+[1;35m› ○ 680.1  release dotfiles prod@0123456…[0m
+  ○ 680.2  run in core: just migrate --e…
+  Back
+[2mEvery decision of this session: ○ open, ● drafted, – skipped; changed: review means it was[0m
+[2mamended after you drafted it, so it is asked again before Send. Dimmed ones closed[0m
+[2mmeanwhile. enter opens one on its draft; esc goes back to the cockpit list.[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help

@@ -1,0 +1,1042 @@
+//! One session's questions: the session screen, the walk, the review and Send.
+//! Staged answers are kept as drafts and recorded only at Send.
+
+use std::collections::{HashMap, HashSet};
+
+use zen_inbox::am;
+use zen_inbox::panel::Draft;
+use zen_inbox::send::{Delivery, followup_text};
+use zen_inbox::store::{ANSWER_NOTE, Decision, Inbox, KIND_MANUAL, Result, compare_id};
+use zen_inbox::text::plain;
+
+use super::layout::{Item, item, question_menu};
+use super::{App, Msg, Screen, Snap, Then};
+use crate::line::clip;
+use crate::view::{self, plural};
+
+pub(super) const FREE_HINT: &str = "answer (empty cancels)";
+pub(super) const NOTE_HINT: &str = "note (optional)";
+
+pub(super) const SESSION_MENU: &[(&str, &str)] = &[
+    ("Answer", "answer"),
+    ("Review all", "all"),
+    ("Talk", "talk"),
+    ("Back", "back"),
+];
+pub(super) const REVIEW_MENU: &[(&str, &str)] = &[
+    ("Send", "send"),
+    ("Send with note", "note"),
+    ("Change one", "change"),
+    ("Cancel", "cancel"),
+];
+
+pub(super) fn items(menu: &[(&str, &str)]) -> Vec<Item> {
+    menu.iter().map(|(l, v)| item(*l, *v)).collect()
+}
+
+/// One walk through a session's questions, in ID order.
+#[derive(Debug, Default)]
+pub(super) struct Pass {
+    /// Tells this walk from a later one when a command answers late.
+    pub n: u64,
+    pub order: Vec<String>,
+    pub cur: String,
+    pub staged: HashMap<String, Draft>,
+    pub notes: Vec<String>,
+    recorded: Vec<String>,
+    /// Closed while the walk ran, or since an earlier one.
+    pub gone: HashSet<String>,
+    result: Option<Delivery>,
+    /// The last typed review note, refilled when the send is amended.
+    pub note: String,
+}
+
+impl Pass {
+    pub(super) fn answers(&self) -> usize {
+        self.staged.values().filter(|s| s.kind != "skip").count()
+    }
+
+    /// The flash for leaving the walk unsent.
+    fn stopped(&self, how: &str, drafts: &HashMap<String, Draft>) -> String {
+        let mut kept = if self.recorded.is_empty() {
+            "nothing recorded".to_owned()
+        } else {
+            format!("{} recorded earlier", self.recorded.join(", "))
+        };
+        if self.staged.keys().any(|id| drafts.contains_key(id)) {
+            kept += ", drafts kept";
+        }
+        let mut parts = vec![format!("{how}: {kept}")];
+        parts.extend(self.notes.iter().cloned());
+        parts.join("; ")
+    }
+}
+
+/// One queued draft write.
+#[derive(Debug)]
+pub(super) enum DraftOp {
+    Save(String, Draft),
+    Delete(String),
+    /// Every draft of a session.
+    Clear(String),
+}
+
+/// What a send did.
+#[derive(Debug)]
+pub(crate) struct Sent {
+    recorded: Vec<String>,
+    closed: Vec<String>,
+    amended: Vec<String>,
+    notes: Vec<String>,
+    res: Option<Delivery>,
+    flash: String,
+    snap: Snap,
+}
+
+/// How a decision left the walk while it was on screen.
+fn closed_marker(d: &Decision) -> String {
+    let how = match (d.status.as_str(), d.answer_kind.as_str()) {
+        ("withdrawn", _) => format!("withdrawn by {}", d.session_name),
+        (_, "talk") => "resolved in talk elsewhere".into(),
+        (_, ANSWER_NOTE) => "closed by a note elsewhere".into(),
+        (_, "pick") => format!(
+            "answered elsewhere: {}: {}",
+            d.answer_option,
+            d.option_text(&d.answer_option)
+        ),
+        _ => format!("answered elsewhere: free text: {}", d.answer_text),
+    };
+    format!("{} {how}", d.id)
+}
+
+fn closed_state(d: &Decision) -> String {
+    match (d.status.as_str(), d.answer_kind.as_str()) {
+        ("withdrawn", _) => "withdrawn".into(),
+        (_, "talk") => "resolved in talk".into(),
+        (_, ANSWER_NOTE) => "closed by note".into(),
+        (_, "pick") => format!("answered: {}", d.answer_option),
+        _ => "answered: text".into(),
+    }
+}
+
+impl App {
+    /// Back to the list, forgetting the session and thread on screen.
+    pub(super) fn show_list(&mut self, flash: impl Into<String>) {
+        self.scr = Screen::List;
+        self.p = None;
+        self.cursor = 0;
+        self.scroll = 0;
+        self.known.clear();
+        self.markers.clear();
+        self.talk_open.clear();
+        self.thread = super::ThreadView::default();
+        self.pass_from = Screen::List;
+        self.note_from = Screen::List;
+        self.chief_from = Screen::List;
+        self.say(flash, false);
+    }
+
+    pub(super) fn enter_session(&mut self, sid: &str) {
+        self.sid = sid.to_owned();
+        self.known.clear();
+        self.markers.clear();
+        let open = self.session_open();
+        let Some(first) = open.first() else {
+            self.show_list("nothing open for that session");
+            return;
+        };
+        self.sname.clone_from(&first.session_name);
+        self.known = open.iter().map(|d| (d.id.clone(), true)).collect();
+        self.scr = Screen::Session;
+        self.cursor = 0;
+        self.scroll = 0;
+        self.hush();
+    }
+
+    /// Follows the session on screen while it is read, not walked.
+    pub(super) fn live_session(&mut self) {
+        let open: HashSet<String> = self.session_open().into_iter().map(|d| d.id).collect();
+        let mut closed: Vec<String> = self
+            .known
+            .iter()
+            .filter(|(id, live)| **live && !open.contains(*id))
+            .map(|(id, _)| id.clone())
+            .collect();
+        closed.sort_by(|a, b| compare_id(a, b));
+        for id in closed {
+            if let Some(d) = self.snap.by_id.get(&id) {
+                self.markers.push(closed_marker(d));
+            }
+            self.known.insert(id, false);
+        }
+        if open.is_empty() {
+            let flash = if self.markers.is_empty() {
+                "nothing open for that session".into()
+            } else {
+                self.markers.join("; ")
+            };
+            self.show_list(flash);
+            return;
+        }
+        for id in open {
+            self.known.entry(id).or_insert(true);
+        }
+    }
+
+    /// Follows the walk: a question closed elsewhere leaves it, an amended
+    /// one loses its staged answer, a new one joins its end.
+    pub(super) fn live_pass(&mut self) {
+        let open = self.session_open();
+        let Some(mut p) = self.p.take() else {
+            return;
+        };
+        let mut cur_gone = false;
+        for id in &p.order {
+            let Some(d) = self.decision(id) else {
+                continue;
+            };
+            if d.status != "open" {
+                if p.gone.insert(id.clone()) {
+                    p.notes.push(closed_marker(d));
+                    p.staged.remove(id);
+                    self.drafts.remove(id);
+                }
+                cur_gone |= *id == p.cur;
+            } else if p.staged.get(id).is_some_and(|s| s.rev != d.rev) {
+                p.staged.remove(id);
+                p.notes.push(format!("{id} changed: review your draft"));
+            }
+        }
+        for d in open {
+            if !p.order.contains(&d.id) {
+                p.notes.push(format!("{} asked; added to the walk", d.id));
+                p.order.push(d.id);
+            }
+        }
+        self.p = Some(p);
+        self.remember();
+        match self.scr {
+            Screen::Walk | Screen::Free | Screen::Full | Screen::Confirm if cur_gone => {
+                self.advance();
+            }
+            Screen::Review | Screen::ReviewNote | Screen::Jump => {
+                let from_walk = self.scr == Screen::Jump && self.jump_from == Screen::Walk;
+                if self.entries().is_empty() || (!from_walk && self.next().is_some()) {
+                    self.advance();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Resumes from the session's drafts at the first question without one.
+    /// Decisions an earlier pass showed that closed since stay in the order,
+    /// gone, so the list shows them dimmed.
+    pub(super) fn start_pass(&mut self) {
+        self.passes += 1;
+        let mut p = Pass {
+            n: self.passes,
+            ..Pass::default()
+        };
+        for d in self.session_open() {
+            if let Some(s) = self.drafts.get(&d.id).filter(|s| s.rev == d.rev) {
+                p.staged.insert(d.id.clone(), s.clone());
+            }
+            p.order.push(d.id);
+        }
+        for id in self.visited.get(&self.sid).into_iter().flatten() {
+            if !p.order.contains(id) {
+                p.order.push(id.clone());
+                p.gone.insert(id.clone());
+            }
+        }
+        p.order.sort_by(|a, b| compare_id(a, b));
+        self.p = Some(p);
+        self.remember();
+        self.advance();
+    }
+
+    /// Keeps the walk's decisions for the session's next list, less those
+    /// this panel recorded itself.
+    fn remember(&mut self) {
+        if let Some(p) = &self.p {
+            let ids = p.order.iter().filter(|id| !p.recorded.contains(id));
+            self.visited
+                .insert(self.sid.clone(), ids.cloned().collect());
+        }
+    }
+
+    /// A decision's draft, the walk's before the stored one, and whether it
+    /// was amended after it was staged.
+    fn draft(&self, d: &Decision) -> Option<(&Draft, bool)> {
+        if let Some(s) = self.p.as_ref().and_then(|p| p.staged.get(&d.id)) {
+            return Some((s, false));
+        }
+        self.drafts.get(&d.id).map(|s| (s, s.rev != d.rev))
+    }
+
+    /// The marker and text of a draft for the lists.
+    pub(super) fn draft_text(&self, d: &Decision) -> (&'static str, String) {
+        let Some((s, stale)) = self.draft(d) else {
+            return ("○", String::new());
+        };
+        let (mark, mut text) = if s.kind == "skip" {
+            ("–", "skipped".into())
+        } else if stale && s.kind == "pick" && d.option_text(&s.option).is_empty() {
+            ("●", format!("{}: (option removed)", s.option))
+        } else {
+            ("●", view::staged_text(d, Some(s)))
+        };
+        if stale {
+            text += " · changed: review";
+        }
+        (mark, text)
+    }
+
+    /// How many of a session's open decisions have a current draft.
+    pub(super) fn progress(&self, sid: &str) -> (usize, usize) {
+        let open = self.snap.open.iter().filter(|d| d.session_id == sid);
+        open.fold((0, 0), |(k, n), d| {
+            let current = self.draft(d).is_some_and(|(_, stale)| !stale);
+            (k + usize::from(current), n + 1)
+        })
+    }
+
+    fn walkable(&self, id: &str) -> bool {
+        self.p.as_ref().is_some_and(|p| !p.gone.contains(id))
+            && self.decision(id).is_some_and(|d| d.status == "open")
+    }
+
+    /// The first open question with nothing staged.
+    fn next(&self) -> Option<String> {
+        let p = self.p.as_ref()?;
+        let mut left = p.order.iter().filter(|id| !p.staged.contains_key(*id));
+        left.find(|id| self.walkable(id)).cloned()
+    }
+
+    /// Shows the first question without a draft, else the review.
+    pub(super) fn advance(&mut self) {
+        let Some(mut p) = self.p.take() else {
+            return;
+        };
+        for id in &p.order {
+            let Some(d) = self.decision(id).filter(|d| d.status != "open") else {
+                continue;
+            };
+            if p.gone.insert(id.clone()) {
+                p.notes.push(format!("{id} already {}", d.status));
+                p.staged.remove(id);
+                self.drafts.remove(id);
+            }
+        }
+        self.p = Some(p);
+        if let Some(id) = self.next() {
+            self.show(&id);
+            return;
+        }
+        let empty = self.entries().is_empty();
+        let Some(p) = &mut self.p else {
+            return;
+        };
+        p.cur.clear();
+        if empty {
+            let flash = match p.notes.join("; ") {
+                f if f.is_empty() => "nothing open".into(),
+                f => f,
+            };
+            self.show_list(flash);
+            return;
+        }
+        self.scr = Screen::Review;
+        self.cursor = 0;
+        self.scroll = 0;
+    }
+
+    /// Puts a question on screen with the cursor on its staged answer.
+    pub(super) fn show(&mut self, id: &str) {
+        if let Some(p) = &mut self.p {
+            p.cur = id.to_owned();
+        }
+        self.scr = Screen::Walk;
+        self.cursor = 0;
+        self.scroll = 0;
+        self.walk_scroll = 0;
+        let Some(d) = self.decision(id) else {
+            return;
+        };
+        let want = match self.draft(d) {
+            None => return,
+            Some((s, _)) if s.kind == "text" => "free",
+            Some((s, _)) if s.kind == "skip" => "skip",
+            Some((s, _)) => &s.option,
+        };
+        let menu = question_menu(d, self.locked(d));
+        if let Some(i) = menu.iter().position(|it| it.value == want) {
+            self.cursor = i;
+        }
+    }
+
+    /// Shows the next or previous open question; the review counts as past
+    /// the last. False when there is none.
+    fn step(&mut self, forward: bool) -> bool {
+        let Some(p) = &self.p else {
+            return false;
+        };
+        let at = p.order.iter().position(|id| *id == p.cur);
+        let at = at.unwrap_or(p.order.len());
+        let found = if forward {
+            let after = p.order.iter().skip(at + 1);
+            after.clone().find(|id| self.walkable(id))
+        } else {
+            p.order[..at].iter().rfind(|id| self.walkable(id))
+        };
+        let Some(id) = found.cloned() else {
+            return false;
+        };
+        self.show(&id);
+        true
+    }
+
+    /// The walk's open questions, each with its staged answer; a skip is none.
+    pub(super) fn entries(&self) -> Vec<(Decision, Option<Draft>)> {
+        let Some(p) = &self.p else {
+            return Vec::new();
+        };
+        p.order
+            .iter()
+            .filter(|id| self.walkable(id))
+            .filter_map(|id| {
+                let staged = p.staged.get(id).filter(|s| s.kind != "skip");
+                Some((self.decision(id)?.clone(), staged.cloned()))
+            })
+            .collect()
+    }
+
+    // -------------------------------------------------------------- drafts --
+
+    fn stage(&mut self, s: Draft) {
+        let Some(p) = &mut self.p else {
+            return;
+        };
+        let id = p.cur.clone();
+        p.staged.insert(id.clone(), s.clone());
+        self.advance();
+        self.save_draft(id, s);
+    }
+
+    /// Mirrors a staged answer as a draft and queues its write. A confirmed
+    /// pick is kept only in the walk, so a restart asks it again.
+    fn save_draft(&mut self, id: String, s: Draft) {
+        let confirmed = s.kind == "pick"
+            && self
+                .decision(&id)
+                .is_some_and(|d| d.needs_confirm(&s.option));
+        if confirmed {
+            self.drafts.remove(&id);
+            self.queue_draft(DraftOp::Delete(id));
+        } else {
+            self.drafts.insert(id.clone(), s.clone());
+            self.queue_draft(DraftOp::Save(id, s));
+        }
+    }
+
+    fn queue_draft(&mut self, op: DraftOp) {
+        self.draft_gen += 1;
+        self.draft_ops.push(op);
+        self.write_drafts();
+    }
+
+    /// Runs the queued writes, one batch at a time so they land in order.
+    pub(super) fn write_drafts(&mut self) {
+        if self.saving || self.draft_ops.is_empty() {
+            return;
+        }
+        self.saving = true;
+        let ops = std::mem::take(&mut self.draft_ops);
+        self.cmd(move |c| {
+            let write = |ib: Inbox| -> Result<()> {
+                for op in &ops {
+                    match op {
+                        DraftOp::Save(id, d) => ib.save_draft(id, d)?,
+                        DraftOp::Delete(id) => ib.delete_draft(id)?,
+                        DraftOp::Clear(sid) => ib.clear_drafts(sid)?,
+                    }
+                }
+                Ok(())
+            };
+            let done = c.inbox().and_then(write).map_err(|e| e.msg);
+            Some(Msg::DraftsSaved(done))
+        });
+    }
+
+    pub(super) fn on_drafts_saved(&mut self, r: std::result::Result<(), String>) {
+        // A read started while the write ran may have seen the db before it.
+        self.saving = false;
+        self.draft_gen += 1;
+        if let Err(e) = r {
+            self.quitting = false;
+            let note = format!("draft not saved: {e}");
+            match &mut self.p {
+                Some(p) => p.notes.push(note),
+                None => self.say(note, false),
+            }
+        }
+        self.write_drafts();
+        if self.quitting && !self.saving {
+            self.quit = true;
+        }
+    }
+
+    /// Forgets the staged picks that rested on the cockpit check.
+    pub(super) fn unstage_confirmed(&mut self) {
+        let Some(mut p) = self.p.take() else {
+            return;
+        };
+        p.staged.retain(|id, s| {
+            s.kind != "pick"
+                || !self
+                    .decision(id)
+                    .is_some_and(|d| d.needs_confirm(&s.option))
+        });
+        self.p = Some(p);
+    }
+
+    // ---------------------------------------------------------------- send --
+
+    pub(super) fn send(&mut self, note: String) {
+        if let Some(p) = &self.p {
+            let pass = p.n;
+            self.check_cockpit(self.cockpit, Then::Send { pass, note });
+        }
+    }
+
+    /// Sends unless what was on screen changed while the cockpit was checked.
+    pub(super) fn send_checked(&mut self, pass: u64, note: String) {
+        let Some(p) = self.p.as_ref().filter(|p| p.n == pass) else {
+            return;
+        };
+        if self.cockpit {
+            if !am::live(am::find(&self.sessions, &self.sid)) {
+                self.copied = format!("{} is gone; nothing sent", self.sname);
+                return;
+            }
+            let same = |(id, s): (&String, &Draft)| {
+                self.decision(id)
+                    .is_some_and(|d| d.status == "open" && d.rev == s.rev)
+            };
+            if !p.staged.iter().all(same) {
+                self.live_pass();
+                return;
+            }
+        }
+        let n = p.answers();
+        let mut staged: Vec<(String, Draft)> = p
+            .staged
+            .iter()
+            .map(|(id, s)| (id.clone(), s.clone()))
+            .collect();
+        staged.sort_by(|a, b| compare_id(&a.0, &b.0));
+        let prior = p.result.clone();
+        let (sid, name, w) = (self.sid.clone(), self.sname.clone(), self.watch());
+        self.busy = format!("Sending {} to {name}…", plural(n, "answer"));
+        self.cmd(move |c| {
+            let mut m = Sent {
+                recorded: Vec::new(),
+                closed: Vec::new(),
+                amended: Vec::new(),
+                notes: Vec::new(),
+                res: prior,
+                flash: String::new(),
+                snap: Err(String::new()),
+            };
+            let done = c
+                .inbox()
+                .and_then(|ib| record(&ib, &mut m, &staged, &sid, &name, &note));
+            m.flash = done.unwrap_or_else(|e| e.msg);
+            m.snap = c.load(&w);
+            Some(Msg::Sent(m))
+        });
+    }
+
+    pub(super) fn on_sent(&mut self, m: Sent) {
+        self.busy.clear();
+        self.take(m.snap);
+        let ok = m.res.as_ref().is_some_and(|r| r.ok || r.waiting);
+        let Some(p) = &mut self.p else {
+            self.show_list(m.flash);
+            self.flash.ok = ok;
+            return;
+        };
+        p.staged.retain(|_, s| s.kind == "skip");
+        for id in m.recorded.into_iter().chain(m.closed) {
+            p.staged.remove(&id);
+            p.gone.insert(id.clone());
+            p.recorded.push(id);
+        }
+        p.notes.extend(m.notes);
+        p.result = m.res;
+        if !m.amended.is_empty() {
+            for id in &m.amended {
+                p.staged.remove(id);
+            }
+            p.notes
+                .push(format!("{} amended; shown again", m.amended.join(", ")));
+            self.advance();
+            return;
+        }
+        let mut flash = vec![m.flash];
+        flash.append(&mut p.notes);
+        for id in std::mem::take(&mut p.order) {
+            self.drafts.remove(&id);
+        }
+        let (from, sid) = (self.pass_from, self.sid.clone());
+        self.leave_pass(flash.join("; "));
+        self.flash.ok = ok;
+        if ok {
+            self.open_next_after_pass(from, &sid);
+        }
+        self.queue_draft(DraftOp::Clear(sid));
+    }
+
+    /// Ends a walk on the thread it was started from, else on the list.
+    fn leave_pass(&mut self, flash: String) {
+        if self.pass_from == Screen::Thread {
+            self.back_to_thread(flash);
+        } else {
+            self.show_list(flash);
+        }
+    }
+
+    /// After a send, opens the item after the finished one when it is an
+    /// unread note or an open ask of another session.
+    fn open_next_after_pass(&mut self, from: Screen, sid: &str) {
+        if from == Screen::Thread {
+            self.open_next_in_thread(sid);
+            return;
+        }
+        if self.scr != Screen::List {
+            return;
+        }
+        let rows = self.list_rows();
+        let Some(row) = rows.get(self.list_at).map(|r| r.target.clone()) else {
+            self.cursor = rows.len().saturating_sub(1);
+            return;
+        };
+        let wanted = match &row {
+            super::list::Target::Session(s) => s != sid,
+            super::list::Target::Note(id) => self.note_by_id(*id).is_some_and(|n| n.unread()),
+            _ => false,
+        };
+        if wanted {
+            self.open_row(row);
+        }
+    }
+
+    // ---------------------------------------------------------------- keys --
+
+    pub(super) fn key_session(&mut self, k: &str) {
+        let choice = match k {
+            "enter" => SESSION_MENU.get(self.cursor).map_or("", |(_, v)| v),
+            "r" => "all",
+            "t" => "talk",
+            "esc" => "back",
+            "S" | "p" => {
+                let want = if k == "S" {
+                    Screen::SwitchProfiles
+                } else {
+                    Screen::SwitchTools
+                };
+                self.load_choices(&self.sid.clone(), want);
+                return;
+            }
+            _ => return,
+        };
+        match choice {
+            "answer" => {
+                self.start_pass();
+                // Decisions closed since an earlier pass are not in the snapshot yet.
+                self.reload();
+            }
+            "all" => {
+                self.scr = Screen::All;
+                self.cursor = 0;
+            }
+            "talk" => self.start_talk(Screen::Session),
+            _ => self.show_list(""),
+        }
+    }
+
+    pub(super) fn key_walk(&mut self, k: &str) {
+        let Some(d) = self.walk_decision().cloned() else {
+            return;
+        };
+        let locked = self.locked(&d);
+        let choice = match k {
+            "enter" => question_menu(&d, locked)
+                .get(self.cursor)
+                .map_or_else(String::new, |it| it.value.clone()),
+            "a" | "b" | "c" | "d" => k.into(),
+            "f" => "free".into(),
+            "s" => "skip".into(),
+            "t" => "talk".into(),
+            "v" => "full".into(),
+            "esc" | "l" => "back".into(),
+            "left" | "shift+tab" => {
+                self.step(false);
+                return;
+            }
+            "right" => {
+                if !self.step(true) && self.next().is_none() {
+                    self.advance();
+                }
+                return;
+            }
+            _ => return,
+        };
+        match choice.as_str() {
+            "" => {}
+            "back" => self.open_jump(),
+            "skip" => self.stage(Draft {
+                kind: "skip".into(),
+                rev: d.rev,
+                ..Draft::default()
+            }),
+            "free" if !locked => self.open_free(&d),
+            "free" => {}
+            "full" => self.scr = Screen::Full,
+            "talk" => self.start_talk(Screen::Walk),
+            letter => {
+                let confirm = d.needs_confirm(letter);
+                if locked || d.option_text(letter).is_empty() || (confirm && !self.is_user()) {
+                    return;
+                }
+                if confirm {
+                    self.confirm = letter.into();
+                    self.confirm_rev = d.rev;
+                    self.scr = Screen::Confirm;
+                    return;
+                }
+                self.stage(pick(letter, d.rev));
+            }
+        }
+    }
+
+    /// Stages the pick only on y; any other key goes back unstaged, but a
+    /// manual ask's step scrolls.
+    pub(super) fn key_confirm(&mut self, k: &str) {
+        let Some(d) = self.walk_decision().cloned() else {
+            self.scr = Screen::Walk;
+            return;
+        };
+        if d.kind == KIND_MANUAL {
+            if self.jump_ends(k) {
+                return;
+            }
+            let n = self.scroll_step(k);
+            if n != 0 {
+                self.scroll_by(n);
+                return;
+            }
+        }
+        self.scr = Screen::Walk;
+        if k != "y" {
+            return;
+        }
+        let then = Then::Stage {
+            pass: self.p.as_ref().map_or(0, |p| p.n),
+            id: d.id.clone(),
+            choice: self.confirm.clone(),
+            rev: self.confirm_rev,
+        };
+        self.check_cockpit(self.cockpit && d.needs_confirm(&self.confirm), then);
+    }
+
+    /// Stages a confirmed pick unless the question on screen changed since y.
+    pub(super) fn stage_confirmed(&mut self, pass: u64, id: &str, choice: String, rev: i64) {
+        let same = self.p.as_ref().is_some_and(|p| p.n == pass && p.cur == id);
+        if !same || (self.cockpit && !self.session_live(id)) {
+            return;
+        }
+        let Some(d) = self.decision(id).filter(|_| self.walkable(id)).cloned() else {
+            self.live_pass();
+            return;
+        };
+        if d.rev != rev {
+            if let Some(p) = &mut self.p {
+                p.notes
+                    .push(format!("{id} changed: read it again before confirming"));
+            }
+            return;
+        }
+        if self.is_user() && d.needs_confirm(&choice) {
+            self.stage(pick(&choice, rev));
+        }
+    }
+
+    fn open_free(&mut self, d: &Decision) {
+        self.ta.reset();
+        self.ta.placeholder = FREE_HINT;
+        self.reply_for = 0;
+        self.free_id.clone_from(&d.id);
+        self.free_rev = d.rev;
+        let typed = self.draft(d).filter(|(s, _)| s.kind == "text");
+        if let Some(text) = typed.map(|(s, _)| s.text.clone()) {
+            self.ta.set(&text);
+        }
+        self.hush();
+        self.scr = Screen::Free;
+    }
+
+    /// Leaves the free-text box: send stages the text and goes on, else it is
+    /// kept as a draft; a blank box saves nothing. A question that changed
+    /// under the text keeps the box open until the next press.
+    pub(super) fn save_free(&mut self, send: bool) {
+        let d = self.walk_decision().map(|d| (d.id.clone(), d.rev));
+        let Some((id, rev)) = d.filter(|_| !self.ta.is_blank()) else {
+            self.scr = Screen::Walk;
+            self.hush();
+            return;
+        };
+        if (&id, rev) != (&self.free_id, self.free_rev) {
+            (self.free_id, self.free_rev) = (id, rev);
+            self.say("question changed; review before saving", false);
+            return;
+        }
+        self.hush();
+        let s = Draft {
+            kind: "text".into(),
+            text: self.ta.value(),
+            rev,
+            ..Draft::default()
+        };
+        if send {
+            self.stage(s);
+            return;
+        }
+        self.scr = Screen::Walk;
+        if let Some(p) = &mut self.p {
+            p.staged.insert(id.clone(), s.clone());
+        }
+        self.save_draft(id, s);
+    }
+
+    pub(super) fn key_review(&mut self, k: &str) {
+        let choice = match k {
+            "enter" => REVIEW_MENU.get(self.cursor).map_or("", |(_, v)| v),
+            "esc" => "cancel",
+            "l" => "change",
+            "n" => "note",
+            "left" | "shift+tab" => {
+                self.step(false);
+                return;
+            }
+            _ => return,
+        };
+        match choice {
+            "send" => {
+                if let Some(p) = &mut self.p {
+                    p.note.clear();
+                }
+                self.send(String::new());
+            }
+            "note" => {
+                self.ti.placeholder = NOTE_HINT;
+                self.ti.set(self.p.as_ref().map_or("", |p| &p.note));
+                self.scr = Screen::ReviewNote;
+            }
+            "change" => self.open_jump(),
+            _ => self.stop_pass("cancelled"),
+        }
+    }
+
+    fn stop_pass(&mut self, how: &str) {
+        let flash = self.p.as_ref().map(|p| p.stopped(how, &self.drafts));
+        self.leave_pass(flash.unwrap_or_default());
+    }
+
+    /// Every open question of the walk with its draft marker, then Back.
+    pub(super) fn jump_items(&self) -> Vec<Item> {
+        let order = self.p.iter().flat_map(|p| &p.order);
+        let mut out: Vec<Item> = order
+            .filter(|id| self.walkable(id))
+            .filter_map(|id| {
+                let d = self.decision(id)?;
+                let (mark, answer) = self.draft_text(d);
+                let q = clip(&plain(&d.question), (self.w / 3).max(10));
+                let mut label = format!("{mark} {id}  {q}");
+                if !answer.is_empty() {
+                    label += &format!(" → {answer}");
+                }
+                Some(item(label, id.clone()))
+            })
+            .collect();
+        out.push(item("Back", ""));
+        out
+    }
+
+    /// The walk's decisions that closed meanwhile, with how.
+    pub(super) fn closed_items(&self) -> Vec<String> {
+        let order = self.p.iter().flat_map(|p| &p.order);
+        order
+            .filter_map(|id| self.decision(id).filter(|d| d.status != "open"))
+            .map(|d| {
+                let q = clip(&plain(&d.question), (self.w / 3).max(10));
+                format!("  × {}  {q} · {}", d.id, closed_state(d))
+            })
+            .collect()
+    }
+
+    fn open_jump(&mut self) {
+        self.jump_from = self.scr;
+        self.scr = Screen::Jump;
+        let cur = self.p.as_ref().map_or("", |p| &p.cur);
+        let items = self.jump_items();
+        let at = items.iter().position(|it| it.value == cur);
+        self.cursor = at.filter(|_| !cur.is_empty()).unwrap_or(0);
+    }
+
+    pub(super) fn key_jump(&mut self, k: &str) {
+        let picked = self
+            .jump_items()
+            .get(self.cursor)
+            .map(|it| it.value.clone());
+        match (k, picked) {
+            ("enter", Some(id)) if !id.is_empty() => self.show(&id),
+            ("esc" | "enter", _) if self.jump_from == Screen::Review => {
+                self.scr = Screen::Review;
+                self.cursor = 0;
+            }
+            ("esc" | "enter", _) => self.stop_pass("back"),
+            _ => {}
+        }
+    }
+
+    pub(super) fn key_all(&mut self, k: &str) {
+        match k {
+            "enter" => {
+                if let Some(d) = self.session_open().get(self.cursor) {
+                    self.start_pass();
+                    if self.walkable(&d.id) {
+                        self.show(&d.id);
+                    }
+                    self.reload();
+                }
+            }
+            "t" => self.start_talk(Screen::All),
+            "esc" => {
+                self.scr = Screen::Session;
+                self.cursor = 1;
+            }
+            _ => {}
+        }
+    }
+
+    /// Walks a session's open asks from its thread, at `id` when given.
+    pub(super) fn walk_from_thread(&mut self, sid: &str, id: Option<&str>) {
+        self.leave_thread();
+        self.thread.focus_ask(sid, id);
+        self.enter_session(sid);
+        if self.scr != Screen::Session {
+            return;
+        }
+        self.pass_from = Screen::Thread;
+        self.start_pass();
+        if let Some(id) = id.filter(|id| self.walkable(id)) {
+            self.show(id);
+        }
+        self.reload();
+    }
+}
+
+fn pick(letter: &str, rev: i64) -> Draft {
+    Draft {
+        kind: "pick".into(),
+        option: letter.into(),
+        rev,
+        ..Draft::default()
+    }
+}
+
+/// Records the staged answers, closes the skipped asks a note may close, then
+/// sends them together. Returns the outcome's line.
+fn record(
+    ib: &Inbox,
+    m: &mut Sent,
+    staged: &[(String, Draft)],
+    sid: &str,
+    name: &str,
+    note: &str,
+) -> Result<String> {
+    let mut task = String::new();
+    for (id, s) in staged.iter().filter(|(_, s)| s.kind != "skip") {
+        let (letter, text) = if s.kind == "pick" {
+            (Some(s.option.as_str()), None)
+        } else {
+            (None, Some(s.text.as_str()))
+        };
+        match ib.record(id, letter, text, note, Some(s.rev)) {
+            Ok(d) => {
+                m.recorded.push(id.clone());
+                task = d.task;
+            }
+            Err(e) if e.amended(id) => m.amended.push(id.clone()),
+            Err(e) => m.notes.push(match ib.get(id) {
+                Ok(d) if d.status != "open" => format!("{id} already {}", d.status),
+                _ => format!("{id}: {}", e.msg),
+            }),
+        }
+    }
+    for (id, s) in staged.iter().filter(|(_, s)| s.kind == "skip") {
+        if note.is_empty() {
+            break;
+        }
+        let Ok(d) = ib.get(id) else {
+            continue;
+        };
+        if d.status != "open" {
+            continue;
+        }
+        if !d.note_closes() {
+            m.notes.push(format!(
+                "{id} left open; it needs Approve or Done, not a note"
+            ));
+            continue;
+        }
+        match ib.close_by_note(id, note, Some(s.rev)) {
+            Ok(d) => {
+                m.closed.push(id.clone());
+                task = d.task;
+            }
+            Err(e) if e.amended(id) => m.amended.push(id.clone()),
+            Err(e) => m.notes.push(format!("{id}: {}", e.msg)),
+        }
+    }
+    if !m.recorded.is_empty() || !m.closed.is_empty() {
+        let res = ib.flush_session(sid, !note.is_empty())?;
+        if let Some(flash) = note_flash(res.as_ref(), m.closed.len(), name) {
+            m.res = res;
+            return Ok(flash);
+        }
+        if res.is_some() {
+            m.res = res;
+        }
+    }
+    ib.describe(m.res.as_ref(), sid, &task, name)
+}
+
+/// The outcome of a send with a note that closed asks; None when `describe`
+/// says it (a failure, a wait, answers handed back).
+fn note_flash(res: Option<&Delivery>, closed: usize, name: &str) -> Option<String> {
+    let res = res.filter(|r| closed > 0 && r.ok && r.message.is_empty())?;
+    let answers = res.ids.len().saturating_sub(closed);
+    let mut out = if answers > 0 {
+        format!("sent {} + your note to {name}", plural(answers, "answer"))
+    } else {
+        format!("sent your note to {name}")
+    };
+    out += &format!("; {closed} closed by note");
+    if !res.left_open.is_empty() {
+        out += &format!("; {} left open", res.left_open.len());
+    }
+    Some(out + &followup_text(&res.followup, &res.target))
+}

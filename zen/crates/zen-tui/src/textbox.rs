@@ -1,6 +1,7 @@
 //! The one free-text box: multi-line, soft wrapped, enter adds a line. A big
 //! paste goes in as a chip and an image as a pointer (see [`Input`]).
 
+use std::cell::Cell;
 use std::io;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -21,8 +22,8 @@ pub struct TextBox {
     text: String,
     /// The cursor, a byte offset on a grapheme boundary.
     at: usize,
-    /// The first row shown.
-    top: usize,
+    /// The first row shown; drawing settles it.
+    top: Cell<usize>,
     pub placeholder: &'static str,
     input: Input,
 }
@@ -42,13 +43,14 @@ impl TextBox {
         TextBox {
             text: String::new(),
             at: 0,
-            top: 0,
+            top: Cell::new(0),
             placeholder,
             input: Input::new(dir),
         }
     }
 
     /// The text as typed, chips included.
+    #[cfg(test)]
     pub fn shown(&self) -> &str {
         &self.text
     }
@@ -65,7 +67,7 @@ impl TextBox {
     pub fn set(&mut self, text: &str) {
         self.text = text.to_owned();
         self.at = self.text.len();
-        self.top = 0;
+        self.top.set(0);
         self.input.clear();
     }
 
@@ -265,12 +267,13 @@ impl TextBox {
     }
 
     /// The box in `h` rows, scrolled so the cursor's row shows.
-    pub fn view(&mut self, w: usize, h: usize) -> Vec<L> {
+    pub fn view(&self, w: usize, h: usize) -> Vec<L> {
         let h = h.max(1);
         let rows = self.rows(w);
         let y = self.cursor_row(&rows);
-        self.top = self.top.min(y).max((y + 1).saturating_sub(h));
-        self.top = self.top.min(rows.len().saturating_sub(h));
+        let top = self.top.get().min(y).max((y + 1).saturating_sub(h));
+        let top = top.min(rows.len().saturating_sub(h));
+        self.top.set(top);
         let prompt = || Span::styled(PROMPT, PLAIN);
         let room = w.min(COLS).saturating_sub(cells(PROMPT)).max(1);
         let cursor = PLAIN.add_modifier(Modifier::REVERSED);
@@ -286,7 +289,7 @@ impl TextBox {
             out.resize_with(h, || Line::from(prompt()));
             return out;
         }
-        (self.top..self.top + h)
+        (top..top + h)
             .map(|i| {
                 let Some(r) = rows.get(i) else {
                     return Line::from(prompt());

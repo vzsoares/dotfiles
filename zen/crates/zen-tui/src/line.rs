@@ -109,6 +109,7 @@ pub fn prefixed(pre: impl Into<String>, st: Style, mut l: L) -> L {
     l
 }
 
+#[cfg(test)]
 pub fn text_of(l: &L) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()
 }

@@ -1,0 +1,1359 @@
+use std::path::Path;
+use std::process::Command;
+
+use crossterm::event::KeyEvent;
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::{Buffer, Cell};
+use ratatui::style::{Color, Modifier};
+use serde_json::{Value, json};
+use zen_am::field;
+use zen_inbox::client::{SwitchOptions, ToolOption};
+use zen_inbox::store::Decision;
+
+use super::*;
+use crate::line::text_of;
+
+const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata");
+const NOW: &str = "2026-12-01T12:00:00Z";
+
+/// Runs `test` again in a child whose clock is pinned to [`NOW`]; true in
+/// that child, which then does the work.
+fn pinned(test: &str) -> bool {
+    if std::env::var_os("ZEN_INBOX_NOW").is_some() {
+        return true;
+    }
+    let out = std::env::current_exe().and_then(|exe| {
+        Command::new(exe)
+            .args([&format!("app::tests::{test}"), "--exact", "--nocapture"])
+            .env("ZEN_INBOX_NOW", NOW)
+            .env("TZ", "UTC")
+            .env("ZEN_AM_STATE_DB", "/nonexistent/state.db")
+            .env_remove("SSH_CONNECTION")
+            .output()
+    });
+    assert!(out.is_ok(), "{out:?}");
+    if let Ok(out) = out {
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "{text}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    false
+}
+
+/// The outside world: what was sent and what it answers.
+#[derive(Default)]
+struct World {
+    sessions: Vec<zen_am::Session>,
+    options: SwitchOptions,
+    sends: Vec<(String, String)>,
+    chiefs: Vec<String>,
+    notices: Vec<(String, String)>,
+    pushes: Vec<String>,
+    popups: usize,
+    no_popup: bool,
+    send_error: String,
+    chief_down: bool,
+    chief_status: String,
+    limit: usize,
+    busy: usize,
+    /// None verifies.
+    verdict: Option<(Cockpit, String)>,
+    verified: usize,
+}
+
+#[derive(Default)]
+struct Fake(Mutex<World>);
+
+impl Fake {
+    fn w(&self) -> std::sync::MutexGuard<'_, World> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl Client for Fake {
+    fn sessions(&self) -> Sessions {
+        Some(self.w().sessions.clone())
+    }
+    fn send(&self, sid: &str, message: &str) -> (bool, String, String) {
+        let mut w = self.w();
+        w.sends.push((sid.into(), message.into()));
+        let e = w.send_error.clone();
+        (e.is_empty(), "42".into(), e)
+    }
+    fn chief(&self, message: &str) -> (String, String, bool) {
+        let mut w = self.w();
+        if w.chief_down {
+            return (String::new(), "no live session named chief".into(), true);
+        }
+        w.chiefs.push(message.into());
+        ("42".into(), String::new(), false)
+    }
+    fn chief_status(&self, _: &str) -> (String, String) {
+        (self.w().chief_status.clone(), String::new())
+    }
+    fn message_status(&self, _: &str) -> (String, String) {
+        Default::default()
+    }
+    fn followup(&self, _: &str) -> String {
+        String::new()
+    }
+    fn send_limit(&self) -> usize {
+        self.w().limit
+    }
+    fn can_popup(&self, _: &str) -> std::result::Result<(), String> {
+        if self.w().no_popup {
+            return Err("no terminal client attached".into());
+        }
+        Ok(())
+    }
+    fn popup(&self, _: &str) -> std::result::Result<(), String> {
+        self.w().popups += 1;
+        Ok(())
+    }
+    fn notify(&self, title: &str, body: &str) {
+        self.w().notices.push((title.into(), body.into()));
+    }
+    fn push(&self, body: &str) {
+        self.w().pushes.push(body.into());
+    }
+    fn options(&self) -> std::result::Result<SwitchOptions, String> {
+        Ok(self.w().options.clone())
+    }
+    fn switch(&self, _: &str, _: &str, _: &str) -> std::result::Result<(), String> {
+        Ok(())
+    }
+    fn configure(&self, id: &str, conv: &str, s: &Setting) -> std::result::Result<String, String> {
+        let mut w = self.w();
+        if w.busy > 0 {
+            w.busy -= 1;
+            return Err("agent-manager: session x is busy: working; try again".into());
+        }
+        let v = match s.kind {
+            "yolo" => json!(s.value == "true"),
+            _ => json!(s.value),
+        };
+        let row = w.sessions.iter_mut().find(|r| field(r, "id") == id);
+        row.map(|r| r.insert(s.kind.into(), v));
+        Ok(conv.into())
+    }
+    fn verify_cockpit(&self) -> (Cockpit, String) {
+        let mut w = self.w();
+        w.verified += 1;
+        w.verdict
+            .clone()
+            .unwrap_or((Cockpit::Verified, String::new()))
+    }
+}
+
+/// A panel over a temp db whose commands run at once, in order.
+struct Drv {
+    app: App,
+    ctx: Ctx,
+    fake: Arc<Fake>,
+    dir: PathBuf,
+    /// Seconds the panel's clock is ahead of the pinned one.
+    ahead: Arc<Mutex<i64>>,
+    copied: Arc<Mutex<Vec<String>>>,
+}
+
+impl Drop for Drv {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn read(name: &str) -> String {
+    let raw = std::fs::read_to_string(Path::new(DATA).join(name));
+    assert!(raw.is_ok(), "{name}: {raw:?}");
+    raw.unwrap_or_default()
+}
+
+impl Drv {
+    fn new(name: &str, seed: &str, w: usize, h: usize, access: &Access) -> Drv {
+        // Unpinned, the delivery scan would read the live state.db.
+        let state = std::env::var("ZEN_AM_STATE_DB").unwrap_or_default();
+        assert_eq!(state, "/nonexistent/state.db", "call pinned() first");
+        let dir = std::env::temp_dir().join(format!("zen-tui-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        let db = dir.join("zen-flow.db");
+        let mut sql = zen_flowdb::INBOX_SCHEMA.to_owned();
+        if !seed.is_empty() {
+            sql += &read(&format!("{seed}.sql"));
+        }
+        let made = zen_flowdb::rusqlite::Connection::open(&db).and_then(|c| c.execute_batch(&sql));
+        assert!(made.is_ok(), "{made:?}");
+
+        let world: Value = serde_json::from_str(&read("sessions.json")).unwrap_or_default();
+        let strings = |v: &Value| -> Vec<String> {
+            let items = v.as_array().into_iter().flatten();
+            items
+                .filter_map(|s| s.as_str().map(str::to_owned))
+                .collect()
+        };
+        let tools = world["tools"].as_array().into_iter().flatten();
+        let fake = Arc::new(Fake(Mutex::new(World {
+            sessions: zen_am::parse_sessions(&world["sessions"].to_string()).unwrap_or_default(),
+            options: SwitchOptions {
+                tools: tools
+                    .map(|t| ToolOption {
+                        name: t["name"].as_str().unwrap_or_default().into(),
+                        effort: strings(&t["effort"]),
+                        model: t["model"] == json!(true),
+                        yolo: t["yolo"] == json!(true),
+                    })
+                    .collect(),
+                profiles: strings(&world["profiles"]),
+            },
+            chief_status: "delivered".into(),
+            limit: 8000,
+            ..World::default()
+        })));
+        let client: Arc<dyn Client> = fake.clone();
+        let mut ctx = Ctx::new(db, client, Box::new(|c| c.verify_cockpit()));
+        ctx.quota = (dir.join("quota.json"), dir.join("claude-quota.json"));
+        ctx.cache = dir.join("cache");
+        let mut app = App::new(&ctx, access, dir.join("state.json"));
+        let ahead: Arc<Mutex<i64>> = Arc::default();
+        let copied: Arc<Mutex<Vec<String>>> = Arc::default();
+        let (clock, clip) = (Arc::clone(&ahead), Arc::clone(&copied));
+        app.now = Box::new(move || {
+            let s = clock.lock().map_or(0, |s| *s);
+            store::now() + chrono::Duration::seconds(s)
+        });
+        app.copy = Box::new(move |s| {
+            if let Ok(mut v) = clip.lock() {
+                v.push(s.into());
+            }
+        });
+        app.start(w, h);
+        let mut d = Drv {
+            app,
+            ctx,
+            fake,
+            dir,
+            ahead,
+            copied,
+        };
+        d.settle();
+        d
+    }
+
+    fn open(name: &str, seed: &str) -> Drv {
+        Drv::new(name, seed, 92, 29, &user())
+    }
+
+    /// Runs the queued commands, and those their answers queue.
+    fn settle(&mut self) {
+        while !self.app.out.is_empty() {
+            let cmd = self.app.out.remove(0);
+            if let Some(m) = cmd(&self.ctx) {
+                self.app.update(m);
+            }
+        }
+    }
+
+    fn send(&mut self, m: Msg) {
+        self.app.update(m);
+        self.settle();
+    }
+
+    fn event(&mut self, e: Event) {
+        self.send(Msg::Term(e));
+    }
+
+    fn key(&mut self, k: &str) {
+        if let Some(text) = k.strip_prefix("type:") {
+            for c in text.chars() {
+                self.event(Event::Key(KeyEvent::from(KeyCode::Char(c))));
+            }
+            return;
+        }
+        let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
+        self.event(Event::Key(match k {
+            "enter" => KeyCode::Enter.into(),
+            "esc" => KeyCode::Esc.into(),
+            "up" => KeyCode::Up.into(),
+            "down" => KeyCode::Down.into(),
+            "left" => KeyCode::Left.into(),
+            "right" => KeyCode::Right.into(),
+            "tab" => KeyCode::Tab.into(),
+            "shift+tab" => KeyCode::BackTab.into(),
+            "space" => KeyCode::Char(' ').into(),
+            "pgdown" => KeyCode::PageDown.into(),
+            "pgup" => KeyCode::PageUp.into(),
+            "backspace" => KeyCode::Backspace.into(),
+            k if k.starts_with("ctrl+") => ctrl(k.chars().last().unwrap_or(' ')),
+            k => KeyCode::Char(k.chars().next().unwrap_or(' ')).into(),
+        }));
+    }
+
+    fn keys(&mut self, ks: &[&str]) {
+        for k in ks {
+            self.key(k);
+        }
+    }
+
+    fn resize(&mut self, w: usize, h: usize) {
+        let n = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
+        self.event(Event::Resize(n(w), n(h)));
+    }
+
+    /// Moves the panel's clock and lets due work run.
+    fn pass(&mut self, secs: i64) {
+        if let Ok(mut s) = self.ahead.lock() {
+            *s += secs;
+        }
+        self.send(Msg::Wake);
+    }
+
+    /// Puts the list cursor on the first row whose label holds `text`.
+    fn focus_on(&mut self, text: &str) {
+        let rows = self.app.list_rows();
+        let at = rows.iter().position(|r| r.label.contains(text));
+        assert!(at.is_some(), "no row {text}:\n{}", self.view());
+        self.app.cursor = at.unwrap_or(0);
+    }
+
+    fn view(&self) -> String {
+        let rows = self.app.view();
+        let rows: Vec<String> = rows
+            .iter()
+            .map(|l| text_of(l).trim_end().to_owned())
+            .collect();
+        rows.join("\n")
+    }
+
+    /// The view as one line, for text that may wrap.
+    fn text(&self) -> String {
+        let v = self.view();
+        v.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn shows(&self, text: &str) {
+        assert!(
+            self.text().contains(text),
+            "{text:?} not in\n{}",
+            self.view()
+        );
+    }
+
+    fn hides(&self, text: &str) {
+        assert!(
+            !self.text().contains(text),
+            "{text:?} is in\n{}",
+            self.view()
+        );
+    }
+
+    fn db<T>(&self, f: impl FnOnce(&Inbox) -> Result<T>) -> T {
+        let r = self.ctx.inbox().and_then(|ib| f(&ib));
+        assert!(r.is_ok(), "{:?}", r.as_ref().err());
+        match r {
+            Ok(v) => v,
+            Err(e) => panic!("{}", e.msg),
+        }
+    }
+
+    fn sql(&mut self, sql: &str) {
+        self.db(|ib| ib.exec(sql, []).map(drop));
+        self.send(Msg::DbChanged);
+    }
+
+    fn ask(&self, id: &str) -> Decision {
+        self.db(|ib| ib.get(id))
+    }
+
+    /// The frame as the terminal gets it.
+    fn cells(&self) -> Buffer {
+        let n = |n: usize| u16::try_from(n).unwrap_or(1).max(1);
+        let made = Terminal::new(TestBackend::new(n(self.app.w), n(self.app.h)));
+        let Ok(mut t) = made;
+        let Ok(()) = crate::watch::draw(&mut t, &self.app.view(), true);
+        t.backend().buffer().clone()
+    }
+
+    fn fits(&self, what: &str) {
+        let (rows, w, h) = (self.app.view(), self.app.w, self.app.h);
+        assert!(rows.len() <= h, "{what}: {} rows at {w}x{h}", rows.len());
+        for l in &rows {
+            assert!(l.width() <= w, "{what} at {w}x{h}: {:?}", text_of(l));
+        }
+    }
+}
+
+fn user() -> Access {
+    Access {
+        open: true,
+        ..Access::default()
+    }
+}
+
+fn cockpit() -> Access {
+    Access {
+        via_cockpit: true,
+        ..user()
+    }
+}
+
+// ------------------------------------------------------------------ parity --
+
+/// Parses rows of SGR-styled text into the cells a terminal shows.
+fn parse(ansi: &str, w: u16, h: u16) -> Buffer {
+    let mut buf = Buffer::empty(ratatui::layout::Rect::new(0, 0, w, h));
+    for (y, row) in (0..h).zip(ansi.split('\n')) {
+        let mut l = L::default();
+        let mut st = ratatui::style::Style::new();
+        for (i, part) in row.split("\x1b[").enumerate() {
+            let text = match part.split_once('m').filter(|_| i > 0) {
+                None => part,
+                Some((codes, text)) => {
+                    let n: Vec<u8> = codes.split(';').map(|c| c.parse().unwrap_or(0)).collect();
+                    st = sgr(st, &n);
+                    text
+                }
+            };
+            l.spans
+                .push(ratatui::text::Span::styled(text.to_owned(), st));
+        }
+        buf.set_line(0, y, &l, w);
+    }
+    buf
+}
+
+fn sgr(mut st: ratatui::style::Style, codes: &[u8]) -> ratatui::style::Style {
+    let mut i = 0;
+    while let Some(c) = codes.get(i) {
+        st = match c {
+            0 => ratatui::style::Style::new(),
+            1 => st.add_modifier(Modifier::BOLD),
+            2 => st.add_modifier(Modifier::DIM),
+            3 => st.add_modifier(Modifier::ITALIC),
+            4 => st.add_modifier(Modifier::UNDERLINED),
+            7 => st.add_modifier(Modifier::REVERSED),
+            9 => st.add_modifier(Modifier::CROSSED_OUT),
+            30..=37 => st.fg(Color::Indexed(c - 30)),
+            90..=97 => st.fg(Color::Indexed(c - 82)),
+            40..=47 => st.bg(Color::Indexed(c - 40)),
+            100..=107 => st.bg(Color::Indexed(c - 92)),
+            38 => {
+                i += 2;
+                st.fg(Color::Indexed(codes.get(i).copied().unwrap_or(0)))
+            }
+            c => panic!("unknown SGR {c}"),
+        };
+        i += 1;
+    }
+    st
+}
+
+/// What a cell shows: a blank one has no colour of its own to differ in.
+fn look(c: &Cell) -> (String, Color, Color, Modifier) {
+    let blank = c.symbol() == " " && !c.modifier.contains(Modifier::REVERSED);
+    let mut m = c.modifier;
+    let mut fg = c.fg;
+    if blank {
+        (m, fg) = (Modifier::empty(), Color::Reset);
+    }
+    // Go colours code by token, this panel in one colour.
+    if c.bg == Color::Indexed(8) {
+        fg = Color::Reset;
+    }
+    (c.symbol().to_owned(), fg, c.bg, m)
+}
+
+fn rows_of(b: &Buffer) -> Vec<String> {
+    let w = usize::from(b.area.width).max(1);
+    let rows = b.content.chunks(w);
+    rows.map(|r| {
+        let s: String = r.iter().map(Cell::symbol).collect();
+        s.trim_end().to_owned()
+    })
+    .collect()
+}
+
+/// Every recorded frame of the Go panel, text and colours, from the same db,
+/// sessions, clock and keys.
+#[test]
+fn frames_match_the_go_panel() {
+    if !pinned("frames_match_the_go_panel") {
+        return;
+    }
+    let cases: Value = serde_json::from_str(&read("scenarios.json")).unwrap_or_default();
+    let only = std::env::var("ZEN_FRAME").unwrap_or_default();
+    let (mut seen, mut bad) = (0, Vec::new());
+    for c in cases.as_array().into_iter().flatten() {
+        let s = |k: &str| c[k].as_str().unwrap_or_default();
+        for size in c["sizes"].as_array().into_iter().flatten() {
+            let n = |i: usize| size[i].as_u64().and_then(|n| u16::try_from(n).ok());
+            let (w, h) = (n(0).unwrap_or(0), n(1).unwrap_or(0));
+            let name = format!("{}-{w}x{h}", s("name"));
+            if !name.contains(&only) {
+                continue;
+            }
+            let access = Access {
+                open: c["user"] == json!(true),
+                via_cockpit: false,
+                reason: "CLAUDECODE is set".into(),
+            };
+            let mut d = Drv::new(&name, s("seed"), w.into(), h.into(), &access);
+            let golden = read(&format!("frames/{name}.ansi"));
+            let mut frames = golden.split("=== ").skip(1);
+            let mut check = |d: &Drv, step: &str| {
+                let want = frames.next().and_then(|f| f.split_once('\n'));
+                assert_eq!(want.map(|f| f.0), Some(step), "{name}: the golden is stale");
+                let want = parse(want.map_or("", |f| f.1), w, h);
+                let got = d.cells();
+                seen += 1;
+                let at = (0..want.content.len()).find(|&i| {
+                    let (a, b) = (&want.content[i], &got.content[i]);
+                    // Go tints the text box's rows; here they stay plain.
+                    let boxed = want.content[i - i % usize::from(w)].symbol() == "┃";
+                    if boxed {
+                        a.symbol() != b.symbol()
+                    } else {
+                        look(a) != look(b)
+                    }
+                });
+                if let Some(i) = at {
+                    let (x, y) = (i % usize::from(w), i / usize::from(w));
+                    bad.push(format!(
+                        "{name} after {step}, at {x},{y}: want {:?}, got {:?}\n--- want\n{}\n--- got\n{}",
+                        look(&want.content[i]),
+                        look(&got.content[i]),
+                        rows_of(&want).join("\n"),
+                        rows_of(&got).join("\n")
+                    ));
+                }
+            };
+            check(&d, "start");
+            let start = s("start");
+            if !start.is_empty() {
+                let label = match start {
+                    "loose" => "Swept".into(),
+                    task => format!("#{task} "),
+                };
+                d.focus_on(&label);
+                if !matches!(start, "843" | "loose") {
+                    d.key("enter");
+                }
+                check(&d, &format!("open {start}"));
+            }
+            for k in c["keys"].as_array().into_iter().flatten() {
+                let k = k.as_str().unwrap_or_default();
+                d.key(k);
+                check(&d, k);
+            }
+        }
+    }
+    assert!(seen > 0, "no frame compared");
+    let shown = bad.iter().take(3).cloned().collect::<Vec<_>>().join("\n\n");
+    assert!(
+        bad.is_empty(),
+        "{} of {seen} frames differ\n{shown}",
+        bad.len()
+    );
+}
+
+// --------------------------------------------------------- resize reflow --
+
+const SIZES: &[(usize, usize)] = &[
+    (1, 1),
+    (2, 2),
+    (5, 3),
+    (12, 6),
+    (20, 10),
+    (33, 8),
+    (44, 24),
+    (60, 20),
+    (92, 29),
+    (137, 45),
+    (240, 70),
+    (300, 4),
+    (8, 90),
+];
+
+/// A way to each screen, from a fresh panel.
+type Way = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+const SCREENS: &[Way] = &[
+    ("list", "rich", "", &[]),
+    ("inbox", "rich", "", &["enter"]),
+    ("empty", "", "", &[]),
+    ("down", "down", "", &[]),
+    ("session", "rich", "#570 ", &["enter"]),
+    ("walk", "rich", "#570 ", &["enter", "enter"]),
+    ("full", "rich", "#570 ", &["enter", "enter", "v"]),
+    (
+        "free",
+        "rich",
+        "#570 ",
+        &["enter", "enter", "f", "type:a longer answer that wraps"],
+    ),
+    ("jump", "rich", "#570 ", &["enter", "enter", "b", "esc"]),
+    (
+        "review",
+        "rich",
+        "#570 ",
+        &["enter", "enter", "b", "a", "s"],
+    ),
+    (
+        "review-note",
+        "rich",
+        "#570 ",
+        &["enter", "enter", "b", "a", "s", "n"],
+    ),
+    ("all", "rich", "#570 ", &["enter", "r"]),
+    ("talk-who", "rich", "#570 ", &["enter", "t"]),
+    ("talk-pick", "rich", "#570 ", &["enter", "t", "enter"]),
+    ("confirm-sha", "rich", "#680 ", &["enter", "enter", "a"]),
+    ("confirm-manual", "rich", "#929 ", &["enter", "enter", "a"]),
+    ("code", "rich", "#926 ", &["enter", "enter"]),
+    ("thread", "rich", "#843 ", &["o"]),
+    ("note", "rich", "Swept", &["enter"]),
+    ("reply", "rich", "Swept", &["f"]),
+    ("refile", "rich", "Swept", &["T"]),
+    ("chief", "rich", "#843 ", &["c", "type:hello there chief"]),
+    ("delivery", "rich", "Delivery", &["enter", "a"]),
+    ("entry", "rich", "Delivery", &["enter", "enter"]),
+    ("agents", "rich", "", &["S"]),
+    ("effort", "rich", "", &["S", "e"]),
+    ("yolo-confirm", "rich", "", &["S", "y", "down", "enter"]),
+    ("model", "rich", "", &["S", "m"]),
+];
+
+fn at((name, seed, row, keys): &Way, (w, h): (usize, usize)) -> Drv {
+    let mut d = Drv::new(&format!("{name}-{w}x{h}"), seed, 92, 29, &user());
+    if !row.is_empty() {
+        d.focus_on(row);
+    }
+    d.keys(keys);
+    d.resize(w, h);
+    d
+}
+
+/// At every size each screen stays inside the pane, and the terminal shows
+/// the same rows a cleared one would: nothing is left over from another size.
+#[test]
+fn every_screen_reflows_at_every_size() {
+    if !pinned("every_screen_reflows_at_every_size") {
+        return;
+    }
+    for way in SCREENS {
+        let mut d = at(way, (92, 29));
+        let made = Terminal::new(TestBackend::new(92, 29));
+        let Ok(mut term) = made;
+        // Down and up through the sizes, then back to the first.
+        let trip = SIZES.iter().chain(SIZES.iter().rev()).chain([&(92, 29)]);
+        for &(w, h) in trip {
+            d.resize(w, h);
+            d.fits(way.0);
+            let n = |n: usize| u16::try_from(n).unwrap_or(1);
+            term.backend_mut().resize(n(w), n(h));
+            assert!(term.autoresize().is_ok());
+            let Ok(()) = crate::watch::draw(&mut term, &d.app.view(), true);
+            let shown = term.backend().buffer();
+            assert_eq!(*shown, d.cells(), "{} at {w}x{h}", way.0);
+        }
+    }
+}
+
+/// A resized screen is the one a panel started at that size shows.
+#[test]
+fn a_resize_lands_on_the_same_screen_as_a_fresh_start() {
+    if !pinned("a_resize_lands_on_the_same_screen_as_a_fresh_start") {
+        return;
+    }
+    for way in SCREENS {
+        for &(w, h) in &[(44, 24), (60, 20), (137, 45)] {
+            let name = format!("fresh-{}", way.0);
+            let mut fresh = Drv::new(&name, way.1, w, h, &user());
+            if !way.2.is_empty() {
+                // Narrow rows cut the label, so find it wide.
+                fresh.resize(300, h);
+                fresh.focus_on(way.2);
+                fresh.resize(w, h);
+            }
+            fresh.keys(way.3);
+            let resized = at(way, (w, h));
+            assert_eq!(resized.view(), fresh.view(), "{} at {w}x{h}", way.0);
+        }
+    }
+}
+
+/// What a screen is for survives a narrow pane whole: the question, its
+/// options, the sha being approved, a note's text and what is being typed.
+#[test]
+fn narrow_panes_wrap_text_and_lose_none() {
+    if !pinned("narrow_panes_wrap_text_and_lose_none") {
+        return;
+    }
+    let squash = |s: &str| -> String { s.chars().filter(|c| c.is_alphanumeric()).collect() };
+    let cases: &[(Way, &str)] = &[
+        (
+            SCREENS[6],
+            "a file per task, written next to the db and removed when the task closes",
+        ),
+        (SCREENS[14], "0123456789abcdef0123456789abcdef01234567"),
+        (SCREENS[7], "a longer answer that wraps"),
+        (SCREENS[21], "hello there chief"),
+    ];
+    for (way, want) in cases {
+        for w in [14, 18, 25, 31, 40, 57, 80] {
+            let d = at(way, (w, 200));
+            let got = squash(&d.view().replace("┃", ""));
+            assert!(
+                got.contains(&squash(want)),
+                "{} at {w}:\n{}",
+                way.0,
+                d.view()
+            );
+        }
+    }
+}
+
+/// The cursor's row, the footer and the header hold their places as the pane
+/// shrinks, and scrolled text keeps its place through a rewrap.
+#[test]
+fn a_resize_keeps_the_place() {
+    if !pinned("a_resize_keeps_the_place") {
+        return;
+    }
+    let mut d = Drv::open("place-list", "rich");
+    d.key("G");
+    for &(w, h) in SIZES.iter().filter(|s| s.0 >= 12 && s.1 >= 6) {
+        d.resize(w, h);
+        let v = d.view();
+        let rows: Vec<&str> = v.lines().collect();
+        assert!(rows[0].starts_with("cockpit"), "{w}x{h}\n{v}");
+        assert!(rows.iter().any(|r| r.starts_with("› ")), "{w}x{h}\n{v}");
+        assert_eq!(rows.len(), h, "the footer sits on the last row\n{v}");
+    }
+
+    let body: Vec<String> = (0..60)
+        .map(|i| format!("para{i} {}", "words that wrap in a narrow pane ".repeat(4)))
+        .collect();
+    let mut d = Drv::open("place-note", "rich");
+    d.sql(&format!(
+        "UPDATE notes SET body = '{}' WHERE id = 3",
+        body.join("\n\n")
+    ));
+    d.focus_on("Swept");
+    d.key("enter");
+    d.keys(&["pgdown"; 6]);
+    let first = |d: &Drv| -> i64 {
+        let v = d.text();
+        let at = v.split("para").nth(1).unwrap_or_default();
+        let n: String = at.chars().take_while(char::is_ascii_digit).collect();
+        n.parse().unwrap_or(-100)
+    };
+    let was = first(&d);
+    assert!(was > 5, "{}", d.view());
+    for &(w, h) in &[(44, 24), (150, 40), (60, 20), (92, 29)] {
+        d.resize(w, h);
+        assert!(
+            (first(&d) - was).abs() <= 3,
+            "{w}x{h}: para {}, was {was}",
+            first(&d)
+        );
+    }
+}
+
+// ---------------------------------------------------------- pastes, images --
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDRfake";
+
+/// The path between `lead` and `end` in a pointer the input wrote.
+fn pointed(text: &str, lead: &str, end: &str) -> PathBuf {
+    let path = text.split(lead).nth(1).and_then(|s| s.split(end).next());
+    assert!(path.is_some(), "no {lead} in {text}");
+    PathBuf::from(path.unwrap_or_default())
+}
+
+#[test]
+fn a_big_paste_is_a_chip_and_chief_gets_the_full_text() {
+    if !pinned("a_big_paste_is_a_chip_and_chief_gets_the_full_text") {
+        return;
+    }
+    let mut d = Drv::open("chip", "rich");
+    let big: String = (1..=12)
+        .map(|i| format!("line {i}\tof ünïcode\n"))
+        .collect();
+    d.keys(&["c", "type:see "]);
+    d.event(Event::Paste(big.clone()));
+    d.key("type: ok?");
+    d.shows("see [Pasted text #1 +12 lines] ok?");
+    d.hides("line 3");
+    // The draft and its chip stay across esc.
+    d.keys(&["esc", "c"]);
+    d.shows("[Pasted text #1 +12 lines]");
+    d.key("ctrl+d");
+    assert_eq!(d.fake.w().chiefs, [format!("see {big} ok?")]);
+    let stored = d.db(|ib| ib.chats(""));
+    assert_eq!(stored[0].text, format!("see {big} ok?"));
+    d.key("c");
+    d.hides("Pasted text");
+}
+
+#[test]
+fn an_image_and_a_dropped_path_reach_chief_as_files() {
+    if !pinned("an_image_and_a_dropped_path_reach_chief_as_files") {
+        return;
+    }
+    let mut d = Drv::open("image", "rich");
+    let shot = d.dir.join("My Shot.png");
+    assert!(std::fs::write(&shot, PNG).is_ok());
+    d.key("c");
+    d.send(Msg::Clipboard(Some(PNG.to_vec()), None));
+    d.key("space");
+    d.event(Event::Paste(shot.display().to_string().replace(' ', "\\ ")));
+    assert!(std::fs::remove_file(&shot).is_ok());
+    d.key("ctrl+d");
+    let sent = d.fake.w().chiefs[0].clone();
+    for n in 1..=2 {
+        let path = pointed(&sent, &format!("[Image #{n}: "), "]");
+        assert_eq!(std::fs::read(&path).ok().as_deref(), Some(PNG), "{sent}");
+    }
+    // Not an image, and nothing at all: said, not inserted.
+    d.key("c");
+    d.send(Msg::Clipboard(Some(b"plain".to_vec()), None));
+    d.shows("could not paste: not an image");
+    d.send(Msg::Clipboard(None, None));
+    d.shows("the clipboard is empty");
+    d.send(Msg::Clipboard(None, Some("just text".into())));
+    d.shows("┃ just text");
+}
+
+#[test]
+fn text_over_the_cap_goes_as_a_file() {
+    if !pinned("text_over_the_cap_goes_as_a_file") {
+        return;
+    }
+    let mut d = Drv::open("cap", "rich");
+    let long = "über the cap ✓\n".repeat(900);
+    assert!(long.len() > 8000);
+    d.focus_on("#843 ");
+    d.key("c");
+    d.event(Event::Paste(long.clone()));
+    d.key("ctrl+d");
+    let sent = d.fake.w().chiefs[0].clone();
+    assert!(sent.starts_with("[#843 Phone cockpit setup] [Long message: "));
+    assert!(sent.len() <= 8000);
+    let path = pointed(&sent, "[Long message: ", " (");
+    assert_eq!(std::fs::read_to_string(path).ok(), Some(long.clone()));
+
+    // A reply too: the Go panel cut it at the cap.
+    d.focus_on("Swept");
+    d.key("f");
+    d.event(Event::Paste(long.clone()));
+    d.key("ctrl+d");
+    let (to, reply) = d.fake.w().sends[0].clone();
+    assert_eq!(to, "c1");
+    assert!(
+        reply.starts_with("[zen-inbox] Reply to your note n3"),
+        "{reply}"
+    );
+    let path = pointed(&reply, "[Long message: ", " (");
+    assert_eq!(std::fs::read_to_string(path).ok(), Some(long));
+}
+
+#[test]
+fn a_chip_in_an_answer_is_stored_whole() {
+    if !pinned("a_chip_in_an_answer_is_stored_whole") {
+        return;
+    }
+    let mut d = Drv::open("answer-chip", "rich");
+    let big = "one\ntwo\nthree\nfour\nfive".to_owned();
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "f"]);
+    d.event(Event::Paste(big.clone()));
+    d.key("esc");
+    assert_eq!(d.db(Inbox::drafts)["570.1"].text, big);
+    d.keys(&["f", "ctrl+d", "s", "s", "enter"]);
+    assert_eq!(d.ask("570.1").answer_text, big);
+}
+
+// ----------------------------------------------------------- walk and send --
+
+#[test]
+fn send_records_the_answers_and_delivers_them_once() {
+    if !pinned("send_records_the_answers_and_delivers_them_once") {
+        return;
+    }
+    let mut d = Drv::open("send", "rich");
+    d.sql("DELETE FROM decisions WHERE id = '570.g'");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "b", "c"]);
+    assert!(d.fake.w().sends.is_empty() && d.ask("570.1").status == "open");
+    d.key("enter");
+    let sends = d.fake.w().sends.clone();
+    assert_eq!(sends.len(), 1);
+    assert_eq!(sends[0].0, "s1");
+    assert!(sends[0].1.contains("570.1 ") && sends[0].1.contains("→ c: none"));
+    d.shows("» sent 570.1, 570.2 to spec-s1");
+    assert_eq!(d.ask("570.2").delivery, "sent");
+    assert!(d.db(Inbox::drafts).is_empty());
+    d.pass(5);
+    d.shows("» sent");
+    d.pass(1);
+    d.hides("» sent");
+}
+
+#[test]
+fn an_amended_question_is_asked_again_and_never_sent_stale() {
+    if !pinned("an_amended_question_is_asked_again_and_never_sent_stale") {
+        return;
+    }
+    let mut d = Drv::open("amend", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "b", "a", "s"]);
+    d.shows("Review: Send records");
+    // Amended with no poll in between: the store's rev check is the backstop.
+    d.db(|ib| {
+        ib.exec(
+            "UPDATE decisions SET question = 'Really?', rev = 2 WHERE id = '570.1'",
+            [],
+        )
+    });
+    d.key("enter");
+    d.shows("570.1 amended; shown again");
+    d.shows("Really?");
+    assert_eq!(d.ask("570.1").status, "open");
+    // And with one: the draft goes stale on screen.
+    d.key("b");
+    d.sql("UPDATE decisions SET question = 'Surely?', rev = 3 WHERE id = '570.1'");
+    d.shows("570.1 changed: review your draft");
+}
+
+#[test]
+fn questions_closed_or_asked_elsewhere_move_the_walk() {
+    if !pinned("questions_closed_or_asked_elsewhere_move_the_walk") {
+        return;
+    }
+    let mut d = Drv::open("live", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter"]);
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '570.1'");
+    d.shows("570.1 withdrawn by spec-s1");
+    d.shows("570.2 Which cache?");
+    d.sql(
+        "INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at) \
+         VALUES ('570.3', '570', 3, 's1', 'spec-s1', 'New?', 'open', '2026-12-01T11:59:00+00:00', '')",
+    );
+    d.shows("570.3 asked; added to the walk");
+    d.key("esc");
+    d.shows("× 570.1");
+}
+
+#[test]
+fn drafts_survive_a_restart_but_a_confirmed_pick_does_not() {
+    if !pinned("drafts_survive_a_restart_but_a_confirmed_pick_does_not") {
+        return;
+    }
+    let mut d = Drv::open("drafts", "rich");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y", "b"]);
+    d.shows("680.1 release dotfiles prod@0123456789ab? → a: Approve");
+    let kept = d.db(Inbox::drafts);
+    assert!(!kept.contains_key("680.1"), "{kept:?}");
+    assert_eq!(kept["680.2"].option, "b");
+    let again = App::new(&d.ctx, &user(), d.dir.join("state.json"));
+    d.app = again;
+    d.app.start(92, 29);
+    d.settle();
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter"]);
+    d.shows("680.1 release");
+    d.hides("Review: Send");
+}
+
+// ------------------------------------------------------------- prod access --
+
+/// To the review of an approved release, staged through its typed y.
+fn approve(d: &mut Drv) {
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y", "b"]);
+    d.shows("Review: Send");
+}
+
+#[test]
+fn a_panel_that_is_not_the_users_answers_no_prod_ask() {
+    if !pinned("a_panel_that_is_not_the_users_answers_no_prod_ask") {
+        return;
+    }
+    let access = Access {
+        reason: "CLAUDECODE is set".into(),
+        ..Access::default()
+    };
+    let mut d = Drv::new("locked", "rich", 92, 29, &access);
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y", "f", "type:no", "ctrl+d"]);
+    d.shows("prod approvals only from the cockpit terminal (CLAUDECODE is set)");
+    assert!(d.db(Inbox::drafts).is_empty());
+    // The store refuses too, whatever the panel does.
+    let r = d
+        .ctx
+        .inbox()
+        .and_then(|ib| ib.record("680.1", Some("a"), None, "", None).map(drop));
+    assert!(r.is_err_and(|e| e.msg.contains("prod-action ask")));
+    // A manual ask's Done needs the user as well.
+    d.keys(&["esc", "esc"]);
+    d.focus_on("#929 ");
+    d.keys(&["enter", "enter", "a"]);
+    d.hides("Did you run it?");
+}
+
+#[test]
+fn a_cockpit_is_verified_again_before_an_approve_and_a_send() {
+    if !pinned("a_cockpit_is_verified_again_before_an_approve_and_a_send") {
+        return;
+    }
+    let mut d = Drv::new("verified", "rich", 92, 29, &cockpit());
+    approve(&mut d);
+    assert_eq!(d.fake.w().verified, 1);
+    d.key("enter");
+    assert_eq!(d.fake.w().verified, 2);
+    assert_eq!(d.ask("680.1").answer_option, "a");
+}
+
+#[test]
+fn a_refused_check_locks_prod_and_drops_the_staged_approve() {
+    if !pinned("a_refused_check_locks_prod_and_drops_the_staged_approve") {
+        return;
+    }
+    let mut d = Drv::new("refused", "rich", 92, 29, &cockpit());
+    approve(&mut d);
+    d.fake.w().verdict = Some((Cockpit::Refused, "not the cockpit".into()));
+    d.key("enter");
+    assert_eq!(d.ask("680.1").status, "open");
+    assert!(!d.app.is_user());
+    d.shows("cockpit no longer verified: not the cockpit");
+    d.keys(&["l", "enter"]);
+    d.shows("prod approvals only from the cockpit terminal (not the cockpit)");
+}
+
+#[test]
+fn a_failed_check_sends_nothing_and_keeps_the_picks() {
+    if !pinned("a_failed_check_sends_nothing_and_keeps_the_picks") {
+        return;
+    }
+    let mut d = Drv::new("unknown", "rich", 92, 29, &cockpit());
+    approve(&mut d);
+    d.fake.w().verdict = Some((Cockpit::Unknown, "timed out".into()));
+    d.key("enter");
+    assert_eq!(d.ask("680.1").status, "open");
+    assert!(d.app.is_user());
+    d.shows("cockpit check failed: timed out; try again");
+    d.fake.w().verdict = None;
+    d.key("enter");
+    assert_eq!(d.ask("680.1").answer_option, "a");
+}
+
+#[test]
+fn an_ask_amended_while_the_cockpit_is_checked_is_not_approved() {
+    if !pinned("an_ask_amended_while_the_cockpit_is_checked_is_not_approved") {
+        return;
+    }
+    let mut d = Drv::new("mid-check", "rich", 92, 29, &cockpit());
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a"]);
+    d.app
+        .update(Msg::Term(Event::Key(KeyCode::Char('y').into())));
+    d.shows("Verifying cockpit");
+    // The check is out; the ask changes before it answers.
+    let check: Vec<Cmd> = std::mem::take(&mut d.app.out);
+    d.db(|ib| ib.exec("UPDATE decisions SET rev = 9 WHERE id = '680.1'", []));
+    d.send(Msg::DbChanged);
+    d.app.out.extend(check);
+    d.settle();
+    d.shows("680.1 changed: read it again before confirming");
+    d.key("esc");
+    d.shows("○ 680.1");
+}
+
+#[test]
+fn you_ran_it_is_recorded_only_for_the_text_that_was_copied() {
+    if !pinned("you_ran_it_is_recorded_only_for_the_text_that_was_copied") {
+        return;
+    }
+    let mut d = Drv::open("ran", "rich");
+    d.focus_on("#926");
+    d.keys(&["enter", "enter", "y", "2"]);
+    assert_eq!(
+        *d.copied.lock().unwrap_or_else(|e| e.into_inner()),
+        ["just deploy"]
+    );
+    d.shows("Did you run it? type y");
+    d.sql("UPDATE decisions SET rev = 5 WHERE id = '926.1'");
+    d.key("y");
+    assert_eq!(d.ask("926.1").confirmed_at, "");
+    d.shows("926.1 changed: read it again");
+    d.keys(&["y", "1", "y"]);
+    d.shows("recorded: you ran it");
+    assert_ne!(d.ask("926.1").confirmed_at, "");
+}
+
+// ------------------------------------------------------------------ events --
+
+#[test]
+fn a_new_ask_rings_once_and_old_ones_never() {
+    if !pinned("a_new_ask_rings_once_and_old_ones_never") {
+        return;
+    }
+    let mut d = Drv::open("ring", "rich");
+    assert!(d.fake.w().notices.is_empty());
+    d.sql(
+        "INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at) \
+         VALUES ('570.4', '570', 4, 's1', 'spec-s1', 'Another?', 'open', '2026-12-01T11:59:00+00:00', '')",
+    );
+    d.pass(40);
+    let w = d.fake.w();
+    let banner = (
+        "zen-inbox · #570 Zen board".to_owned(),
+        "Another?".to_owned(),
+    );
+    assert_eq!(w.notices, [banner]);
+    assert_eq!(w.pushes, ["#570 · 4 open"]);
+}
+
+#[test]
+fn an_idle_panel_sleeps_between_its_deadlines() {
+    if !pinned("an_idle_panel_sleeps_between_its_deadlines") {
+        return;
+    }
+    let mut d = Drv::open("idle", "");
+    d.send(Msg::Events(true));
+    assert_eq!(d.app.next_wake(), Duration::from_secs(30));
+    // A wake with nothing due starts nothing.
+    d.app.update(Msg::Wake);
+    assert!(d.app.out.is_empty());
+    d.pass(30);
+    assert_eq!(d.app.next_wake(), Duration::from_secs(30));
+}
+
+#[test]
+fn a_status_event_moves_a_row_without_a_read() {
+    if !pinned("a_status_event_moves_a_row_without_a_read") {
+        return;
+    }
+    let mut d = Drv::open("status", "rich");
+    d.shows("[working]");
+    d.app.update(Msg::Status("s1".into(), "finished".into()));
+    assert!(d.app.out.is_empty());
+    d.shows("[finished]");
+}
+
+#[test]
+fn reads_never_pile_up() {
+    if !pinned("reads_never_pile_up") {
+        return;
+    }
+    let mut d = Drv::open("pile", "rich");
+    for _ in 0..5 {
+        d.app.update(Msg::DbChanged);
+    }
+    assert_eq!(d.app.out.len(), 1);
+    d.settle();
+    assert!(!d.app.loading && !d.app.again);
+}
+
+#[test]
+fn a_failed_read_keeps_the_screen_and_says_why() {
+    if !pinned("a_failed_read_keeps_the_screen_and_says_why") {
+        return;
+    }
+    let mut d = Drv::open("db-gone", "rich");
+    let before = d.app.list_rows().len();
+    d.app.update(Msg::Loaded {
+        snap: Err("db error: disk I/O error".into()),
+        quota: Quota::default(),
+        draft_gen: 0,
+    });
+    assert_eq!(d.app.list_rows().len(), before);
+    d.shows("» db error: disk I/O error");
+}
+
+// ------------------------------------------------------ deliveries, chief --
+
+#[test]
+fn a_chat_waits_for_chief_and_goes_out_when_chief_is_back() {
+    if !pinned("a_chat_waits_for_chief_and_goes_out_when_chief_is_back") {
+        return;
+    }
+    let mut d = Drv::open("chief-down", "rich");
+    d.fake.w().chief_down = true;
+    for s in d
+        .fake
+        .w()
+        .sessions
+        .iter_mut()
+        .filter(|s| field(s, "id") == "c1")
+    {
+        s.insert("running".into(), json!(false));
+    }
+    d.send(Msg::SessionsChanged);
+    d.keys(&["c", "type:hello", "ctrl+d"]);
+    d.shows("queued for chief: sent when chief is back");
+    d.pass(15);
+    assert!(d.fake.w().chiefs.is_empty());
+    {
+        let mut w = d.fake.w();
+        w.chief_down = false;
+        for s in &mut w.sessions {
+            s.insert("running".into(), json!(true));
+        }
+    }
+    // The session coming back is enough; no timer has to pass.
+    d.send(Msg::SessionsChanged);
+    assert_eq!(d.fake.w().chiefs, ["hello"]);
+    d.shows("sent to chief: 1 message");
+    // Its status is followed to the end, then nothing is due.
+    d.pass(15);
+    assert_eq!(d.db(|ib| ib.chats(""))[0].status, "delivered");
+    assert!(!d.app.snap.pass_due);
+}
+
+#[test]
+fn a_failed_delivery_is_retried_from_its_row() {
+    if !pinned("a_failed_delivery_is_retried_from_its_row") {
+        return;
+    }
+    let mut d = Drv::open("retry", "down");
+    d.shows("✕ delivery failed · spec-old +1 · r retry");
+    d.focus_on("retry reply n1");
+    d.key("enter");
+    d.shows("n1");
+    d.focus_on("retry spec-old");
+    d.key("R");
+    d.shows("sent 12.1 to chief");
+    let w = d.fake.w();
+    assert!(
+        w.sends
+            .iter()
+            .any(|(to, m)| to == "c1" && m.contains("meant for spec-old"))
+    );
+}
+
+#[test]
+fn a_target_down_for_long_rings_once() {
+    if !pinned("a_target_down_for_long_rings_once") {
+        return;
+    }
+    let mut d = Drv::open("nag", "down");
+    d.sql("UPDATE decisions SET delivery = 'sent' WHERE delivery = 'failed'");
+    d.sql("UPDATE notes SET delivery = 'sent'");
+    assert!(d.fake.w().notices.is_empty());
+    d.pass(9 * 60);
+    d.pass(60);
+    d.pass(60);
+    let titles: Vec<String> = d.fake.w().notices.iter().map(|n| n.0.clone()).collect();
+    assert_eq!(titles, ["zen-inbox · spec-s9 still down"]);
+}
+
+// ---------------------------------------------------------- agent settings --
+
+#[test]
+fn a_setting_waits_for_idle_and_backs_off_while_nanduti_refuses() {
+    if !pinned("a_setting_waits_for_idle_and_backs_off_while_nanduti_refuses") {
+        return;
+    }
+    let mut d = Drv::open("effort", "rich");
+    let effort = |d: &Drv| -> String {
+        let s: Sessions = Some(d.fake.w().sessions.clone());
+        zen_inbox::am::find(&s, "s1").map_or(String::new(), |s| field(s, "effort").into())
+    };
+    d.keys(&["S", "down", "e", "enter"]);
+    d.shows("effort low · waits for idle");
+    assert_eq!(effort(&d), "high");
+    d.fake.w().busy = 2;
+    for s in d
+        .fake
+        .w()
+        .sessions
+        .iter_mut()
+        .filter(|s| field(s, "id") == "s1")
+    {
+        s.insert("status".into(), json!("idle"));
+    }
+    d.send(Msg::Status("s1".into(), "idle".into()));
+    assert_eq!(d.fake.w().busy, 1);
+    assert!(d.app.next_wake() <= Duration::from_secs(5));
+    d.pass(4);
+    assert_eq!(d.fake.w().busy, 1);
+    d.pass(1);
+    assert_eq!(d.fake.w().busy, 0);
+    d.pass(9);
+    assert_eq!(effort(&d), "high");
+    d.pass(1);
+    assert_eq!(effort(&d), "low");
+    d.shows("spec-s1: effort set to low");
+}
+
+#[test]
+fn yolo_needs_the_verified_cockpit_each_time() {
+    if !pinned("yolo_needs_the_verified_cockpit_each_time") {
+        return;
+    }
+    let access = Access {
+        reason: "CLAUDECODE is set".into(),
+        ..Access::default()
+    };
+    let mut d = Drv::new("yolo", "rich", 92, 29, &access);
+    d.fake.w().verdict = Some((Cockpit::Refused, "not the cockpit".into()));
+    d.keys(&["S", "y"]);
+    d.shows("cockpit no longer verified: not the cockpit");
+    d.hides("Enable YOLO");
+    d.fake.w().verdict = None;
+    d.keys(&["y", "down", "enter"]);
+    d.shows("Enable YOLO for chief (claude)?");
+    let before = d.fake.w().verified;
+    d.key("y");
+    // Asked for at the y, and again when it applies.
+    assert_eq!(d.fake.w().verified, before + 2);
+    d.shows("YOLO enabled for chief");
+}
+
+// --------------------------------------------------------------- lifecycle --
+
+#[test]
+fn quitting_waits_for_the_draft_writes() {
+    if !pinned("quitting_waits_for_the_draft_writes") {
+        return;
+    }
+    let mut d = Drv::open("quit", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter"]);
+    d.app
+        .update(Msg::Term(Event::Key(KeyCode::Char('b').into())));
+    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    d.app.update(Msg::Term(Event::Key(ctrl_c)));
+    assert!(!d.app.quit);
+    d.settle();
+    assert!(d.app.quit);
+    assert_eq!(d.db(Inbox::drafts)["570.1"].option, "b");
+}
+
+#[test]
+fn folds_are_kept_across_restarts() {
+    if !pinned("folds_are_kept_across_restarts") {
+        return;
+    }
+    let mut d = Drv::open("folds", "rich");
+    d.focus_on("Swept");
+    d.key("z");
+    d.focus_on("#843 ");
+    d.key("enter");
+    d.shows("▾ #843");
+    let again = App::new(&d.ctx, &user(), d.dir.join("state.json"));
+    assert!(again.notes_folded && again.threads_open.contains("843"));
+}

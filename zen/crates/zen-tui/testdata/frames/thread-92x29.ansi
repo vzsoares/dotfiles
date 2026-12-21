@@ -1,0 +1,420 @@
+=== start
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1;35m› Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
+=== open 843
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1;35m› [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1;35m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1menter[0m expand[2m · [0m[1mo[0m thread[2m · [0m[1mm[0m read all[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
+=== o
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+  [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+[1;35m›[0m [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== shift+tab
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+  [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+[1;35m›[0m [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== shift+tab
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+[1;35m›[0m [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== g
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+[1;35m›[0m [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== j
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+[1;35m›[0m [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== J
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+[1;35m›[0m [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== G
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+[1;35m›[0m [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== enter
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m#843 Phone cockpit setup                                                1 unread · 4 entries[0m
+[2m  Reach the cockpit from the phone over SSH.[0m
+[1;35m›[0m [2m843.1 · spec-s1 · 1d[0m
+  Keep the old key?
+  → a: Yes
+
+  [2mn1 · chief · 1d[0m
+  Phone step 1
+
+  Set up step 1.
+
+  ↩ 23h: done, [1mthanks[0m
+
+  [2mn2 · chief · 2h[0m
+  [1mPhone step 2[0m
+
+  Set up [36;100mstep 2[0m:[0m
+
+  [35m[0m[35m[0m[35m• [0minstall the app[0m
+  [35m[0m[35m[0m[35m• [0mscan the code[0m
+
+  [35;1m[0m[35;1m[0m[35;1m## [0m[35;1mThen[0m
+  log in.
+
+  [2m✉ you → chief · 2h · delivered[0m
+  How far is it?
+[1m↑↓[0m[2m · [0m[1mtab[0m next[2m · [0m[1menter[0m open[2m · [0m[1mf[0m reply[2m · [0m[1ma[0m answer[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mT[0m refile[2m · [0m[1mesc[0m back
+[1m?[0m help
+=== esc
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1;35m› [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1;35m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1menter[0m expand[2m · [0m[1mo[0m thread[2m · [0m[1mm[0m read all[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
+=== c
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[#843 Phone cockpit setup] · message chief
+[40m[37m┃ [0m[0m[40m[7mm[0m[0m[40m[38;5;240message to chief[0m[0m                                                                          
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+
+
+[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m cancel
+=== type:any news?
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
+[#843 Phone cockpit setup] · message chief
+[40m[37m┃ [0m[0m[40many news?[0m[40m[7m [0m[0m[40m[0m[40m                                                                                [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+
+
+[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m cancel
+=== ctrl+d
+[1mcockpit · ✉ chief · message 42 delivered[0m                                           [2mquota n/a[0m
+[1;32m» message 42 queued for chief[0m
+[1m  Inbox · 7 decisions · 2 notes[0m
+[31m  Delivery · 2 open · 1 lost[0m
+
+[33mThreads · 5[0m
+[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
+  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
+  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
+  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
+[1;35m› [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1;35m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
+
+[33mNo task · 1 unread[0m
+[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
+[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+[1menter[0m expand[2m · [0m[1mo[0m thread[2m · [0m[1mm[0m read all[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit

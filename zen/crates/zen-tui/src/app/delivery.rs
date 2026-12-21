@@ -1,0 +1,218 @@
+//! The Delivery screen: agent-manager's lost, held and refused messages.
+
+use zen_inbox::delivery::{self, Entry, ScanReport};
+use zen_inbox::store::age;
+
+use super::list::{Group, ListRow, Target};
+use super::{App, Msg, Screen, Snap};
+use crate::line::{BANNER, FAIL, L, PLAIN, clip, lines, wrap_rest};
+use crate::view::{Now, plural};
+
+#[derive(Clone, Copy)]
+enum Act {
+    Dismiss,
+    Resend,
+    ToChief,
+}
+
+impl App {
+    /// Copies agent-manager's delivery problems into the log, well inside its
+    /// ~12 h row window.
+    pub(super) fn scan_delivery(&mut self) {
+        self.dl_scanning = true;
+        self.dl_at = Some(self.now());
+        self.cmd(|c| {
+            let rep = c.inbox().and_then(|ib| delivery::scan(&ib));
+            Some(Msg::Scanned(rep.map_err(|e| e.msg)))
+        });
+    }
+
+    /// Keeps why state.db could not be read for the Delivery screen, rather
+    /// than flashing it every minute.
+    pub(super) fn on_scanned(&mut self, r: Result<ScanReport, String>) {
+        self.dl_scanning = false;
+        self.dl_why = match r {
+            Err(e) => e,
+            Ok(rep) if rep.unavailable.is_empty() => String::new(),
+            Ok(rep) => format!("unavailable: {}", rep.unavailable),
+        };
+    }
+
+    fn open_delivery(&self) -> Vec<&Entry> {
+        self.snap.delivery.iter().filter(|e| e.is_open()).collect()
+    }
+
+    /// The entries the screen lists: the closed ones too after a.
+    pub(super) fn delivery_shown(&self) -> Vec<&Entry> {
+        if self.dl_all {
+            self.snap.delivery.iter().collect()
+        } else {
+            self.open_delivery()
+        }
+    }
+
+    /// The cockpit's row, shown while an entry is open; red when one is lost.
+    pub(super) fn delivery_row(&self, room: usize) -> Option<ListRow> {
+        let open = self.open_delivery();
+        if open.is_empty() {
+            return None;
+        }
+        let lost = open.iter().filter(|e| e.kind == "lost").count();
+        let mut label = format!("Delivery · {} open", open.len());
+        if lost > 0 {
+            label += &format!(" · {lost} lost");
+        }
+        Some(ListRow {
+            target: Target::Delivery,
+            label: clip(&label, room),
+            group: Group::Inbox,
+            style: if lost > 0 { FAIL } else { BANNER },
+            lead: None,
+            indent: 0,
+        })
+    }
+
+    pub(super) fn shown_entry(&self) -> Option<&Entry> {
+        self.snap.delivery.iter().find(|e| e.id == self.dl_entry)
+    }
+
+    /// The entry a key acts on: the one shown, else the one under the cursor.
+    fn cursor_entry(&self) -> Option<Entry> {
+        if self.scr == Screen::DeliveryEntry {
+            return self.shown_entry().cloned();
+        }
+        self.delivery_shown().get(self.cursor).copied().cloned()
+    }
+
+    fn act(&mut self, e: &Entry, act: Act) {
+        let id = e.id;
+        self.busy = match act {
+            Act::Dismiss => format!("Dismissing entry {id}…"),
+            Act::Resend => format!("Resending to {}…", e.recipient()),
+            Act::ToChief => format!("Sending entry {id} to chief…"),
+        };
+        let w = self.watch();
+        self.cmd(move |c| {
+            let done = c.inbox().and_then(|ib| match act {
+                Act::Dismiss => delivery::dismiss(&ib, id).map(|_| format!("dismissed entry {id}")),
+                Act::Resend => delivery::resend(&ib, id, false).map(|(_, text)| text),
+                Act::ToChief => delivery::resend(&ib, id, true).map(|(_, text)| text),
+            });
+            let ok = done.is_ok();
+            Some(Msg::DeliveryDone {
+                flash: done.unwrap_or_else(|e| e.msg),
+                ok,
+                snap: c.load(&w),
+            })
+        });
+    }
+
+    pub(super) fn on_delivery_done(&mut self, flash: String, ok: bool, snap: Snap) {
+        self.busy.clear();
+        self.take(snap);
+        if self.scr == Screen::DeliveryEntry
+            && !self
+                .shown_entry()
+                .is_some_and(|e| e.is_open() || self.dl_all)
+        {
+            self.scr = Screen::Delivery;
+        }
+        self.cursor = self
+            .cursor
+            .min(self.delivery_shown().len().saturating_sub(1));
+        self.say(flash, ok);
+    }
+
+    pub(super) fn key_delivery(&mut self, k: &str) {
+        match k {
+            "esc" | "q" if self.scr == Screen::DeliveryEntry => {
+                self.scr = Screen::Delivery;
+                self.hush();
+            }
+            "esc" | "q" => {
+                self.scr = Screen::List;
+                self.hush();
+                self.focus(Target::Delivery);
+            }
+            "enter" if self.scr == Screen::Delivery => {
+                if let Some(e) = self.cursor_entry() {
+                    self.dl_entry = e.id;
+                    self.scr = Screen::DeliveryEntry;
+                    self.hush();
+                }
+            }
+            "a" => {
+                self.dl_all = !self.dl_all;
+                self.clamp_cursor();
+                self.reload();
+            }
+            "r" | "R" => {
+                let Some(e) = self.cursor_entry() else {
+                    return;
+                };
+                if !e.is_open() || e.body.is_empty() {
+                    self.say(format!("nothing to resend for entry {}", e.id), false);
+                    return;
+                }
+                self.act(&e, if k == "R" { Act::ToChief } else { Act::Resend });
+            }
+            "x" => {
+                if let Some(e) = self.cursor_entry().filter(Entry::is_open) {
+                    self.act(&e, Act::Dismiss);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn delivery_head(&self) -> String {
+        let drops = usize::try_from(self.snap.false_week).unwrap_or(0);
+        let mut head = format!(
+            "Delivery · {} open · {} this week",
+            self.open_delivery().len(),
+            plural(drops, "false drop")
+        );
+        if self.dl_all {
+            head += " · closed shown";
+        }
+        head
+    }
+}
+
+/// One entry's fields, then its body.
+pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
+    let mut out: Vec<String> = Vec::new();
+    let mut field = |k: &str, v: &str| {
+        out.extend(wrap_rest(
+            &format!("{k:<10}{v}"),
+            width,
+            "",
+            &" ".repeat(10),
+        ));
+    };
+    field("kind", &e.kind_text());
+    if e.resolution.is_empty() {
+        field("state", &e.state);
+    } else {
+        field("state", &format!("{} · {}", e.state, e.resolution));
+    }
+    field("from", &e.sender);
+    let to = e.recipient();
+    if e.recipient_id.is_empty() || e.recipient_id == to {
+        field("to", to);
+    } else {
+        field("to", &format!("{to} ({})", e.recipient_id));
+    }
+    field("sent", &format!("{} ({} ago)", e.when(), age(e.when(), at)));
+    field("source", &format!("{} {}", e.source, e.source_id));
+    if !e.reason.is_empty() {
+        field("reason", &e.reason);
+    }
+    out.push(String::new());
+    if e.body.is_empty() {
+        out.push("(no body kept)".into());
+    } else {
+        out.extend(wrap_rest(&e.body, width, "", ""));
+    }
+    lines(out, PLAIN)
+}

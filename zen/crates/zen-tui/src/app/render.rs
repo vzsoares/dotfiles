@@ -1,0 +1,989 @@
+//! Draws the panel: the header row, then the screen's frame cut to the pane.
+
+use ratatui::style::Style;
+use ratatui::text::{Line, Span};
+use zen_am::field;
+use zen_inbox::notes::Note;
+use zen_inbox::pass::chat_message;
+use zen_inbox::store::{Decision, KIND_AGENT_RUNS, KIND_MANUAL, ProdAction, age};
+use zen_inbox::text::{plain, rstrip};
+
+use super::layout::{Frame, WalkRoom, fit_walk, help_lines, item, menu, menu_rows, question_menu};
+use super::list::{Group, Kind, Target, batch_name, lead};
+use super::pass::{REVIEW_MENU, SESSION_MENU, items};
+use super::{App, Screen};
+use crate::line::{
+    BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, OK, PLAIN, cells, clip, head as cut, line,
+    lines, prefixed, raw, wrap, wrap_rest,
+};
+use crate::view::{self, Brief, chat_status, heading, plural};
+
+const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const RESTART: &str =
+    "The restart resumes the same conversation and waits until the session is idle.";
+const RUN: &str = "run";
+
+/// `left`, then `right` at the end of a `w`-cell row.
+fn spread(left: L, right: L, w: usize) -> L {
+    let gap = w.saturating_sub(left.width() + right.width());
+    let mut l = left;
+    l.spans.push(Span::raw(" ".repeat(gap)));
+    l.spans.extend(right.spans);
+    l
+}
+
+/// What an ask's kind means for the user, "" for a plain one.
+fn hint(d: &Decision) -> &'static str {
+    if d.prod.is_some() {
+        "Approve and the agent runs it. Nothing runs until you do."
+    } else if d.kind == KIND_MANUAL {
+        "Run it yourself, then pick Done and type y."
+    } else if d.user_ran() {
+        "You ran it; the agent skips its run."
+    } else if d.kind == KIND_AGENT_RUNS {
+        "The agent runs this after you answer. Don't run it yourself."
+    } else {
+        ""
+    }
+}
+
+/// Breaks a command at spaces, keeping runs of them inside a line; a token
+/// wider than the pane breaks after its last separator that fits.
+fn wrap_cmd(cmd: &str, width: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur: Option<String> = None;
+    for tok in cmd.split(' ') {
+        if let Some(l) = &mut cur {
+            if cells(l) + 1 + cells(tok) <= width {
+                l.push(' ');
+                l.push_str(tok);
+                continue;
+            }
+            out.extend(cur.take());
+        }
+        let mut t = tok;
+        while cells(t) > width {
+            let fits = cut(t, width);
+            let sep = fits.rfind(['/', ',', '=', ':', ';', '|', '&']);
+            let mut n = sep.map_or(fits.len(), |i| i + 1);
+            if n == 0 {
+                n = t.chars().next().map_or(t.len(), char::len_utf8);
+            }
+            out.push(t[..n].to_owned());
+            t = &t[n..];
+        }
+        cur = Some(t.to_owned());
+    }
+    out.extend(cur);
+    out
+}
+
+/// A prod ask's bound fields; the sha and a run's command get lines of their
+/// own so all of them fit a narrow pane.
+fn prod_lines(p: &ProdAction, width: usize, with_cmd: bool) -> Vec<String> {
+    let run = p.action == RUN;
+    let mut out = Vec::new();
+    let mut field = |k: &str, v: &str| {
+        out.extend(wrap_rest(&format!("{k:<7}{v}"), width, "", "       "));
+    };
+    field("action", &p.action);
+    field("repo", &p.repo);
+    if !run {
+        field("branch", &p.branch);
+        out.push("sha".into());
+        out.extend(crate::md::hard_wrap(&p.sha, width.max(MIN_WIDTH)));
+        return out;
+    }
+    out.push("command".into());
+    if with_cmd {
+        out.extend(wrap_cmd(&p.cmd, width.max(MIN_WIDTH)));
+    }
+    out
+}
+
+impl App {
+    /// The whole pane, never more rows or cells than it has.
+    pub(super) fn render(&self) -> Vec<L> {
+        if self.w == 0 || self.h == 0 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        if self.h >= 2 {
+            out.push(self.header_line());
+        }
+        if self.busy.is_empty() {
+            out.extend(self.layout(false).rows);
+        } else {
+            let text = format!("{} {}", self.spinner(), self.busy);
+            out.extend(lines(wrap_rest(&text, self.w, "", "  "), CURSOR));
+        }
+        out.truncate(self.h);
+        out.into_iter()
+            .map(|l| crate::line::clip_line(l, self.w))
+            .collect()
+    }
+
+    fn spinner(&self) -> &'static str {
+        SPINNER[self.spin % SPINNER.len()]
+    }
+
+    /// The header with the quota on its right when both fit; a limit-hit
+    /// warning stays by clipping the left text.
+    fn header_line(&self) -> L {
+        const GAP: usize = 2;
+        let (mut text, st) = self.header();
+        let now = self.now();
+        let need = self.quota.warn_width(now);
+        if need > 0 && cells(&text) + GAP + need > self.w {
+            text = clip(&text, self.w.saturating_sub(need + GAP));
+        }
+        let room = self.w.saturating_sub(cells(&text) + GAP);
+        let q = self.quota.line(now, room);
+        let left = line(text, st);
+        if q.width() == 0 {
+            return left;
+        }
+        spread(left, q, self.w)
+    }
+
+    /// What needs attention now, else the counts.
+    fn header(&self) -> (String, Style) {
+        let named = |s: String| clip(&format!("cockpit · {s}"), self.w);
+        if !self.busy.is_empty() {
+            let mut c = self.busy.chars();
+            let first = c
+                .next()
+                .map_or(String::new(), |f| f.to_lowercase().collect());
+            let text = clip(
+                &format!("cockpit · » {first}{}", c.as_str()),
+                self.w.saturating_sub(2),
+            );
+            return (format!("{text} {}", self.spinner()), CURSOR);
+        }
+        let failed = self.snap.undelivered.len() + self.snap.failed_notes.len();
+        if failed > 0 {
+            let first = self.snap.undelivered.first().map(batch_name);
+            let note = self.snap.failed_notes.first().map(|n| &*n.session_name);
+            let mut who = first.or(note).unwrap_or_default().to_owned();
+            if failed > 1 {
+                who += &format!(" +{}", failed - 1);
+            }
+            return (named(format!("✕ delivery failed · {who} · r retry")), FAIL);
+        }
+        if let Some((text, st)) = self.waiting_header() {
+            return (named(text), st);
+        }
+        if let Some(c) = &self.chief {
+            let text = format!("✉ chief · message {} {}", c.id, chat_status(&c.status));
+            return (named(text), BOLD);
+        }
+        if !self.loaded {
+            return (named("loading…".into()), BOLD);
+        }
+        let mut parts = vec!["cockpit".to_owned()];
+        let prod = self.snap.open.iter().filter(|d| d.prod.is_some()).count();
+        if prod > 0 {
+            parts.push(format!("{prod} prod"));
+        }
+        if !self.snap.held.is_empty() {
+            parts.push(format!("{} held", self.snap.held.len()));
+        }
+        if parts.len() == 1 && self.inbox_count() == (0, 0) {
+            parts.push("all clear".into());
+        }
+        (clip(&parts.join(" · "), self.w), BOLD)
+    }
+
+    /// The first target that is down, how many more there are and how much is
+    /// queued; red once the oldest item waited long.
+    fn waiting_header(&self) -> Option<(String, Style)> {
+        let rows = self.wait_rows();
+        let first = rows.first()?;
+        if rows.iter().all(|r| r.behind) {
+            return Some((format!("◷ {} · {} held", first.reason, first.n), BOLD));
+        }
+        let mut names: Vec<&str> = rows.iter().map(|r| &*r.name).collect();
+        let mut seen = std::collections::HashSet::new();
+        names.retain(|n| seen.insert(*n));
+        let mut who = names[0].to_owned();
+        if names.len() > 1 {
+            who += &format!(" +{}", names.len() - 1);
+        }
+        let queued: usize = rows.iter().map(|r| r.n).sum();
+        let oldest = rows.iter().map(|r| &*r.oldest).min().unwrap_or_default();
+        Some(if self.waited_long(oldest) {
+            let ago = age(oldest, self.now());
+            (
+                format!("✕ {who} down {ago} · {queued} queued · r retry"),
+                FAIL,
+            )
+        } else {
+            (
+                format!("◷ {who} is down · {queued} queued · sends when back"),
+                BANNER,
+            )
+        })
+    }
+
+    // ------------------------------------------------------------- screens --
+
+    pub(super) fn frame(&self) -> Frame {
+        match self.scr {
+            Screen::List => self.view_list(),
+            Screen::Agents => self.view_agents(),
+            Screen::Yolo | Screen::Effort | Screen::SwitchTools | Screen::SwitchProfiles => {
+                self.view_choices()
+            }
+            Screen::YoloConfirm => {
+                let text = format!(
+                    "YOLO bypasses permission prompts: the agent runs commands without asking. \
+                     {RESTART} Press y to enable; any other key goes back."
+                );
+                Frame {
+                    top: vec![raw(format!("Enable YOLO for {}?", self.target_name()))],
+                    body: self.wrapped(&text),
+                    ..Frame::default()
+                }
+            }
+            Screen::Model => {
+                let now = self.target_field("model");
+                let head = format!(
+                    "{} · model is {now}. Type a new model; empty keeps it. {RESTART}",
+                    self.target_name()
+                );
+                self.view_box([self.wrapped(&head), self.toast(&self.flash.text, BANNER)].concat())
+            }
+            Screen::Session => self.view_session(),
+            Screen::Walk => self.view_walk(),
+            Screen::Full => self.view_full(),
+            Screen::Free => {
+                let head = self
+                    .walk_decision()
+                    .map(|d| format!("{}  {}", d.id, plain(&d.question)));
+                let mut f = self.titled_box(&head.unwrap_or_default());
+                if self.ta.is_blank() {
+                    f.s = Some(Screen::FreeBlank);
+                }
+                f
+            }
+            Screen::Review => self.view_review(),
+            Screen::Jump => self.view_jump(),
+            Screen::All => self.view_all(),
+            Screen::TalkWho => self.view_marks(
+                "Talk about which? (space marks, none means all)",
+                &self.session_open(),
+            ),
+            Screen::TalkPick => self.view_marks(
+                "Which did the talk settle? (space marks, none leaves all open)",
+                &self.talk_open,
+            ),
+            Screen::TalkNote => self.titled_box("note (optional)"),
+            Screen::ReviewNote => self.titled_box(&self.note_prompt()),
+            Screen::Note => self.view_note(),
+            Screen::Reply => self.titled_box(&format!(
+                "reply to {}  {}",
+                self.note.label(),
+                self.note.title
+            )),
+            Screen::Chief => {
+                let title = self.snap.titles.get(&self.chief_task);
+                let title = title.map_or("", String::as_str);
+                let mut head = chat_message(&self.chief_task, title, "", "", false);
+                if !head.is_empty() {
+                    head += "· ";
+                }
+                self.titled_box(&format!("{head}message chief"))
+            }
+            Screen::Refile => {
+                let n = &self.refile_note;
+                self.titled_box(&format!("refile {}  {}", n.label(), n.title))
+            }
+            Screen::Thread => self.view_thread(),
+            Screen::Delivery => self.view_delivery(),
+            Screen::DeliveryEntry => self.view_entry(),
+            Screen::Confirm | Screen::Locked | Screen::FreeBlank | Screen::ConfirmManual => {
+                self.view_confirm()
+            }
+        }
+    }
+
+    fn wrapped(&self, s: &str) -> Vec<L> {
+        lines(wrap_rest(s, self.w, "", ""), PLAIN)
+    }
+
+    fn toast(&self, text: &str, st: Style) -> Vec<L> {
+        if text.is_empty() {
+            return Vec::new();
+        }
+        lines(wrap_rest(&format!("» {text}"), self.w, "", "  "), st)
+    }
+
+    /// The flash; a good outcome is green.
+    fn flash_lines(&self) -> Vec<L> {
+        self.toast(&self.flash.text, if self.flash.ok { OK } else { BANNER })
+    }
+
+    fn copied_lines(&self) -> Vec<L> {
+        self.toast(&self.copied, BANNER)
+    }
+
+    /// The copy toast, else the walk's last event, on one row.
+    fn banner(&self) -> Vec<L> {
+        let last = self.p.as_ref().and_then(|p| p.notes.last());
+        if !self.copied.is_empty() {
+            return self.copied_lines();
+        }
+        let row = |n: &String| line(clip(&format!("» {n}"), self.w), BANNER);
+        last.map(row).into_iter().collect()
+    }
+
+    /// A text box under a one-line title and any flash.
+    fn titled_box(&self, title: &str) -> Frame {
+        let mut top = vec![raw(clip(title, self.w))];
+        top.extend(self.toast(&self.flash.text, BANNER));
+        top.extend(self.copied_lines());
+        self.view_box(top)
+    }
+
+    /// The screen's text box in the rows `top` and the footer leave.
+    fn view_box(&self, top: Vec<L>) -> Frame {
+        let b = match self.scr {
+            Screen::Free | Screen::Reply => &self.ta,
+            Screen::Chief => &self.chief_ta,
+            _ => &self.ti,
+        };
+        let foot = self.foot_rows(self.scr);
+        let room = self.rows().saturating_sub(top.len() + foot);
+        // As the Go panel: the keys keep some air when the pane has it.
+        let h = room.min(self.rows().saturating_sub(4)).max(1);
+        Frame {
+            body: b.view(self.w, h),
+            top,
+            ..Frame::default()
+        }
+    }
+
+    /// The cockpit: each group under its label, rows in `list_rows` order.
+    fn view_list(&self) -> Frame {
+        let mut body = self.flash_lines();
+        let held = view::held_lines(&self.snap.held, &self.snap.open);
+        let rows = self.list_rows();
+        if rows.is_empty() && held.is_empty() {
+            body.extend(self.empty_lines(body.len()));
+            return Frame {
+                body,
+                help: true,
+                ..Frame::default()
+            };
+        }
+        let group = |body: &mut Vec<L>, head: L| {
+            if !body.is_empty() {
+                body.push(L::default());
+            }
+            body.push(head);
+        };
+        let failed = self.snap.undelivered.len() + self.snap.failed_notes.len();
+        let mut cur = None;
+        let mut last = None;
+        for (i, r) in rows.iter().enumerate() {
+            let head = match r.group {
+                _ if last == Some(r.group) => None,
+                Group::Inbox => None,
+                Group::Failed => Some((format!("Failed delivery · {failed}"), FAIL)),
+                Group::Waiting => Some(("Waiting · sent when the session is back".into(), BANNER)),
+                Group::Threads => Some((format!("Threads · {}", self.threads().len()), BANNER)),
+                // Folded, the header is the row itself.
+                Group::NoTask if r.target == Target::Folded => {
+                    body.push(L::default());
+                    None
+                }
+                Group::NoTask => Some((self.notes_head(), BANNER)),
+            };
+            if let Some((text, st)) = head {
+                group(&mut body, line(text, st));
+            }
+            last = Some(r.group);
+            if i == self.cursor {
+                cur = Some(body.len());
+            }
+            body.push(r.line(i == self.cursor, self.dark));
+        }
+        if !held.is_empty() {
+            group(
+                &mut body,
+                line("Held · sent when the task's asks close", BANNER),
+            );
+            for h in held {
+                body.extend(lines(
+                    wrap_rest(&format!("  {h}"), self.w, "", "    "),
+                    FAINT,
+                ));
+            }
+        }
+        Frame {
+            body,
+            cur,
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    /// The nothing-waiting message, centred in the rows left above the footer.
+    fn empty_lines(&self, used: usize) -> Vec<L> {
+        let mut msg = vec![if self.loaded {
+            line("All clear · nothing to act on", BOLD)
+        } else {
+            line("loading…", BOLD)
+        }];
+        if self.loaded && !self.snap.last_closed.is_empty() {
+            let ago = age(&self.snap.last_closed, self.now());
+            msg.push(line(format!("last item closed {ago} ago"), FAINT));
+        }
+        let help = if self.show_help {
+            help_lines(Screen::List, self.w).len()
+        } else {
+            0
+        };
+        let taken = used + self.foot_rows(Screen::List) + help + msg.len();
+        let mut out = vec![L::default(); self.rows().saturating_sub(taken) / 2];
+        out.extend(msg.into_iter().map(|l| {
+            let pad = self.w.saturating_sub(l.width()) / 2;
+            prefixed(" ".repeat(pad), PLAIN, l)
+        }));
+        out
+    }
+
+    fn target_name(&self) -> String {
+        let t = &self.agents.target;
+        format!("{} ({})", field(t, "name"), field(t, "tool"))
+    }
+
+    fn target_field(&self, k: &str) -> &str {
+        match field(&self.agents.target, k) {
+            "" => "default",
+            v => v,
+        }
+    }
+
+    fn view_agents(&self) -> Frame {
+        let items = self.agent_items();
+        let mut body =
+            self.wrapped("Choose a session to change account, provider, YOLO, model or effort.");
+        body.extend(self.flash_lines());
+        if items.is_empty() {
+            body.push(line("No agent sessions are available.", FAINT));
+        }
+        self.with_menu(Screen::Agents, body, &items)
+    }
+
+    /// A body over a menu that pages when the pane is short.
+    fn with_menu(&self, s: Screen, body: Vec<L>, items: &[super::layout::Item]) -> Frame {
+        let room = self.rows().saturating_sub(self.foot_rows(s));
+        let n = menu_rows(items.len(), body.len(), room);
+        Frame {
+            body,
+            menu: menu(items, self.cursor, n, self.w),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    fn view_choices(&self) -> Frame {
+        let head = match self.scr {
+            Screen::Yolo => {
+                let on = self.agents.target.get("yolo").and_then(|v| v.as_bool()) == Some(true);
+                format!(
+                    "{} · YOLO is {}. YOLO bypasses permission prompts. {RESTART}",
+                    self.target_name(),
+                    if on { "on" } else { "off" }
+                )
+            }
+            Screen::Effort => format!(
+                "{} · effort is {}. Choose a new level. {RESTART}",
+                self.target_name(),
+                self.target_field("effort")
+            ),
+            Screen::SwitchTools => {
+                "Choose a provider. Nanduti starts a new conversation with an automatic handoff."
+                    .into()
+            }
+            _ => "Choose a new account profile. The current provider conversation will resume."
+                .into(),
+        };
+        let choices = self.agents.choices.iter();
+        let items: Vec<_> = choices.map(|c| item(c.clone(), c.clone())).collect();
+        self.with_menu(self.scr, self.wrapped(&head), &items)
+    }
+
+    fn view_session(&self) -> Frame {
+        let top = self.copied_lines();
+        let marks = self.markers.iter();
+        let mut body: Vec<L> = marks
+            .map(|m| line(clip(&format!("» {m}"), self.w), BANNER))
+            .collect();
+        let open = self.session_open();
+        body.extend(view::session_lines(
+            &open,
+            &self.sessions,
+            self.w,
+            self.now(),
+            &self.md,
+        ));
+        let help = if self.show_help {
+            help_lines(Screen::Session, self.w).len()
+        } else {
+            0
+        };
+        let taken = self.foot_rows(Screen::Session) + top.len();
+        let n = menu_rows(
+            SESSION_MENU.len(),
+            body.len() + help,
+            self.rows().saturating_sub(taken),
+        );
+        Frame {
+            top,
+            body,
+            menu: menu(&items(SESSION_MENU), self.cursor, n, self.w),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    fn brief(&self, d: &Decision) -> Brief {
+        let one = std::slice::from_ref(d);
+        let mut all = view::briefs(one, &self.sessions, self.now());
+        all.pop().unwrap_or_default()
+    }
+
+    /// An ask's lead with what its kind means after it.
+    fn tag_lines(&self, d: &Decision) -> Vec<L> {
+        let head: L = lead(self.project_of(&d.task), Kind::of(d), self.dark).into();
+        let hint = hint(d);
+        if hint.is_empty() {
+            return vec![head];
+        }
+        let pad = head.width() + 1;
+        let text = wrap_rest(hint, self.w.saturating_sub(pad), "", "");
+        text.into_iter()
+            .enumerate()
+            .map(|(i, l)| {
+                if i > 0 {
+                    return raw(" ".repeat(pad) + &l);
+                }
+                let mut first = head.clone();
+                first.spans.push(Span::raw(format!(" {l}")));
+                first
+            })
+            .collect()
+    }
+
+    /// A one-row screen head led by the ask's lead.
+    fn tag_head(&self, d: &Decision, text: &str) -> L {
+        let mut l: L = lead(self.project_of(&d.task), Kind::of(d), self.dark).into();
+        let room = self.w.saturating_sub(l.width() + 1).max(1);
+        l.spans.push(Span::raw(format!(" {}", clip(text, room))));
+        l
+    }
+
+    /// The line under the question: why a prod ask is locked, else its draft
+    /// and why a manual ask's Done is refused here.
+    fn notice(&self, d: &Decision) -> String {
+        let why = &self.prod_block;
+        if self.locked(d) {
+            return format!("prod approvals only from the cockpit terminal ({why})");
+        }
+        let mut parts = Vec::new();
+        let (_, text) = self.draft_text(d);
+        if !text.is_empty() {
+            parts.push(format!("draft: {text}"));
+        }
+        if d.kind == KIND_MANUAL && !self.is_user() {
+            parts.push(format!("Done only from the cockpit terminal ({why})"));
+        }
+        parts.join(" · ")
+    }
+
+    fn view_walk(&self) -> Frame {
+        let Some(d) = self.walk_decision() else {
+            return Frame::default();
+        };
+        let locked = self.locked(d);
+        let s = if locked { Screen::Locked } else { Screen::Walk };
+        let options = question_menu(d, locked);
+        let room = WalkRoom {
+            width: self.w,
+            height: self.rows(),
+            items: options.len(),
+            footer: self.foot_rows(s),
+            help: if self.show_help {
+                help_lines(s, self.w).len()
+            } else {
+                0
+            },
+        };
+        let banner = [self.tag_lines(d), self.banner()].concat();
+        let f = fit_walk(d, &self.brief(d), &banner, &self.notice(d), &room, &self.md);
+        Frame {
+            s: Some(s),
+            top: f.top,
+            body: f.body,
+            menu: menu(&options, self.cursor, f.menu, self.w),
+            cur: None,
+            help: f.help,
+        }
+    }
+
+    /// The context block, then the question whole, nothing cut.
+    fn view_full(&self) -> Frame {
+        let Some(d) = self.walk_decision() else {
+            return Frame::default();
+        };
+        let mut body = view::context_block(&self.brief(d), self.w, &self.md);
+        body.push(L::default());
+        body.extend(view::decision_lines(d, self.w, &self.md));
+        Frame {
+            top: self.copied_lines(),
+            body,
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    fn view_review(&self) -> Frame {
+        let entries = self.entries();
+        let mut full = vec![raw("Review: Send records these answers."), L::default()];
+        let mut short = full.clone();
+        for (d, s) in &entries {
+            full.extend(view::review_lines(d, s.as_ref(), self.w, &self.md));
+            let q = clip(&plain(&d.question), self.w / 2);
+            let head = if q.is_empty() {
+                d.id.clone()
+            } else {
+                format!("{}  {q}", d.id)
+            };
+            let text = format!("{head} → {}", view::staged_text(d, s.as_ref()));
+            short.extend(lines(wrap_rest(&text, self.w, "", "    "), PLAIN));
+        }
+        let mut body = self.banner();
+        let mut taken = self.foot_rows(Screen::Review) + body.len();
+        if self.show_help {
+            taken += help_lines(Screen::Review, self.w).len();
+        }
+        let room = self.rows().saturating_sub(taken);
+        // Each question whole when a menu row fits under them, else one row each.
+        let text = if full.len() < room { full } else { short };
+        let n = room.saturating_sub(text.len()).clamp(1, REVIEW_MENU.len());
+        body.extend(text);
+        Frame {
+            body,
+            menu: menu(&items(REVIEW_MENU), self.cursor, n, self.w),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    /// What the typed y binds. A manual ask: the step again over the pinned
+    /// prompt. A prod ask: the exact action.
+    fn view_confirm(&self) -> Frame {
+        let Some(d) = self.walk_decision() else {
+            return Frame::default();
+        };
+        if d.kind == KIND_MANUAL {
+            return Frame {
+                s: Some(Screen::ConfirmManual),
+                top: vec![self.tag_head(d, &d.id)],
+                body: view::ask_lines(d, self.w, &self.md),
+                menu: vec![L::default(), line("Did you run it? type y", BANNER)],
+                ..Frame::default()
+            };
+        }
+        let p = d.prod.clone().unwrap_or_default();
+        Frame {
+            top: vec![self.tag_head(d, &format!("{}  prod approval", d.id))],
+            body: lines(prod_lines(&p, self.w, true), PLAIN),
+            menu: vec![L::default(), raw("Approve? y/N")],
+            ..Frame::default()
+        }
+    }
+
+    /// The walk's decisions: the open ones with their draft markers, then
+    /// those closed meanwhile, dimmed.
+    fn view_jump(&self) -> Frame {
+        let items = self.jump_items();
+        let (k, n) = self.progress(&self.sid);
+        let head = format!("{} · decisions · {k}/{n} drafted", self.sname);
+        let mut body = menu(&items, self.cursor, items.len(), self.w);
+        let closed = self.closed_items();
+        if !closed.is_empty() {
+            body.push(L::default());
+            body.extend(lines(closed, FAINT));
+        }
+        Frame {
+            top: [vec![heading(clip(&head, self.w))], self.banner()].concat(),
+            body,
+            cur: Some(self.cursor),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    /// A [ ]/[x] menu of decisions.
+    fn view_marks(&self, head: &str, ds: &[Decision]) -> Frame {
+        let items: Vec<_> = ds
+            .iter()
+            .map(|d| {
+                let mark = if self.marked.contains(&d.id) {
+                    "x"
+                } else {
+                    " "
+                };
+                item(format!("[{mark}] {}  {}", d.id, plain(&d.question)), "")
+            })
+            .collect();
+        Frame {
+            top: lines(wrap(head, self.w, ""), PLAIN),
+            body: menu(&items, self.cursor, items.len(), self.w),
+            cur: Some(self.cursor),
+            ..Frame::default()
+        }
+    }
+
+    /// Every open decision of the session on one scrolling screen.
+    fn view_all(&self) -> Frame {
+        let open = self.session_open();
+        let w = self.w.saturating_sub(2).max(MIN_WIDTH);
+        let mut body = Vec::new();
+        let mut cur = None;
+        for (i, d) in open.iter().enumerate() {
+            if i > 0 {
+                body.push(L::default());
+            }
+            let mut ls = view::question_lines(d, w, &self.md);
+            if let Some(p) = &d.prod {
+                let fields = prod_lines(p, w.saturating_sub(2), false);
+                ls.extend(fields.into_iter().map(|l| raw(format!("  {l}"))));
+                ls.extend(view::cmd_lines(d, w, &self.md));
+            }
+            ls.extend(view::body_lines(d, w, &self.md));
+            ls.extend(view::context_lines(d, w, &self.md));
+            ls.extend(view::option_lines(d, w, &self.md));
+            let (mark, text) = self.draft_text(d);
+            if !text.is_empty() {
+                let k = crate::md::Key::new(d.id.clone(), d.rev, "draft");
+                let first = format!("{mark} draft: ");
+                ls.extend(view::painted(&self.md, k, &text, w, &first, "  "));
+            }
+            if i == self.cursor {
+                cur = Some(body.len());
+            }
+            body.extend(ls.into_iter().enumerate().map(|(j, l)| {
+                if i == self.cursor && j == 0 {
+                    prefixed("› ", CURSOR, l)
+                } else {
+                    prefixed("  ", PLAIN, l)
+                }
+            }));
+        }
+        let head = format!("Review all · {} · {} open", self.sname, open.len());
+        Frame {
+            top: [vec![heading(clip(&head, self.w))], self.copied_lines()].concat(),
+            body,
+            cur,
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    /// The answers a note covers and the skipped asks it closes.
+    fn note_prompt(&self) -> String {
+        let Some(p) = &self.p else {
+            return String::new();
+        };
+        let closes: Vec<String> = self
+            .session_open()
+            .into_iter()
+            .filter(|d| d.note_closes() && p.staged.get(&d.id).is_some_and(|s| s.kind == "skip"))
+            .map(|d| d.id)
+            .collect();
+        if closes.is_empty() {
+            return format!("note for all {} answers (optional)", p.answers());
+        }
+        format!(
+            "note for {}; closes skipped {} (optional)",
+            plural(p.answers(), "answer"),
+            closes.join(", ")
+        )
+    }
+
+    fn view_note(&self) -> Frame {
+        let n: &Note = &self.note;
+        let (mark, st) = if n.unread() {
+            ("● unread", CURSOR)
+        } else {
+            ("✓ read", FAINT)
+        };
+        let mut spans = lead(self.project_of(&n.task), Kind::Note, self.dark);
+        let used = Line::from(spans.clone()).width() + cells(mark) + 2;
+        let head = clip(&view::note_head(n, self.now()), self.w.saturating_sub(used));
+        spans.push(Span::raw(" "));
+        spans.push(Span::styled(head, BANNER));
+        spans.push(Span::raw(" "));
+        spans.push(Span::styled(mark, st));
+        Frame {
+            top: [
+                vec![Line::from(spans)],
+                self.copied_lines(),
+                self.toast(&self.flash.text, BANNER),
+            ]
+            .concat(),
+            body: view::note_lines(n, self.w, self.now(), &self.md),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    fn view_thread(&self) -> Frame {
+        let th = &self.thread.data;
+        let head = format!("#{} {}", self.thread.task, th.title);
+        let head = rstrip(&head);
+        let counts = self.thread_counts();
+        let room = self.w.saturating_sub(cells(&counts) + 2);
+        let first = if room >= 8 {
+            spread(heading(clip(head, room)), heading(counts), self.w)
+        } else {
+            heading(clip(head, self.w))
+        };
+        let mut top = vec![first];
+        top.extend(self.copied_lines());
+        top.extend(self.toast(&self.flash.text, BANNER));
+        if !self.thread.loaded {
+            return Frame {
+                top,
+                body: vec![line("loading…", FAINT)],
+                help: true,
+                ..Frame::default()
+            };
+        }
+        // The brief is the first thing given up when rows run short.
+        let brief = view::brief_text(&th.task, &th.brief, self.w, &self.md);
+        if top.len() + brief.len() + self.foot_rows(Screen::Thread) + 8 <= self.rows() {
+            let dim = |l| crate::line::under(l, FAINT);
+            top.extend(brief.into_iter().map(dim));
+        }
+        let (mut body, starts) = self.thread_body();
+        if body.is_empty() {
+            body.push(raw("  nothing in this thread yet"));
+        }
+        Frame {
+            top,
+            body,
+            cur: starts
+                .get(self.cursor)
+                .copied()
+                .filter(|_| self.thread.follow),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    /// The Delivery screens' pinned rows under a heading.
+    fn delivery_top(&self, head: &str) -> Vec<L> {
+        let mut top = vec![heading(clip(head, self.w))];
+        if !self.dl_why.is_empty() {
+            top.extend(lines(wrap_rest(&self.dl_why, self.w, "", "  "), FAIL));
+        }
+        top.extend(self.flash_lines());
+        top
+    }
+
+    fn view_delivery(&self) -> Frame {
+        let es = self.delivery_shown();
+        let top = self.delivery_top(&self.delivery_head());
+        if es.is_empty() {
+            let msg = if self.dl_all {
+                "Nothing logged"
+            } else {
+                "Nothing open · false drops are logged closed; a shows them"
+            };
+            return Frame {
+                top,
+                body: vec![L::default(), line(clip(msg, self.w), FAINT)],
+                help: true,
+                ..Frame::default()
+            };
+        }
+        let items: Vec<_> = es.iter().map(|e| item(e.line(self.now()), "")).collect();
+        let mut body = menu(&items, self.cursor, items.len(), self.w);
+        for (i, (l, e)) in body.iter_mut().zip(&es).enumerate() {
+            let st = match (e.is_open(), e.kind.as_str()) {
+                _ if i == self.cursor => continue,
+                (false, _) => FAINT,
+                (true, "lost") => FAIL,
+                _ => continue,
+            };
+            *l = std::mem::take(l).patch_style(st);
+            for s in &mut l.spans {
+                s.style = st;
+            }
+        }
+        Frame {
+            top,
+            body,
+            cur: Some(self.cursor),
+            help: true,
+            ..Frame::default()
+        }
+    }
+
+    fn view_entry(&self) -> Frame {
+        let head = format!("Delivery entry {}", self.dl_entry);
+        let entry = self.shown_entry();
+        Frame {
+            top: self.delivery_top(&head),
+            body: entry.map_or_else(Vec::new, |e| {
+                super::delivery::entry_lines(e, self.w, self.now())
+            }),
+            help: true,
+            ..Frame::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_command_breaks_after_a_separator() {
+        assert_eq!(wrap_cmd("a  b", 10), ["a  b"]);
+        assert_eq!(
+            wrap_cmd("run https://example.com/a/very/long/path now", 14),
+            ["run", "https://", "example.com/a/", "very/long/path", "now"]
+        );
+        assert_eq!(wrap_cmd("abcdefghij", 4), ["abcd", "efgh", "ij"]);
+        for w in 1..30 {
+            let cmd = "aws s3 sync ./dist s3://bucket/app --exclude '*.map,日本語'";
+            let got = wrap_cmd(cmd, w);
+            assert!(got.iter().all(|l| cells(l) <= w.max(2)), "{w}: {got:?}");
+            let same = |s: &str| s.replace(' ', "");
+            assert_eq!(same(&got.concat()), same(cmd), "{w}");
+        }
+    }
+
+    #[test]
+    fn a_sha_is_never_cut() {
+        let p = ProdAction {
+            action: "release".into(),
+            repo: "dotfiles".into(),
+            branch: "prod".into(),
+            sha: "0123456789abcdef0123456789abcdef01234567".into(),
+            ..ProdAction::default()
+        };
+        for w in MIN_WIDTH..60 {
+            let got = prod_lines(&p, w, true);
+            let at = got.iter().position(|l| l == "sha").unwrap_or(0);
+            assert_eq!(got[at + 1..].concat(), p.sha, "{w}");
+            assert!(got.iter().all(|l| cells(l) <= w), "{w}");
+        }
+    }
+}
