@@ -396,7 +396,7 @@ def test_due_job_spawns_once_and_grants_a_note(spawn_env: dict[str, str]) -> Non
     ]
     assert flag(argv, "--model") == "claude-sonnet-5-5"
     assert flag(argv, "--tool") == "claude"
-    assert flag(argv, "--effort") == "low"
+    assert flag(argv, "--effort") == "medium"
     assert flag(argv, "--directory") is None
     prompt = flag(argv, "--prompt")
     assert prompt is not None

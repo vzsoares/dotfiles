@@ -254,8 +254,8 @@ def review(today: date, cache: Path) -> int:
                 "estimated_retries": round(retries),
             },
             "evidence_limits": [
-                "Local cached availability is not a live entitlement probe; "
-                "an allowlist provider (claude) only reports configured policy.",
+                "Local cached availability is not a live entitlement probe.",
+                "An allowlist provider (claude) only reports configured policy.",
                 "Missing model rows may reflect incomplete telemetry; tool failures are aggregate, not model-specific task success.",
             ],
             "recommendations": recommendations,
