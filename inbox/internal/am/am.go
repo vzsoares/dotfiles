@@ -199,6 +199,9 @@ func (Exec) Switch(sessionID, tool, profile string) (bool, string) {
 }
 
 func (Exec) Configure(id, conversation string, set Setting) (string, string) {
+	if strings.HasPrefix(set.Value, "-") {
+		return "", "a " + set.Kind + " value cannot start with -"
+	}
 	argv := append([]string{"agent-manager", "switch", id, "--expect-conversation", conversation}, set.args()...)
 	raw, msg := runSwitch(argv)
 	if msg != "" {

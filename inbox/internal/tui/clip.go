@@ -38,6 +38,10 @@ func (m *Model) keyYank(k string) bool {
 		if k != "y" {
 			return false
 		}
+		if !m.stillUser() {
+			m.copied = m.flash
+			return true
+		}
 		if err := m.ib.MarkRan(id); err != nil {
 			m.copied = err.Error()
 		} else {

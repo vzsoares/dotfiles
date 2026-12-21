@@ -366,14 +366,18 @@ func New(ib *inbox.Inbox, client am.Client) *Model {
 // openToUser is whether this watcher is the user's: a plain terminal by
 // current, else a cockpit that verify (the verified-cockpit check) confirms.
 // A cockpit carries AGENT_MANAGER_SESSION_ID, so current refuses it; the
-// reason kept is current's, and viaCockpit says verify opened it.
+// reason is current's plus verify's, and viaCockpit says verify opened it.
 func openToUser(current, verify func() (bool, string)) (ok bool, reason string, viaCockpit bool) {
 	ok, reason = current()
 	if ok {
 		return true, "", false
 	}
-	if verified, _ := verify(); verified {
+	verified, why := verify()
+	if verified {
 		return true, "", true
+	}
+	if why != "" && why != reason {
+		reason += "; " + why
 	}
 	return false, reason, false
 }
@@ -1095,7 +1099,31 @@ func sendingText(n int, name string) string {
 	return "Sending " + strconv.Itoa(n) + noun + " to " + name + "…"
 }
 
+// stillUser is false only when a cockpit-backed ib.User fails verification again. A failure locks prod
+// asks for the rest of the run and drops the confirmed picks already staged.
+func (m *Model) stillUser() bool {
+	if !m.cockpit {
+		return true
+	}
+	ok, why := m.verifyYoloCockpit()
+	if ok {
+		return true
+	}
+	m.ib.User, m.cockpit, m.prodBlock = false, false, why
+	for id, s := range m.p.staged {
+		if d, found := m.decision(id); found && s.Kind == "pick" && d.NeedsConfirm(s.Option) {
+			delete(m.p.staged, id)
+		}
+	}
+	m.flash, m.flashOK, m.flashAt = "cockpit no longer verified: "+why, false, m.now()
+	return false
+}
+
 func (m *Model) sendCmd(note string) tea.Cmd {
+	if !m.stillUser() {
+		m.busy = ""
+		return nil
+	}
 	byID := maps.Clone(m.p.staged)
 	ids := slices.Collect(maps.Keys(byID))
 	inbox.SortIDs(ids)
@@ -2290,12 +2318,8 @@ func (m *Model) keyConfirm(k string) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.scr = scWalk
-	if ok && k == "y" && m.cockpit && m.ib.User && d.NeedsConfirm(m.confirm) {
-		if verified, why := m.verifyYoloCockpit(); !verified {
-			m.ib.User, m.cockpit, m.prodBlock = false, false, why
-			m.flash, m.flashOK, m.flashAt = "cockpit no longer verified: "+why, false, m.now()
-			return m, nil
-		}
+	if ok && k == "y" && d.NeedsConfirm(m.confirm) && !m.stillUser() {
+		return m, nil
 	}
 	if ok && k == "y" && d.Rev != m.confirmRev {
 		m.p.notes = append(m.p.notes, d.ID+" changed: read it again before confirming")

@@ -387,3 +387,13 @@ func TestVerifyCockpit(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigureRefusesValueThatLooksLikeAFlag(t *testing.T) {
+	data := fakes(t, live)
+	if _, msg := (Exec{}).Configure("s1", "c1", Setting{"model", "--yolo=true"}); msg == "" {
+		t.Fatal("flag-shaped value sent")
+	}
+	if paths, _ := filepath.Glob(filepath.Join(data, "sends", "switch.*")); len(paths) != 0 {
+		t.Fatal(paths)
+	}
+}

@@ -36,8 +36,8 @@ func TestOpenToUser(t *testing.T) {
 	if ok, _, via := openToUser(fixed(true, ""), fixed(false, "")); !ok || via {
 		t.Fatal("a plain terminal needs no verification")
 	}
-	if _, reason, _ := openToUser(fixed(false, "first"), fixed(false, "second")); reason != "first" {
-		t.Fatal("the first refusal is the reason kept")
+	if _, reason, _ := openToUser(fixed(false, "first"), fixed(false, "second")); reason != "first; second" {
+		t.Fatal(reason)
 	}
 }
 
@@ -169,5 +169,44 @@ func TestYoloFromCockpitVerifiesEveryTime(t *testing.T) {
 	d.rawKeys("S", "y", "down", "enter", "y")
 	if calls != 3 || len(d.am.switches) != 1 {
 		t.Fatal(calls, d.am.switches)
+	}
+}
+
+func TestStagedApprovalNotSentAfterCockpitLost(t *testing.T) {
+	d := newDrvWith(t, 92, 29, nil)
+	verified := true
+	tc := accessCases[0]
+	tc.verify = func() (bool, string) { return verified, "wrong pane" }
+	d.setAccess(tc)
+	in := inbox.AskInput{Task: "1326", SessionID: "s1", Name: "orchestrator"}
+	push, err := d.other.AskProd(in, prodKinds()[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.openWalk()
+	d.keys("a", "y")
+	if d.m.scr != scReview || len(d.m.p.staged) != 1 {
+		t.Fatal(d.view())
+	}
+	verified = false
+	d.keys("enter")
+	if got := d.get(push.ID); got.Status != "open" || len(d.m.p.staged) != 0 || d.m.ib.User {
+		t.Fatal(got.Status, d.m.flash)
+	}
+	if !strings.Contains(d.m.flash, "no longer verified") {
+		t.Fatal(d.m.flash)
+	}
+}
+
+func TestMarkRanNeedsFreshVerification(t *testing.T) {
+	d := newDrvWith(t, 92, 29, nil)
+	verified := true
+	tc := accessCases[0]
+	tc.verify = func() (bool, string) { return verified, "wrong pane" }
+	d.setAccess(tc)
+	verified = false
+	d.m.ranAsk = "d1"
+	if !d.m.keyYank("y") || d.m.ib.User || !strings.Contains(d.m.copied, "no longer verified") {
+		t.Fatal(d.m.copied)
 	}
 }
