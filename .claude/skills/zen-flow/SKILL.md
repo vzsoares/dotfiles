@@ -211,6 +211,27 @@ Triage, block, reopen and title/body edits stay on MCP.
 
 ## Agent roles
 
+### Claude routing and usage
+
+Use Nanduti (AM) for all delegation. Keep workers visible as named sessions
+in the owning group. Never spawn native subagents. Use Claude only.
+Pass `--tool claude` with the session's `role-<name>` env profile; add
+`--model` or `--effort` only to override the role.
+
+| Work | Model | Effort |
+| --- | --- | --- |
+| Bounded lookup, triage, routine summaries | haiku | low |
+| Implementation, tests, ordinary review | sonnet | medium |
+| Architecture, difficult debugging, permission or data safety review | opus | high |
+
+Use direct commands for deterministic checks. Reuse a suitable worker for
+follow-ups. Hand off the task, paths, constraints and failing checks concisely.
+Avoid duplicate investigations and polling. Escalate only the blocked step,
+with evidence of the blocker. Keep a working session on its current model
+until a natural handoff.
+
+### Role profiles
+
 Agent-manager presets (`agent-manager/config.json`) hold the instructions.
 `agent-manager/roles.json` holds each role's Claude Code config: model, effort,
 compaction window, skills, output style, plugins. A session gets it from its env

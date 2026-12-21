@@ -9,7 +9,8 @@
     "worktree_default": "on"
   },
   "launch": {
-    "claude": { "args": ["--dangerously-skip-permissions"] }
+    "codex": { "yolo": true },
+    "claude": { "yolo": true }
   },
   "terminals": [
     { "name": "cockpit", "group": "chief", "command": "zen-inbox watch" },
