@@ -2,18 +2,20 @@
 //! the user answers from the Go watcher. Output and exit codes match the Go
 //! binary; cobra's own usage text does not.
 
-mod am;
+pub mod am;
 mod approval;
 mod args;
-mod ask;
-mod delivery;
+pub mod ask;
+pub mod client;
+pub mod delivery;
 mod delivery_state;
-mod notes;
-mod pass;
-mod send;
-mod store;
+pub mod notes;
+pub mod panel;
+pub mod pass;
+pub mod send;
+pub mod store;
 mod summary;
-mod text;
+pub mod text;
 
 use std::ffi::OsString;
 use std::io::Read;

@@ -3,7 +3,6 @@
 //! Go's, so the parity stubs log the same calls.
 
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -13,7 +12,7 @@ use zen_core::py;
 use super::text::strip;
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(30);
-const SOCKET: &str = "agentmgr";
+pub const SOCKET: &str = "agentmgr";
 const SENDER_REFUSED: &str = "a sender name is for a caller with no session";
 const CHIEF_DOWN_EXIT: i32 = 3;
 pub const CHIEF_NAME: &str = "chief";
@@ -25,13 +24,13 @@ const FOLLOWUP_WINDOW: Duration = Duration::from_secs(15);
 /// `None` when agent-manager could not be asked.
 pub type Sessions = Option<Vec<Session>>;
 
-enum Ran {
+pub(crate) enum Ran {
     Done(zen_am::Out),
     TimedOut,
     Missing,
 }
 
-fn exec(argv: &[&str]) -> Ran {
+pub(crate) fn exec(argv: &[&str]) -> Ran {
     let Some((bin, rest)) = argv.split_first() else {
         return Ran::Missing;
     };
@@ -123,7 +122,7 @@ pub fn gone_text(sid: &str) -> String {
 }
 
 /// `(ok, message id, error)`.
-pub fn send(sid: &str, message: &str) -> (bool, String, String) {
+pub(crate) fn send(sid: &str, message: &str) -> (bool, String, String) {
     let ss = sessions();
     if ss.is_some() && !live(find(&ss, sid)) {
         return (false, String::new(), gone_text(sid));
@@ -194,7 +193,7 @@ pub fn send(sid: &str, message: &str) -> (bool, String, String) {
 }
 
 /// zen-chief's JSON reply, else `(error, chief is down)`.
-fn zen_chief(args: &[&str]) -> Result<serde_json::Map<String, Value>, (String, bool)> {
+pub(crate) fn zen_chief(args: &[&str]) -> Result<serde_json::Map<String, Value>, (String, bool)> {
     let mut argv = vec!["zen-chief", "--json"];
     argv.extend_from_slice(args);
     let out = match exec(&argv) {
@@ -217,7 +216,7 @@ fn zen_chief(args: &[&str]) -> Result<serde_json::Map<String, Value>, (String, b
 }
 
 /// Queues `message` for the live chief: `(message id, error, chief is down)`.
-pub fn chief(message: &str) -> (String, String, bool) {
+pub(crate) fn chief(message: &str) -> (String, String, bool) {
     match zen_chief(&["--", message]) {
         Err((e, down)) => (String::new(), e, down),
         Ok(data) => match data.get("id").map(py::str_of).unwrap_or_default() {
@@ -232,7 +231,7 @@ pub fn chief(message: &str) -> (String, String, bool) {
 }
 
 /// agent-manager's status for a message: `(status, error)`.
-pub fn message_status(mid: &str) -> (String, String) {
+pub(crate) fn message_status(mid: &str) -> (String, String) {
     let out = match exec(&["agent-manager", "message-status", mid, "--json"]) {
         Ran::Done(out) => out,
         Ran::TimedOut => {
@@ -257,12 +256,6 @@ pub fn message_status(mid: &str) -> (String, String) {
         ),
         _ => (String::new(), "message-status printed no status".into()),
     }
-}
-
-/// agent-manager's message cap, asked once per process.
-pub fn send_limit() -> usize {
-    static LIMIT: OnceLock<usize> = OnceLock::new();
-    *LIMIT.get_or_init(zen_am::max_message_bytes)
 }
 
 /// Whether a send error may pass on its own.
@@ -366,7 +359,7 @@ fn tmux(args: &[&str]) -> Option<String> {
 
 /// Submits a paste agent-manager's Enter left unsent: Enter once, after two
 /// captures in a row show it stuck. "" on anything else.
-pub fn followup(sid: &str) -> String {
+pub(crate) fn followup(sid: &str) -> String {
     let ss = sessions();
     let sess = find(&ss, sid);
     if sess.and_then(|s| s.get("tool")).and_then(Value::as_str) != Some("claude")

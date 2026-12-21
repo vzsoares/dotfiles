@@ -9,20 +9,20 @@ use super::am::{self, CHIEF_NAME, Sessions};
 use super::notes::{Chat, Note};
 use super::send::{
     Delivery, GAVE_UP, Outgoing, SEND_MARGIN, Target, answer_target, cut_utf8, is_deferred,
-    send_limit,
 };
 use super::store::{Decision, Inbox, Result, age, now, parse_stamp, stale_cutoff, stamp};
 use super::text::rstrip;
 
 /// A failed reply, or a claim older than the stale cutoff `?{n}`.
-fn failed_notes(n: usize) -> String {
+pub(crate) fn failed_notes(n: usize) -> String {
     format!(
         "(delivery = 'failed' OR (delivery = 'sending' AND max(claimed_at, replied_at) < ?{n}))"
     )
 }
 
-const QUEUED_BEHIND: &str = "queued behind c";
-const CHAT_CLAIMABLE: &str = "(status = 'waiting' OR (status = 'sending' AND claimed_at < ?1))";
+pub const QUEUED_BEHIND: &str = "queued behind c";
+pub(crate) const CHAT_CLAIMABLE: &str =
+    "(status = 'waiting' OR (status = 'sending' AND claimed_at < ?1))";
 const LATE_AFTER_SECS: i64 = 10 * 60;
 
 /// The stamp's age once it is ten minutes old or more.
@@ -32,7 +32,7 @@ fn written_ago(stamp: &str) -> Option<String> {
     ((at - t).num_milliseconds() >= LATE_AFTER_SECS * 1000).then(|| age(stamp, at))
 }
 
-fn reply_header(n: &Note) -> String {
+pub fn reply_header(n: &Note) -> String {
     let about = if n.task.is_empty() {
         n.title.clone()
     } else {
@@ -45,17 +45,17 @@ fn reply_header(n: &Note) -> String {
     format!("[zen-inbox] {reply} to your note {} ({about}):", n.label())
 }
 
-fn reply_message(n: &Note) -> String {
+fn reply_message(n: &Note, limit: i64) -> String {
     let mut head = reply_header(n);
     if let Some(ago) = written_ago(&n.replied_at) {
         head += &format!(" (written {ago} ago)");
     }
     let msg = format!("{head}\n{}", n.reply);
-    cut_utf8(&msg, send_limit() - SEND_MARGIN).to_owned()
+    cut_utf8(&msg, limit - SEND_MARGIN).to_owned()
 }
 
 /// What chief receives; a late one says so, and that chief was down when it waited.
-fn chat_message(task: &str, title: &str, text: &str, written: &str, waited: bool) -> String {
+pub fn chat_message(task: &str, title: &str, text: &str, written: &str, waited: bool) -> String {
     let mut text = text.to_owned();
     if let Some(ago) = written_ago(written) {
         let mut note = format!("(written {ago} ago");
@@ -71,11 +71,13 @@ fn chat_message(task: &str, title: &str, text: &str, written: &str, waited: bool
 }
 
 /// The outcome of one reply send.
+#[derive(Clone, Debug)]
 pub struct NoteDelivery {
     pub note: Note,
     pub ok: bool,
     pub error: String,
     pub waiting: bool,
+    pub followup: String,
 }
 
 impl NoteDelivery {
@@ -125,11 +127,21 @@ fn reply_target(sessions: &Sessions, n: &Note) -> Target {
     }
 }
 
-/// One line of a pass.
+/// One line of a pass: what was sent to a target, left waiting for it, or failed.
+#[derive(Clone, Debug)]
 pub struct Outcome {
+    /// The noun of what the line covers, singular and plural.
+    pub noun: (&'static str, &'static str),
+    pub name: String,
+    pub count: usize,
+    pub sent: bool,
     pub failed: bool,
     pub text: String,
 }
+
+const ANSWERS: (&str, &str) = ("answer", "answers");
+const REPLIES: (&str, &str) = ("reply", "replies");
+const MESSAGES: (&str, &str) = ("message", "messages");
 
 struct PassRun {
     sessions: Sessions,
@@ -148,12 +160,20 @@ pub fn group_by_session(ds: Vec<Decision>) -> Vec<(String, Vec<Decision>)> {
 }
 
 impl Inbox {
-    fn sel_notes(&self, cond: &str, p: impl zen_flowdb::rusqlite::Params) -> Result<Vec<Note>> {
+    pub(crate) fn sel_notes(
+        &self,
+        cond: &str,
+        p: impl zen_flowdb::rusqlite::Params,
+    ) -> Result<Vec<Note>> {
         self.notes_any(&format!("deleted_at = '' AND ({cond})"), p)
     }
 
     /// Moves the replies matching `cond` to sending in one transaction.
-    fn claim_notes(&self, cond: &str, p: impl zen_flowdb::rusqlite::Params) -> Result<Vec<Note>> {
+    pub(crate) fn claim_notes(
+        &self,
+        cond: &str,
+        p: impl zen_flowdb::rusqlite::Params,
+    ) -> Result<Vec<Note>> {
         self.immediate(|ib| {
             let mut ns = ib.sel_notes(cond, p)?;
             let now = stamp();
@@ -194,11 +214,11 @@ impl Inbox {
     }
 
     /// Whether agent-manager still holds an earlier send of the reply.
-    fn accepted(n: &Note) -> bool {
+    fn accepted(&self, n: &Note) -> bool {
         if n.message_id.is_empty() {
             return false;
         }
-        let (status, e) = am::message_status(&n.message_id);
+        let (status, e) = self.am.message_status(&n.message_id);
         e.is_empty() && !status.is_empty() && status != "dropped"
     }
 
@@ -219,8 +239,8 @@ impl Inbox {
         Ok(n)
     }
 
-    fn send_reply(&self, n: Note) -> Result<NoteDelivery> {
-        if Self::accepted(&n) {
+    pub(crate) fn send_reply(&self, n: Note) -> Result<NoteDelivery> {
+        if self.accepted(&n) {
             let mid = n.message_id.clone();
             let note = self.mark_reply(n, "sent", &mid, "")?;
             return Ok(NoteDelivery {
@@ -228,9 +248,10 @@ impl Inbox {
                 ok: true,
                 error: String::new(),
                 waiting: false,
+                followup: String::new(),
             });
         }
-        let t = reply_target(&am::sessions(), &n);
+        let t = reply_target(&self.am.sessions(), &n);
         self.send_reply_to(n, t)
     }
 
@@ -244,24 +265,26 @@ impl Inbox {
                 ok: false,
                 error,
                 waiting,
+                followup: String::new(),
             })
         };
         if t.id.is_empty() {
             let state = if t.down { "waiting" } else { "failed" };
             return fail(self, n, state, t.reason, t.down);
         }
-        let reply = reply_message(&n);
+        let reply = reply_message(&n, self.send_limit());
         let msg = Outgoing {
             name: &n.session_name,
             body: &reply,
             key: format!("reply:{}", n.label()),
         };
-        let (ok, mid, error, deferred) = self.attempt(&t.id, &msg, || am::send(&t.id, &reply))?;
+        let (ok, mid, error, deferred) =
+            self.attempt(&t.id, &msg, || self.am.send(&t.id, &reply))?;
         if deferred {
             return fail(self, n, "waiting", error, true);
         }
         if !ok {
-            let again = reply_target(&am::sessions(), &n);
+            let again = reply_target(&self.am.sessions(), &n);
             if again.id.is_empty() {
                 return self.send_reply_to(n, again);
             }
@@ -276,17 +299,17 @@ impl Inbox {
             })?;
         }
         let note = self.mark_reply(n, "sent", &mid, "")?;
-        // A reply's outcome line never names the nudge, but the pane still gets it.
-        am::followup(&t.id);
+        let followup = self.am.followup(&t.id);
         Ok(NoteDelivery {
             note,
             ok: true,
             error: String::new(),
             waiting: false,
+            followup,
         })
     }
 
-    fn task_title(&self, task: &str) -> Result<String> {
+    pub fn task_title(&self, task: &str) -> Result<String> {
         Ok(self
             .conn
             .query_row(
@@ -299,7 +322,7 @@ impl Inbox {
             .unwrap_or_default())
     }
 
-    fn update_chat(&self, id: i64, mid: &str, status: &str, error: &str) -> Result<()> {
+    pub fn update_chat(&self, id: i64, mid: &str, status: &str, error: &str) -> Result<()> {
         self.immediate(|ib| {
             ib.exec(
                 "UPDATE chats SET message_id = CASE WHEN ?1 = '' THEN message_id ELSE ?1 END, \
@@ -335,7 +358,7 @@ impl Inbox {
     }
 
     /// Sends a claimed chat through zen-chief and records the outcome.
-    fn send_chat(&self, mut c: Chat, waited: bool) -> Result<Chat> {
+    pub(crate) fn deliver_chat(&self, mut c: Chat, waited: bool) -> Result<Chat> {
         let title = match self.task_title(&c.task) {
             Ok(t) => t,
             Err(e) => {
@@ -343,7 +366,7 @@ impl Inbox {
                 return Err(e);
             }
         };
-        let key = am::live_named(&am::sessions(), CHIEF_NAME)
+        let key = am::live_named(&self.am.sessions(), CHIEF_NAME)
             .into_iter()
             .next()
             .unwrap_or_else(|| CHIEF_NAME.into());
@@ -355,7 +378,7 @@ impl Inbox {
             key: format!("chat:{}", c.label()),
         };
         let attempt = self.attempt(&key, &msg, || {
-            let (mid, e, d) = am::chief(&text);
+            let (mid, e, d) = self.am.chief(&text);
             down = d;
             (e.is_empty(), mid, e)
         });
@@ -436,7 +459,7 @@ impl Inbox {
             return Ok(());
         }
         let mut p = PassRun {
-            sessions: am::sessions(),
+            sessions: self.am.sessions(),
             sent: HashSet::new(),
         };
         for (sid, b) in &answers {
@@ -464,6 +487,10 @@ impl Inbox {
         if !why.is_empty() {
             let ids: Vec<&str> = b.iter().map(|d| d.id.as_str()).collect();
             return Ok(Some(Outcome {
+                noun: ANSWERS,
+                name: name.clone(),
+                count: b.len(),
+                sent: false,
                 failed: false,
                 text: format!("waiting {} for {name}: {why}", ids.join(", ")),
             }));
@@ -481,6 +508,10 @@ impl Inbox {
         let open = self.left_open(sid, &batch)?;
         let res: Delivery = self.send(t, sid, &batch, &open)?;
         Ok(Some(Outcome {
+            noun: ANSWERS,
+            name: name.clone(),
+            count: batch.len(),
+            sent: res.ok,
             failed: !res.ok && !res.waiting,
             text: self.describe(Some(&res), sid, "", &name)?,
         }))
@@ -491,6 +522,10 @@ impl Inbox {
         let why = self.hold_back(p, &t);
         if !why.is_empty() {
             return Ok(Some(Outcome {
+                noun: REPLIES,
+                name: n.session_name.clone(),
+                count: 1,
+                sent: false,
                 failed: false,
                 text: format!("waiting reply {} for {}: {why}", n.label(), n.session_name),
             }));
@@ -502,6 +537,10 @@ impl Inbox {
         p.sent.insert(t.id.clone());
         let res = self.send_reply_to(claimed, t)?;
         Ok(Some(Outcome {
+            noun: REPLIES,
+            name: res.note.session_name.clone(),
+            count: 1,
+            sent: res.ok,
             failed: !res.ok && !res.waiting,
             text: res.describe(),
         }))
@@ -514,32 +553,37 @@ impl Inbox {
             None => Target::none(format!("no live session named {CHIEF_NAME}"), true),
         };
         let why = self.hold_back(p, &t);
+        let line = |count, sent, failed, text| {
+            Some(Outcome {
+                noun: MESSAGES,
+                name: CHIEF_NAME.into(),
+                count,
+                sent,
+                failed,
+                text,
+            })
+        };
         if !why.is_empty() {
-            return Ok(Some(Outcome {
-                failed: false,
-                text: format!("waiting {count} message(s) for {CHIEF_NAME}: {why}"),
-            }));
+            let text = format!("waiting {count} message(s) for {CHIEF_NAME}: {why}");
+            return Ok(line(count, false, false, text));
         }
         let Some((c, waited)) = self.claim_chat()? else {
             return Ok(None);
         };
         p.sent.insert(t.id.clone());
-        let c = self.send_chat(c, waited)?;
+        let c = self.deliver_chat(c, waited)?;
         let label = format!("message {}", c.label());
-        Ok(Some(match c.status.as_str() {
-            "waiting" => Outcome {
-                failed: false,
-                text: format!("waiting {label} for {CHIEF_NAME}: {}", c.error),
-            },
-            "failed" => Outcome {
-                failed: true,
-                text: format!("{label} to {CHIEF_NAME} failed: {}", c.error),
-            },
-            _ => Outcome {
-                failed: false,
-                text: format!("{label} sent to {CHIEF_NAME}"),
-            },
-        }))
+        Ok(match c.status.as_str() {
+            "waiting" => {
+                let text = format!("waiting {label} for {CHIEF_NAME}: {}", c.error);
+                line(1, false, false, text)
+            }
+            "failed" => {
+                let text = format!("{label} to {CHIEF_NAME} failed: {}", c.error);
+                line(1, false, true, text)
+            }
+            _ => line(1, true, false, format!("{label} sent to {CHIEF_NAME}")),
+        })
     }
 }
 

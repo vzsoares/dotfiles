@@ -26,7 +26,7 @@ const NOTE_COLUMNS: &str = "id, task, session_id, session_name, title, body, cre
 const CHAT_COLUMNS: &str =
     "id, task, text, sent_at, message_id, status, error, claimed_at, deleted_at";
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Note {
     pub id: i64,
     pub task: String,
@@ -50,6 +50,16 @@ pub struct Note {
 impl Note {
     pub fn label(&self) -> String {
         format!("n{}", self.id)
+    }
+
+    pub fn unread(&self) -> bool {
+        self.read_at.is_empty()
+    }
+
+    /// False while the latest reply is in flight, waiting or failed: a new
+    /// one would overwrite its delivery state.
+    pub fn can_reply(&self) -> bool {
+        self.delivery == "none" || self.delivery == "sent"
     }
 
     pub fn json(&self) -> Value {
@@ -131,7 +141,7 @@ fn check_note(n: &NoteInput) -> Result<()> {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Chat {
     pub id: i64,
     pub task: String,
@@ -478,7 +488,7 @@ impl Inbox {
         Ok(out)
     }
 
-    fn note(&self, id: i64) -> Result<Note> {
+    pub fn note(&self, id: i64) -> Result<Note> {
         match self
             .notes_any("deleted_at = '' AND id = ?1", [id])?
             .into_iter()

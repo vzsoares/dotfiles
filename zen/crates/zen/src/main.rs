@@ -5,7 +5,6 @@ mod await_;
 mod bell;
 mod config;
 mod hash;
-mod inbox;
 mod quota;
 mod report;
 mod resume_watch;
@@ -22,7 +21,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("bell", bell::run),
     ("config", config::run),
     ("hash", hash::run),
-    ("inbox", inbox::run),
+    ("inbox", zen_inbox::run),
     ("quota", quota::run),
     ("report", report::run),
     ("resume-watch", resume_watch::run),

@@ -7,8 +7,8 @@ use zen_flowdb::rusqlite::{OptionalExtension, params};
 
 use super::am::{self, Sessions};
 use super::store::{
-    Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, Result, answer_line, compare_id, err, now,
-    parse_stamp, sort_by_id, stale_cutoff, stamp, stamp_of,
+    ANSWER_NOTE, Decision, Inbox, KIND_AGENT_RUNS, Result, amended_err, answer_line, compare_id,
+    err, now, parse_stamp, sort_by_id, stale_cutoff, stamp, stamp_of,
 };
 use super::text::{blank, clip, repr};
 
@@ -28,16 +28,12 @@ pub const GAVE_UP: &str = "gave up after";
 const SOURCE_SEND: &str = "zen_inbox_send";
 const KIND_REFUSED: &str = "refused";
 
-pub fn send_limit() -> i64 {
-    i64::try_from(am::send_limit()).unwrap_or(i64::MAX)
-}
-
 pub fn is_deferred(e: &str) -> bool {
     e.starts_with(DEFERRED)
 }
 
 /// The outcome of one send.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Delivery {
     pub session_id: String,
     pub ids: Vec<String>,
@@ -50,6 +46,8 @@ pub struct Delivery {
     pub target: String,
     /// Kept for a session that is down; a pass sends them.
     pub waiting: bool,
+    /// The open asks a send went ahead of.
+    pub left_open: Vec<String>,
 }
 
 /// Where a delivery goes: a session id, or none with the reason; `down`
@@ -302,37 +300,51 @@ struct CloseArgs<'a> {
     delivery: &'a str,
     caller: &'a str,
     owned: bool,
+    /// Refuses the close when the ask is at another rev.
+    rev: Option<i64>,
 }
 
 impl Inbox {
+    pub fn send_limit(&self) -> i64 {
+        i64::try_from(self.am.send_limit()).unwrap_or(i64::MAX)
+    }
+
     /// The guarded open → closed transition; the row as it was before.
     fn close_one(&self, id: &str, a: CloseArgs) -> Result<Decision> {
         let now = stamp();
         self.immediate(|ib| {
             let d = ib.open_owned(id, a.caller, !a.owned)?;
-            if a.status == "answered" && d.prod.is_some() {
+            if a.rev.is_some_and(|r| r != d.rev) {
+                return amended_err(id);
+            }
+            if a.status == "answered" && !ib.is_user() && d.prod.is_some() {
                 return err(
                     1,
                     format!("{id} is a prod-action ask; answer it in the decisions panel"),
                 );
             }
+            if a.kind == ANSWER_NOTE && !d.note_closes() {
+                return err(
+                    1,
+                    format!("{id} needs an explicit Approve or Done, not a note"),
+                );
+            }
             if a.kind == "pick" && d.option_text(a.option).is_empty() {
                 return err(2, format!("{id} has no option {}", repr(a.option)));
             }
-            let confirmed = if d.kind == KIND_AGENT_RUNS {
+            let mut confirmed = if d.kind == KIND_AGENT_RUNS {
                 d.confirmed_at.clone()
             } else {
                 String::new()
             };
-            if a.status == "answered"
-                && a.kind == "pick"
-                && d.kind == KIND_MANUAL
-                && a.option == "a"
-            {
-                return err(
-                    1,
-                    format!("{id} is a manual-step ask; confirm Done in the decisions panel"),
-                );
+            if a.status == "answered" && a.kind == "pick" && d.manual_done(a.option) {
+                if !ib.is_user() {
+                    return err(
+                        1,
+                        format!("{id} is a manual-step ask; confirm Done in the decisions panel"),
+                    );
+                }
+                confirmed = now.clone();
             }
             ib.exec("DELETE FROM decision_drafts WHERE decision_id = ?1", [id])?;
             ib.exec(
@@ -361,6 +373,7 @@ impl Inbox {
                 delivery: "none",
                 caller,
                 owned: !force,
+                rev: None,
             },
         )?;
         self.flush(&d.session_id, &d.task, caller == d.session_id)
@@ -374,6 +387,20 @@ impl Inbox {
         text: Option<&str>,
         note: &str,
     ) -> Result<Option<Delivery>> {
+        let d = self.record(id, letter, text, note, None)?;
+        self.flush(&d.session_id, &d.task, false)
+    }
+
+    /// Stores an answer as held without sending it; `rev` refuses one to an
+    /// ask that changed since it was read.
+    pub fn record(
+        &self,
+        id: &str,
+        letter: Option<&str>,
+        text: Option<&str>,
+        note: &str,
+        rev: Option<i64>,
+    ) -> Result<Decision> {
         if letter.is_none() == text.is_none() {
             return err(2, "give an option letter or --text, not both");
         }
@@ -381,7 +408,7 @@ impl Inbox {
             return err(2, "--text must not be empty");
         }
         let kind = if letter.is_some() { "pick" } else { "text" };
-        let d = self.close_one(
+        self.close_one(
             id,
             CloseArgs {
                 status: "answered",
@@ -392,9 +419,27 @@ impl Inbox {
                 delivery: "held",
                 caller: "",
                 owned: false,
+                rev,
             },
-        )?;
-        self.flush(&d.session_id, &d.task, false)
+        )
+    }
+
+    /// Closes an open ask without picking an option, held to go out with the note.
+    pub fn close_by_note(&self, id: &str, note: &str, rev: Option<i64>) -> Result<Decision> {
+        self.close_one(
+            id,
+            CloseArgs {
+                status: "answered",
+                kind: ANSWER_NOTE,
+                option: "",
+                text: "",
+                note,
+                delivery: "held",
+                caller: "",
+                owned: false,
+                rev,
+            },
+        )
     }
 
     pub fn resolve(&self, id: &str, note: &str) -> Result<Option<Delivery>> {
@@ -409,6 +454,7 @@ impl Inbox {
                 delivery: "none",
                 caller: "",
                 owned: false,
+                rev: None,
             },
         )?;
         self.flush(&d.session_id, &d.task, false)
@@ -480,6 +526,57 @@ impl Inbox {
         self.deliver(sid, &held).map(Some)
     }
 
+    /// Sends a session's held answers, across tasks, together; a task with an
+    /// open non-prod ask keeps its answers held unless `all` is set (a send
+    /// with a note).
+    pub fn flush_session(&self, sid: &str, all: bool) -> Result<Option<Delivery>> {
+        let held = self.immediate(|ib| {
+            let mut held = Vec::new();
+            let mut blocked: Vec<(String, bool)> = Vec::new();
+            for d in ib.select("session_id = ?1 AND delivery = 'held'", [sid])? {
+                let stop = match blocked.iter().find(|(t, _)| *t == d.task) {
+                    Some((_, b)) => *b,
+                    None => {
+                        let b = !all && !ib.open_ids(sid, &d.task)?.is_empty();
+                        blocked.push((d.task.clone(), b));
+                        b
+                    }
+                };
+                if !stop {
+                    held.push(d.id);
+                }
+            }
+            ib.claim(&held)?;
+            Ok(held)
+        })?;
+        if held.is_empty() {
+            return Ok(None);
+        }
+        self.deliver(sid, &held).map(Some)
+    }
+
+    /// Records that the user ran an --agent-runs ask's command; the asker
+    /// reads it in the answer and skips its run.
+    pub fn mark_ran(&self, id: &str, rev: i64) -> Result<()> {
+        if !self.is_user() {
+            return err(1, "only the decisions panel records that you ran it");
+        }
+        self.immediate(|ib| {
+            let d = ib.open_owned(id, "", true)?;
+            if d.rev != rev {
+                return amended_err(id);
+            }
+            if d.kind != KIND_AGENT_RUNS {
+                return err(2, format!("{id} is not an --agent-runs ask"));
+            }
+            ib.exec(
+                "UPDATE decisions SET confirmed_at = ?1, updated_at = ?1 WHERE id = ?2 AND status = 'open'",
+                params![stamp(), id],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Sends claimed answers to the asker's target; the caller's own are handed back.
     fn deliver(&self, sid: &str, todo: &[String]) -> Result<Delivery> {
         let batch = self.batch(todo)?;
@@ -487,7 +584,7 @@ impl Inbox {
         if !self.self_id.is_empty() && sid == self.self_id {
             return self.hand_back(sid, todo, &open);
         }
-        let t = answer_target(&am::sessions(), sid, &batch[0].session_name);
+        let t = answer_target(&self.am.sessions(), sid, &batch[0].session_name);
         if !self.self_id.is_empty() && t.id == self.self_id {
             return self.hand_back(sid, todo, &open);
         }
@@ -497,7 +594,7 @@ impl Inbox {
     /// Marks claimed answers sent without agent-manager; the message is returned to print.
     fn hand_back(&self, sid: &str, todo: &[String], open: &[String]) -> Result<Delivery> {
         let batch = self.batch(todo)?;
-        let message = build_message(&batch, open, send_limit());
+        let message = build_message(&batch, open, self.send_limit());
         self.immediate(|ib| {
             let now = stamp();
             for id in todo {
@@ -514,6 +611,7 @@ impl Inbox {
             ids: todo.to_vec(),
             ok: true,
             message,
+            left_open: open.to_vec(),
             ..Delivery::default()
         })
     }
@@ -531,12 +629,13 @@ impl Inbox {
             l if l.is_empty() => 0,
             l => len_of(&l) + 1,
         };
-        let groups = pack_answers(batch, send_limit() - reserve);
+        let groups = pack_answers(batch, self.send_limit() - reserve);
         let mut res = Delivery {
             session_id: sid.into(),
             target: t.id.clone(),
             ids: ids(batch),
             ok: true,
+            left_open: open.to_vec(),
             ..Delivery::default()
         };
         for (i, g) in groups.iter().enumerate() {
@@ -584,7 +683,7 @@ impl Inbox {
         open: &[String],
     ) -> Result<Delivery> {
         let name = batch[0].session_name.as_str();
-        let text = build_message(batch, open, send_limit());
+        let text = build_message(batch, open, self.send_limit());
         let (mut ok, mut mid, mut error, mut deferred) =
             (false, String::new(), t.reason.clone(), false);
         if !t.id.is_empty() {
@@ -595,9 +694,9 @@ impl Inbox {
             };
             let target = t.id.clone();
             (ok, mid, error, deferred) =
-                self.attempt(&target, &msg, || am::send(&target, &text))?;
+                self.attempt(&target, &msg, || self.am.send(&target, &text))?;
             if !ok && !deferred {
-                let again = answer_target(&am::sessions(), sid, name);
+                let again = answer_target(&self.am.sessions(), sid, name);
                 if again.id.is_empty() {
                     error = again.reason.clone();
                     t = again;
@@ -625,7 +724,7 @@ impl Inbox {
             _ => {}
         }
         let followup = if ok {
-            am::followup(&t.id)
+            self.am.followup(&t.id)
         } else {
             String::new()
         };
@@ -677,7 +776,7 @@ impl Inbox {
     /// Sends a session's failed and waiting answers to the one live chief;
     /// refuses, leaving the rows as they were, when chief is not exactly one.
     pub fn retry_to_chief(&self, session: &str) -> Result<Delivery> {
-        let sessions = am::sessions();
+        let sessions = self.am.sessions();
         let (sid, batch, chief) = self.immediate(|ib| {
             let Some((sid, batch)) = ib.retry_rows(session)? else {
                 return err(1, format!("no failed delivery for session {session}"));
@@ -708,7 +807,7 @@ impl Inbox {
             ok: true,
             ..Delivery::default()
         };
-        let room = send_limit() - len_of(&header) - 1;
+        let room = self.send_limit() - len_of(&header) - 1;
         let groups = pack_answers(&batch, room);
         for (i, g) in groups.iter().enumerate() {
             let text = format!("{header}\n{}", build_message(g, &[], room));
@@ -718,7 +817,7 @@ impl Inbox {
                 key: format!("tochief:{sid}:{}", g[0].id),
             };
             let sent = self
-                .attempt(&chief, &msg, || am::send(&chief, &text))
+                .attempt(&chief, &msg, || self.am.send(&chief, &text))
                 .and_then(|(ok, mid, e, _)| {
                     if !ok {
                         return err(3, format!("send to {} failed: {e}", am::CHIEF_NAME));

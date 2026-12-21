@@ -39,6 +39,7 @@ pub struct Input {
     dir: PathBuf,
     next: u32,
     pastes: Vec<(String, String)>,
+    images: Vec<String>,
 }
 
 impl Input {
@@ -47,6 +48,7 @@ impl Input {
             dir,
             next: 0,
             pastes: Vec::new(),
+            images: Vec::new(),
         }
     }
 
@@ -79,7 +81,9 @@ impl Input {
     fn save_image(&mut self, bytes: &[u8], ext: &str) -> io::Result<String> {
         self.next += 1;
         let path = save(&self.dir, &format!("image-{}", self.next), ext, bytes)?;
-        Ok(format!("[Image #{}: {}]", self.next, path.display()))
+        let pointer = format!("[Image #{}: {}]", self.next, path.display());
+        self.images.push(pointer.clone());
+        Ok(pointer)
     }
 
     /// `text` with each chip label replaced by its pasted bytes. A label the
@@ -103,10 +107,22 @@ impl Input {
         }
     }
 
+    /// The length of the chip or image pointer that ends `text`, so one
+    /// backspace takes it whole.
+    pub fn label_before(&self, text: &str) -> Option<usize> {
+        self.pastes
+            .iter()
+            .map(|(label, _)| label)
+            .chain(&self.images)
+            .find(|l| text.ends_with(l.as_str()))
+            .map(String::len)
+    }
+
     /// Forgets the chips once their message is sent; numbering restarts.
     pub fn clear(&mut self) {
         self.next = 0;
         self.pastes.clear();
+        self.images.clear();
     }
 }
 

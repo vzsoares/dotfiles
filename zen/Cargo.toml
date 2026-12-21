@@ -16,8 +16,10 @@ zen-am = { path = "crates/zen-am" }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "raw_value"] }
 serde = { version = "1", features = ["derive"] }
 zen-flowdb = { path = "crates/zen-flowdb" }
+zen-inbox = { path = "crates/zen-inbox" }
+zen-tui = { path = "crates/zen-tui" }
 rusqlite = { version = "0.37", features = ["bundled"] }
-rustix = { version = "1", features = ["system", "termios"] }
+rustix = { version = "1", features = ["process", "system", "termios"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

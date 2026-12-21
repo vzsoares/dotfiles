@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{Duration, Local};
+use chrono::{DateTime, Duration, Local, Utc};
 use rusqlite::{Params, params};
 use serde::Serialize;
 use serde_json::json;
@@ -17,27 +17,33 @@ use super::{
     store::{Inbox, Result, age, err, now, parse_stamp, stamp, stamp_of},
 };
 
-#[derive(Default, Serialize)]
-struct Entry {
-    id: i64,
-    kind: String,
-    source: String,
-    source_id: String,
-    sender: String,
-    recipient_id: String,
-    recipient_name: String,
-    body: String,
-    reason: String,
-    sent_at: String,
-    first_seen: String,
-    last_seen: String,
-    state: String,
-    resolution: String,
-    closed_at: String,
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Entry {
+    pub id: i64,
+    pub kind: String,
+    pub source: String,
+    pub source_id: String,
+    pub sender: String,
+    pub recipient_id: String,
+    pub recipient_name: String,
+    pub body: String,
+    pub reason: String,
+    pub sent_at: String,
+    pub first_seen: String,
+    pub last_seen: String,
+    pub state: String,
+    pub resolution: String,
+    pub closed_at: String,
 }
 
 impl Entry {
-    fn recipient(&self) -> &str {
+    /// Whether the entry still asks for action.
+    pub fn is_open(&self) -> bool {
+        self.state == "open"
+    }
+
+    /// The recipient's name, else its id, else "?".
+    pub fn recipient(&self) -> &str {
         if !self.recipient_name.is_empty() {
             &self.recipient_name
         } else if !self.recipient_id.is_empty() {
@@ -46,18 +52,27 @@ impl Entry {
             "?"
         }
     }
-    fn when(&self) -> &str {
+
+    /// When the message was sent, else when the entry was first seen.
+    pub fn when(&self) -> &str {
         if self.sent_at.is_empty() {
             &self.first_seen
         } else {
             &self.sent_at
         }
     }
-    fn line(&self) -> String {
+
+    pub fn kind_text(&self) -> String {
+        self.kind.replace("false_drop", "false drop")
+    }
+
+    /// Kind, sender → recipient, age, reason, then a body preview; a closed
+    /// one ends with how it closed.
+    pub fn line(&self, at: DateTime<Utc>) -> String {
         let mut parts = vec![
-            self.kind.replace("false_drop", "false drop"),
+            self.kind_text(),
             format!("{} → {}", self.sender, self.recipient()),
-            age(self.when(), now()),
+            age(self.when(), at),
         ];
         if !self.reason.is_empty() {
             parts.push(self.reason.clone());
@@ -66,7 +81,7 @@ impl Entry {
         if !preview.is_empty() {
             parts.push(format!("“{preview}”"));
         }
-        if self.state != "open" {
+        if !self.is_open() {
             parts.push(self.resolution.clone());
         }
         parts.join(" · ")
@@ -257,7 +272,45 @@ fn log_telemetry(ib: &Inbox, sessions: &HashMap<String, Session>) -> Result<()> 
     }
     Ok(())
 }
-fn scan(ib: &Inbox, json_out: bool) -> Result<()> {
+/// What one scan saw; `unavailable` is why state.db was not read.
+#[derive(Clone, Debug, Default)]
+pub struct ScanReport {
+    pub unavailable: String,
+    pub rows: usize,
+    pub open: i64,
+    pub lost: i64,
+    pub false_drops_week: i64,
+}
+
+impl ScanReport {
+    fn text(&self) -> String {
+        let head = if self.unavailable.is_empty() {
+            format!(
+                "scanned {} message{}",
+                self.rows,
+                if self.rows == 1 { "" } else { "s" }
+            )
+        } else {
+            format!("unavailable: {}", self.unavailable)
+        };
+        let lost = if self.lost > 0 {
+            format!(" ({} lost)", self.lost)
+        } else {
+            String::new()
+        };
+        format!(
+            "{head} · {} open entr{}{lost} · {} false drop{} this week",
+            self.open,
+            if self.open == 1 { "y" } else { "ies" },
+            self.false_drops_week,
+            if self.false_drops_week == 1 { "" } else { "s" }
+        )
+    }
+}
+
+/// Copies agent-manager's delivery problems into delivery_log before its rows
+/// age out, logs refused send_session calls and prunes old closed entries.
+pub fn scan(ib: &Inbox) -> Result<ScanReport> {
     let read = State::open().and_then(|st| {
         Ok((
             st.rows(None).map_err(|e| e.to_string())?,
@@ -268,11 +321,23 @@ fn scan(ib: &Inbox, json_out: bool) -> Result<()> {
         Ok((r, s)) => (r, s, String::new()),
         Err(e) => (Vec::new(), HashMap::new(), e),
     };
-    let closed = entries(ib, "source='am_inbox' AND state!='open'", [])?;
+    // Source id to whether its entry is closed.
+    let logged: HashMap<String, bool> = {
+        let mut q = ib.conn.prepare(
+            "SELECT source_id, state != 'open' FROM delivery_log WHERE source = 'am_inbox'",
+        )?;
+        q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?
+    };
     let plan: Vec<_> = rows
         .iter()
-        .filter(|m| !closed.iter().any(|e| e.source_id == m.id.to_string()))
-        .map(|m| (m, classify(m, &sessions)))
+        .filter_map(|m| {
+            let entry = logged.get(&m.id.to_string());
+            if entry == Some(&true) || (m.delivered && !m.dropped && entry.is_none()) {
+                return None;
+            }
+            Some((m, classify(m, &sessions)))
+        })
         .collect();
     ib.immediate(|ib| {
         for (m, v) in &plan {
@@ -301,32 +366,13 @@ fn scan(ib: &Inbox, json_out: bool) -> Result<()> {
         }
     }
     let (open,lost,false_drops):(i64,i64,i64)=ib.conn.query_row("SELECT COUNT(*),COALESCE(SUM(kind='lost'),0),(SELECT COUNT(*) FROM delivery_log WHERE kind='false_drop' AND first_seen>=?) FROM delivery_log WHERE state='open'",[stamp_of(now()-Duration::days(7))],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
-    if json_out {
-        dumps(
-            &json!({"unavailable":why,"rows":rows.len(),"open":open,"lost":lost,"false_drops_week":false_drops}),
-        );
-    } else {
-        let head = if why.is_empty() {
-            format!(
-                "scanned {} message{}",
-                rows.len(),
-                if rows.len() == 1 { "" } else { "s" }
-            )
-        } else {
-            format!("unavailable: {why}")
-        };
-        let lost = if lost > 0 {
-            format!(" ({lost} lost)")
-        } else {
-            String::new()
-        };
-        out(&format!(
-            "{head} · {open} open entr{}{lost} · {false_drops} false drop{} this week",
-            if open == 1 { "y" } else { "ies" },
-            if false_drops == 1 { "" } else { "s" }
-        ));
-    }
-    Ok(())
+    Ok(ScanReport {
+        unavailable: why,
+        rows: rows.len(),
+        open,
+        lost,
+        false_drops_week: false_drops,
+    })
 }
 fn status(kind: &str, reason: &str) -> String {
     match kind {
@@ -336,66 +382,144 @@ fn status(kind: &str, reason: &str) -> String {
         _ => "delivered".into(),
     }
 }
-fn check(ib: &Inbox, mid: &str, json_out: bool) -> Out {
-    let mut verdict = "unknown".to_owned();
-    let mut why = String::new();
-    let mut found = None;
-    if let Ok(id) = mid.trim().parse::<i64>() {
-        let canonical = id.to_string();
-        match State::open() {
-            Err(e) => why = e,
-            Ok(st) => {
-                if let Some(m) = st
-                    .rows(Some(id))
-                    .map_err(|e| Fail::Usage(format!("unavailable: {e}")))?
-                    .pop()
-                {
-                    let sessions = st
-                        .sessions()
-                        .map_err(|e| Fail::Usage(format!("unavailable: {e}")))?;
+/// What `delivery check` says about one agent-manager message: delivered,
+/// false drop, lost, held: <why>, unverified: <why> or unknown; `why` is set
+/// on unknown when state.db could not be read.
+#[derive(Clone, Debug, Default)]
+pub struct Check {
+    pub status: String,
+    pub why: String,
+    pub entry: Option<Entry>,
+}
+
+/// Classifies one message, whoever sent it, and records it as a scan would.
+/// The outer error is a db error, the inner one state.db's.
+pub fn check(ib: &Inbox, mid: &str) -> Result<std::result::Result<Check, String>> {
+    let mut c = Check {
+        status: "unknown".into(),
+        ..Check::default()
+    };
+    let Ok(id) = mid.trim().parse::<i64>() else {
+        return Ok(Ok(c));
+    };
+    match State::open() {
+        Err(e) => c.why = e,
+        Ok(st) => {
+            let read = st.rows(Some(id)).and_then(|mut rows| {
+                Ok(match rows.pop() {
+                    Some(m) => Some((m, st.sessions()?)),
+                    None => None,
+                })
+            });
+            match read {
+                Err(e) => return Ok(Err(e.to_string())),
+                Ok(None) => {}
+                Ok(Some((m, sessions))) => {
                     let v = classify(&m, &sessions);
                     ib.immediate(|ib| record(ib, &m, &sessions, &v))?;
-                    verdict = status(&v.0, &v.1);
+                    c.status = status(&v.0, &v.1);
                 }
             }
         }
-        found = entries(ib, "source='am_inbox' AND source_id=?", [canonical])?.pop();
-        if let Some(e) = &found
-            && verdict == "unknown"
-        {
-            verdict = if e.resolution == "delivered_late" {
-                "delivered".into()
-            } else {
-                status(&e.kind, &e.reason)
-            };
-        }
-        if verdict != "unknown" {
-            why.clear();
-        }
     }
+    c.entry = entries(ib, "source='am_inbox' AND source_id=?", [id.to_string()])?.pop();
+    if let Some(e) = &c.entry
+        && c.status == "unknown"
+    {
+        c.status = if e.resolution == "delivered_late" {
+            "delivered".into()
+        } else {
+            status(&e.kind, &e.reason)
+        };
+    }
+    if c.status != "unknown" {
+        c.why.clear();
+    }
+    Ok(Ok(c))
+}
+
+fn cmd_check(ib: &Inbox, mid: &str, json_out: bool) -> Out {
+    let c = check(ib, mid)?.map_err(|e| Fail::Usage(format!("unavailable: {e}")))?;
     if json_out {
-        let mut v = json!({"message_id":mid,"status":verdict,"why":why});
-        if let Some(e) = found {
+        let mut v = json!({"message_id":mid,"status":c.status,"why":c.why});
+        if let Some(e) = &c.entry {
             v["entry"] = json!(e);
         }
         dumps(&v);
-    } else if why.is_empty() {
-        out(&verdict);
+    } else if c.why.is_empty() {
+        out(&c.status);
     } else {
-        out(&format!("{verdict} (unavailable: {why})"));
+        out(&format!("{} (unavailable: {})", c.status, c.why));
     }
-    if verdict == "unknown" {
+    if c.status == "unknown" {
         Err(Fail::Exit(1))
     } else {
         Ok(())
     }
 }
-fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
+
+/// The open entries, newest first; `all` adds the closed ones after them.
+pub fn list(ib: &Inbox, all: bool) -> Result<Vec<Entry>> {
+    entries(
+        ib,
+        if all {
+            "1 ORDER BY state='open' DESC,id DESC"
+        } else {
+            "state='open' ORDER BY id DESC"
+        },
+        [],
+    )
+}
+
+/// How many false drops were first seen in the last 7 days.
+pub fn false_drops_week(ib: &Inbox) -> Result<i64> {
+    Ok(ib.conn.query_row(
+        "SELECT COUNT(*) FROM delivery_log WHERE kind = 'false_drop' AND first_seen >= ?",
+        [stamp_of(now() - Duration::days(7))],
+        |r| r.get(0),
+    )?)
+}
+
+/// Records a message agent-manager says was dropped when state.db cannot tell
+/// more: unverified, with the body for a resend.
+pub fn log_status_drop(ib: &Inbox, mid: &str, name: &str, body: &str, why: &str) -> Result<()> {
+    ib.immediate(|ib| {
+        ib.exec(
+            "INSERT INTO delivery_log (kind, source, source_id, sender, recipient_name, body, reason, \
+             first_seen, last_seen) VALUES ('unverified', 'status_poll', ?1, 'zen-inbox', ?2, ?3, ?4, ?5, ?5) \
+             ON CONFLICT(source, source_id) DO UPDATE SET reason = excluded.reason, \
+             last_seen = excluded.last_seen, recipient_name = excluded.recipient_name, \
+             body = CASE WHEN excluded.body != '' THEN excluded.body ELSE delivery_log.body END \
+             WHERE delivery_log.state = 'open'",
+            params![mid, name, body, format!("message-status says dropped; {why}"), stamp()],
+        )?;
+        Ok(())
+    })
+}
+
+/// Closes an open entry without acting on it.
+pub fn dismiss(ib: &Inbox, id: i64) -> Result<Entry> {
+    ib.immediate(|ib| {
+        let mut e = open_entry(ib, id)?;
+        e.state = "dismissed".into();
+        e.resolution = "dismissed".into();
+        e.closed_at = stamp();
+        ib.exec(
+            "UPDATE delivery_log SET state='dismissed',resolution='dismissed',closed_at=?1,last_seen=?1 WHERE id=?2",
+            params![e.closed_at, id],
+        )?;
+        Ok(e)
+    })
+}
+
+/// Sends an open entry's body again, to its recipient or to chief, and closes
+/// it as resent.
+pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
     let mut e = open_entry(ib, id)?;
     if e.body.is_empty() {
         return err(1, format!("delivery entry {id} has no body to resend"));
     }
-    let sessions = am::sessions();
+    let sessions = ib.am.sessions();
     if sessions.is_none() {
         return err(3, "agent-manager could not list sessions");
     }
@@ -455,7 +579,7 @@ fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
             body: &msg,
             key: format!("resend:{id}"),
         },
-        || am::send(&target, &msg),
+        || ib.am.send(&target, &msg),
     )?;
     if !ok {
         return err(3, format!("resend to {label}: {error}"));
@@ -469,7 +593,7 @@ fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
     e.resolution = "resent".into();
     Ok((e, text))
 }
-pub fn command(argv: &[String]) -> Out {
+pub(crate) fn command(argv: &[String]) -> Out {
     const SUBS: &[(&str, &str)] = &[
         ("scan", "Scan delivery problems"),
         ("list", "List delivery problems"),
@@ -523,30 +647,31 @@ pub fn command(argv: &[String]) -> Out {
     };
     let ib = open()?;
     match cmd.as_str() {
-        "scan" => scan(&ib, as_json)?,
+        "scan" => {
+            let rep = scan(&ib)?;
+            if as_json {
+                dumps(
+                    &json!({"unavailable":rep.unavailable,"rows":rep.rows,"open":rep.open,"lost":rep.lost,"false_drops_week":rep.false_drops_week}),
+                );
+            } else {
+                out(&rep.text());
+            }
+        }
         "list" => {
-            let es = entries(
-                &ib,
-                if p.flag("all") {
-                    "1 ORDER BY state='open' DESC,id DESC"
-                } else {
-                    "state='open' ORDER BY id DESC"
-                },
-                [],
-            )?;
+            let es = list(&ib, p.flag("all"))?;
             if as_json {
                 dumps(&json!(es));
             } else if es.is_empty() {
                 out("no delivery problems");
             } else {
                 for e in es {
-                    out(&format!("{}\t{}", e.id, e.line()));
+                    out(&format!("{}\t{}", e.id, e.line(now())));
                 }
             }
         }
-        "check" => return check(&ib, &p.args[0], as_json),
+        "check" => return cmd_check(&ib, &p.args[0], as_json),
         "dismiss" => {
-            let e=ib.immediate(|ib|{let mut e=open_entry(ib,id)?;e.state="dismissed".into();e.resolution="dismissed".into();e.closed_at=stamp();ib.exec("UPDATE delivery_log SET state='dismissed',resolution='dismissed',closed_at=?1,last_seen=?1 WHERE id=?2",params![e.closed_at,id])?;Ok(e)})?;
+            let e = dismiss(&ib, id)?;
             if as_json {
                 dumps(&json!(e));
             } else {

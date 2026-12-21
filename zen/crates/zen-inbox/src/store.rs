@@ -4,12 +4,15 @@
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering as Atomic};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
 use zen_flowdb::rusqlite::{self, Connection, OptionalExtension, Params, Row, params};
 
+use super::client::{Client, Exec};
 use super::text::{self, repr};
 
 pub const SCHEMA_VERSION: i64 = 18;
@@ -26,6 +29,21 @@ pub const RAN_IT_NOTE: &str = "user ran it; skip your run";
 pub struct Error {
     pub msg: String,
     pub code: i32,
+}
+
+impl Error {
+    /// Whether an answer to `id` was refused because the ask changed since it was read.
+    pub fn amended(&self, id: &str) -> bool {
+        self.msg == amended_text(id)
+    }
+}
+
+fn amended_text(id: &str) -> String {
+    format!("{id} was amended")
+}
+
+pub fn amended_err<T>(id: &str) -> Result<T> {
+    err(1, amended_text(id))
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -154,6 +172,10 @@ pub struct Inbox {
     pub conn: Connection,
     /// The calling agent session; answers for it are handed back, never sent.
     pub self_id: String,
+    pub am: Arc<dyn Client>,
+    /// Whether the user's own panel runs this: only it answers a prod ask,
+    /// confirms a manual step or records that the user ran a command.
+    pub user: Arc<AtomicBool>,
 }
 
 impl Inbox {
@@ -180,7 +202,13 @@ impl Inbox {
         Ok(Inbox {
             conn,
             self_id: String::new(),
+            am: Arc::new(Exec::default()),
+            user: Arc::default(),
         })
+    }
+
+    pub fn is_user(&self) -> bool {
+        self.user.load(Atomic::Relaxed)
     }
 
     /// Runs `f` inside BEGIN IMMEDIATE ... COMMIT, rolled back on error.
@@ -311,7 +339,7 @@ pub struct ProdAction {
 }
 
 /// One decision row with its options, prod binding and session+task brief.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Decision {
     pub id: String,
     pub task: String,
@@ -383,6 +411,22 @@ impl Decision {
             .iter()
             .find(|(l, _)| l == letter)
             .map_or("", |(_, t)| t)
+    }
+
+    /// Whether `letter` is a manual ask's Done.
+    pub fn manual_done(&self, letter: &str) -> bool {
+        self.kind == KIND_MANUAL && letter == "a"
+    }
+
+    /// Whether picking `letter` takes the panel's typed y: a prod Approve or a manual Done.
+    pub fn needs_confirm(&self, letter: &str) -> bool {
+        self.manual_done(letter) || (self.prod.is_some() && self.option_text(letter) == "Approve")
+    }
+
+    /// Whether a send with a note may close the ask; prod and manual asks
+    /// need the panel's explicit Approve or Done.
+    pub fn note_closes(&self) -> bool {
+        self.prod.is_none() && self.kind != KIND_MANUAL
     }
 
     pub fn user_ran(&self) -> bool {

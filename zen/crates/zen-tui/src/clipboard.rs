@@ -3,7 +3,7 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -37,6 +37,56 @@ pub fn image() -> Option<Vec<u8>> {
         return Some(png);
     }
     stdout_of(Command::new("xclip").args(["-selection", "clipboard", "-t", "image/png", "-o"]))
+}
+
+/// The clipboard's text; None when it holds none or no tool is installed.
+pub fn text() -> Option<String> {
+    let raw = if cfg!(target_os = "macos") {
+        stdout_of(&mut Command::new("pbpaste"))
+    } else if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        stdout_of(Command::new("wl-paste").arg("--no-newline"))
+    } else {
+        stdout_of(Command::new("xclip").args(["-selection", "clipboard", "-o"]))
+    };
+    raw.and_then(|b| String::from_utf8(b).ok())
+}
+
+/// Sets the terminal clipboard by OSC 52, which tmux (set-clipboard on) and
+/// SSH carry through, and also pbcopy on a local Mac.
+pub fn copy(s: &str) {
+    let osc = format!("\x1b]52;c;{}\x07", base64(s.as_bytes()));
+    let mut out = std::io::stdout();
+    let _ = out.write_all(osc.as_bytes()).and_then(|()| out.flush());
+    if !cfg!(target_os = "macos") || zen_inbox::client::remote() {
+        return;
+    }
+    let child = Command::new("pbcopy")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    if let Ok(mut child) = child {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(s.as_bytes());
+        }
+        let _ = child.wait();
+    }
+}
+
+fn base64(b: &[u8]) -> String {
+    const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = c.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - c.len()));
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(char::from(SET[(n >> (18 - 6 * i)) as usize & 63]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }
 
 fn macos(osascript: &OsStr) -> Option<Vec<u8>> {
@@ -110,6 +160,15 @@ mod tests {
             r#"for a; do last="$a"; done; printf 'x' > "$last"; exit 1"#,
         );
         assert_eq!(macos(fail.as_os_str()), None);
+    }
+
+    #[test]
+    fn base64_pads() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
     }
 
     #[test]

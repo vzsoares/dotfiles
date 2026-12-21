@@ -3,103 +3,15 @@ use super::{
     pass::group_by_session,
     send::undelivered_sql,
     store::{Decision, Inbox, Result, age, compare_id, now, sort_by_id, stale_cutoff},
-    text::{blank, is_space, rstrip},
+    text::{self, blank, plain, rstrip},
 };
 use zen_core::py;
 
-fn plain(s: &str) -> String {
-    let mut s = s.to_owned();
-    for (pattern, replacement) in [
-        (r"`+([^`]+)`+", "$1"),
-        (r"!?\[([^\]]*)\]\([^)]*\)", "$1"),
-        (r"\*\*([^*\s](?:[^*]*[^*\s])?)\*\*", "$1"),
-        (r"~~([^~\s](?:[^~]*[^~\s])?)~~", "$1"),
-        (r"(^|[^*\w])\*([^*\s](?:[^*]*[^*\s])?)\*", "$1$2"),
-    ] {
-        s = regex::Regex::new(pattern)
-            .expect("valid regex")
-            .replace_all(&s, replacement)
-            .into_owned();
-    }
-    s
+/// Text lines are measured in code points, as the Go list does.
+fn wrap(text: &str, width: usize, first: &str, rest: &str) -> Vec<String> {
+    text::wrap(text, width, first, rest, |_| 1)
 }
 
-fn wrap(text: &str, width: usize, first: &str, rest: &str) -> Vec<String> {
-    let mut result = Vec::new();
-    let normalized = text.replace("\r\n", "\n");
-    let mut paragraphs: Vec<&str> = normalized
-        .split_terminator([
-            '\n', '\r', '\x0b', '\x0c', '\x1c', '\x1d', '\x1e', '\u{85}', '\u{2028}', '\u{2029}',
-        ])
-        .collect();
-    if paragraphs.is_empty() {
-        paragraphs.push("");
-    }
-    for paragraph in paragraphs {
-        let mut expanded = Vec::new();
-        for c in paragraph.chars() {
-            if c == '\t' {
-                expanded.extend(std::iter::repeat_n(' ', 8 - expanded.len() % 8));
-            } else {
-                expanded.push(c);
-            }
-        }
-        let mut chunks: std::collections::VecDeque<Vec<char>> = std::collections::VecDeque::new();
-        for c in expanded {
-            if let Some(last) = chunks
-                .back_mut()
-                .filter(|last| (last[0] == ' ') == (c == ' '))
-            {
-                last.push(c);
-            } else {
-                chunks.push_back(vec![c]);
-            }
-        }
-        let before = result.len();
-        let initial = if result.is_empty() { first } else { rest };
-        while !chunks.is_empty() {
-            let indent = if result.len() == before {
-                initial
-            } else {
-                rest
-            };
-            let room = width.saturating_sub(indent.chars().count()).max(1);
-            if result.len() > before
-                && chunks
-                    .front()
-                    .is_some_and(|c| c.iter().all(|x| is_space(*x)))
-            {
-                chunks.pop_front();
-            }
-            let mut line: Vec<Vec<char>> = Vec::new();
-            let mut len = 0;
-            while chunks.front().is_some_and(|c| len + c.len() <= room) {
-                let chunk = chunks.pop_front().expect("front exists");
-                len += chunk.len();
-                line.push(chunk);
-            }
-            if let Some(chunk) = chunks.front_mut().filter(|c| c.len() > room) {
-                let remaining = room - len;
-                if remaining > 0 {
-                    line.push(chunk.drain(..remaining).collect());
-                }
-            }
-            if line.last().is_some_and(|c| c.iter().all(|x| is_space(*x))) {
-                line.pop();
-            }
-            if !line.is_empty() {
-                result.push(format!(
-                    "{indent}{}",
-                    line.into_iter().flatten().collect::<String>()
-                ));
-            }
-        }
-        if result.len() == before {
-            result.push(rstrip(initial).into());
-        }
-    }
-    result
-}
 fn width() -> usize {
     std::env::var("COLUMNS")
         .ok()
@@ -121,7 +33,7 @@ fn id_list(ds: &[Decision]) -> String {
         .join(", ")
 }
 pub fn render(ib: &Inbox) -> Result<()> {
-    let sessions = am::sessions();
+    let sessions = ib.am.sessions();
     let width = width();
     let at = now();
     let open = ib.select("status='open'", [])?;

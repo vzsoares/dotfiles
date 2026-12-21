@@ -8,6 +8,17 @@ publish.workspace = true
 [dependencies]
 zen-am.workspace = true
 zen-core.workspace = true
+zen-flowdb.workspace = true
+zen-inbox.workspace = true
+chrono.workspace = true
+serde_json.workspace = true
+rustix.workspace = true
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+crossterm = "0.29"
+notify = { version = "8", default-features = false, features = ["macos_kqueue"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+unicode-width = "0.2"
+unicode-segmentation = "1"
 
 [lints]
 workspace = true

@@ -78,6 +78,17 @@ struct Env {
     now: SystemTime,
 }
 
+impl Env {
+    fn real() -> Self {
+        Env {
+            cache: paths::home().join(".cache/zen"),
+            codex_sessions: paths::home().join(".codex/sessions"),
+            routing: paths::repo().join("agents/routing.json"),
+            now: SystemTime::now(),
+        }
+    }
+}
+
 type Collector = fn(&Env) -> Provider;
 
 /// One collector per provider id of agents/routing.json.
@@ -89,28 +100,25 @@ pub fn run(args: Vec<OsString>) -> i32 {
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
     match args.first().map(String::as_str) {
-        Some("collect") if args[1..].iter().all(|a| a == "--json") => {
-            let env = Env {
-                cache: paths::home().join(".cache/zen"),
-                codex_sessions: paths::home().join(".codex/sessions"),
-                routing: paths::repo().join("agents/routing.json"),
-                now: SystemTime::now(),
-            };
-            match collect(&env) {
-                Ok(doc) => {
-                    if args.len() > 1 {
-                        print_json(&doc);
-                    }
-                    0
+        Some("collect") if args[1..].iter().all(|a| a == "--json") => match collect(&Env::real()) {
+            Ok(doc) => {
+                if args.len() > 1 {
+                    print_json(&doc);
                 }
-                Err(e) => fail(TOOL, &e, 1),
+                0
             }
-        }
+            Err(e) => fail(TOOL, &e, 1),
+        },
         _ => {
             eprintln!("usage: zen quota collect [--json]");
             2
         }
     }
+}
+
+/// Rewrites quota.json for the cockpit; a failure leaves the old file.
+pub fn refresh() {
+    let _ = collect(&Env::real());
 }
 
 fn collect(env: &Env) -> Result<Value, String> {

@@ -1,0 +1,20 @@
+[package]
+name = "zen-inbox"
+description = "The decision inbox: store, deliveries and the zen-inbox command line"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+zen-am.workspace = true
+zen-core.workspace = true
+zen-flowdb.workspace = true
+chrono.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
