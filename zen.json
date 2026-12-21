@@ -35,7 +35,7 @@
       {
         "id": "report-18", "at": "18:00", "window_until": "23:59",
         "spawn": { "note": true },
-        "prompt": "Write the 18h report as a zen-inbox note: what was done today and what to expect tomorrow."
+        "prompt": "Write the 18h report as a zen-inbox note: what was done today and what to expect tomorrow. First triage every open row of `zen-board proposals --json` with `zen-board proposals triage`, per the zen-flow skill, so as few as possible reach the user. Open the note with the output of `zen-board counts` (growth per project) and the triage totals, naming each dropped proposal. After posting it, run `zen-board proposals ask`; when the answers arrive, run `zen-board proposals apply` and act on each line it calls unsettled with `zen-board proposals settle`."
       },
       {
         "id": "survey", "at": "09:07", "weekday": "mon", "window_until": "next-week",

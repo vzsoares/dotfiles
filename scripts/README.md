@@ -20,7 +20,7 @@ drift (missing, dangling, or unmanaged links) without changing anything.
 | `merge.py` | `zen-merge` | Lands a worker branch: gate, ff-merge, dev release, session + worktree cleanup (first `just wt-db --drop` when the worktree's `.env` names a `core_wt_*` database; a failure only warns). Resumable; `MB-<id>` and `<id>-P<n>` task IDs are reduced to `<id>`; `--dry-run` prints `dry-run, nothing changed` and JSON `cleanup: dry-run`. |
 | `am_prune.py` | `zen-am-prune` | Deletes agent-manager session rows archived more than `--days` ago (default 3). Dry run by default: prints each row it would delete and each kept row with its reason (live or unarchived, named chief/orchestrator, inside the window, an open zen-inbox decision or pending answer/note reply, an open `delivery_log` entry, Claude sessions with tool calls but no telemetry meta, no archive time). `--apply` runs `zen-telemetry fill` first, re-reads `sessions --json` before each `agent-manager delete <id>` (never SQL; `state.db` is read only for `last_status_at`), skips a row that came back and stops at the first failed delete. Weekly via the `am-prune` zen-report job. Tests: `uv run scripts/test_am_prune.py`. |
 | `role.py` | `zen-role` | Per-role Claude Code config for agent-manager sessions, from `agent-manager/roles.json`: `list`, `show <name> [--json]` (mode, flags and settings overlay a role resolves to; a role with `isolate` loads only the global sections and skills it names), `check` (validates the file against the presets, the skill dirs and `agent-manager/roles/`), `build` (sets one env profile `role-<name>` per role: `ZEN_ROLE` and a `PATH` led by `agent-manager/shim`; idempotent, never removes a profile). `agent-manager/shim/claude` calls its `launch` for a session with `ZEN_ROLE` set. Tests: `uv run scripts/test_role.py`, `bash agent-manager/test/shim.sh`. |
-| `board.py` | `zen-board` | Everyday Notion board ops over REST: check, next, start, done, wontdo, add, note, priority, relate, checklist, stale, project. |
+| `board.py` | `zen-board` | Everyday Notion board ops over REST: check, next, start, done, wontdo, add, note, priority, relate, checklist, stale, project, plus proposals and counts: an agent's `add` only proposes a task. |
 | `sweep.py` | `zen-sweep` | Read-only report of dirty trees, unpushed work, stashes, orphan branches/worktrees, `branch-model` drift and `hooks-path` repos that skip the global pre-push hook. |
 | `lock.sh` | `zen-lock` | `zen-lock <name> [--wait SECS] -- <cmd>` runs cmd holding `~/.cache/zen/<name>.lock` (mkdir, owner file, released on exit/INT/TERM; stale owner taken over; a takeover guard left by a killed waiter expires after 60 s or when its pid dies; exit 75 on timeout). Waiters get the lock in arrival order: each drops a ticket in `~/.cache/zen/<name>.queue/` (session, pid, host, command) and only the oldest live ticket may take the lock; a ticket whose pid is gone is pruned by the next poll, and a waiter still on an older zen-lock (no ticket) is simply not ordered. Quiet by default: full output goes to `~/.cache/zen/lock-logs/*.log` (pruned past 7 days), only the last 40 lines plus `zen-lock: <name> exit N · waited Ns · ran Ns · log <path>` print, and the exit status passes through; each run appends a tab-separated line (UTC time, name, session, waited, ran, exit, command cut to 200) to `~/.cache/zen/lock-stats.tsv`. Don't pipe it through grep/head/tail. `status <name>` (holder, then the queue in order with session, wait so far and command; also reports a leftover guard), `break <name>` (also removes it). Tests: `bash scripts/test_lock.sh`. |
 | `resume-watch.sh` | `zen-resume-watch` | Always-on watcher in chief's `resume-watch` terminal: every minute revives a dead, unarchived `chief` (at most once per 5 min); every 5 min sends `agent-manager send` "limit has reset" to running claude sessions whose screen shows a usage limit, once a haiku probe passes (re-probed every 10 min; a passing probe at first sight ignores the screen); a failed send is retried at the next 3 scans without a probe, then dropped; every minute pass also runs `zen-rotate tick` (never while a confirmed limit is waited out; a failing or missing `zen-rotate` prints one line); every 5th pass runs `zen-inbox delivery scan`, the backstop for a closed cockpit (a failing or missing `zen-inbox` prints one line). `--once` runs one pass; `ZEN_RESUME_PROBE_WAIT` sets the probe interval; `ZEN_RESUME_STATE=<dir>` keeps the seen/pending state across runs. Tests: `bash scripts/test_resume_watch.sh`. Ported to `zen/` (Rust); the script is the fallback until the soak ends. |
@@ -127,7 +127,9 @@ zen-sweep                                       # 0 clean · 1 findings; never c
   branch's `Task:` trailer, or the base reflog's `merge <branch>:` range once merged
   by hand, or `--task` (skipped without an ID); exit 7 = that step failed.
   `--phase N/M` on a non-final phase runs `zen-board note` instead and leaves the
-  task open (`board noted`).
+  task open (`board noted`). A last phase files one `zen-board add --leftover`
+  proposal for the gate's shortcut follow-ups (`--json` gains `proposal`, `p12` or
+  `""`); a failure only warns.
   After archiving the worker it runs `agent-manager kill <id>` so the process
   exits (~250 MB each). Skipped when the session was already dead (probed before
   the archive) or is the calling session (`$AGENT_MANAGER_SESSION_ID`). A failed
@@ -143,6 +145,22 @@ zen-sweep                                       # 0 clean · 1 findings; never c
   A repo-local `core.hooksPath` shadows the global prod-push gate: `hooks-path`
   warning, except a husky value (`.husky` or `.husky/_`), noted as `husky hooks:
   prod gate via zen-release only`.
+
+### zen-board
+```
+zen-board add "<title>" --project <p> [--related <id>] --why "<line>"   # agent: proposal p12
+zen-board add "<title>" --project <p> --asked "<the user's words>"      # chief / user session
+zen-board proposals [--all]                                             # open, asked, applying
+zen-board proposals triage <p> fold|drop|merge [--into X] --why "<line>"
+zen-board proposals ask | apply | settle <p> make|fold|drop
+zen-board counts                                                        # open, opened, closed today
+```
+
+- An agent session (`AGENT_MANAGER_SESSION_ID`, `AGENT_MANAGER_AGENT_PID` or
+  `CLAUDECODE`) never creates a task without `--asked`; only chief and sessions the
+  user opened may pass it. Proposals live in `zen-flow.db` (`task_proposals`).
+- `ask` files one `zen-inbox` ask per proposal (10 at most, one group at a time,
+  expiring after 7 days); only the user's pick creates a task.
 
 ### zen-inbox
 ```

@@ -59,8 +59,8 @@ clear a task that is already `High`; `zen-board priority` refuses both (exit 2).
 
 ### Related Tasks
 
-Follow-ups (review findings, Human Only steps, shortcuts) link to the task they came
-from, and a folded task links to the one it folded into. A dated note still says why.
+Follow-ups (review findings, Human Only steps, shortcuts) are proposals, never tasks
+an agent creates: a picked one links to the task it came from, and a folded task links to the one it folded into. A dated note still says why.
 The relation is two-way, so one write links both pages.
 
 ### Tags (labels)
@@ -71,8 +71,9 @@ The relation is two-way, so one write links both pages.
   purchases, irreversible destruction (any drop or delete of data or stacks), CMS edits
   that need the backoffice UI. Human Only steps a session leaves behind append to
   one open checklist task per project and kind (device checks, secrets, a prod
-  rollout) with `zen-board checklist <id> "<step>"`; never one task per step. Create
-  the checklist task only when none is open for that project and kind. A Human Only
+  rollout) with `zen-board checklist <id> "<step>"`; never one task per step. None
+  open for that project and kind: use the project's other checklist task, else
+  propose one (Operations). A Human Only
   step that goes to the inbox is a manual-step ask: `zen-inbox ask <task> --manual -q
   "<the step>" --body "<its commands>"` (options fixed: Done, Later). Picking Done
   asks the user to type `y` in the panel; agents never answer Done on one. A command
@@ -85,8 +86,8 @@ The relation is two-way, so one write links both pages.
   prod, CMS edits an API or script can write. It goes to the inbox as an approval ask
   (see Agent roles), not as a Done/Later request; a prod script or migration is
   `zen-inbox ask <task> --prod run --repo <repo> --cmd "<exact command>"`.
-  If the user answers "I'll do it myself", re-tag the task `Human Only` and keep the
-  ask's commands in it.
+  If the user answers "I'll do it myself" or "Later", append the step and the ask's
+  commands to the Human Only checklist.
 - `Has Data` — the task page carries data/notes worth reading before starting.
 
 ### Checklist tasks
@@ -97,11 +98,14 @@ count and the oldest open item's age.
 
 1. **Prod release** — prod-gated steps (a push, tag, release or deploy to
    `prod`/`main`/`master`) append to the repo's open "Next <repo> prod release
-   (checklist)" task; create it only when none is open. When
+   (checklist)" task; none open: propose it. When
    it holds 5+ open items or its oldest open item is 14+ days old, chief files the prod
    release ask (Write permissions).
 2. **Human Only** — one per project and kind (Tags).
 3. **Telemetry sinks** — one rolling task (Telemetry).
+
+A spec's later phases are checklist lines on the same task, landed with
+`zen-merge --phase N/M`.
 
 Weekly sweep: the `board-sweep` zen-report job (Monday) spawns a routine session that runs
 `zen-board stale --days 14 --json` and files ONE cockpit ask listing every open task with no dated note
@@ -115,12 +119,14 @@ for 14 days, each with Won't Do / fold / keep. Nothing stale, no ask.
 `checklist <id> "<item>" [--check]` (append, or tick the open item starting with
 `<item>`), `stale --days N --json` (open tasks whose newest dated note or checklist
 item, or creation, is N+ days old), `add "<title>" --project <name or group> [--inbox]
-[--human-only] [--human-approval] [--priority low|medium] [--related <id>]...`
-(prints the new ID),
+[--human-only] [--human-approval] [--priority low|medium] [--related <id>]...
+[--why "<line>"] [--asked "<the user's words>"]` (prints the new ID, or `p12` for a
+proposal; see **add**), `proposals`, `counts`,
 `priority <id> low|medium|none`, `relate <id> <id>...` (adds to the existing links,
 never drops one), `note <id> "…"`. It reads the IDs from the vault
 config and `NOTION_TOKEN` from the env or `~/.zshrc.local`. When it exits non-zero
-(1 API, 2 not found, 3 token/config missing), fall back to the MCP steps below.
+(1 API, 2 not found, 3 token/config missing), fall back to the MCP steps below, except
+for `add`: it has **no MCP fallback**, so report the failure.
 Triage, block, reopen and title/body edits stay on MCP.
 
 - **check** — list open tasks (In Progress, To Do, Blocked, empty) with Priority, grouped by project:
@@ -154,10 +160,26 @@ Triage, block, reopen and title/body edits stay on MCP.
   that session ends or parks the task, set it back to `🧱 To Do`.
 - **done** — set `Status` = `✅ Done` and `date:Conclusion Date:start` = today (ISO date),
   then **note** with the release tag and commits.
-- **add** — create a page in the Tasks data source with title, `☢️ Projeto` (ask if
-  ambiguous; default Approva when working in an Approva repo), `Status` = `🧱 To Do`
-  unless the user says it's just an idea (leave empty). A follow-up gets `--related
-  <origin id>`; `Priority` only `low` or `medium`.
+- **add** — agents do not create tasks: fix, fold or drop first. `zen-board add` with
+  `--project` (ask if ambiguous; default Approva in an Approva repo) takes three paths:
+  - the user's own shell (no agent variable) creates the task, `🧱 To Do` unless `--inbox`;
+  - chief, or a session the user talks to, passes `--asked "<the user's words>"` only
+    when the user asked for this task: created, with the quote on the page;
+  - every other agent call stores a proposal (`p12`) and needs `--why "<one line>"`
+    (300 max); `--related <id>` names the origin; `Priority` only `low` or `medium`.
+- **proposals** — `zen-board proposals [--all]` lists them. The 18h report session
+  triages every `open` one first, so as few as possible reach the user, with
+  `zen-board proposals triage <p> fold [--into <task>] | drop | merge --into <p> --why
+  "<line>"`, in this order: already done or covered by an open task → drop or fold;
+  same subject as another proposal → merge; a line on an open task is enough → fold;
+  no concrete harm if never done → drop. Aim for 5 or fewer left (10 is the cap) and
+  report `n proposed · k folded · j dropped · m for you`, naming each dropped one.
+  Then `proposals ask` files one inbox ask each (one group at a time, expiring after
+  7 days), `proposals apply` acts on the answers, and `proposals settle <p>
+  make|fold|drop` handles one answered in words or interrupted. Only the user's pick
+  makes a task.
+- **counts** — `zen-board counts`: per project, open, opened and closed today; waiting
+  proposals and tasks made with `--asked`. `check` prints it too.
 - **relate** — `zen-board relate <id> <id>...` links tasks in Related Tasks. On MCP,
   read the existing relation first and write the union.
 - **triage** — walk Inbox items one at a time; for each propose To Do / Won't Do / leave.
@@ -174,9 +196,10 @@ Triage, block, reopen and title/body edits stay on MCP.
 
 ### Write permissions
 
-- Status changes, new tasks, reopen and note: do it, then report what changed. A dated
+- Status changes, reopen and note: do it, then report what changed. A dated
   note is not a body edit. Applies to chief and the orchestrator, who change status
   and append dated notes without asking. Workers don't write to the board.
+- New tasks are never "do it": `--asked` or a proposal (**add**).
 - `🗑️ Won't Do`, deleting, or editing a task's title/body: ask first. Exception: a
   spec-writer writes its spec into the body of the task it was spawned for (its only
   board write).
@@ -275,8 +298,8 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   decisions (see Decision inbox), keeps the `cockpit` and `resume-watch` terminals running, records answers
   the user gives in chat with `zen-inbox answer` (never a `--prod` ask or Done on a
   `--manual` ask: the user confirms those in the panel), runs each Human Approval step the user approves (or hands
-  it to the orchestrator; if auto mode blocks it, it asks for `go #<id>`), re-tags a step
-  `Human Only` when the user answers "I'll do it myself", and lists Human Only work. On the user's `go #<id>` in
+  it to the orchestrator; if auto mode blocks it, it asks for `go #<id>`), appends a step
+  to the Human Only checklist when the user answers "I'll do it myself" or "Later", and lists Human Only work. On the user's `go #<id>` in
   its chat it spawns that queue entry's worker (`worker-rules`, tier and repo from the
   entry) and sends the orchestrator the session id; if auto mode blocks it too, it says
   so in one line. It never waits on sessions, merges or cuts dev releases; a prod
@@ -293,7 +316,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   the start-of-session sweep findings, board recommendation and approvals. It leaves a
   `zen-inbox note` (Decision inbox) only for what the user asked to hear back about,
   one per approved task when it finishes (from the orchestrator's line: task, tag,
-  follow-up tasks, Human Only steps), or something very important that is not a
+  proposals, Human Only steps), or something very important that is not a
   decision (a session dead after a revive, a failure the user must know). Routine
   status (SPEC_READY handoffs, tasks set In Progress or queued, telemetry filed, a
   watcher restart) goes to neither; the board records it. A turn that only sent notes
@@ -321,7 +344,8 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   complex session for the blocked step on the same branch, with evidence; anything else becomes a gate in the inbox
   (`zen-inbox ask <task> --gate`, `failing · tried · cause · needs` in `--context`).
   It passes a worker's Human Only and prod-gated steps to chief for the checklist
-  tasks and never files a task per step. It claims queue entries in claim order
+  tasks and never creates a task: a review finding goes back to the worker or is
+  dropped with a line, and other work is a proposal. It claims queue entries in claim order
   (Priority, then `next_order`, then queue order; Approva keeps 2 slots, see **next**).
   Chief hears from it only the merge line, `QUEUE_EMPTY` and failures it cannot gate;
   FYI results (a one-shot's outcome, a task set In Progress or queued, a passed soak
@@ -406,11 +430,12 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
   in the branch diff; exceptions in `.zen-gate-allow`.
 - `zen-merge <session>` (orchestrator, on exit 0): gate, ff-merge, dev release
   (base `dev` only; a single-branch repo lands locally as `push pending`),
-  archive, worktree and branch cleanup, then marks the task Done via `zen-board`
+  archive, worktree and branch cleanup, one proposal for the gate's shortcut
+  follow-ups, then marks the task Done via `zen-board`
   with the tag and shas in a note (`--phase N/M` on a non-final phase only appends
   the note and leaves the task open; `--task <id>` overrides the recovered ID; `MB-<id>` and `<id>-P<n>` are reduced to `<id>`);
   2 gate, 3 not ff, 4 dirty, 5 release, 6 refused (see Branch model), 7 board.
-- `zen-board` (everyone): the routine board ops above, over REST.
+- `zen-board` (everyone): the routine board ops and proposals above, over REST.
 - `zen-sweep` (chief, at start and after a restart): read-only report of dirty
   trees, unpushed work, stashes, orphan branches and worktrees, a local
   `core.hooksPath` shadowing the prod gate (husky is only a note), and
@@ -525,16 +550,17 @@ orchestrator:
 - checks green was reported and one normal-tier Nanduti review round ran, then runs `zen-merge`:
   `zen-gate` on the branch diff, `git merge --ff-only` into the base (`dev`, or the
   single branch) in the repo's main checkout, `zen-release --dev --yes --bump patch`
-  on `dev` only, then cleanup (below); each
-  shortcut follow-up it prints becomes a To Do task linked with `--related <origin id>`
+  on `dev` only, then cleanup (below); it
+  files the shortcut follow-ups as one proposal itself
 - leaves **done** to `zen-merge`'s board phase (tag and shas in the note); on
   exit 7 it reruns `zen-merge` or marks it Done via MCP, and on `board skipped`
   (no `Task:` trailer) it marks it Done itself
-- files open review findings as To Do tasks, and classifies each leftover step: Human
-  Only (device, secrets, messages to people, outside logins, purchases, irreversible
-  destruction) becomes a Human Only task; Human Approval (an agent can run it from this
+- sends a confirmed review finding back to the worker before `zen-merge`, or drops it
+  with a line in the Done note, and classifies each leftover step: Human Only (device,
+  secrets, messages to people, outside logins, purchases, irreversible destruction)
+  goes to chief for the checklist; Human Approval (an agent can run it from this
   machine once approved: pushes, settings edits, installs, deploys, prod scripts)
-  becomes a Human Approval task plus an ask stating the exact commands:
+  becomes an ask on the origin task stating the exact commands:
   `zen-inbox ask <task> -q "<what the agent will run>. Approve?" -o "Approve: an agent
   runs it" -o "I'll do it myself" -o "Later" --rec a` (`--prod …` for prod actions,
   which only the user answers)

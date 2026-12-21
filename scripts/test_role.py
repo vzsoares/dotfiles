@@ -609,6 +609,9 @@ BUILTIN_EXPLORE_DENIED = {
 }
 
 
+CREATE_PAGES = "mcp__claude_ai_Notion__notion-create-pages"
+
+
 def test_tracked_file_is_the_day_one_table(tracked: None) -> None:
     assert role.check_errors() == []
     roles = {r.name: r for r in role.load_roles()}
@@ -625,7 +628,8 @@ def test_tracked_file_is_the_day_one_table(tracked: None) -> None:
         assert r.settings["enabledPlugins"] == {FIGMA: False}
         assert r.only == only
         assert (r.off, r.append) == ([], None)
-        assert set(r.deny) == (BUILTIN_EXPLORE_DENIED if name == "explorer" else set())
+        extra = BUILTIN_EXPLORE_DENIED if name == "explorer" else set()
+        assert set(r.deny) == extra | {CREATE_PAGES}
 
 
 RTK_HOOK = {
@@ -652,6 +656,8 @@ def test_tracked_worker_resolves(tracked: None) -> None:
         "opus",
         "--effort",
         "medium",
+        "--disallowedTools",
+        CREATE_PAGES,
         "--settings",
         "R/settings.json",
     ]
@@ -696,7 +702,7 @@ def test_explorer_is_haiku_and_read_only(tracked: None) -> None:
     assert flags[:2] == ["--model", "haiku"]
     assert "--effort" not in flags
     denied = flags[flags.index("--disallowedTools") + 1].split(",")
-    assert set(denied) == BUILTIN_EXPLORE_DENIED
+    assert set(denied) == BUILTIN_EXPLORE_DENIED | {CREATE_PAGES}
 
 
 def test_chief_sends_questions_to_the_explorer(tracked: None) -> None:

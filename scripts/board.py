@@ -26,7 +26,14 @@
 #      zen-board done <task> [--note TEXT] [--json]
 #      zen-board add <title> --project P [--inbox] [--human-only]
 #                    [--human-approval] [--priority low|medium]
-#                    [--related <task>]... [--json]
+#                    [--related <task>]... [--why LINE] [--asked WORDS]
+#                    [--leftover] [--json]
+#      zen-board proposals [--all] [--json]
+#      zen-board proposals triage <p> fold|drop|merge [--into X] --why LINE
+#      zen-board proposals ask [--json]
+#      zen-board proposals apply [--json]
+#      zen-board proposals settle <p> make|fold|drop
+#      zen-board counts [--json]
 #      zen-board priority <task> low|medium|none [--json]
 #      zen-board relate <task> <task>... [--json]
 #      zen-board note <task> <text> [--json]
@@ -43,7 +50,13 @@
 #      --human-approval  add: set the Human Approval tag; with --human-only
 #                     both tags are set.
 #      --priority P   add: set Priority (low or medium; High is the user's).
-#      --related T    add: link T in Related Tasks (repeatable).
+#      --related T    add: link T in Related Tasks (repeatable); the first one
+#                     is a proposal's origin.
+#      --why LINE     add: why a proposal matters (required, one line, <= 300).
+#      --asked WORDS  add: the user's words asking for the task; chief or a
+#                     session the user talks to only.
+#      --leftover     add: propose a shortcut left by a merge; never asked.
+#      --into X       triage: fold target task, or the proposal merged into.
 #      --note TEXT    done: append a dated note after the status change;
 #                     wontdo: required, the reason.
 #      --check        checklist: tick the open item starting with <item>
@@ -62,7 +75,16 @@
 #              next_order, due, oldest), or "only"
 #      start   Status = In Progress
 #      done    Status = Done and Conclusion Date = today in one PATCH
-#      add     new task (To Do unless --inbox); prints its numeric ID
+#      add     new task (To Do unless --inbox); prints its numeric ID. From an
+#              agent session (or with --leftover) it only stores a proposal
+#              (p12), unless --asked quotes the user.
+#      proposals  lists open, asked and applying ones. triage folds, drops or
+#              merges an open one; ask files up to 10 zen-inbox asks (one group
+#              at a time, unanswered ones expire after 7 days); apply acts on the
+#              answers; settle does one outcome by hand. Only a pick creates a
+#              task.
+#      counts  per project: open, opened today, closed today; waiting
+#              proposals and tasks made with --asked. check prints it too.
 #      note    appends "**YYYY-MM-DD:** text" to the page body
 #      priority  sets Low, Medium or none; refuses High, and refuses to change
 #              a task that is already High (exit 2)
@@ -78,11 +100,12 @@
 #
 #      NOTION_TOKEN comes from the env, else from ~/.zshrc.local. Board and
 #      project IDs and next_order come from the vault config/zen-flow.json,
-#      never this repo.
+#      never this repo. Proposals live in the task_proposals table of
+#      $ZEN_FLOW_DB, else the vault config/zen-flow.db.
 #
 #  EXIT CODES
-#      0 ok   1 API or network error   2 bad usage, task or project not found
-#      3 token or vault config missing
+#      0 ok   1 API, network or zen-inbox error   2 bad usage, task or project
+#      not found   3 token, vault config or zen-flow db missing
 #
 #  AUTHOR
 #      vzsoares.
@@ -96,13 +119,16 @@ import json
 import os
 import re
 import shlex
+import sqlite3
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -137,6 +163,14 @@ HUMAN_APPROVAL = "Human Approval"
 HIGH = "High"
 AGENT_PRIORITIES = {"low": "Low", "medium": "Medium"}
 PRIORITY_ORDER = [HIGH, "Medium", "Low"]
+
+# Same variables as inbox/internal/guard: this stops habit, not an attacker.
+AGENT_ENV = ("AGENT_MANAGER_SESSION_ID", "AGENT_MANAGER_AGENT_PID", "CLAUDECODE")
+ASKING_ROLES = ("", "chief")
+WHY_LIMIT = 300
+ASK_LIMIT = 10
+EXPIRY_DAYS = 7
+PSEUDO_TASK = "proposals"
 
 Json = dict[str, object]
 Transport = Callable[
@@ -222,12 +256,16 @@ class Config:
         raise BoardError(EXIT_USAGE, f"unknown project {name!r}; valid: {valid}")
 
 
-def load_config() -> Config:
+def vault_config_dir() -> Path:
     brain = Path.home() / ".claude" / "second-brain.json"
     vault = text(read_json(brain).get("vault"))
     if not vault:
         raise BoardError(EXIT_CONFIG, f"no vault path in {brain}")
-    path = Path(vault).expanduser() / "config" / "zen-flow.json"
+    return Path(vault).expanduser() / "config"
+
+
+def load_config() -> Config:
+    path = vault_config_dir() / "zen-flow.json"
     raw = read_json(path)
     source = text(obj(raw.get("board")).get("tasks_data_source"))
     source = source.removeprefix("collection://")
@@ -543,7 +581,7 @@ def set_status(client: Notion, cfg: Config, page_id: str, props: Json) -> Task:
     return parse_task(page, cfg)
 
 
-def append_note(client: Notion, page_id: str, note: str) -> None:
+def dated_paragraph(note: str) -> Json:
     rich_text = [
         {
             "type": "text",
@@ -552,10 +590,24 @@ def append_note(client: Notion, page_id: str, note: str) -> None:
         },
         {"type": "text", "text": {"content": f" {note}"}},
     ]
-    block = {
+    return {
         "object": "block",
         "type": "paragraph",
         "paragraph": {"rich_text": rich_text},
+    }
+
+
+def append_note(client: Notion, page_id: str, note: str) -> None:
+    block = dated_paragraph(note)
+    client.request("PATCH", f"/blocks/{page_id}/children", {"children": [block]})
+
+
+def append_todo(client: Notion, page_id: str, item: str) -> None:
+    rich_text = [{"type": "text", "text": {"content": item}}]
+    block = {
+        "object": "block",
+        "type": "to_do",
+        "to_do": {"rich_text": rich_text, "checked": False},
     }
     client.request("PATCH", f"/blocks/{page_id}/children", {"children": [block]})
 
@@ -633,13 +685,7 @@ def checklist_item(
             "PATCH", f"/blocks/{text(match.get('id'))}", {"to_do": {"checked": True}}
         )
     else:
-        rich_text = [{"type": "text", "text": {"content": item}}]
-        block = {
-            "object": "block",
-            "type": "to_do",
-            "to_do": {"rich_text": rich_text, "checked": False},
-        }
-        client.request("PATCH", f"/blocks/{page_id}/children", {"children": [block]})
+        append_todo(client, page_id, item)
     task = parse_task(client.request("GET", f"/pages/{page_id}"), cfg)
     items = open_items(children(client, page_id))
     days = [d for d in (day_of(text(b.get("created_time"))) for b in items) if d]
@@ -736,6 +782,7 @@ def add_task(
     human_approval: bool = False,
     priority: str = "",
     related: list[str] | None = None,
+    paragraphs: list[str] | None = None,
 ) -> Task:
     name = agent_priority(priority) if priority else ""
     links = [resolve(client, cfg, ref) for ref in related or []]
@@ -760,10 +807,763 @@ def add_task(
         "parent": {"type": "data_source_id", "data_source_id": cfg.data_source},
         "properties": props,
     }
+    if paragraphs:
+        body["children"] = [dated_paragraph(p) for p in paragraphs]
     task = parse_task(client.request("POST", "/pages", body), cfg)
     if task.id is None:
         raise BoardError(EXIT_API, f"created {task.url} but the response has no ID")
     return task
+
+
+# =========================================================================== #
+# Proposals store                                                              #
+# =========================================================================== #
+
+# zen-inbox owns user_version on this db: never set it here.
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS task_proposals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  project TEXT NOT NULL,
+  origin TEXT NOT NULL DEFAULT '',
+  why TEXT NOT NULL DEFAULT '',
+  asked TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL DEFAULT '',
+  human_only INTEGER NOT NULL DEFAULT 0,
+  human_approval INTEGER NOT NULL DEFAULT 0,
+  session_id TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT '',
+  leftover INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  choices TEXT NOT NULL DEFAULT '',
+  fold_into TEXT NOT NULL DEFAULT '',
+  decision_id TEXT NOT NULL DEFAULT '',
+  task_id TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  asked_at TEXT NOT NULL DEFAULT '',
+  settled_at TEXT NOT NULL DEFAULT '',
+  settled_by TEXT NOT NULL DEFAULT '',
+  settled_why TEXT NOT NULL DEFAULT ''
+)
+"""
+
+
+def stamp(moment: datetime | None = None) -> str:
+    """UTC ISO as zen-inbox's Stamp, so stored times compare as text."""
+    at = moment or datetime.now(UTC)
+    return at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+
+
+def local_midnight() -> datetime:
+    today = date.today()
+    return datetime(today.year, today.month, today.day).astimezone()
+
+
+def db_path() -> Path:
+    override = os.environ.get("ZEN_FLOW_DB")
+    return Path(override) if override else vault_config_dir() / "zen-flow.db"
+
+
+@contextmanager
+def store() -> Iterator[sqlite3.Connection]:
+    """The existing zen-flow db; never creates one."""
+    path = db_path()
+    try:
+        db = sqlite3.connect(
+            path.resolve().as_uri() + "?mode=rw", uri=True, isolation_level=None
+        )
+        try:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA busy_timeout = 5000")
+            db.execute(SCHEMA)
+            yield db
+        finally:
+            db.close()
+    except sqlite3.Error as exc:
+        raise BoardError(EXIT_CONFIG, f"zen-flow db {path}: {exc}") from exc
+
+
+@dataclass
+class Proposal:
+    id: int
+    title: str
+    project: str
+    origin: str
+    why: str
+    priority: str
+    human_only: bool
+    human_approval: bool
+    role: str
+    leftover: bool
+    status: str
+    choices: str
+    fold_into: str
+    decision_id: str
+    task_id: str
+    created_at: str
+    asked_at: str
+    settled_by: str
+    settled_why: str
+
+    def line(self) -> str:
+        origin = f"  from #{self.origin}" if self.origin else ""
+        return (
+            f"p{self.id}  {self.status}  {self.project}  {self.title}{origin}"
+            f"  : {self.why}"
+        )
+
+
+def to_proposal(row: sqlite3.Row) -> Proposal:
+    def value(key: str) -> str:
+        return str(row[key])
+
+    return Proposal(
+        id=int(row["id"]),
+        title=value("title"),
+        project=value("project"),
+        origin=value("origin"),
+        why=value("why"),
+        priority=value("priority"),
+        human_only=bool(row["human_only"]),
+        human_approval=bool(row["human_approval"]),
+        role=value("role"),
+        leftover=bool(row["leftover"]),
+        status=value("status"),
+        choices=value("choices"),
+        fold_into=value("fold_into"),
+        decision_id=value("decision_id"),
+        task_id=value("task_id"),
+        created_at=value("created_at"),
+        asked_at=value("asked_at"),
+        settled_by=value("settled_by"),
+        settled_why=value("settled_why"),
+    )
+
+
+def select(db: sqlite3.Connection, *statuses: str) -> list[Proposal]:
+    """Oldest first; every row when no status is given."""
+    where = ""
+    if statuses:
+        where = f" WHERE status IN ({', '.join('?' * len(statuses))})"
+    sql = f"SELECT * FROM task_proposals{where} ORDER BY id"
+    return [to_proposal(r) for r in db.execute(sql, statuses)]
+
+
+def update(db: sqlite3.Connection, ident: int, **values: str) -> None:
+    columns = ", ".join(f"{name} = ?" for name in values)
+    db.execute(
+        f"UPDATE task_proposals SET {columns} WHERE id = ?", (*values.values(), ident)
+    )
+
+
+def claim(db: sqlite3.Connection, proposal: Proposal) -> bool:
+    """Move the row to `applying` only if nobody moved it since it was read."""
+    cursor = db.execute(
+        "UPDATE task_proposals SET status = 'applying'"
+        " WHERE id = ? AND status = ? AND decision_id = ?",
+        (proposal.id, proposal.status, proposal.decision_id),
+    )
+    return cursor.rowcount == 1
+
+
+def reopen(db: sqlite3.Connection, ident: int) -> None:
+    update(
+        db,
+        ident,
+        status="open",
+        decision_id="",
+        choices="",
+        fold_into="",
+        asked_at="",
+    )
+
+
+def settle_row(
+    db: sqlite3.Connection,
+    ident: int,
+    status: str,
+    by: str,
+    reason: str = "",
+    task_id: str = "",
+) -> None:
+    update(
+        db,
+        ident,
+        status=status,
+        settled_at=stamp(),
+        settled_by=by,
+        settled_why=reason,
+        task_id=task_id,
+    )
+
+
+def is_agent() -> bool:
+    return any(os.environ.get(name) for name in AGENT_ENV)
+
+
+def one_line(value: str, flag: str) -> str:
+    line = value.strip()
+    if not line or "\n" in line or "\r" in line or len(line) > WHY_LIMIT:
+        raise BoardError(
+            EXIT_USAGE, f"{flag} takes one non-empty line of at most {WHY_LIMIT}"
+        )
+    return line
+
+
+def clip(value: str) -> str:
+    return value if len(value) <= WHY_LIMIT else value[: WHY_LIMIT - 1] + "…"
+
+
+def propose(
+    cfg: Config,
+    title: str,
+    project: str,
+    why: str | None,
+    related: list[str],
+    priority: str = "",
+    human_only: bool = False,
+    human_approval: bool = False,
+    leftover: bool = False,
+) -> tuple[int, str]:
+    """Store a proposal without touching Notion; returns (id, status)."""
+    if why is None:
+        raise BoardError(
+            EXIT_USAGE,
+            'agents do not create tasks: pass --why "<one line>" to propose it,'
+            " or fix, fold or drop it",
+        )
+    why = one_line(why, "--why")
+    title = title.strip()
+    if not title:
+        raise BoardError(EXIT_USAGE, "title is empty")
+    origin = ""
+    if related:
+        match = re.fullmatch(r"#?(\d+)", related[0].strip())
+        if not match:
+            raise BoardError(EXIT_USAGE, "a proposal's --related takes a task number")
+        origin = match[1]
+    name = cfg.project_name(cfg.project_id(project))
+    level = agent_priority(priority) if priority else ""
+    with store() as db:
+        # Write lock first, so two sessions cannot both insert the same title.
+        db.execute("BEGIN IMMEDIATE")
+        for row in select(db, "open", "asked"):
+            if row.project == name and row.title.casefold() == title.casefold():
+                if row.status == "open":
+                    update(db, row.id, why=clip(f"{row.why} · {why}"))
+                db.execute("COMMIT")
+                return row.id, row.status
+        cursor = db.execute(
+            "INSERT INTO task_proposals (title, project, origin, why, priority,"
+            " human_only, human_approval, session_id, role, leftover, status,"
+            " created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)",
+            (
+                title,
+                name,
+                origin,
+                why,
+                level,
+                int(human_only),
+                int(human_approval),
+                os.environ.get("AGENT_MANAGER_SESSION_ID", ""),
+                os.environ.get("ZEN_ROLE", ""),
+                int(leftover),
+                stamp(),
+            ),
+        )
+        ident = cursor.lastrowid or 0
+        db.execute("COMMIT")
+    return ident, "open"
+
+
+def add_asked(
+    client: Notion,
+    cfg: Config,
+    title: str,
+    project: str,
+    words: str,
+    create: Callable[[list[str]], Task],
+) -> Task:
+    """Create a task on the user's words and keep a `direct` row of it."""
+    name = cfg.project_name(cfg.project_id(project))
+    with store() as db:
+        cursor = db.execute(
+            "INSERT INTO task_proposals (title, project, asked, session_id, role,"
+            " status, created_at) VALUES (?, ?, ?, ?, ?, 'direct', ?)",
+            (
+                title,
+                name,
+                words,
+                os.environ.get("AGENT_MANAGER_SESSION_ID", ""),
+                os.environ.get("ZEN_ROLE", ""),
+                stamp(),
+            ),
+        )
+        ident = cursor.lastrowid or 0
+        try:
+            task = create([f'Asked by the user: "{words}"'])
+        except BoardError:
+            db.execute("DELETE FROM task_proposals WHERE id = ?", (ident,))
+            raise
+        update(db, ident, task_id=str(task.id))
+    return task
+
+
+# =========================================================================== #
+# Proposals: triage, ask, apply                                                #
+# =========================================================================== #
+
+
+def run_inbox(args: list[str]) -> tuple[int, str, str]:
+    try:
+        done = subprocess.run(
+            ["zen-inbox", *args], capture_output=True, text=True, check=False
+        )
+    except OSError as exc:
+        raise BoardError(EXIT_API, f"zen-inbox: {exc}") from exc
+    return done.returncode, done.stdout, done.stderr
+
+
+inbox_runner: Callable[[list[str]], tuple[int, str, str]] = run_inbox
+
+
+def inbox_json(args: list[str]) -> Json:
+    code, out, err = inbox_runner(args)
+    if code != 0:
+        raise BoardError(EXIT_API, f"zen-inbox {args[0]}: {err.strip()}")
+    try:
+        return obj(json.loads(out))
+    except ValueError as exc:
+        raise BoardError(EXIT_API, f"zen-inbox {args[0]}: bad JSON") from exc
+
+
+def show_decision(decision_id: str) -> Json | None:
+    """None when zen-inbox has no such decision."""
+    code, out, err = inbox_runner(["show", decision_id, "--json"])
+    if code != 0:
+        if "no decision" in err:
+            return None
+        raise BoardError(EXIT_API, f"zen-inbox show: {err.strip()}")
+    try:
+        return obj(json.loads(out))
+    except ValueError as exc:
+        raise BoardError(EXIT_API, "zen-inbox show: bad JSON") from exc
+
+
+def open_page(client: Notion, cfg: Config, number: str) -> str:
+    """The page id of an open task, "" when it is closed or gone."""
+    try:
+        found = task_of(client, cfg, number)
+    except BoardError as exc:
+        if exc.code != EXIT_USAGE:
+            raise
+        return ""
+    return found.page_id.replace("-", "") if found.status in STATUS_ORDER else ""
+
+
+def fold_target(proposal: Proposal, tasks: list[Task]) -> str:
+    """The open origin, else the project's oldest open leftovers task, else ""."""
+    if any(str(t.id) == proposal.origin for t in tasks):
+        return proposal.origin
+    lists = [
+        t
+        for t in tasks
+        if t.id is not None
+        and t.project == proposal.project
+        and "leftovers" in t.title.lower()
+    ]
+    if not lists:
+        return ""
+    return str(min(lists, key=lambda t: timestamp(t.created)).id)
+
+
+def perform(
+    db: sqlite3.Connection,
+    client: Notion,
+    cfg: Config,
+    proposal: Proposal,
+    outcome: str,
+    by: str,
+    note: str = "",
+    reason: str = "",
+    target: str = "",
+) -> str:
+    """Run a claimed row's outcome and return the change line. A Notion error
+    puts the row back as it was read."""
+    ident = proposal.id
+    target = target or proposal.fold_into
+    try:
+        if outcome == "drop":
+            settle_row(db, ident, "dropped", by, reason)
+            return f"p{ident} dropped: {proposal.title}"
+        if outcome == "fold":
+            page_id = open_page(client, cfg, target)
+            if not page_id:
+                reopen(db, ident)
+                return f"p{ident} reopened: #{target} is closed"
+            item = f"{proposal.title}: {proposal.why}"
+            if note:
+                item += f" ({note})"
+            append_todo(client, page_id, item)
+            settle_row(db, ident, "folded", by, reason, target)
+            return f"p{ident} folded into #{target}: {proposal.title}"
+        origin = f" from #{proposal.origin}" if proposal.origin else ""
+        paragraphs = [f"Proposed{origin}: {proposal.why}"]
+        if note:
+            paragraphs.append(f"Note: {note}")
+        related: list[str] = []
+        if proposal.origin:
+            try:
+                related = [resolve(client, cfg, proposal.origin)]
+            except BoardError as exc:
+                if exc.code != EXIT_USAGE:
+                    raise
+        task = add_task(
+            client,
+            cfg,
+            proposal.title,
+            proposal.project,
+            False,
+            proposal.human_only,
+            proposal.human_approval,
+            proposal.priority,
+            related,
+            paragraphs,
+        )
+        settle_row(db, ident, "made", by, reason, str(task.id))
+        return f"p{ident} made #{task.id}: {proposal.title}"
+    except BoardError:
+        update(db, ident, status=proposal.status)
+        raise
+
+
+OUTCOMES = {"m": "make", "f": "fold", "d": "drop"}
+
+
+def picked(proposal: Proposal, decision: Json) -> str:
+    """The outcome of a pick answer, "" for any other answer."""
+    if text(decision.get("answer_kind")) != "pick":
+        return ""
+    index = "abcd".find(text(decision.get("answer_option")) or "?")
+    if not 0 <= index < len(proposal.choices):
+        return ""
+    return OUTCOMES.get(proposal.choices[index], "")
+
+
+def apply_answers(
+    db: sqlite3.Connection, client: Notion, cfg: Config
+) -> tuple[list[str], bool]:
+    """Act on answered asks; returns (change lines, whether something failed)."""
+    lines: list[str] = []
+    failed = False
+    for proposal in select(db, "asked", "applying"):
+        ident = proposal.id
+        if proposal.status == "applying":
+            lines.append(f"p{ident} interrupted: check the board, then settle it")
+            continue
+        try:
+            decision = show_decision(proposal.decision_id)
+            status = text(decision.get("status")) if decision else "withdrawn"
+            if status == "open":
+                continue
+            if decision is None or status == "withdrawn":
+                reopen(db, ident)
+                lines.append(f"p{ident} back to open: its ask is gone")
+                continue
+            outcome = picked(proposal, decision)
+            if not outcome:
+                said = (
+                    text(decision.get("answer_text"))
+                    or text(decision.get("note"))
+                    or text(decision.get("answer_kind"))
+                )
+                lines.append(f"p{ident} unsettled: {said}")
+                continue
+            if claim(db, proposal):
+                note = text(decision.get("note"))
+                lines.append(
+                    perform(db, client, cfg, proposal, outcome, "user", note=note)
+                )
+        except BoardError as exc:
+            print(f"zen-board: p{ident}: {exc}", file=sys.stderr)
+            failed = True
+    return lines, failed
+
+
+def expire_old(db: sqlite3.Connection) -> list[str]:
+    cutoff = stamp(datetime.now(UTC) - timedelta(days=EXPIRY_DAYS))
+    lines: list[str] = []
+    for proposal in select(db, "asked"):
+        if proposal.asked_at > cutoff:
+            continue
+        decision = show_decision(proposal.decision_id)
+        if decision is None or text(decision.get("status")) != "open":
+            continue
+        code, _, err = inbox_runner(["withdraw", proposal.decision_id, "--force"])
+        # 3: withdrawn, but the gone session could not be told.
+        if code not in (0, 3):
+            print(f"zen-board: p{proposal.id}: {err.strip()}", file=sys.stderr)
+            continue
+        settle_row(db, proposal.id, "expired", "")
+        lines.append(f"p{proposal.id} expired: {proposal.title}")
+    return lines
+
+
+def file_ask(
+    db: sqlite3.Connection,
+    proposal: Proposal,
+    target: str,
+    brief: str,
+) -> str:
+    choices = "mfd" if target else "md"
+    args = ["ask", PSEUDO_TASK, "-q", proposal.title, "-o", "Make it a task"]
+    if target:
+        args += ["-o", f"Fold into #{target} as a checklist line"]
+    args += ["-o", "Drop it"]
+    if target:
+        args += ["--rec", "b"]
+    context = [proposal.project]
+    if proposal.origin:
+        context.append(f"from #{proposal.origin}")
+    context.append(f"by {proposal.role or 'session'}: {proposal.why}")
+    args += ["--context", " · ".join(context)]
+    args += ["--title", "New task proposals", "--brief", brief, "--json"]
+    decision_id = text(inbox_json(args).get("id"))
+    if not decision_id:
+        raise BoardError(EXIT_API, "zen-inbox ask returned no id")
+    update(
+        db,
+        proposal.id,
+        status="asked",
+        decision_id=decision_id,
+        choices=choices,
+        fold_into=target,
+        asked_at=stamp(),
+    )
+    return decision_id
+
+
+@dataclass
+class Asked:
+    changes: list[str]
+    asked: list[str]
+    waiting: int
+    failed: bool
+
+
+def ask_user(db: sqlite3.Connection, client: Notion, cfg: Config) -> Asked:
+    changes, failed = apply_answers(db, client, cfg)
+    changes += expire_old(db)
+    leftovers = [p for p in select(db, "open") if p.leftover]
+    waiting = len(select(db, "asked"))
+    queued = [p for p in select(db, "open") if not p.leftover]
+    tasks = open_tasks(client, cfg) if leftovers or (queued and not waiting) else []
+    for proposal in leftovers:
+        if not claim(db, proposal):
+            continue
+        target = fold_target(proposal, tasks)
+        outcome = "fold" if target else "drop"
+        try:
+            changes.append(
+                perform(
+                    db, client, cfg, proposal, outcome, "triage",
+                    reason="merge leftover", target=target,
+                )
+            )  # fmt: skip
+        except BoardError as exc:
+            print(f"zen-board: p{proposal.id}: {exc}", file=sys.stderr)
+            failed = True
+    asked: list[str] = []
+    if not waiting:
+        batch = queued[:ASK_LIMIT]
+        brief = f"{len(batch)} to pick, {len(queued) - len(batch)} more wait"
+        for proposal in batch:
+            decision_id = file_ask(db, proposal, fold_target(proposal, tasks), brief)
+            asked.append(f"p{proposal.id} asked: {decision_id}")
+    return Asked(changes, asked, waiting, failed)
+
+
+def proposal_id(ref: str) -> int:
+    match = re.fullmatch(r"p(\d+)", ref.strip().lower())
+    if not match:
+        raise BoardError(EXIT_USAGE, f"{ref!r} is not a proposal id like p12")
+    return int(match[1])
+
+
+def find_proposal(db: sqlite3.Connection, ref: str) -> Proposal:
+    ident = proposal_id(ref)
+    found = next((p for p in select(db) if p.id == ident), None)
+    if found is None:
+        raise BoardError(EXIT_USAGE, f"no proposal p{ident}")
+    return found
+
+
+def merge_proposal(
+    db: sqlite3.Connection, proposal: Proposal, into: str, reason: str
+) -> str:
+    db.execute("BEGIN IMMEDIATE")
+    source = find_proposal(db, f"p{proposal.id}")
+    other = find_proposal(db, into)
+    if (
+        source.status != "open"
+        or other.status != "open"
+        or other.id == source.id
+        or other.project != source.project
+    ):
+        db.execute("ROLLBACK")
+        raise BoardError(
+            EXIT_USAGE, "merge --into takes another open proposal of the same project"
+        )
+    update(db, other.id, why=clip(f"{other.why} · {source.title}"))
+    settle_row(db, source.id, "merged", "triage", reason)
+    db.execute("COMMIT")
+    return f"p{source.id} merged into p{other.id}: {source.title}"
+
+
+def triage_proposal(
+    db: sqlite3.Connection, ref: str, verb: str, into: str, why: str
+) -> str:
+    if verb not in ("fold", "drop", "merge"):
+        raise BoardError(EXIT_USAGE, "triage takes fold, drop or merge")
+    reason = one_line(why, "--why")
+    proposal = find_proposal(db, ref)
+    if proposal.status != "open":
+        raise BoardError(
+            EXIT_USAGE, f"p{proposal.id} is {proposal.status}: triage takes open ones"
+        )
+    if verb == "merge":
+        return merge_proposal(db, proposal, into, reason)
+    client, cfg = connect()
+    target = ""
+    if verb == "fold":
+        if into:
+            match = re.fullmatch(r"#?(\d+)", into.strip())
+            if not match or not open_page(client, cfg, match[1]):
+                raise BoardError(EXIT_USAGE, f"--into {into!r} is not an open task")
+            target = match[1]
+        else:
+            target = fold_target(proposal, open_tasks(client, cfg))
+        if not target:
+            raise BoardError(EXIT_USAGE, "no open task to fold into: pass --into")
+    if not claim(db, proposal):
+        raise BoardError(EXIT_USAGE, f"p{proposal.id} changed meanwhile")
+    return perform(
+        db, client, cfg, proposal, verb, "triage", reason=reason, target=target
+    )
+
+
+def settle_by_hand(db: sqlite3.Connection, ref: str, outcome: str) -> str:
+    if outcome not in OUTCOMES.values():
+        raise BoardError(EXIT_USAGE, "settle takes make, fold or drop")
+    proposal = find_proposal(db, ref)
+    closed_without_pick = False
+    if proposal.status == "asked":
+        decision = show_decision(proposal.decision_id) or {}
+        closed_without_pick = (
+            text(decision.get("status")) == "answered"
+            and text(decision.get("answer_kind")) != "pick"
+        )
+    if proposal.status != "applying" and not closed_without_pick:
+        raise BoardError(
+            EXIT_USAGE,
+            f"p{proposal.id} is not interrupted or answered in words: not settled",
+        )
+    client, cfg = connect()
+    target = proposal.fold_into
+    if outcome == "fold" and not target:
+        target = fold_target(proposal, open_tasks(client, cfg))
+        if not target:
+            raise BoardError(EXIT_USAGE, "no open task to fold into")
+    if not claim(db, proposal):
+        raise BoardError(EXIT_USAGE, f"p{proposal.id} changed meanwhile")
+    return perform(db, client, cfg, proposal, outcome, "user", target=target)
+
+
+# =========================================================================== #
+# Counts                                                                       #
+# =========================================================================== #
+
+
+@dataclass
+class ProjectCount:
+    project: str
+    open: int = 0
+    opened: int = 0
+    closed: int = 0
+
+
+@dataclass
+class Counts:
+    open: int
+    opened: int
+    closed: int
+    proposals: int | None
+    asked: int | None
+    projects: list[ProjectCount]
+
+    def block(self) -> str:
+        waiting = "?" if self.proposals is None else str(self.proposals)
+        head = (
+            f"open {self.open} · today +{self.opened} −{self.closed}"
+            f" · proposals {'' if self.proposals is None else 'waiting '}{waiting}"
+        )
+        if self.asked is not None:
+            head += f" · made on your words {self.asked}"
+        rows = [
+            f"  {p.project:<12}{p.open:>5}   +{p.opened} −{p.closed}"
+            for p in self.projects
+        ]
+        return "\n".join([head, *rows])
+
+
+def stored_counts() -> tuple[int | None, int | None]:
+    """(waiting proposals, today's --asked tasks); Nones without a usable db."""
+    try:
+        with store() as db:
+            waiting = len(select(db, "open", "asked", "applying"))
+            since = stamp(local_midnight())
+            asked = sum(p.created_at >= since for p in select(db, "direct"))
+    except BoardError as exc:
+        print(f"zen-board: {exc}", file=sys.stderr)
+        return None, None
+    return waiting, asked
+
+
+def board_counts(client: Notion, cfg: Config, tasks: list[Task]) -> Counts:
+    rows: dict[str, ProjectCount] = {}
+
+    def row(project: str) -> ProjectCount:
+        return rows.setdefault(project, ProjectCount(project))
+
+    for task in tasks:
+        row(task.project).open += 1
+    created: Json = {
+        "timestamp": "created_time",
+        "created_time": {"on_or_after": local_midnight().isoformat()},
+    }
+    opened = [parse_task(p, cfg) for p in query(client, cfg, created)]
+    for task in opened:
+        row(task.project).opened += 1
+    concluded: Json = {
+        "property": CONCLUSION,
+        "date": {"equals": date.today().isoformat()},
+    }
+    closed = [
+        t
+        for t in (parse_task(p, cfg) for p in query(client, cfg, concluded))
+        if t.status in (DONE, WONT_DO)
+    ]
+    for task in closed:
+        row(task.project).closed += 1
+    waiting, asked = stored_counts()
+    return Counts(
+        open=len(tasks),
+        opened=len(opened),
+        closed=len(closed),
+        proposals=waiting,
+        asked=asked,
+        projects=sorted(rows.values(), key=lambda r: (-r.open, r.project)),
+    )
 
 
 # =========================================================================== #
@@ -796,16 +1596,29 @@ OTHERS_ARG = typer.Argument(..., help="Tasks to link.")
 def check(as_json: bool = JSON_OPT) -> None:
     """List open tasks: In Progress, To Do, Blocked, Inbox."""
     try:
-        tasks = open_tasks(*connect())
+        client, cfg = connect()
+        tasks = open_tasks(client, cfg)
+        if as_json:
+            emit([t.to_json() for t in tasks])
+            return
+        for task in tasks:
+            print(task.line())
+        if not tasks:
+            print("nothing open")
+        print(board_counts(client, cfg, tasks).block())
     except BoardError as exc:
         raise fail(exc) from exc
-    if as_json:
-        emit([t.to_json() for t in tasks])
-        return
-    for task in tasks:
-        print(task.line())
-    if not tasks:
-        print("nothing open")
+
+
+@app.command()
+def counts(as_json: bool = JSON_OPT) -> None:
+    """Per project: open, opened today, closed today; waiting proposals."""
+    try:
+        client, cfg = connect()
+        result = board_counts(client, cfg, open_tasks(client, cfg))
+    except BoardError as exc:
+        raise fail(exc) from exc
+    emit(asdict(result)) if as_json else print(result.block())
 
 
 @app.command("next")
@@ -875,25 +1688,162 @@ def add(
     ),
     priority: str = typer.Option("", "--priority", help="low or medium."),
     related: list[str] = RELATED_OPT,
+    why: str | None = typer.Option(None, "--why", help="Why a proposal matters."),
+    asked: str | None = typer.Option(
+        None, "--asked", help="The user's words asking for this task."
+    ),
+    leftover: bool = typer.Option(False, "--leftover", help="Merge shortcut."),
     as_json: bool = JSON_OPT,
 ) -> None:
-    """Create a task and print its numeric ID."""
+    """Create a task and print its ID; from an agent, only propose it."""
     try:
+        agent = is_agent()
+        words = None
+        if asked is not None:
+            words = asked.strip()
+            if agent and os.environ.get("ZEN_ROLE", "") not in ASKING_ROLES:
+                raise BoardError(
+                    EXIT_USAGE,
+                    "only chief or a session the user talks to may pass --asked",
+                )
+            if not words:
+                raise BoardError(EXIT_USAGE, "--asked needs the user's words")
+        if leftover or (agent and words is None):
+            ident, status = propose(
+                load_config(),
+                title,
+                project,
+                why,
+                related,
+                priority,
+                human_only,
+                human_approval,
+                leftover,
+            )
+            if as_json:
+                emit({"proposal": ident, "status": status, "id": None})
+            else:
+                print(f"proposed p{ident} (no task created; the user picks)")
+            return
         client, cfg = connect()
-        created = add_task(
-            client,
-            cfg,
-            title,
-            project,
-            inbox,
-            human_only,
-            human_approval,
-            priority,
-            related,
-        )
+
+        def create(paragraphs: list[str]) -> Task:
+            return add_task(
+                client,
+                cfg,
+                title,
+                project,
+                inbox,
+                human_only,
+                human_approval,
+                priority,
+                related,
+                paragraphs,
+            )
+
+        if words is None:
+            created = create([])
+        elif agent:
+            created = add_asked(client, cfg, title, project, words, create)
+        else:
+            created = create([f'Asked by the user: "{words}"'])
     except BoardError as exc:
         raise fail(exc) from exc
     emit(created.to_json()) if as_json else print(created.id)
+
+
+proposals_app = typer.Typer(add_completion=False)
+app.add_typer(proposals_app, name="proposals", help="Proposed tasks the user picks.")
+
+
+@proposals_app.callback(invoke_without_command=True)
+def proposals(
+    ctx: typer.Context,
+    show_all: bool = typer.Option(False, "--all", help="Include settled ones."),
+    as_json: bool = JSON_OPT,
+) -> None:
+    """List open, asked and applying proposals."""
+    if ctx.invoked_subcommand:
+        return
+    try:
+        with store() as db:
+            rows = select(db, *(() if show_all else ("open", "asked", "applying")))
+    except BoardError as exc:
+        raise fail(exc) from exc
+    if as_json:
+        emit([asdict(p) for p in rows])
+        return
+    for row in rows:
+        print(row.line())
+    if not rows:
+        print("no proposals")
+
+
+@proposals_app.command()
+def triage(
+    proposal: str,
+    verb: str = typer.Argument(..., help="fold, drop or merge."),
+    into: str = typer.Option("", "--into", help="Task, or proposal for merge."),
+    why: str = typer.Option(..., "--why", help="Triage reason."),
+) -> None:
+    """Fold, drop or merge an open proposal before the user sees it."""
+    try:
+        with store() as db:
+            print(triage_proposal(db, proposal, verb, into, why))
+    except BoardError as exc:
+        raise fail(exc) from exc
+
+
+@proposals_app.command()
+def ask(as_json: bool = JSON_OPT) -> None:
+    """Apply answers, expire old asks, then file up to 10 new ones."""
+    try:
+        with store() as db:
+            client, cfg = connect()
+            result = ask_user(db, client, cfg)
+    except BoardError as exc:
+        raise fail(exc) from exc
+    if as_json:
+        emit(asdict(result))
+    else:
+        for line in [*result.changes, *result.asked]:
+            print(line)
+        if result.waiting:
+            print(f"{result.waiting} proposals still wait for your pick")
+        elif not result.asked:
+            print("no proposals")
+    if result.failed:
+        raise typer.Exit(EXIT_API)
+
+
+@proposals_app.command()
+def apply(as_json: bool = JSON_OPT) -> None:
+    """Act on the answered asks; safe to run twice."""
+    try:
+        with store() as db:
+            client, cfg = connect()
+            lines, failed = apply_answers(db, client, cfg)
+    except BoardError as exc:
+        raise fail(exc) from exc
+    if as_json:
+        emit(lines)
+    else:
+        for line in lines:
+            print(line)
+    if failed:
+        raise typer.Exit(EXIT_API)
+
+
+@proposals_app.command()
+def settle(
+    proposal: str, outcome: str = typer.Argument(..., help="make, fold or drop.")
+) -> None:
+    """Do one outcome by hand for an unsettled or interrupted proposal."""
+    try:
+        with store() as db:
+            print(settle_by_hand(db, proposal, outcome))
+    except BoardError as exc:
+        raise fail(exc) from exc
 
 
 @app.command("priority")

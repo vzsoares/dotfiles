@@ -589,6 +589,19 @@ visible chats newest first, which is where chat IDs show.
   `--json` is `{dry_run, deleted: [{id, kind, mode}], skipped: [{id, reason}]}`. No y/N
   prompt. No panel key and no undo yet.
 
+## Task proposals
+
+An agent's `zen-board add` stores a row in `task_proposals` (`zen-flow.db`) instead of
+creating a task, so the board grows only on the user's pick. `board.py` creates that
+table itself and never touches `user_version`, which `zen-inbox` owns.
+
+`zen-board proposals ask` files one ask per proposal under the pseudo-task `proposals`
+(`proposals.1`, `proposals.2`…), which gives one cockpit row, one thread and one Send
+with no UI code. `apply` reads each answer with `zen-inbox show --json`, claims the row
+(`asked` → `applying`) and then makes, folds or drops. A killed process leaves
+`applying`, settled by hand with `proposals settle`. The `report-18` routine triages
+first, then asks and applies; see the zen-flow skill.
+
 ## IDs
 
 `<task>.<n>` with n = 1 + the highest n ever used for that task (withdrawn included);

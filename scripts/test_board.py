@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sqlite3
 import sys
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -97,6 +98,8 @@ def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Fake:
     write_vault(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("NOTION_TOKEN", TOKEN)
+    for name in (*board.AGENT_ENV, "ZEN_ROLE", "ZEN_FLOW_DB"):
+        monkeypatch.delenv(name, raising=False)
     f = Fake()
     monkeypatch.setattr(board, "transport", f)
     monkeypatch.setattr(board, "sleep", lambda _s: None)
@@ -197,22 +200,25 @@ def statuses_in(filter_: object) -> list[object]:
 
 
 def test_check_filters_open_statuses_without_urgent(fake: Fake) -> None:
-    fake.push(results())
+    for _ in range(3):
+        fake.push(results())
     code, out, _ = run("check")
-    assert (code, out.strip()) == (0, "nothing open")
+    assert (code, out.splitlines()[0]) == (0, "nothing open")
     names = statuses_in(fake.calls[0][2]["filter"])
     assert {board.IN_PROGRESS, board.TODO, board.BLOCKED, None} <= set(names)
-    assert len(fake.calls) == 1
+    assert len(fake.calls) == 3
 
 
 def test_check_follows_pagination(fake: Fake) -> None:
     fake.push(results(page(1, board.TODO, due="2026-12-01"), cursor="c2"))
     fake.push(results(page(2, board.IN_PROGRESS, project=WORK)))
+    fake.push(results())
+    fake.push(results())
     code, out, _ = run("check")
     assert code == 0
     assert fake.calls[1][2]["start_cursor"] == "c2"
     assert "start_cursor" not in fake.calls[0][2]
-    assert out.splitlines() == [
+    assert out.splitlines()[:2] == [
         "#2  In Progress  Work  task 2",
         f"#1  {board.TODO}  Me  task 1  (due 2026-12-01)",
     ]
@@ -245,8 +251,10 @@ def test_check_json_shape_and_unmapped_project(fake: Fake) -> None:
 
 def test_check_shows_priority_and_related_ids(fake: Fake) -> None:
     fake.push(results(page(4, board.TODO, priority="High", related=(WORK,))))
+    fake.push(results())
+    fake.push(results())
     code, out, _ = run("check")
-    assert (code, out.strip()) == (0, f"#4  {board.TODO}  Me  [High]  task 4")
+    assert (code, out.splitlines()[0]) == (0, f"#4  {board.TODO}  Me  [High]  task 4")
     fake.push(results(page(4, board.TODO, priority="Low", related=(WORK, ME))))
     (task,) = json.loads(run("check", "--json")[1])
     assert (task["priority"], task["related"]) == ("Low", [WORK, ME])
@@ -613,6 +621,576 @@ def test_add_without_agent_groups_takes_names_only(
     assert cfg.project_id("work") == WORK
     with pytest.raises(board.BoardError):
         cfg.project_id("office")
+
+
+# == The gate on add ========================================================= #
+
+
+@pytest.fixture
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake: Fake) -> Path:
+    path = tmp_path / "zen-flow.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute("PRAGMA user_version = 18")
+    monkeypatch.setenv("ZEN_FLOW_DB", str(path))
+    return path
+
+
+def rows(path: Path) -> list[Json]:
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    try:
+        found = conn.execute("SELECT * FROM task_proposals ORDER BY id")
+        return [dict(r) for r in found]
+    except sqlite3.OperationalError:
+        return []
+    finally:
+        conn.close()
+
+
+def as_agent(monkeypatch: pytest.MonkeyPatch, role: str = "worker") -> None:
+    monkeypatch.setenv("CLAUDECODE", "1")
+    if role:
+        monkeypatch.setenv("ZEN_ROLE", role)
+
+
+def propose(title: str, *extra: str, project: str = "Me") -> None:
+    args = ["add", title, "--project", project, "--why", "w", *extra]
+    res = CliRunner().invoke(board.app, args, env={"CLAUDECODE": "1"})
+    assert res.exit_code == 0, res.stderr
+
+
+def test_user_shell_creates_and_leaves_the_db_alone(fake: Fake, db: Path) -> None:
+    before = db.read_bytes()
+    fake.push(page(601, board.TODO))
+    assert run("add", "x", "--project", "Me")[:2] == (0, "601\n")
+    assert db.read_bytes() == before
+
+
+@pytest.mark.parametrize("name", board.AGENT_ENV)
+def test_each_agent_variable_alone_only_proposes(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setenv(name, "1")
+    monkeypatch.delenv("NOTION_TOKEN")
+    code, out, _ = run(
+        "add", " New thing ", "--project", "office", "--why", "it breaks",
+        "--related", "#570", "--priority", "low", "--human-only", "--inbox",
+    )  # fmt: skip
+    assert (code, out) == (0, "proposed p1 (no task created; the user picks)\n")
+    assert fake.calls == []
+    (row,) = rows(db)
+    assert (row["title"], row["project"], row["origin"], row["why"]) == (
+        "New thing",
+        "Work",
+        "570",
+        "it breaks",
+    )
+    assert (row["status"], row["priority"], row["human_only"]) == ("open", "Low", 1)
+
+
+def test_proposal_json(fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    as_agent(monkeypatch)
+    code, out, _ = run("add", "x", "--project", "Me", "--why", "w", "--json")
+    assert (code, json.loads(out)) == (
+        0,
+        {"proposal": 1, "status": "open", "id": None},
+    )
+
+
+@pytest.mark.parametrize("role", ["chief", ""])
+def test_asked_creates_with_the_quote_and_a_direct_row(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch, role: str
+) -> None:
+    as_agent(monkeypatch, role)
+    fake.push(page(610, board.TODO))
+    code, out, _ = run("add", "x", "--project", "Me", "--asked", "add a task for x")
+    assert (code, out) == (0, "610\n")
+    assert note_text(fake.calls[0][2]) == (
+        [f"{TODAY}:", ' Asked by the user: "add a task for x"'],
+        [True, None],
+    )
+    (row,) = rows(db)
+    assert (row["status"], row["task_id"], row["asked"]) == (
+        "direct",
+        "610",
+        "add a task for x",
+    )
+
+
+def test_a_failed_asked_create_leaves_no_row(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_agent(monkeypatch, "chief")
+    fake.push({"message": "down"}, status=500)
+    assert run("add", "x", "--project", "Me", "--asked", "do")[0] == board.EXIT_API
+    assert rows(db) == []
+
+
+@pytest.mark.parametrize(
+    "role", ["orchestrator", "worker", "spec-writer", "designer", "explorer"]
+)
+def test_asked_is_refused_for_other_roles(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch, role: str
+) -> None:
+    as_agent(monkeypatch, role)
+    code, _, err = run("add", "x", "--project", "Me", "--asked", "do it")
+    assert code == board.EXIT_USAGE
+    assert "only chief or a session the user talks to may pass --asked" in err
+    assert fake.calls == [] and rows(db) == []
+
+
+def test_blank_asked_exits_2(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_agent(monkeypatch, "chief")
+    assert run("add", "x", "--project", "Me", "--asked", "  ")[0] == board.EXIT_USAGE
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize(
+    "extra", [(), ("--why", " "), ("--why", "a\nb"), ("--why", "y" * 301)]
+)
+def test_proposal_needs_a_one_line_why(
+    fake: Fake,
+    db: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    extra: tuple[str, ...],
+) -> None:
+    as_agent(monkeypatch)
+    code, _, err = run("add", "x", "--project", "Me", *extra)
+    assert code == board.EXIT_USAGE
+    assert ("fix, fold or drop" in err) == (not extra)
+    assert fake.calls == [] and rows(db) == []
+
+
+def test_proposal_origin_must_be_a_number(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_agent(monkeypatch)
+    code, _, _ = run("add", "x", "--project", "Me", "--why", "w", "--related", PAGE)
+    assert code == board.EXIT_USAGE
+
+
+def test_leftover_from_a_user_shell_proposes(fake: Fake, db: Path) -> None:
+    propose("s", "--leftover")
+    assert fake.calls == []
+    assert rows(db)[0]["leftover"] == 1
+
+
+def test_missing_db_fails_closed(
+    fake: Fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_agent(monkeypatch, "chief")
+    monkeypatch.setenv("ZEN_FLOW_DB", str(tmp_path / "absent.db"))
+    for flag in ("--why", "--asked"):
+        assert run("add", "x", "--project", "Me", flag, "w")[0] == board.EXIT_CONFIG
+    assert fake.calls == []
+    assert not (tmp_path / "absent.db").exists()
+
+
+def test_store_keeps_user_version_and_merges_a_repeat(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_agent(monkeypatch)
+    propose("Same Title")
+    _, out, _ = run("add", " same title", "--project", "Me", "--why", "again")
+    assert out.startswith("proposed p1 ")
+    assert [r["why"] for r in rows(db)] == ["w · again"]
+    assert run("add", "same title", "--project", "Me", "--why", "z" * 300)[0] == 0
+    (row,) = rows(db)
+    assert isinstance(row["why"], str) and len(row["why"]) == 300
+    propose("same title", project="Work")
+    assert len(rows(db)) == 2
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone() == (18,)
+
+
+# == Triage, ask, apply ====================================================== #
+
+
+@dataclass
+class FakeInbox:
+    decisions: dict[str, Json] = field(default_factory=dict)
+    calls: list[list[str]] = field(default_factory=list)
+    withdraw_code: int = 0
+
+    def __call__(self, args: list[str]) -> tuple[int, str, str]:
+        self.calls.append(args)
+        if args[0] == "ask":
+            ident = f"proposals.{len(self.decisions) + 1}"
+            self.decisions[ident] = {"status": "open"}
+            return 0, json.dumps({"id": ident}), ""
+        if args[1] not in self.decisions:
+            return 1, "", f"zen-inbox: no decision {args[1]}"
+        if args[0] == "withdraw":
+            self.decisions[args[1]] = {"status": "withdrawn"}
+            return self.withdraw_code, "", ""
+        return 0, json.dumps(self.decisions[args[1]]), ""
+
+    def asks(self) -> list[list[str]]:
+        return [c for c in self.calls if c[0] == "ask"]
+
+    def pick(self, ident: str, letter: str, note: str = "") -> None:
+        self.decisions[ident] = {
+            "status": "answered",
+            "answer_kind": "pick",
+            "answer_option": letter,
+            "note": note,
+        }
+
+
+@pytest.fixture
+def inbox(monkeypatch: pytest.MonkeyPatch) -> FakeInbox:
+    fake_inbox = FakeInbox()
+    monkeypatch.setattr(board, "inbox_runner", fake_inbox)
+    return fake_inbox
+
+
+def named(num: int, title: str, created: str = "2026-10-01T00:00:00.000Z") -> Json:
+    out = page(num, board.TODO, page_id=f"a{num:031x}", created=created)
+    props = board.obj(out["properties"])
+    props[board.TITLE] = {"title": [{"plain_text": title}]}
+    out["properties"] = props
+    return out
+
+
+def options(call: list[str]) -> list[str]:
+    return [call[i + 1] for i, a in enumerate(call) if a == "-o"]
+
+
+def writes(fake: Fake) -> list[tuple[str, str, Json]]:
+    return [
+        c
+        for c in fake.calls
+        if c[0] == "PATCH" or (c[0] == "POST" and c[1] == "/pages")
+    ]
+
+
+def test_ask_picks_fold_targets(fake: Fake, db: Path, inbox: FakeInbox) -> None:
+    assert run("proposals")[0] == 0  # creates the table
+    for title, origin, project in (
+        ("a", "7", "Me"),
+        ("b", "999", "Me"),
+        ("c", "999", "Work"),
+    ):
+        with sqlite3.connect(db) as conn:
+            conn.execute(
+                "INSERT INTO task_proposals (title, project, origin, why, status,"
+                " created_at) VALUES (?, ?, ?, 'w', 'open', 'x')",
+                (title, project, origin),
+            )
+    fake.push(
+        results(
+            named(7, "origin"),
+            named(9, "new Leftovers", created=NEW),
+            named(8, "old LEFTOVERS", created=OLD),
+        )
+    )
+    code, _, err = run("proposals", "ask")
+    assert code == 0, err
+    a, b, c = inbox.asks()
+    assert a[:4] == ["ask", "proposals", "-q", "a"]
+    assert options(a) == [
+        "Make it a task",
+        "Fold into #7 as a checklist line",
+        "Drop it",
+    ]
+    assert options(b)[1] == "Fold into #8 as a checklist line"
+    assert options(c) == ["Make it a task", "Drop it"]
+    assert "--rec" in a and "--rec" not in c
+    assert a[a.index("--context") + 1] == "Me · from #7 · by session: w"
+    assert [(r["status"], r["choices"], r["fold_into"]) for r in rows(db)][-3:] == [
+        ("asked", "mfd", "7"),
+        ("asked", "mfd", "8"),
+        ("asked", "md", ""),
+    ]
+
+
+def seed(db: Path, inbox: FakeInbox, fake: Fake, count: int = 1) -> None:
+    """`count` proposals, asked with #7 as the fold target."""
+    for n in range(count):
+        propose(f"item {n}", "--related", "7")
+    fake.push(results(named(7, "origin")))
+    assert run("proposals", "ask")[0] == 0
+    fake.calls.clear()
+
+
+def test_ask_takes_ten_and_waits_for_the_group(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    seed(db, inbox, fake, 12)
+    assert len(inbox.asks()) == 10
+    assert inbox.asks()[0][inbox.asks()[0].index("--brief") + 1] == (
+        "10 to pick, 2 more wait"
+    )
+    code, out, _ = run("proposals", "ask")
+    assert (code, out) == (0, "10 proposals still wait for your pick\n")
+    assert len(inbox.asks()) == 10 and fake.calls == []
+
+
+def test_ask_with_nothing_open(fake: Fake, db: Path, inbox: FakeInbox) -> None:
+    assert run("proposals", "ask") == (0, "no proposals\n", "")
+    assert fake.calls == [] and inbox.calls == []
+
+
+def test_ask_files_nothing_on_a_notion_error(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    propose("x", "--related", "7")
+    fake.push({"message": "down"}, status=500)
+    assert run("proposals", "ask")[0] == board.EXIT_API
+    assert inbox.asks() == []
+    assert rows(db)[0]["status"] == "open"
+
+
+@pytest.mark.parametrize(("days", "expired"), [(7, True), (6, False)])
+@pytest.mark.parametrize("code", [0, 3])
+def test_ask_expires_after_seven_days(
+    fake: Fake, db: Path, inbox: FakeInbox, days: int, expired: bool, code: int
+) -> None:
+    seed(db, inbox, fake)
+    old = board.stamp(board.datetime.now(board.UTC) - timedelta(days=days))
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE task_proposals SET asked_at = ?", (old,))
+    inbox.withdraw_code = code
+    assert run("proposals", "ask")[0] == 0
+    assert rows(db)[0]["status"] == ("expired" if expired else "asked")
+    assert (["withdraw", "proposals.1", "--force"] in inbox.calls) == expired
+
+
+@pytest.mark.parametrize("has_target", [True, False])
+def test_ask_settles_leftovers_without_asking(
+    fake: Fake, db: Path, inbox: FakeInbox, has_target: bool
+) -> None:
+    propose("shortcuts", "--leftover", "--related", "7")
+    target = [named(7, "origin")] if has_target else []
+    fake.push(results(*target))
+    if has_target:
+        fake.push(results(named(7, "origin")))
+        fake.push({})
+    code, _, err = run("proposals", "ask")
+    assert code == 0, err
+    assert inbox.asks() == []
+    (row,) = rows(db)
+    assert (row["status"], row["settled_by"]) == (
+        "folded" if has_target else "dropped",
+        "triage",
+    )
+    assert all(c[0] != "POST" or c[1] != "/pages" for c in fake.calls)
+
+
+def answer_and_apply(inbox: FakeInbox, letter: str, note: str = "") -> str:
+    inbox.pick("proposals.1", letter, note)
+    code, out, err = run("proposals", "apply")
+    assert code == 0, err
+    return out
+
+
+def test_apply_makes_a_task_once(fake: Fake, db: Path, inbox: FakeInbox) -> None:
+    seed(db, inbox, fake)
+    fake.push(results(named(7, "origin")))
+    fake.push(page(620, board.TODO))
+    assert answer_and_apply(inbox, "a", "soon") == "p1 made #620: item 0\n"
+    ((_, path, body),) = writes(fake)
+    assert path == "/pages"
+    props = board.obj(body["properties"])
+    assert props["Status"] == {"select": {"name": board.TODO}}
+    assert props["Related Tasks"] == {"relation": [{"id": f"a{7:031x}"}]}
+    texts = [
+        board.obj(board.obj(r).get("text")).get("content")
+        for b in board.arr(body["children"])
+        for r in board.arr(board.obj(board.obj(b).get("paragraph")).get("rich_text"))
+    ]
+    assert " Proposed from #7: w" in texts and " Note: soon" in texts
+    assert (rows(db)[0]["status"], rows(db)[0]["task_id"]) == ("made", "620")
+    fake.calls.clear()
+    assert run("proposals", "apply")[:2] == (0, "")
+    assert fake.calls == []
+
+
+def test_apply_folds_into_the_named_task(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    seed(db, inbox, fake)
+    fake.push(results(named(7, "origin")))
+    fake.push({})
+    assert answer_and_apply(inbox, "b", "n") == "p1 folded into #7: item 0\n"
+    ((_, path, body),) = writes(fake)
+    assert path == f"/blocks/a{7:031x}/children"
+    (block,) = board.arr(body["children"])
+    assert board.obj(board.arr(board.obj(board.obj(block)["to_do"])["rich_text"])[0])[
+        "text"
+    ] == {"content": "item 0: w (n)"}
+    assert (rows(db)[0]["status"], rows(db)[0]["task_id"]) == ("folded", "7")
+
+
+def test_apply_drops_without_notion(fake: Fake, db: Path, inbox: FakeInbox) -> None:
+    seed(db, inbox, fake)
+    answer_and_apply(inbox, "c")
+    assert fake.calls == []
+    assert rows(db)[0]["status"] == "dropped"
+
+
+def test_b_means_drop_without_a_fold_option(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    propose("x")
+    fake.push(results())
+    assert run("proposals", "ask")[0] == 0
+    fake.calls.clear()
+    answer_and_apply(inbox, "b")
+    assert fake.calls == []
+    assert rows(db)[0]["status"] == "dropped"
+
+
+def test_apply_leaves_free_text_unsettled(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    seed(db, inbox, fake)
+    assert run("proposals", "settle", "p1", "drop")[0] == board.EXIT_USAGE
+    inbox.decisions["proposals.1"] = {
+        "status": "answered",
+        "answer_kind": "text",
+        "answer_text": "later maybe",
+    }
+    assert run("proposals", "apply")[1] == "p1 unsettled: later maybe\n"
+    assert rows(db)[0]["status"] == "asked"
+    assert run("proposals", "settle", "p1", "drop")[0] == 0
+    assert (rows(db)[0]["status"], rows(db)[0]["settled_by"]) == ("dropped", "user")
+
+
+def test_apply_returns_the_row_on_a_notion_error(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    seed(db, inbox, fake, 2)
+    inbox.pick("proposals.1", "a")
+    inbox.pick("proposals.2", "c")
+    fake.push({"message": "down"}, status=500)
+    assert run("proposals", "apply")[0] == board.EXIT_API
+    assert [r["status"] for r in rows(db)] == ["asked", "dropped"]
+
+
+def test_apply_reopens_on_a_closed_fold_target_or_a_gone_ask(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    seed(db, inbox, fake, 2)
+    inbox.pick("proposals.1", "b")
+    del inbox.decisions["proposals.2"]
+    fake.push(results(page(7, board.DONE)))
+    assert run("proposals", "apply")[0] == 0
+    assert writes(fake) == []
+    assert [(r["status"], r["decision_id"]) for r in rows(db)] == [("open", "")] * 2
+
+
+def test_interrupted_row_is_reported_not_retried(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    seed(db, inbox, fake)
+    inbox.pick("proposals.1", "a")
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE task_proposals SET status = 'applying'")
+    out = run("proposals", "apply")[1]
+    assert out == "p1 interrupted: check the board, then settle it\n"
+    assert fake.calls == []
+    assert run("proposals", "settle", "p1", "drop")[0] == 0
+
+
+def test_triage_fold_drop_merge(fake: Fake, db: Path, inbox: FakeInbox) -> None:
+    for title in ("a", "b", "c", "d"):
+        propose(title, "--related", "7")
+    fake.push(results(named(7, "origin")))
+    fake.push(results(named(7, "origin")))
+    fake.push({})
+    code, _, err = run("proposals", "triage", "p1", "fold", "--why", "small")
+    assert code == 0, err
+    assert run("proposals", "triage", "p2", "drop", "--why", "done already")[0] == 0
+    assert (
+        run("proposals", "triage", "p3", "merge", "--into", "p4", "--why", "same")[0]
+        == 0
+    )
+    assert [(r["status"], r["settled_by"], r["settled_why"]) for r in rows(db)] == [
+        ("folded", "triage", "small"),
+        ("dropped", "triage", "done already"),
+        ("merged", "triage", "same"),
+        ("open", "", ""),
+    ]
+    assert rows(db)[3]["why"] == "w · c"
+    assert [c[1] for c in writes(fake)] == [f"/blocks/a{7:031x}/children"]
+    assert inbox.calls == []
+
+
+def test_triage_refusals(fake: Fake, db: Path, inbox: FakeInbox) -> None:
+    propose("a")
+    assert run("proposals", "triage", "p1", "drop")[0] == board.EXIT_USAGE
+    for args in (
+        ("p1", "make"),
+        ("1", "drop"),
+        ("p9", "drop"),
+        ("p1", "merge", "--into", "p1"),
+    ):
+        assert run("proposals", "triage", *args, "--why", "w")[0] == board.EXIT_USAGE
+    fake.push(results(page(8, board.DONE)))
+    named_target = ("p1", "fold", "--into", "8", "--why", "w")
+    assert run("proposals", "triage", *named_target)[0] == board.EXIT_USAGE
+    fake.push(results())
+    bare = ("p1", "fold", "--why", "w")
+    assert run("proposals", "triage", *bare)[0] == board.EXIT_USAGE
+    assert rows(db)[0]["status"] == "open"
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE task_proposals SET status = 'asked'")
+    assert run("proposals", "triage", "p1", "drop", "--why", "w")[0] == 2
+    assert writes(fake) == []
+
+
+def test_proposals_lists_open_by_default(fake: Fake, db: Path) -> None:
+    assert run("proposals") == (0, "no proposals\n", "")
+    propose("a", "--leftover")
+    propose("b", "--leftover")
+    assert run("proposals", "triage", "p1", "drop", "--why", "w")[0] == 0
+    assert run("proposals")[1].splitlines() == ["p2  open  Me  b  : w"]
+    listed = json.loads(run("proposals", "--all", "--json")[1])
+    assert [p["id"] for p in listed] == [1, 2]
+
+
+# == counts ================================================================== #
+
+
+def test_counts_per_project(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_agent(monkeypatch, "chief")
+    fake.push(page(610, board.TODO))
+    run("add", "asked one", "--project", "Me", "--asked", "do")
+    propose("waiting")
+    fake.calls.clear()
+    fake.push(results(page(1, board.TODO), page(2, board.TODO, project=WORK)))
+    fake.push(results(page(1, board.TODO)))
+    fake.push(results(page(3, board.DONE), page(4, board.TODO)))
+    code, out, _ = run("counts")
+    assert code == 0
+    assert out.splitlines() == [
+        "open 2 · today +1 −1 · proposals waiting 1 · made on your words 1",
+        "  Me              1   +1 −1",
+        "  Work            1   +0 −0",
+    ]
+    since = board.obj(board.obj(fake.calls[1][2]["filter"])["created_time"])
+    midnight = board.datetime.fromisoformat(board.text(since["on_or_after"]))
+    assert (midnight.date().isoformat(), midnight.hour) == (TODAY, 0)
+    assert midnight.tzinfo is not None
+    assert board.obj(fake.calls[2][2]["filter"]) == {
+        "property": "Conclusion Date",
+        "date": {"equals": TODAY},
+    }
+
+
+def test_counts_without_a_db(fake: Fake) -> None:
+    for _ in range(3):
+        fake.push(results())
+    code, out, _ = run("counts")
+    assert (code, out) == (0, "open 0 · today +0 −0 · proposals ?\n")
+    for _ in range(3):
+        fake.push(results())
+    assert json.loads(run("counts", "--json")[1])["proposals"] is None
 
 
 # == priority and relate ===================================================== #

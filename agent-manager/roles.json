@@ -7,6 +7,7 @@
     "settings": {
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
+    "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] },
     "skills": {
       "only": [
         "zen-flow",
@@ -31,7 +32,8 @@
       },
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
-    "skills": { "only": ["zen-flow"] }
+    "skills": { "only": ["zen-flow"] },
+    "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "spec-writer": {
     "saved": "spec-writer",
@@ -46,7 +48,8 @@
       "outputStyle": "default",
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
-    "skills": { "only": ["zen-flow"] }
+    "skills": { "only": ["zen-flow"] },
+    "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "worker": {
     "saved": "worker-rules",
@@ -74,7 +77,8 @@
         ]
       }
     },
-    "skills": { "only": ["zen-flow", "anthropic-skills:chrome-browser"] }
+    "skills": { "only": ["zen-flow", "anthropic-skills:chrome-browser"] },
+    "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "designer": {
     "saved": "designer",
@@ -90,7 +94,8 @@
     },
     "skills": {
       "only": ["zen-flow", "diagram", "anthropic-skills:chrome-browser"]
-    }
+    },
+    "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "explorer": {
     "saved": "explorer",
@@ -115,7 +120,8 @@
         "ExitPlanMode",
         "Edit",
         "Write",
-        "NotebookEdit"
+        "NotebookEdit",
+        "mcp__claude_ai_Notion__notion-create-pages"
       ]
     }
   }

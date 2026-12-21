@@ -58,6 +58,9 @@
 #                base..branch, else the base reflog's `merge <branch>:` entry
 #                (a branch merged by hand), else the saved shas still on the
 #                branch, else the branch tip.
+#      propose    one `zen-board add --leftover` proposal for the gate's shortcut
+#                 follow-ups; skipped without any or without a task ID, and a
+#                 failure only warns
 #
 #      Never merges into, or releases from, prod, or the zen-release target
 #      branch of a repo with `dev`.
@@ -128,6 +131,8 @@ class State:
     shas: list[str] = field(default_factory=list)
     board: str = ""
     stopped: str = ""
+    followups: list[str] = field(default_factory=list)
+    proposal: str = ""
     worker_live: bool = True
     phases: dict[str, str] = field(default_factory=dict)
 
@@ -166,6 +171,38 @@ def run_board_note(
     main: str, task_id: str, note: str
 ) -> subprocess.CompletedProcess[str]:
     return mutate(main, [str(BOARD), "note", task_id, note])
+
+
+def run_board_project(main: str, task_id: str) -> subprocess.CompletedProcess[str]:
+    # Read-only, so it runs under --dry-run too.
+    return subprocess.run(
+        [str(BOARD), "project", task_id, "--json"],
+        cwd=main,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def run_board_propose(
+    main: str, title: str, project: str, task_id: str, why: str
+) -> subprocess.CompletedProcess[str]:
+    return mutate(
+        main,
+        [
+            str(BOARD),
+            "add",
+            title,
+            "--project",
+            project,
+            "--leftover",
+            "--related",
+            task_id,
+            "--why",
+            why,
+            "--json",
+        ],
+    )
 
 
 def load_gate() -> ModuleType:
@@ -401,6 +438,7 @@ def phase_gate(state: State) -> None:
         raise Stop(EXIT_ERROR, f"zen-gate: {exc}") from exc
     for hit in report.followups:
         print(f"{hit} (follow-up)", file=sys.stderr)
+    state.followups = [f"{h.file}:{h.line} {h.text}" for h in report.followups]
     if not report.clean:
         for hit in report.hits:
             print(hit, file=sys.stderr)
@@ -610,6 +648,41 @@ def phase_board(state: State) -> None:
         state.board = "noted" if verb == "note" else "done"
 
 
+def propose_followups(state: State) -> str:
+    """One proposal for all shortcut follow-ups; returns its id, "" in a dry run."""
+    found = run_board_project(state.main, state.task_id)
+    if found.returncode != 0:
+        raise ValueError(found.stderr.strip() or "zen-board project failed")
+    info = json.loads(found.stdout)
+    project = info.get("project") if isinstance(info, dict) else None
+    if not isinstance(project, str) or not project:
+        raise ValueError(f"task #{state.task_id} has no mapped project")
+    why = "; ".join(state.followups)
+    result = run_board_propose(
+        state.main,
+        f"Shortcuts left by #{state.task_id}: {len(state.followups)}",
+        project,
+        state.task_id,
+        why if len(why) <= 300 else why[:299] + "…",
+    )
+    if result.returncode != 0:
+        raise ValueError(result.stderr.strip() or "zen-board add failed")
+    if DRY_RUN:
+        return ""
+    added = json.loads(result.stdout)
+    ident = added.get("proposal") if isinstance(added, dict) else None
+    return f"p{ident}" if isinstance(ident, int) else ""
+
+
+def phase_propose(state: State) -> None:
+    if not state.followups or not state.task_id:
+        return
+    try:
+        state.proposal = propose_followups(state)
+    except (OSError, ValueError) as exc:
+        print(f"zen-merge: shortcuts not proposed: {exc}", file=sys.stderr)
+
+
 def run_phase(state: State, name: str, fn: Callable[[], None]) -> None:
     if state.done(name):
         return
@@ -669,6 +742,7 @@ def land(
     run_phase(state, "worktree", lambda: phase_worktree(state))
     run_phase(state, "branch", lambda: phase_branch(state))
     run_phase(state, "board", lambda: phase_board(state))
+    run_phase(state, "propose", lambda: phase_propose(state))
     clear_state(state)
     return state
 
@@ -745,6 +819,7 @@ def main(
                     "branch": state.branch,
                     "cleanup": "dry-run" if dry_run else "ok",
                     "board": state.board,
+                    "proposal": state.proposal,
                     "stopped": state.stopped,
                     "phase": state.part,
                 }

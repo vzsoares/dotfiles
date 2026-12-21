@@ -65,6 +65,20 @@ class Fake:
     # (task id, note) per zen-board note call
     notes: list[tuple[str, str]] = field(default_factory=list)
     kill_ok: bool = True
+    propose_ok: bool = True
+    # (title, project, task id, why) per proposal
+    proposals: list[tuple[str, str, str, str]] = field(default_factory=list)
+
+    def project(self, main: str, task_id: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess([], 0, json.dumps({"project": "Me"}), "")
+
+    def propose(
+        self, main: str, title: str, project: str, task_id: str, why: str
+    ) -> subprocess.CompletedProcess[str]:
+        self.proposals.append((title, project, task_id, why))
+        if not self.propose_ok:
+            return subprocess.CompletedProcess([], 3, "", "zen-board: no db")
+        return subprocess.CompletedProcess([], 0, json.dumps({"proposal": 4}), "")
 
     def agent_manager(self, *args: str) -> tuple[int, str]:
         self.calls.append(args)
@@ -140,6 +154,8 @@ def _make(
     monkeypatch.setattr(merge, "run_release", fake.release)
     monkeypatch.setattr(merge, "run_board", fake.board)
     monkeypatch.setattr(merge, "run_board_note", fake.note)
+    monkeypatch.setattr(merge, "run_board_project", fake.project)
+    monkeypatch.setattr(merge, "run_board_propose", fake.propose)
     monkeypatch.setattr(merge, "DRY_RUN", False)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("AGENT_MANAGER_SESSION_ID", "orch")
@@ -740,6 +756,87 @@ def test_no_dev_explicit_base_skips_release(
 
 
 # --------------------------------------------------------------------------- #
+# Shortcut proposals                                                            #
+# --------------------------------------------------------------------------- #
+
+# Split so this file carries no marker of its own.
+MARKER = "# short" + "cut:"
+
+
+def _add_markers(repo: Path, *notes: str) -> None:
+    body = "".join(f"{MARKER} {n}\n" for n in notes)
+    _commit(repo, "s.py", body, "feat: s\n\nTask: #568")
+
+
+def test_one_proposal_for_all_shortcuts(setup: Setup) -> None:
+    _add_markers(setup.worktree, "first", "second")
+    res = CliRunner().invoke(merge.app, ["task", "--json"])
+    assert res.exit_code == 0
+    assert json.loads(res.stdout)["proposal"] == "p4"
+    ((title, project, task_id, why),) = setup.fake.proposals
+    assert (title, project, task_id) == ("Shortcuts left by #568: 2", "Me", "568")
+    assert why == f"s.py:1 {MARKER} first; s.py:2 {MARKER} second"
+
+
+def test_long_shortcut_list_is_clipped(setup: Setup) -> None:
+    _add_markers(setup.worktree, "x" * 200, "y" * 200)
+    merge.land("task", "dev")
+    assert len(setup.fake.proposals[0][3]) == 300
+
+
+def test_no_proposal_without_shortcuts(setup: Setup) -> None:
+    assert merge.land("task", "dev").proposal == ""
+    assert setup.fake.proposals == []
+
+
+def test_no_proposal_without_a_task(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _make(tmp_path, monkeypatch, trailer="")
+    _commit(s.worktree, "s.py", f"{MARKER} x\n")
+    merge.land("task", "dev")
+    assert s.fake.proposals == []
+
+
+def test_failed_proposal_only_warns(setup: Setup) -> None:
+    _add_markers(setup.worktree, "a")
+    setup.fake.propose_ok = False
+    res = CliRunner().invoke(merge.app, ["task", "--json"])
+    assert res.exit_code == 0
+    assert "shortcuts not proposed: zen-board: no db" in res.stderr
+    assert json.loads(res.stdout)["proposal"] == ""
+
+
+def test_resumed_merge_proposes_once(setup: Setup) -> None:
+    _add_markers(setup.worktree, "a")
+    setup.fake.board_ok = False
+    assert _code() == merge.EXIT_BOARD
+    assert setup.fake.proposals == []
+    setup.fake.board_ok = True
+    merge.land("task", "dev")
+    assert [p[0] for p in setup.fake.proposals] == ["Shortcuts left by #568: 1"]
+
+
+def test_regated_merge_does_not_double_the_list(setup: Setup) -> None:
+    _add_markers(setup.worktree, "a")
+    _commit(setup.main, "z.txt", "z\n")
+    assert _code() == merge.EXIT_NOT_FF
+    _git("rebase", "-q", "dev", cwd=setup.worktree)
+    merge.land("task", "dev")
+    assert [p[0] for p in setup.fake.proposals] == ["Shortcuts left by #568: 1"]
+
+
+def test_propose_command_dry_run_echoes(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.undo()
+    monkeypatch.setattr(merge, "DRY_RUN", True)
+    merge.run_board_propose(str(setup.main), "t", "Me", "568", "why")
+    err = capsys.readouterr().err
+    assert "board.py add t --project Me --leftover --related 568 --why why" in err
+
+
+# --------------------------------------------------------------------------- #
 # Phase-suffixed task IDs                                                       #
 # --------------------------------------------------------------------------- #
 
@@ -867,6 +964,18 @@ def test_resume_heals_saved_suffixed_task_id(
     assert s.fake.releases == 1
 
 
+def test_presets_never_tell_an_agent_to_create_a_task() -> None:
+    config = json.loads(
+        (Path(__file__).parent.parent / "agent-manager" / "config.json").read_text()
+    )
+    by_name = {p["name"]: p["instructions"] for p in config["presets"]}
+    for text in by_name.values():
+        assert "into To Do tasks" not in text
+        assert "becomes a Human Approval task" not in text
+    for name in ("worker-rules", "spec-writer", "routine"):
+        assert len(by_name[name].encode()) < 8000
+
+
 def test_presets_use_bare_task_id() -> None:
     config = json.loads(
         (Path(__file__).parent.parent / "agent-manager" / "config.json").read_text()
@@ -878,13 +987,13 @@ def test_presets_use_bare_task_id() -> None:
     assert "bare numeric task ID (name a phase in words" in by_name["orchestrator"]
 
 
-if __name__ == "__main__":
-    sys.exit(pytest.main([__file__, "-q"]))
-
-
 def test_worker_rules_preset_names_wt_db() -> None:
     config = json.loads(
         (Path(__file__).parent.parent / "agent-manager" / "config.json").read_text()
     )
     rules = next(p for p in config["presets"] if p["name"] == "worker-rules")
     assert "run `just wt-db` before any migrating recipe" in rules["instructions"]
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

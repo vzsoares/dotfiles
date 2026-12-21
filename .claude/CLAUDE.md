@@ -103,11 +103,13 @@ Use it proactively, without being asked:
 - **Session start / "what now?"** — when I ask what to do, plan the day, or start
   work without a clear target, run `next` and recommend one task.
 - **Starting work** — when I begin something that matches a board task, set it to
-  `In Progress`. If it matches nothing, offer to `add` it.
+  `In Progress`. If it matches nothing, offer to `add` it; my yes goes in
+  `--asked "<my words>"`.
 - **Finishing work** — after a commit or release (`zen-commit`, `zen-release`) that
   completes a task, mark it `✅ Done` with Conclusion Date.
 - **New ideas mid-session** — when I mention a follow-up, bug, or "we should also…",
-  offer to `add` it instead of letting it get lost in the chat.
+  offer to `add` it instead of letting it get lost in the chat; my yes goes in
+  `--asked "<my words>"`.
 - **Scope creep** — if I drift to something unrelated, name the current In Progress
   task and ask whether to park it or switch.
 
