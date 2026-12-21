@@ -139,6 +139,16 @@ def test_default_tool_follows_routing_default(file):
     assert settings["default_tool"] == json.loads(route.CONFIG.read_text())["default"]
 
 
+def test_presets_spawn_without_worktree_by_flag():
+    config = route.CONFIG.parents[1] / "agent-manager/config.json"
+    presets = {
+        p["name"]: p["instructions"] for p in json.loads(config.read_text())["presets"]
+    }
+    step = next(s for s in presets["worker-rules"].split("\n") if s.startswith("8. "))
+    assert "--no-worktree" in step and "--directory" in step
+    assert not [n for n, text in presets.items() if "--worktree false" in text]
+
+
 def test_parallel_providers(launch_env):
     tools = []
     for provider in ("claude", "codex", "claude"):
