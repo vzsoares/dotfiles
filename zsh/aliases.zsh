@@ -128,6 +128,9 @@ alias codex-yolo='codex --dangerously-bypass-approvals-and-sandbox'
 # OpenCode
 alias opencode-yolo='opencode --auto'
 
+# Augment
+alias agy-yolo='agy --dangerously-skip-permissions'
+
 # Claude
 alias claude-yolo='ENABLE_BACKGROUND_TASKS=1 claude --dangerously-skip-permissions --allowedTools "*"'
 alias c='claude'
