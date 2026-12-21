@@ -136,14 +136,16 @@ alias claude-yolo='ENABLE_BACKGROUND_TASKS=1 claude --dangerously-skip-permissio
 alias c='claude'
 alias cy='claude-yolo'
 
-# agent-manager keeps config in SQLite; export it to tracked JSON on quit
+# Reconcile agent-manager JSON with the daemon before launch and after quit.
 am() {
-  agent-manager "$@"
-  local rc=$?
-  if [ $# -eq 0 ]; then
-    (cd "$HOME/code/personal/dotfiles/agent-manager" && ./link export >/dev/null)
-    git -C "$HOME/code/personal/dotfiles" diff --quiet -- agent-manager ||
-      echo "am: settings changed, review with git diff in dotfiles"
+  if [ $# -ne 0 ]; then
+    agent-manager "$@"
+    return $?
   fi
+  local link="$HOME/code/personal/dotfiles/agent-manager/link"
+  "$link" sync || true
+  local rc=0
+  agent-manager || rc=$?
+  "$link" sync || true
   return $rc
 }

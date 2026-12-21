@@ -17,13 +17,14 @@ alacritty/    # terminal emulator config; .alacritty.toml is shared, and
 agent-manager/ # agent-manager (parallel AI agents over tmux) settings +
               #   saved prompts as JSON; ./link imports (or `export`s back)
               #   since it stores config in SQLite. Groups live in the vault.
-              #   The `am` zsh function exports on quit. roles.json gives each
+              #   The `am` zsh function syncs with the daemon on launch/quit;
+              #   `./link export` guards unseen file changes. roles.json gives each
               #   agent role its Claude Code config (model, effort, window,
               #   skills, settings overlay; `isolate` loads only what the
               #   role names); `zen-role build` (run by ./link)
               #   sets one env profile `role-<name>` per role, whose PATH
               #   starts at shim/, and shim/claude applies the role at launch.
-              #   test: `bash agent-manager/test/shim.sh`
+              #   tests: `bash agent-manager/test/shim.sh`, `bash agent-manager/test/link.sh`
               #   Only role-worker's overlay carries the rtk Bash PreToolUse
               #   hook (guarded: a missing rtk is a no-op); hooks merge with the
               #   global ones.

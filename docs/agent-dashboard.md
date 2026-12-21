@@ -100,4 +100,7 @@ target is idle.
 
 Config sync: `./link` imports `config.json` (settings + saved prompts) and the
 vault's `config/agent-manager-groups.json` (groups hold private repo paths).
-`./link export` writes changes made in the app back to both.
+`am` runs `./link sync` before launch and after quit. Sync imports file-only
+changes and exports app-only changes using a per-machine stamp. `./link export`
+also guards unseen file changes. Use `./link import` or `./link export --force`
+to resolve conflicts explicitly.

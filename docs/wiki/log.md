@@ -226,3 +226,6 @@ Pages updated: architecture/agent-telemetry.md
 ## [2026-12-21] feat | quota at a glance (#1325)
 `zen quota collect` writes `~/.cache/zen/quota.json` for the providers enabled in `agents/routing.json` that have a collector (Claude from the statusline file, Codex from rollout `rate_limits`). The cockpit header shows each provider's windows, reset times, stale and limit-hit warnings and collects at most every 30 s.
 Pages updated: architecture/decision-inbox.md
+
+## [2026-12-21] fix | Guard agent-manager config sync (#1341)
+`am` syncs on launch and quit using canonical file and daemon hashes in `~/.cache/zen/am-sync.json`. File-only changes import, app-only changes export atomically, and conflicts leave both sides intact. Explicit `link import` records the baseline; `link export --force` takes the app version.
