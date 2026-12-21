@@ -1378,7 +1378,13 @@ def ask_user(db: sqlite3.Connection, client: Notion, cfg: Config) -> Asked:
         batch = queued[:ASK_LIMIT]
         brief = f"{len(batch)} to pick, {len(queued) - len(batch)} more wait"
         for proposal in batch:
-            decision_id = file_ask(db, proposal, fold_target(proposal, tasks), brief)
+            target = fold_target(proposal, tasks)
+            try:
+                decision_id = file_ask(db, proposal, target, brief)
+            except BoardError as exc:
+                print(f"zen-board: p{proposal.id}: {exc}", file=sys.stderr)
+                failed = True
+                break
             asked.append(f"p{proposal.id} asked: {decision_id}")
     return Asked(changes, asked, waiting, failed)
 
@@ -1433,18 +1439,21 @@ def triage_proposal(
         )
     if verb == "merge":
         return merge_proposal(db, proposal, into, reason)
+    if verb == "drop":
+        if not claim(db, proposal):
+            raise BoardError(EXIT_USAGE, f"p{proposal.id} changed meanwhile")
+        settle_row(db, proposal.id, "dropped", "triage", reason)
+        return f"p{proposal.id} dropped: {proposal.title}"
     client, cfg = connect()
-    target = ""
-    if verb == "fold":
-        if into:
-            match = re.fullmatch(r"#?(\d+)", into.strip())
-            if not match or not open_page(client, cfg, match[1]):
-                raise BoardError(EXIT_USAGE, f"--into {into!r} is not an open task")
-            target = match[1]
-        else:
-            target = fold_target(proposal, open_tasks(client, cfg))
-        if not target:
-            raise BoardError(EXIT_USAGE, "no open task to fold into: pass --into")
+    if into:
+        match = re.fullmatch(r"#?(\d+)", into.strip())
+        if not match or not open_page(client, cfg, match[1]):
+            raise BoardError(EXIT_USAGE, f"--into {into!r} is not an open task")
+        target = match[1]
+    else:
+        target = fold_target(proposal, open_tasks(client, cfg))
+    if not target:
+        raise BoardError(EXIT_USAGE, "no open task to fold into: pass --into")
     if not claim(db, proposal):
         raise BoardError(EXIT_USAGE, f"p{proposal.id} changed meanwhile")
     return perform(
@@ -1605,9 +1614,13 @@ def check(as_json: bool = JSON_OPT) -> None:
             print(task.line())
         if not tasks:
             print("nothing open")
-        print(board_counts(client, cfg, tasks).block())
     except BoardError as exc:
         raise fail(exc) from exc
+    try:
+        print(board_counts(client, cfg, tasks).block())
+    except BoardError as exc:
+        # The list above is the answer; the summary must not fail it.
+        print(f"zen-board: counts: {exc}", file=sys.stderr)
 
 
 @app.command()

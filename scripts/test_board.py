@@ -813,10 +813,13 @@ class FakeInbox:
     decisions: dict[str, Json] = field(default_factory=dict)
     calls: list[list[str]] = field(default_factory=list)
     withdraw_code: int = 0
+    ask_limit: int = 100
 
     def __call__(self, args: list[str]) -> tuple[int, str, str]:
         self.calls.append(args)
         if args[0] == "ask":
+            if len(self.decisions) >= self.ask_limit:
+                return 4, "", "zen-inbox: database is locked"
             ident = f"proposals.{len(self.decisions) + 1}"
             self.decisions[ident] = {"status": "open"}
             return 0, json.dumps({"id": ident}), ""
@@ -926,6 +929,37 @@ def test_ask_takes_ten_and_waits_for_the_group(
     code, out, _ = run("proposals", "ask")
     assert (code, out) == (0, "10 proposals still wait for your pick\n")
     assert len(inbox.asks()) == 10 and fake.calls == []
+
+
+def test_ask_reports_what_it_filed_before_a_failed_ask(
+    fake: Fake, db: Path, inbox: FakeInbox
+) -> None:
+    for title in ("a", "b", "c"):
+        propose(title)
+    inbox.ask_limit = 1
+    fake.push(results())
+    code, out, err = run("proposals", "ask")
+    assert code == board.EXIT_API
+    assert out == "p1 asked: proposals.1\n"
+    assert "p2: zen-inbox ask" in err
+    assert [r["status"] for r in rows(db)] == ["asked", "open", "open"]
+
+
+def test_triage_drop_needs_no_notion(
+    fake: Fake, db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    propose("a")
+    monkeypatch.delenv("NOTION_TOKEN")
+    assert run("proposals", "triage", "p1", "drop", "--why", "w")[0] == 0
+    assert rows(db)[0]["status"] == "dropped"
+
+
+def test_check_survives_a_failed_count(fake: Fake, db: Path) -> None:
+    fake.push(results(page(1, board.TODO)))
+    fake.push({"message": "down"}, status=500)
+    code, out, err = run("check")
+    assert (code, out) == (0, f"#1  {board.TODO}  Me  task 1\n")
+    assert "counts:" in err
 
 
 def test_ask_with_nothing_open(fake: Fake, db: Path, inbox: FakeInbox) -> None:
