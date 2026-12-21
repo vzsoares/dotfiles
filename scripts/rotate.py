@@ -35,6 +35,7 @@ import contextlib
 import fcntl
 import importlib.util
 import json
+import math
 import os
 import re
 import subprocess
@@ -660,7 +661,12 @@ def resume_text(note: str, preset: str = "") -> str:
 def preset_text(name: str) -> str:
     """The saved prompt `name` from agent-manager, or "" when unavailable."""
     out = ensure_state_dir() / "presets.json"
-    timeout = float(os.environ.get("ZEN_ROTATE_EXPORT_TIMEOUT", "30"))
+    try:
+        timeout = float(os.environ.get("ZEN_ROTATE_EXPORT_TIMEOUT", "30"))
+    except ValueError:
+        timeout = 30.0
+    if not math.isfinite(timeout) or timeout < 0:
+        timeout = 30.0
     code, _ = run("agent-manager", "export", "--presets", str(out), timeout=timeout)
     try:
         data = json.loads(out.read_text()) if code == 0 else {}

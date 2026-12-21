@@ -955,6 +955,16 @@ def test_resume_without_a_preset_still_goes_out(env: Env) -> None:
     assert "no saved prompt 'orchestrator'" in env.log()
 
 
+@pytest.mark.parametrize("value", ["", "abc", "-1", "nan", "inf"])
+def test_invalid_export_timeout_uses_default(
+    env: Env, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    presets(env, orchestrator="rules")
+    monkeypatch.setenv("ZEN_ROTATE_EXPORT_TIMEOUT", value)
+    assert rotate.preset_text("orchestrator") == "rules"
+    assert not (env.state / "presets.json").exists()
+
+
 def test_resume_after_export_timeout(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     presets(env, orchestrator="rules")
     env.flag("export_hangs")
