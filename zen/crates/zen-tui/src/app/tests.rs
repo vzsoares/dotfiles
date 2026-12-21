@@ -504,7 +504,8 @@ fn frames_match_the_go_panel() {
             };
             let mut d = Drv::new(&name, s("seed"), w.into(), h.into(), &access);
             let golden = read(&format!("frames/{name}.ansi"));
-            let mut frames = golden.split("=== ").skip(1);
+            let mut frames = golden.split("=== ");
+            assert_eq!(frames.next(), Some(""), "{name}");
             let mut check = |d: &Drv, step: &str| {
                 let want = frames.next().and_then(|f| f.split_once('\n'));
                 assert_eq!(want.map(|f| f.0), Some(step), "{name}: the golden is stale");

@@ -22,3 +22,6 @@ zen/crates/zen/src/telemetry/flags.rs skip-focus
 zen/crates/zen/src/telemetry/testdata/* timeout-bump
 # zen inbox: watch points at the Go binary until phase 4c ports it
 zen/crates/zen/src/inbox/mod.rs shortcut
+# Iterator::skip over rows and asks, not a skipped test
+zen/crates/zen-tui/src/app/layout.rs skip-focus
+zen/crates/zen-tui/src/app/pass.rs skip-focus
