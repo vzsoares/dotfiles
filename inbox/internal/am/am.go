@@ -93,9 +93,9 @@ func (s Setting) args() []string {
 	return []string{"--" + s.Kind, s.Value}
 }
 
-// Busy is whether a switch error is Nanduti's retryable busy refusal.
-// Assumes the daemon text "session <id> is busy: ...".
-func Busy(errText string) bool { return strings.Contains(strings.ToLower(errText), "is busy") }
+// Busy is whether a switch error is Nanduti's retryable busy refusal:
+// "agent-manager: session <name> is busy: <why>; try again once it is idle".
+func Busy(errText string) bool { return strings.Contains(errText, " is busy: ") }
 
 // Exec is the real Client.
 type Exec struct {

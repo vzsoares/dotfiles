@@ -347,7 +347,10 @@ func TestConfigureRefusedAndBusy(t *testing.T) {
 	if resumed != "" || msg == "" || Busy(msg) {
 		t.Fatal(resumed, msg)
 	}
-	if err := os.WriteFile(filepath.Join(data, "switch_err"), []byte("session s1 is busy: working; try again once it is idle"), 0600); err != nil {
+	if Busy("only the user can change YOLO: the session is busy-looking") || Busy("busy") {
+		t.Fatal("only the daemon's busy refusal is retryable")
+	}
+	if err := os.WriteFile(filepath.Join(data, "switch_err"), []byte("agent-manager: session chief is busy: working; try again once it is idle"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, msg := (Exec{}).Configure("s1", "c1", Setting{"model", "opus"}); !Busy(msg) {
