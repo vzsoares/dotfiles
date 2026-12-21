@@ -104,7 +104,7 @@ func TestApprovalReasons(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ib, _, _ := open(t)
-			ib.User = true
+			ib.User.Store(true)
 			id := askProd(t, ib, "s1")
 			c.setup(ib, id)
 			_, err := ib.Approval(id, c.want, "s9")
@@ -134,7 +134,7 @@ func TestApprovalUnknownAndPlainAsk(t *testing.T) {
 
 func TestApprovalCheckNeverConsumesUseOnce(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askProd(t, ib, "s1")
 	approve(ib, id)
 	for range 2 {
@@ -229,7 +229,7 @@ func TestProdAskClosesOnlyForUser(t *testing.T) {
 	if len(fake.sends) != 0 {
 		t.Fatalf("%v", fake.sends)
 	}
-	ib.User = true
+	ib.User.Store(true)
 	if _, err := ib.Answer(id, p("a"), nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func askPush(t *testing.T, ib *Inbox, sid string, p ProdAction) string {
 
 func TestApprovalMatchUsesOldestApprovedUnused(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	want := pushWant()
 	used := askPush(t, ib, "s1", want)
 	approve(ib, used)
@@ -359,7 +359,7 @@ func TestApprovalMatchValidation(t *testing.T) {
 
 func TestConcurrentApprovalMatchOneWins(t *testing.T) {
 	ib, _, path := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askPush(t, ib, "s1", pushWant())
 	approve(ib, id)
 	const n = 8
@@ -398,7 +398,7 @@ const pushSha = "89abcdef0123456789abcdef0123456789abcdef"
 
 func TestReleasePushOnce(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askProd(t, ib, "s1")
 	approve(ib, id)
 	if _, err := ib.ReleasePush(id, "dotfiles", "prod", pushSha, "w1"); code(err) != 1 || !strings.Contains(err.Error(), "not used by zen-release") {
@@ -438,7 +438,7 @@ func TestReleasePushOnce(t *testing.T) {
 
 func TestReleasePushRefusesNonApprove(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	hold := askProd(t, ib, "s1")
 	if _, err := ib.Answer(hold, p("b"), nil, "", nil); err != nil {
 		t.Fatal(err)
@@ -470,7 +470,7 @@ func TestReleasePushRefusesNonApprove(t *testing.T) {
 
 func TestReleasePushConcurrentOneWins(t *testing.T) {
 	ib, _, path := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askProd(t, ib, "s1")
 	approve(ib, id)
 	if _, err := ib.Approval(id, prodWant(), "rel"); err != nil {
@@ -505,7 +505,7 @@ func TestReleasePushConcurrentOneWins(t *testing.T) {
 
 func TestReleasePushLockedDBFails(t *testing.T) {
 	ib, _, path := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askProd(t, ib, "s1")
 	approve(ib, id)
 	if _, err := ib.Approval(id, prodWant(), "rel"); err != nil {
@@ -631,7 +631,7 @@ func openLines(t *testing.T, ib *Inbox) []string {
 func TestApprovalsOpen(t *testing.T) {
 	at(t, "2026-11-20T12:00:00Z")
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	const target = " release dotfiles prod@0123456789ab"
 	unused, used, pushed, held := askProd(t, ib, "s1"), askProd(t, ib, "s1"), askProd(t, ib, "s1"), askProd(t, ib, "s1")
 	askProd(t, ib, "s1")

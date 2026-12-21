@@ -25,7 +25,7 @@ func (d *drv) askProd(sid string) string {
 
 func TestProdApproveNeedsConfirm(t *testing.T) {
 	for _, sz := range sizes {
-		d := newDrvWith(t, sz[0], sz[1], func(d *drv) { d.ib.User = true })
+		d := newDrvWith(t, sz[0], sz[1], func(d *drv) { d.ib.User.Store(true) })
 		id := d.askProd("s1")
 		d.openWalk()
 		if strings.Contains(d.text(), "prod approvals only") {
@@ -68,7 +68,7 @@ func TestProdApproveNeedsConfirm(t *testing.T) {
 }
 
 func TestProdHoldNeedsNoConfirm(t *testing.T) {
-	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User = true })
+	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User.Store(true) })
 	id := d.askProd("s1")
 	d.openWalk()
 	d.keys("b")
@@ -127,7 +127,7 @@ func runWant() inbox.ProdAction {
 
 func TestProdRunConfirmShowsFullCommand(t *testing.T) {
 	for _, sz := range append([][2]int{{92, 29}}, sizes...) {
-		d := newDrvWith(t, sz[0], sz[1], func(d *drv) { d.ib.User = true })
+		d := newDrvWith(t, sz[0], sz[1], func(d *drv) { d.ib.User.Store(true) })
 		dec, err := d.other.AskProd(inbox.AskInput{Task: "736", SessionID: "s1", Name: "spec-s1"}, runWant())
 		if err != nil {
 			t.Fatal(err)
@@ -185,7 +185,7 @@ func TestWrapCmdBreaksAtWhitespaceThenSeparators(t *testing.T) {
 func TestProdRunConfirmWrapsAtTokensNotMidWord(t *testing.T) {
 	const path = "/srv/releases/2026-11-10/widgets/hero/assets/images/banner-large-retina@2x.webp"
 	cmd := "rsync -av --delete " + path + "," + path + "," + path + " core:/srv/www"
-	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User = true })
+	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User.Store(true) })
 	if _, err := d.other.AskProd(inbox.AskInput{Task: "736", SessionID: "s1", Name: "spec-s1"},
 		inbox.ProdAction{Action: inbox.RunAction, Repo: "core", Cmd: cmd}); err != nil {
 		t.Fatal(err)

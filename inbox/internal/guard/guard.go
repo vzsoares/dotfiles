@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/vzsoares/dotfiles/inbox/internal/am"
 )
 
 // EnvVars mark a process started by agent-manager or Claude Code.
@@ -121,14 +123,14 @@ func ps(pid int) (int, string, error) {
 }
 
 // YoloCockpit only exempts a verified cockpit's session marker.
-func YoloCockpit(verify func() (bool, string)) (bool, string) {
+func YoloCockpit(verify func() (am.CockpitVerification, string)) (am.CockpitVerification, string) {
 	return yoloCockpit(os.Getenv, ps, os.Getppid(), verify)
 }
 
-func yoloCockpit(getenv func(string) string, parent Parent, pid int, verify func() (bool, string)) (bool, string) {
+func yoloCockpit(getenv func(string) string, parent Parent, pid int, verify func() (am.CockpitVerification, string)) (am.CockpitVerification, string) {
 	const marker = "AGENT_MANAGER_SESSION_ID"
 	if getenv(marker) == "" {
-		return false, "missing cockpit session ID"
+		return am.CockpitRefused, "missing cockpit session ID"
 	}
 	ok, reason := Check(func(k string) string {
 		if k == marker {
@@ -137,7 +139,7 @@ func yoloCockpit(getenv func(string) string, parent Parent, pid int, verify func
 		return getenv(k)
 	}, parent, pid)
 	if !ok {
-		return false, reason
+		return am.CockpitRefused, reason
 	}
 	return verify()
 }

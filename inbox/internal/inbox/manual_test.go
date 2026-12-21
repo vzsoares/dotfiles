@@ -151,7 +151,7 @@ func TestManualDoneOnlyWithTheUserBit(t *testing.T) {
 		t.Fatalf("%+v sends %q", d, fake.sends)
 	}
 
-	ib.User = true
+	ib.User.Store(true)
 	if _, err := ib.Answer(id, p("a"), nil, "", nil); err != nil {
 		t.Fatal(err)
 	}

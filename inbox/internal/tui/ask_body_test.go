@@ -136,7 +136,7 @@ const trickyCmd = "psql -c 'UPDATE t SET a = a * 2 WHERE b = `x`  AND  c_d = _e_
 func TestProdRunCommandCopiesExactly(t *testing.T) {
 	t.Setenv("ZEN_INBOX_NOW", pinnedNow)
 	for _, cmd := range []string{longRunCmd, trickyCmd} {
-		d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User = true })
+		d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User.Store(true) })
 		_, err := d.other.AskProd(inbox.AskInput{Task: "736", SessionID: "s1", Name: "spec-s1"},
 			inbox.ProdAction{Action: inbox.RunAction, Repo: "core", Cmd: cmd})
 		if err != nil {

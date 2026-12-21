@@ -77,7 +77,7 @@ func TestAskRunValidation(t *testing.T) {
 
 func TestRunApprovalExactCommandOnce(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askRun(t, ib)
 	approve(ib, id)
 	for _, cmd := range []string{
@@ -116,7 +116,7 @@ func TestRunApprovalExactCommandOnce(t *testing.T) {
 
 func TestRunApprovalMatchConsumesOnce(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askRun(t, ib)
 	approve(ib, id)
 	got, p, err := ib.ApprovalMatch(runWant(), "w1")
@@ -136,7 +136,7 @@ func TestRunApprovalRefusesHoldTextAndAgents(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			ib, _, _ := open(t)
-			ib.User = true
+			ib.User.Store(true)
 			id := askRun(t, ib)
 			answer(ib, id)
 			if _, err := ib.Approval(id, runWant(), "s9"); code(err) != 1 {
@@ -156,7 +156,7 @@ func TestRunApprovalRefusesHoldTextAndAgents(t *testing.T) {
 
 func TestRunWantNeverMatchesPushApproval(t *testing.T) {
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	id := askProd(t, ib, "s1")
 	approve(ib, id)
 	want := runWant()
@@ -201,7 +201,7 @@ func TestV5DBMigratesToV6(t *testing.T) {
 	if v, _ := ib.userVersion(); v != SchemaVersion {
 		t.Fatalf("user_version %d", v)
 	}
-	ib.User = true
+	ib.User.Store(true)
 	approve(ib, "703.1")
 	push := ProdAction{Action: "push", Repo: "dotfiles", Branch: "master", Sha: testSha}
 	if p, err := ib.Approval("703.1", push, "w1"); err != nil || p.Cmd != "" {

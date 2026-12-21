@@ -39,7 +39,7 @@ func TestPhoneGoldens(t *testing.T) {
 			d.keys("a", "esc")
 		}, scJump},
 		{"phone-confirm-44x24", func(d *drv) {
-			d.ib.User = true
+			d.ib.User.Store(true)
 			d.askProd("s1")
 			d.openWalk()
 			d.keys("a")
@@ -58,7 +58,7 @@ func TestPhoneGoldens(t *testing.T) {
 }
 
 func TestPhoneConfirmWrapsFullSha(t *testing.T) {
-	d := newDrvWith(t, phoneW, phoneH, func(d *drv) { d.ib.User = true })
+	d := newDrvWith(t, phoneW, phoneH, func(d *drv) { d.ib.User.Store(true) })
 	d.askProd("s1")
 	d.openWalk()
 	d.keys("a")

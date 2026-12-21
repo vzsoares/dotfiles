@@ -105,7 +105,7 @@ func get2(t *testing.T, ib *Inbox, query string) string {
 func TestDeletePurgeCascadesToChildren(t *testing.T) {
 	at(t, pinned)
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	d := closedAsk(t, ib, "7", false)
 	if err := ib.exec("INSERT INTO decision_drafts (decision_id, kind, option, text, rev, updated_at)" +
 		" VALUES ('7.1', 'pick', 'a', '', 0, 'x')"); err != nil {
@@ -203,13 +203,13 @@ func TestDeleteRefusals(t *testing.T) {
 		{"waiting", func(t *testing.T, ib *Inbox) string { return deliv(t, ib, "waiting") },
 			"580.1 has an answer waiting for delivery"},
 		{"approved unused prod", func(t *testing.T, ib *Inbox) string {
-			ib.User = true
+			ib.User.Store(true)
 			id := askProd(t, ib, "s1")
 			approve(ib, id)
 			return id
 		}, "680.1 is an approved prod ask; it stays as the audit trail"},
 		{"approved used prod", func(t *testing.T, ib *Inbox) string {
-			ib.User = true
+			ib.User.Store(true)
 			id := askProd(t, ib, "s1")
 			approve(ib, id)
 			if _, err := ib.Approval(id, prodWant(), "s9"); err != nil {
@@ -291,7 +291,7 @@ func TestDeleteBadIDsAreUsageErrors(t *testing.T) {
 func TestDeleteAllowsFailedDeliveryAndNonApprovedProdAsks(t *testing.T) {
 	at(t, pinned)
 	ib, _, _ := open(t)
-	ib.User = true
+	ib.User.Store(true)
 	failed := deliv(t, ib, "failed")
 	withdrawn := askProd(t, ib, "s1")
 	if _, err := ib.Withdraw(withdrawn, "s1", false); err != nil {

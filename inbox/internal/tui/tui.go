@@ -246,6 +246,7 @@ type Model struct {
 	// ranAsk is the --agent-runs ask whose block was just copied: the next
 	// key answers "Did you run it? type y".
 	ranAsk string
+	ranRev int64
 	yank   bool
 	copied string
 	clip   func(string)
@@ -289,7 +290,7 @@ type Model struct {
 	// prodBlock is why prod-action asks are locked here; it applies only
 	// while ib.User is false.
 	prodBlock         string
-	verifyYoloCockpit func() (bool, string)
+	verifyYoloCockpit func() (am.CockpitVerification, string)
 	// cockpit is set when ib.User rests on the verified-cockpit check, which
 	// runs again before a prod approve and a YOLO change.
 	cockpit bool
@@ -370,13 +371,13 @@ func New(ib *inbox.Inbox, client am.Client) *Model {
 // current, else a cockpit that verify (the verified-cockpit check) confirms.
 // A cockpit carries AGENT_MANAGER_SESSION_ID, so current refuses it; the
 // reason is current's plus verify's, and viaCockpit says verify opened it.
-func openToUser(current, verify func() (bool, string)) (ok bool, reason string, viaCockpit bool) {
+func openToUser(current func() (bool, string), verify func() (am.CockpitVerification, string)) (ok bool, reason string, viaCockpit bool) {
 	ok, reason = current()
 	if ok {
 		return true, "", false
 	}
 	verified, why := verify()
-	if verified {
+	if verified == am.CockpitVerified {
 		return true, "", true
 	}
 	if why != "" && why != reason {
@@ -388,9 +389,9 @@ func openToUser(current, verify func() (bool, string)) (ok bool, reason string, 
 // Watch runs the panel until the user quits.
 func Watch(client am.Client) func(*inbox.Inbox) error {
 	return func(ib *inbox.Inbox) error {
-		verify := func() (bool, string) { return guard.YoloCockpit(am.VerifyCockpit) }
+		verify := func() (am.CockpitVerification, string) { return guard.YoloCockpit(am.VerifyCockpit) }
 		ok, reason, viaCockpit := openToUser(guard.Current, verify)
-		ib.User = ok
+		ib.User.Store(ok)
 		m := New(ib, client)
 		m.lookup = inbox.BoardLookup(boardBin())
 		m.prodBlock = reason
@@ -1063,10 +1064,10 @@ func (m *Model) writeDrafts() tea.Cmd {
 // quit leaves once every queued draft write has landed; a second ctrl+c
 // leaves at once.
 func (m *Model) quit() tea.Cmd {
+	m.quitting = true
 	if !m.saving && len(m.draftOps) == 0 {
 		return tea.Quit
 	}
-	m.quitting = true
 	return m.writeDrafts()
 }
 
@@ -1109,24 +1110,44 @@ func sendingText(n int, name string) string {
 	return "Sending " + strconv.Itoa(n) + noun + " to " + name + "…"
 }
 
-// stillUser is false only when a cockpit-backed ib.User fails verification again. A failure locks prod
-// asks for the rest of the run and drops the confirmed picks already staged.
-func (m *Model) stillUser() bool {
-	if !m.cockpit {
-		return true
+type cockpitCheck struct {
+	outcome am.CockpitVerification
+	why     string
+}
+
+type verifiedMsg struct {
+	cockpitCheck
+	cockpit bool
+	next    func() tea.Cmd
+}
+
+func (m *Model) checkCockpit(needed bool, next func() tea.Cmd) tea.Cmd {
+	if !needed {
+		return next()
 	}
-	ok, why := m.verifyYoloCockpit()
-	if ok {
-		return true
+	m.busy = "Verifying cockpit…"
+	verify, cockpit := m.verifyYoloCockpit, m.cockpit
+	return func() tea.Msg {
+		outcome, why := verify()
+		return verifiedMsg{cockpitCheck{outcome, why}, cockpit, next}
 	}
-	m.ib.User, m.cockpit, m.prodBlock = false, false, why
-	for id, s := range m.stagedPicks() {
-		if d, found := m.decision(id); found && s.Kind == "pick" && d.NeedsConfirm(s.Option) {
-			delete(m.p.staged, id)
+}
+
+func (m *Model) rejectCockpit(check cockpitCheck) {
+	if check.outcome == am.CockpitRefused {
+		m.ib.User.Store(false)
+		m.cockpit, m.prodBlock = false, check.why
+		for id, s := range m.stagedPicks() {
+			if d, found := m.decision(id); found && s.Kind == "pick" && d.NeedsConfirm(s.Option) {
+				delete(m.p.staged, id)
+			}
 		}
+		m.flash = "cockpit no longer verified: " + check.why
+	} else {
+		m.flash = "cockpit check failed: " + check.why + "; try again"
 	}
-	m.flash, m.flashOK, m.flashAt = "cockpit no longer verified: "+why, false, m.now()
-	return false
+	m.flashOK, m.flashAt = false, m.now()
+	m.copied = m.flash
 }
 
 func (m *Model) stagedPicks() map[string]view.Staged {
@@ -1137,10 +1158,32 @@ func (m *Model) stagedPicks() map[string]view.Staged {
 }
 
 func (m *Model) sendCmd(note string) tea.Cmd {
-	if !m.stillUser() {
-		m.busy = ""
+	p, sid := m.p, m.sid
+	if p == nil {
 		return nil
 	}
+	return m.checkCockpit(m.cockpit, func() tea.Cmd {
+		if m.p != p || m.sid != sid {
+			return nil
+		}
+		if m.cockpit {
+			if !am.Live(am.Find(m.snap.sessions, sid)) {
+				return nil
+			}
+			for id, pick := range p.staged {
+				d, ok := m.decision(id)
+				if !ok || d.Status != "open" || d.Rev != pick.Rev {
+					m.livePass()
+					return nil
+				}
+			}
+		}
+		m.busy = sendingText(p.answers(), m.sname)
+		return m.recordCmd(note)
+	})
+}
+
+func (m *Model) recordCmd(note string) tea.Cmd {
 	byID := maps.Clone(m.p.staged)
 	ids := slices.Collect(maps.Keys(byID))
 	inbox.SortIDs(ids)
@@ -1369,7 +1412,7 @@ func (m *Model) onTalk(msg talkMsg) tea.Cmd {
 }
 
 // locked is a prod-action ask this panel may not answer.
-func (m *Model) locked(d inbox.Decision) bool { return d.Prod != nil && !m.ib.User }
+func (m *Model) locked(d inbox.Decision) bool { return d.Prod != nil && !m.ib.User.Load() }
 
 // notice is the line under the question: why a prod ask is locked, else
 // its draft and why a manual ask's Done is refused here.
@@ -1381,7 +1424,7 @@ func (m *Model) notice(d inbox.Decision) string {
 	if _, text := m.draftText(d); text != "" {
 		parts = append(parts, "draft: "+text)
 	}
-	if d.Kind == inbox.KindManual && !m.ib.User {
+	if d.Kind == inbox.KindManual && !m.ib.User.Load() {
 		parts = append(parts, "Done only from the cockpit terminal ("+m.prodBlock+")")
 	}
 	return strings.Join(parts, " · ")
@@ -1574,6 +1617,16 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.busy, m.snap, m.scr, m.cursor = "", msg.snap, scAgents, 0
 		m.flash, m.flashOK, m.flashAt = msg.flash, msg.ok, m.now()
 		return m, nil
+	case verifiedMsg:
+		m.busy = ""
+		if msg.outcome != am.CockpitVerified {
+			m.rejectCockpit(msg.cockpitCheck)
+			return m, nil
+		}
+		if m.quitting || (msg.cockpit && !m.cockpit) {
+			return m, nil
+		}
+		return m, msg.next()
 	case configureDoneMsg:
 		return m, m.onConfigured(msg)
 	case projectsMsg:
@@ -1776,8 +1829,8 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyYoloConfirm(k)
 	}
 	m.copied = ""
-	if m.keyYank(k) {
-		return m, nil
+	if consumed, cmd := m.keyYank(k); consumed {
+		return m, cmd
 	}
 	if m.jumpEnds(k) {
 		return m, nil
@@ -2310,7 +2363,7 @@ func (m *Model) keyWalk(k string) (tea.Model, tea.Cmd) {
 		m.startTalk(scWalk)
 	default:
 		switch {
-		case m.locked(d), !m.ib.User && d.NeedsConfirm(choice), d.OptionText(choice) == "":
+		case m.locked(d), !m.ib.User.Load() && d.NeedsConfirm(choice), d.OptionText(choice) == "":
 		case d.NeedsConfirm(choice):
 			m.confirm, m.confirmRev = choice, d.Rev
 			m.scr = scConfirm
@@ -2324,7 +2377,11 @@ func (m *Model) keyWalk(k string) (tea.Model, tea.Cmd) {
 // keyConfirm stages the pick only on y; any other key goes back unstaged,
 // but a manual ask's step scrolls.
 func (m *Model) keyConfirm(k string) (tea.Model, tea.Cmd) {
-	d, ok := m.decision(m.p.cur)
+	if m.p == nil {
+		return m, nil
+	}
+	p, id, choice, rev := m.p, m.p.cur, m.confirm, m.confirmRev
+	d, ok := m.decision(id)
 	if ok && d.Kind == inbox.KindManual {
 		if m.jumpEnds(k) {
 			return m, nil
@@ -2335,17 +2392,27 @@ func (m *Model) keyConfirm(k string) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.scr = scWalk
-	if ok && k == "y" && d.NeedsConfirm(m.confirm) && !m.stillUser() {
+	if !ok || k != "y" {
 		return m, nil
 	}
-	if ok && k == "y" && d.Rev != m.confirmRev {
-		m.p.notes = append(m.p.notes, d.ID+" changed: read it again before confirming")
-		return m, nil
-	}
-	if ok && k == "y" && m.ib.User && d.NeedsConfirm(m.confirm) {
-		return m, m.stage(view.Staged{Kind: "pick", Option: m.confirm, Rev: d.Rev})
-	}
-	return m, nil
+	return m, m.checkCockpit(m.cockpit && d.NeedsConfirm(choice), func() tea.Cmd {
+		if m.p != p || p.cur != id || (m.cockpit && !am.Live(am.Find(m.snap.sessions, d.SessionID))) {
+			return nil
+		}
+		d, ok := m.decision(id)
+		if !ok || d.Status != "open" || p.gone[id] {
+			m.livePass()
+			return nil
+		}
+		if d.Rev != rev {
+			p.notes = append(p.notes, d.ID+" changed: read it again before confirming")
+			return nil
+		}
+		if m.ib.User.Load() && d.NeedsConfirm(choice) {
+			return m.stage(view.Staged{Kind: "pick", Option: choice, Rev: d.Rev})
+		}
+		return nil
+	})
 }
 
 // fullLines is View full: the context block, then the question, its context
@@ -2419,7 +2486,6 @@ func (m *Model) keyReview(k string) (tea.Model, tea.Cmd) {
 	}
 	switch choice {
 	case "send":
-		m.busy = sendingText(m.p.answers(), m.sname)
 		m.p.note = ""
 		return m, m.sendCmd("")
 	case "note":
@@ -2580,7 +2646,6 @@ func (m *Model) keyReviewNote(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	submit, cancel, cmd := keyInput(&m.ti, msg)
 	switch {
 	case submit:
-		m.busy = sendingText(m.p.answers(), m.sname)
 		m.p.note = strings.TrimSpace(m.ti.Value())
 		return m, m.sendCmd(m.p.note)
 	case cancel:

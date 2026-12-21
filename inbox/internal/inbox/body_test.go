@@ -177,14 +177,17 @@ func TestAmendKeepsRunnerRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ib.User = true
-	if err := ib.MarkRan(d.ID); err != nil {
+	ib.User.Store(true)
+	if err := ib.MarkRan(d.ID, d.Rev); err != nil {
 		t.Fatal(err)
 	}
 	other := "```sh\nmake y\n```"
 	got, err := ib.Amend(d.ID, "s1", false, AmendInput{Body: &other})
 	if err != nil || got.UserRan() {
 		t.Fatalf("%v %+v", err, got)
+	}
+	if err := ib.MarkRan(d.ID, d.Rev); err == nil {
+		t.Fatal("marked an amended command as run")
 	}
 }
 

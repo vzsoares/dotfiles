@@ -373,18 +373,45 @@ func TestConfigureTimeout(t *testing.T) {
 
 func TestVerifyCockpit(t *testing.T) {
 	data := fakes(t, live)
-	for _, tc := range []struct{ raw, reason string }{
-		{`{"verified":true}`, ""},
-		{`{"verified":false,"reason":"wrong pane"}`, "wrong pane"},
-		{`{}`, "unverified cockpit terminal"},
-		{`invalid`, "invalid user-terminal response"},
+	for _, tc := range []struct {
+		raw, reason string
+		want        CockpitVerification
+	}{
+		{`{"verified":true}`, "", CockpitVerified},
+		{`{"verified":false,"reason":"wrong pane"}`, "wrong pane", CockpitRefused},
+		{`{"verified":false}`, "unverified cockpit terminal", CockpitRefused},
+		{`{}`, "missing verified field", CockpitUnknown},
+		{`{"verified":null}`, "missing verified field", CockpitUnknown},
+		{`invalid`, "invalid user-terminal response", CockpitUnknown},
+		{`{"verified":"false"}`, "invalid user-terminal response", CockpitUnknown},
 	} {
 		if err := os.WriteFile(filepath.Join(data, "user-terminal.json"), []byte(tc.raw), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if ok, reason := VerifyCockpit(); ok != (tc.reason == "") || reason != tc.reason {
-			t.Fatal(ok, reason)
+		if result, reason := VerifyCockpit(); result != tc.want || !strings.Contains(reason, tc.reason) {
+			t.Fatal(result, reason)
 		}
+	}
+	if err := os.Remove(filepath.Join(data, "user-terminal.json")); err != nil {
+		t.Fatal(err)
+	}
+	if result, reason := VerifyCockpit(); result != CockpitUnknown || reason == "" {
+		t.Fatal("nonzero exit", result, reason)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if result, reason := VerifyCockpit(); result != CockpitUnknown || reason == "" {
+		t.Fatal("missing command", result, reason)
+	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if err := os.WriteFile(filepath.Join(bin, "agent-manager"), []byte("#!/bin/sh\nexec /bin/sleep 5\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := SendTimeout
+	SendTimeout = 10 * time.Millisecond
+	t.Cleanup(func() { SendTimeout = old })
+	if result, reason := VerifyCockpit(); result != CockpitUnknown || !strings.Contains(reason, "timeout") {
+		t.Fatal("timeout", result, reason)
 	}
 }
 

@@ -401,7 +401,7 @@ func (ib *Inbox) closeOne(id string, a closeArgs) (Decision, error) {
 		if a.rev != nil && d.Rev != *a.rev {
 			return &Error{Msg: id + " was amended", Code: 1, Amended: true}
 		}
-		if a.status == "answered" && !ib.User && d.Prod != nil {
+		if a.status == "answered" && !ib.User.Load() && d.Prod != nil {
 			return errf(1, "%s is a prod-action ask; answer it in the decisions panel", id)
 		}
 		if a.kind == AnswerNote && !d.NoteCloses() {
@@ -415,7 +415,7 @@ func (ib *Inbox) closeOne(id string, a closeArgs) (Decision, error) {
 			confirmed = d.ConfirmedAt
 		}
 		if a.status == "answered" && a.kind == "pick" && d.ManualDone(a.option) {
-			if !ib.User {
+			if !ib.User.Load() {
 				return errf(1, "%s is a manual-step ask; confirm Done in the decisions panel", id)
 			}
 			confirmed = now
@@ -1118,8 +1118,8 @@ func buildMessage(answers []Decision, open []string, limit int) string {
 
 // MarkRan records that the user ran an --agent-runs ask's command themselves.
 // Only the panel may: the asker reads it in the answer and skips its run.
-func (ib *Inbox) MarkRan(id string) error {
-	if !ib.User {
+func (ib *Inbox) MarkRan(id string, rev int64) error {
+	if !ib.User.Load() {
 		return errf(1, "only the decisions panel records that you ran it")
 	}
 	ib.mu.Lock()
@@ -1128,6 +1128,9 @@ func (ib *Inbox) MarkRan(id string) error {
 		d, err := ib.openOwned(id, "", true)
 		if err != nil {
 			return err
+		}
+		if d.Rev != rev {
+			return &Error{Msg: id + " was amended", Code: 1, Amended: true}
 		}
 		if d.Kind != KindAgentRuns {
 			return errf(2, "%s is not an --agent-runs ask", id)

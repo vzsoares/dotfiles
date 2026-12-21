@@ -21,10 +21,10 @@ func (d *drv) asks(n int) {
 // restart builds a fresh panel on the same db, as a crash and relaunch would.
 func (d *drv) restart() {
 	d.t.Helper()
-	user := d.ib.User
+	user := d.ib.User.Load()
 	w, h := d.m.w, d.m.h
 	d.m = New(d.ib, d.am)
-	d.ib.User = user
+	d.ib.User.Store(user)
 	d.m.after = func(time.Duration, tea.Msg) tea.Cmd { return nil }
 	d.send(tea.WindowSizeMsg{Width: w, Height: h})
 	d.run(d.m.Init())
@@ -200,7 +200,7 @@ func TestSendClearsSkipDrafts(t *testing.T) {
 }
 
 func TestProdApproveAskedAgainAfterRestart(t *testing.T) {
-	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User = true })
+	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User.Store(true) })
 	id := d.askProd("s1")
 	d.openWalk()
 	d.keys("a", "y")
@@ -243,7 +243,7 @@ func TestRightOnLastStaysUnlessAllDrafted(t *testing.T) {
 }
 
 func TestStagedProdApproveIsNotCalledADraft(t *testing.T) {
-	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User = true })
+	d := newDrvWith(t, 92, 29, func(d *drv) { d.ib.User.Store(true) })
 	d.askProd("s1")
 	d.openWalk()
 	d.keys("a", "y", "esc")

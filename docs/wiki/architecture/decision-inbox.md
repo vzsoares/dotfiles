@@ -44,16 +44,23 @@ message.
    `previous_agent_session_id`) and the panel re-reads the row to check id, running,
    conversation and the new value. Enabling YOLO needs a typed `y`; only the user may
    change it (`ib.User`, or the cockpit `agent-manager user-terminal` verifies, checked
-   at open, confirm and apply). A busy session holds the change in memory
+   at open, confirm and apply, in asynchronous commands). A busy session holds the change in memory
    (`YOLO on · waits for idle`), applied on the first idle poll; Nanduti's busy refusal
-   keeps it waiting, any other error drops it; `x` cancels. Lost when the panel exits.
+   keeps it waiting with retries after 5, 10, 20, 40 and then 60 seconds per refusal;
+   a new request resets the delay, any other error drops it, and `x` cancels. Lost when the panel exits.
    **Where prod asks can be answered** (#1326): in a plain user terminal (`guard.Current`)
    or the cockpit verified by `agent-manager user-terminal`. Nanduti exports
    `AGENT_MANAGER_SESSION_ID` into every pane it launches, startup terminals included, so
    `guard.Current` alone refuses the cockpit; `openToUser` retries through
    `guard.YoloCockpit` + `am.VerifyCockpit` (no marker, an agent marker or ancestor, or a
-   failed verification stays locked) and the typed Approve `y` verifies again. The
-   marker's presence or absence proves nothing beyond what `guard.Current` already says.
+   failed verification stays locked). The typed Approve `y`, sending staged answers,
+   marking a command as run, and the YOLO checks verify in background commands so
+   polling continues and keys wait through the verification screen. An explicit
+   refusal locks prod asks until restart and drops staged confirmed picks.
+   A timeout, command failure or invalid/incomplete response refuses the action,
+   keeps the existing access and staged picks, and permits a fresh check next time.
+   A pending YOLO change is dropped if its apply-time verification fails.
+   The marker's presence or absence proves nothing beyond what `guard.Current` already says.
 3. **session screen** — per task a context block (`#task title`, the brief, `asked by
    name (group, repo) · status · age`; without a brief just `#task` and the asker),
    then the questions in ID order.

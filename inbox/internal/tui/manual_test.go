@@ -19,7 +19,7 @@ func (d *drv) askManual(body string) string {
 	return dec.ID
 }
 
-func userPanel(d *drv) { d.ib.User = true }
+func userPanel(d *drv) { d.ib.User.Store(true) }
 
 func TestManualDoneNeedsTypedY(t *testing.T) {
 	for _, sz := range sizes {

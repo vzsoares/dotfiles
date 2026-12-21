@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -16,12 +17,15 @@ type pendingChange struct {
 	set          am.Setting
 	conversation string
 	name         string
+	busyCount    int
+	nextAttempt  time.Time
 }
 
 type configureDoneMsg struct {
 	id, flash string
 	ok, retry bool
 	snap      snapshot
+	check     *cockpitCheck
 }
 
 func (p pendingChange) text() string {
@@ -69,30 +73,20 @@ func hasConversation(target am.Session) bool {
 	return id != "" && strings.TrimSpace(conversation) != ""
 }
 
-// yoloGate is whether this watcher may change YOLO: the user's own, or a
-// cockpit agent-manager verifies.
-func yoloGate(user bool, blocked string, verify func() (bool, string)) (bool, string) {
-	if user {
-		return true, ""
+func (m *Model) allowYolo(next func() tea.Cmd) tea.Cmd {
+	if m.ib.User.Load() && !m.cockpit {
+		return next()
 	}
-	if verify != nil {
-		return verify()
+	if m.verifyYoloCockpit != nil {
+		return m.checkCockpit(true, next)
 	}
-	return false, blocked
-}
-
-func (m *Model) allowYolo() bool {
-	ok, why := yoloGate(m.ib.User && !m.cockpit, m.prodBlock, m.verifyYoloCockpit)
-	if !ok {
-		m.flash, m.flashOK, m.flashAt = "YOLO blocked: "+why, false, m.now()
-	}
-	return ok
+	m.flash, m.flashOK, m.flashAt = "YOLO blocked: "+m.prodBlock, false, m.now()
+	return nil
 }
 
 // openConfigure loads what the YOLO, model or effort screen needs.
 func (m *Model) openConfigure(switcher am.Switcher, target am.Session, want screen) tea.Cmd {
 	name, _ := target["name"].(string)
-	tool, _ := target["tool"].(string)
 	fail := func(why string) tea.Cmd {
 		m.flash, m.flashOK, m.flashAt = name+": "+why, false, m.now()
 		return nil
@@ -105,9 +99,22 @@ func (m *Model) openConfigure(switcher am.Switcher, target am.Session, want scre
 	case m.applying[fmt.Sprint(target["id"])]:
 		return fail("restart in progress")
 	}
-	if want == scYolo && !m.allowYolo() {
-		return nil
+	if want == scYolo {
+		id, _ := target["id"].(string)
+		conversation := target["agent_session_id"]
+		return m.allowYolo(func() tea.Cmd {
+			row := am.Find(m.snap.sessions, id)
+			if !am.Live(row) || row["agent_session_id"] != conversation || m.applying[id] {
+				return nil
+			}
+			return m.loadConfigure(switcher, row, want)
+		})
 	}
+	return m.loadConfigure(switcher, target, want)
+}
+
+func (m *Model) loadConfigure(switcher am.Switcher, target am.Session, want screen) tea.Cmd {
+	tool, _ := target["tool"].(string)
 	m.switchTarget = target
 	m.busy = "Loading options…"
 	return func() tea.Msg {
@@ -212,9 +219,22 @@ func (m *Model) request(set am.Setting) tea.Cmd {
 	id, _ := m.switchTarget["id"].(string)
 	name, _ := m.switchTarget["name"].(string)
 	conversation, _ := m.switchTarget["agent_session_id"].(string)
-	if set.Kind == "yolo" && !m.allowYolo() {
-		return nil
+	queue := func() tea.Cmd {
+		return m.queueChange(id, name, conversation, set)
 	}
+	if set.Kind == "yolo" {
+		return m.allowYolo(func() tea.Cmd {
+			row := am.Find(m.snap.sessions, id)
+			if !am.Live(row) || row["agent_session_id"] != conversation {
+				return nil
+			}
+			return queue()
+		})
+	}
+	return queue()
+}
+
+func (m *Model) queueChange(id, name, conversation string, set am.Setting) tea.Cmd {
 	if m.applying[id] {
 		m.flash, m.flashOK, m.flashAt = name+": restart in progress", false, m.now()
 		return nil
@@ -245,7 +265,7 @@ func (m *Model) applyDue() tea.Cmd {
 		case !am.Live(row):
 			delete(m.pending, id)
 			m.flash, m.flashOK, m.flashAt = p.text()+" dropped: "+p.name+" is not running", false, m.now()
-		case idle(row):
+		case idle(row) && !m.now().Before(p.nextAttempt):
 			cmds = append(cmds, m.applyCmd(id, p))
 		}
 	}
@@ -260,12 +280,16 @@ func (m *Model) applyCmd(id string, p pendingChange) tea.Cmd {
 	}
 	m.applying[id] = true
 	ib, client, w := m.ib, m.am, m.watched()
-	user, blocked, verify := m.ib.User && !m.cockpit, m.prodBlock, m.verifyYoloCockpit
+	cockpit, blocked, verify := m.cockpit, m.prodBlock, m.verifyYoloCockpit
 	return func() tea.Msg {
 		reload := func() snapshot { return load(ib, client, w, nil, true) }
-		if p.set.Kind == "yolo" {
-			if ok, why := yoloGate(user, blocked, verify); !ok {
-				return configureDoneMsg{id: id, flash: "YOLO blocked: " + why, snap: reload()}
+		if p.set.Kind == "yolo" && (!ib.User.Load() || cockpit) {
+			if verify == nil {
+				return configureDoneMsg{id: id, flash: "YOLO blocked: " + blocked, snap: reload()}
+			}
+			outcome, why := verify()
+			if outcome != am.CockpitVerified {
+				return configureDoneMsg{id: id, check: &cockpitCheck{outcome, why}, snap: reload()}
 			}
 		}
 		resumed, errText := switcher.Configure(id, p.conversation, p.set)
@@ -301,17 +325,24 @@ func (p pendingChange) done() string {
 	}
 }
 
-// onConfigured ends a restart. A busy refusal keeps the change waiting for
-// the next idle poll; any other error drops it.
+// onConfigured ends a restart. Busy refusals back off up to a minute.
 func (m *Model) onConfigured(msg configureDoneMsg) tea.Cmd {
 	delete(m.applying, msg.id)
 	if msg.snap.err == nil {
 		m.snap = msg.snap
 	}
 	if msg.retry {
+		p := m.pending[msg.id]
+		p.nextAttempt = m.now().Add(min(60*time.Second, 5*time.Second<<p.busyCount))
+		p.busyCount = min(p.busyCount+1, 4)
+		m.pending[msg.id] = p
 		return nil
 	}
 	delete(m.pending, msg.id)
+	if msg.check != nil {
+		m.rejectCockpit(*msg.check)
+		return nil
+	}
 	m.flash, m.flashOK, m.flashAt = msg.flash, msg.ok, m.now()
 	return nil
 }

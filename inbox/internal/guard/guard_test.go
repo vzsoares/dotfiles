@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/vzsoares/dotfiles/inbox/internal/am"
 )
 
 type proc struct {
@@ -141,16 +143,21 @@ func TestYoloCockpit(t *testing.T) {
 		{"agent pid", "AGENT_MANAGER_AGENT_PID", tree(nil), true, "AGENT_MANAGER_AGENT_PID is set"},
 		{"claude env", "CLAUDECODE", tree(nil), true, "CLAUDECODE is set"},
 		{"ancestor", "", tree(map[int]proc{40: {30, "codex"}}), true, "inside codex (pid 40)"},
+		{"unreadable", "", func(int) (int, string, error) { return 0, "", errors.New("bad tree") }, true, "process tree unreadable at pid 40: bad tree"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			vars := env(map[string]string{"AGENT_MANAGER_SESSION_ID": "cockpit", tc.extra: "1"})
-			ok, reason := yoloCockpit(vars, tc.parent, 40, func() (bool, string) {
+			ok, reason := yoloCockpit(vars, tc.parent, 40, func() (am.CockpitVerification, string) {
 				if !tc.verified {
-					return false, "wrong pane"
+					return am.CockpitRefused, "wrong pane"
 				}
-				return true, ""
+				return am.CockpitVerified, ""
 			})
-			if ok != (tc.reason == "") || reason != tc.reason {
+			want := am.CockpitRefused
+			if tc.reason == "" {
+				want = am.CockpitVerified
+			}
+			if ok != want || reason != tc.reason {
 				t.Fatal(ok, reason)
 			}
 			if user, _ := Check(vars, tc.parent, 40); user {
@@ -162,8 +169,18 @@ func TestYoloCockpit(t *testing.T) {
 
 func TestYoloCockpitNeedsSessionMarker(t *testing.T) {
 	called := false
-	ok, reason := yoloCockpit(env(nil), tree(nil), 40, func() (bool, string) { called = true; return true, "" })
-	if ok || reason != "missing cockpit session ID" || called {
+	ok, reason := yoloCockpit(env(nil), tree(nil), 40, func() (am.CockpitVerification, string) { called = true; return am.CockpitVerified, "" })
+	if ok != am.CockpitRefused || reason != "missing cockpit session ID" || called {
 		t.Fatal(ok, reason, called)
+	}
+}
+
+func TestYoloCockpitUnknown(t *testing.T) {
+	vars := env(map[string]string{"AGENT_MANAGER_SESSION_ID": "cockpit"})
+	got, reason := yoloCockpit(vars, tree(nil), 40, func() (am.CockpitVerification, string) {
+		return am.CockpitUnknown, "timeout"
+	})
+	if got != am.CockpitUnknown || reason != "timeout" {
+		t.Fatal(got, reason)
 	}
 }

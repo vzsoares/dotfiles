@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -337,8 +338,8 @@ type Inbox struct {
 	// Self is the calling agent session; answers for it are recorded, never sent.
 	Self string
 	// User permits answering a prod-action ask and a manual ask's Done. Only the panel sets it, after
-	// guard.Current passed; no flag or env var reaches it.
-	User bool
+	// the user terminal or cockpit is verified; no flag or env var sets it.
+	User atomic.Bool
 }
 
 var ctx = context.Background()

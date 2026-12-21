@@ -649,23 +649,37 @@ func Transient(errText string) bool {
 	return false
 }
 
-func VerifyCockpit() (bool, string) {
+type CockpitVerification uint8
+
+const (
+	CockpitUnknown CockpitVerification = iota
+	CockpitVerified
+	CockpitRefused
+)
+
+func VerifyCockpit() (CockpitVerification, string) {
 	r, err := run([]string{"agent-manager", "user-terminal", "--json"})
 	if err != nil {
-		return false, "cockpit verification failed: " + err.Error()
+		return CockpitUnknown, "cockpit verification failed: " + err.Error()
 	}
 	if r.code != 0 {
-		return false, commandError("agent-manager user-terminal", r)
+		return CockpitUnknown, commandError("agent-manager user-terminal", r)
 	}
 	var reply struct {
-		Verified bool   `json:"verified"`
+		Verified *bool  `json:"verified"`
 		Reason   string `json:"reason"`
 	}
 	if json.Unmarshal([]byte(r.stdout), &reply) != nil {
-		return false, "invalid user-terminal response"
+		return CockpitUnknown, "invalid user-terminal response"
 	}
-	if !reply.Verified && reply.Reason == "" {
-		return false, "unverified cockpit terminal"
+	if reply.Verified == nil {
+		return CockpitUnknown, "missing verified field in user-terminal response"
 	}
-	return reply.Verified, reply.Reason
+	if *reply.Verified {
+		return CockpitVerified, reply.Reason
+	}
+	if reply.Reason == "" {
+		reply.Reason = "unverified cockpit terminal"
+	}
+	return CockpitRefused, reply.Reason
 }

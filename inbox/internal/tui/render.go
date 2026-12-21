@@ -279,7 +279,7 @@ func (m *Model) frame() frame {
 	case scDeliveryEntry:
 		return m.viewDeliveryEntry()
 	case scReviewNote:
-		return frame{s: scReviewNote, top: []section{{lines: []string{m.notePrompt()}}},
+		return frame{s: scReviewNote, top: []section{{lines: []string{m.notePrompt()}}, {lines: m.copiedLines(), style: &bannerStyle}},
 			body: []section{{lines: strings.Split(m.ti.View(), "\n")}}, cur: -1, help: true}
 	case scTalkNote:
 		return frame{s: scTalkNote, top: []section{{lines: []string{"note (optional)"}}},
