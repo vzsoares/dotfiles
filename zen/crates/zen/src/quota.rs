@@ -291,7 +291,9 @@ fn newest_limits(path: &Path) -> Option<(i64, Value)> {
         else {
             continue;
         };
-        let payload = v.get_mut("payload")?;
+        let Some(payload) = v.get_mut("payload") else {
+            continue;
+        };
         if payload.get("type").and_then(Value::as_str) != Some("token_count") {
             continue;
         }
@@ -435,13 +437,21 @@ mod tests {
                 "null",
             )],
         );
+        rollout(
+            &e,
+            "rollout-d.jsonl",
+            &[
+                event("2026-12-21T10:00:00Z", "codex", Some((3.0, 800)), "null"),
+                r#"{"timestamp":"2026-12-21T08:30:00Z","note":"rate_limits"}"#.to_string(),
+            ],
+        );
         let mut good = event("2026-12-21T09:00:00Z", "codex", Some((7.0, 900)), "null");
         let cut = event("2026-12-21T14:00:00Z", "codex", Some((88.0, 5)), "null");
         good.push('\n');
         good.push_str(&cut[..cut.len() / 2]);
         rollout(&e, "rollout-c.jsonl", &[good]);
         let p = codex(&e);
-        assert_eq!(p.windows[0].used_pct, 7.0);
+        assert_eq!(p.windows[0].used_pct, 3.0);
     }
 
     #[test]

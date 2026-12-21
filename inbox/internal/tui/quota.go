@@ -82,7 +82,10 @@ func readClaudeQuota(path string) quota {
 	if err != nil || json.Unmarshal(raw, &f) != nil {
 		return quota{}
 	}
-	p := quotaProvider{ID: "claude", Source: "ok", UpdatedAt: &f.UpdatedAt}
+	p := quotaProvider{ID: "claude", Source: "ok"}
+	if f.UpdatedAt != 0 {
+		p.UpdatedAt = &f.UpdatedAt
+	}
 	for _, w := range []struct {
 		name string
 		w    claudeWindow
