@@ -1110,13 +1110,20 @@ func (m *Model) stillUser() bool {
 		return true
 	}
 	m.ib.User, m.cockpit, m.prodBlock = false, false, why
-	for id, s := range m.p.staged {
+	for id, s := range m.stagedPicks() {
 		if d, found := m.decision(id); found && s.Kind == "pick" && d.NeedsConfirm(s.Option) {
 			delete(m.p.staged, id)
 		}
 	}
 	m.flash, m.flashOK, m.flashAt = "cockpit no longer verified: "+why, false, m.now()
 	return false
+}
+
+func (m *Model) stagedPicks() map[string]view.Staged {
+	if m.p == nil {
+		return nil
+	}
+	return m.p.staged
 }
 
 func (m *Model) sendCmd(note string) tea.Cmd {
