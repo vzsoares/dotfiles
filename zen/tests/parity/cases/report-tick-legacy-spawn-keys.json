@@ -1,0 +1,32 @@
+{
+  "tool": "zen-report",
+  "args": [
+    "tick"
+  ],
+  "files": {
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}",
+    "home/.config/zen/config.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\", \"spawn\": {\"effort\": null, \"model\": [\"old-model\"]}}]}}"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "spawn",
+        "stdout": "{\"session_id\": \"s9\"}",
+        "exit": 0
+      },
+      {
+        "match": "send",
+        "stdout": "{\"message_id\": \"m1\"}",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"c1\", \"name\": \"chief\"}, {\"id\": \"w1\", \"name\": \"worker\"}]",
+        "exit": 0
+      }
+    ]
+  },
+  "env": {
+    "ZEN_REPORT_NOW": "2026-12-18T09:30:00"
+  }
+}

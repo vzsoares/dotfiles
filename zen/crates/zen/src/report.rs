@@ -42,6 +42,7 @@ struct Spawn {
     group: String,
     directory: String,
     note: bool,
+    legacy: Vec<&'static str>,
 }
 
 struct Job {
@@ -421,7 +422,14 @@ fn parse_spawn(value: Option<&Value>, jid: &str) -> Res<Option<Spawn>> {
         Some(Value::Object(o)) => o,
         Some(_) => return Err(format!("{jid}.spawn: expected an object or false")),
     };
+    let legacy: Vec<_> = ["model", "effort"]
+        .into_iter()
+        .filter(|key| obj.contains_key(*key))
+        .collect();
     for (key, v) in obj {
+        if legacy.contains(&key.as_str()) {
+            continue;
+        }
         if !["group", "directory", "note"].contains(&key.as_str()) {
             return Err(format!("{jid}.spawn: unknown key {}", py::repr_str(key)));
         }
@@ -440,6 +448,7 @@ fn parse_spawn(value: Option<&Value>, jid: &str) -> Res<Option<Spawn>> {
         group: text("group", "me"),
         directory: text("directory", ""),
         note: obj.get("note").and_then(Value::as_bool).unwrap_or(false),
+        legacy,
     };
     if out.group.is_empty() {
         return Err(format!("{jid}.spawn.group: must not be empty"));
@@ -784,6 +793,13 @@ fn existing_session(name: &str) -> (String, String) {
 fn attempt(state: &mut State, job: &Job, slot: NaiveDateTime) -> Res<bool> {
     let mut why = String::new();
     if let Some(sp) = &job.spawn {
+        for key in &sp.legacy {
+            log(&format!(
+                "{} {} warning: spawn.{key} ignored; zen-route picks model and effort",
+                job.id,
+                iso(slot)
+            ));
+        }
         let (mut sid, w) = existing_session(&session_label(job, slot));
         why = w;
         let mut via = "existing";
@@ -908,6 +924,14 @@ fn status(jobs: &[Job], state_path: &Path, as_json: bool) -> Res<i32> {
     let state = load_state(state_path);
     let mut rows = Vec::new();
     for job in jobs {
+        if let Some(sp) = &job.spawn {
+            for key in &sp.legacy {
+                eprintln!(
+                    "{TOOL}: {}.spawn.{key} ignored; remove it from ~/.config/zen/config.json",
+                    job.id
+                );
+            }
+        }
         let e = state.get(&job.id).and_then(Value::as_object);
         let get = |k: &str| e.and_then(|e| e.get(k)).cloned().unwrap_or(Value::Null);
         rows.push(json!({
@@ -1134,5 +1158,8 @@ mod tests {
         assert!(parse_spawn(Some(&json!({"x": 1})), "j").is_err());
         assert!(parse_spawn(Some(&json!({"note": "y"})), "j").is_err());
         assert!(parse_spawn(Some(&json!({"group": ""})), "j").is_err());
+        let legacy = parse_spawn(Some(&json!({"effort": null, "model": [4]})), "j");
+        assert!(matches!(legacy, Ok(Some(s)) if s.legacy == ["model", "effort"]));
+        assert!(parse_spawn(Some(&json!({"legacy": []})), "j").is_err());
     }
 }

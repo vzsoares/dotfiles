@@ -397,6 +397,7 @@ def test_due_job_spawns_once_and_grants_a_note(spawn_env: dict[str, str]) -> Non
     assert flag(argv, "--model") == "claude-sonnet-5-5"
     assert flag(argv, "--tool") == "claude"
     assert flag(argv, "--effort") == "medium"
+    assert "--worktree=false" in argv
     assert flag(argv, "--directory") is None
     prompt = flag(argv, "--prompt")
     assert prompt is not None
@@ -557,11 +558,49 @@ def test_spawn_config_fields_reach_the_spawn(spawn_env: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize(
+    "legacy",
+    [{"effort": "obsolete", "model": "old-model"}, {"effort": None, "model": [4]}],
+)
+def test_legacy_spawn_keys_are_ignored(
+    spawn_env: dict[str, str], legacy: dict[str, object]
+) -> None:
+    at = f"{WED}T06:00:30"
+    jobs_config(spawn_env, {})
+    formats = [("status",), ("status", "--json")]
+    before = [zr(spawn_env, at, *args).stdout for args in formats]
+    jobs_config(spawn_env, {"spawn": legacy})
+    for args, stdout in zip(formats, before):
+        result = zr(spawn_env, at, *args)
+        assert result.returncode == 0
+        assert result.stdout == stdout
+        assert result.stderr.splitlines() == [
+            f"zen-report: x.spawn.{key} ignored; remove it from ~/.config/zen/config.json"
+            for key in ("model", "effort")
+        ]
+    result = zr(spawn_env, at, "tick")
+    assert result.returncode == 0, result.stderr
+    [argv] = spawns(spawn_env)
+    assert flag(argv, "--model") == "claude-sonnet-5-5"
+    assert flag(argv, "--effort") == "medium"
+    assert state(spawn_env)["x"]["via"] == "spawn"
+    logged = log_text(spawn_env)
+    warnings = [line for line in logged.splitlines() if "warning:" in line]
+    assert len(warnings) == 2
+    for line, key in zip(warnings, ("model", "effort")):
+        assert line.endswith(
+            f"x {WED}T06:00 warning: spawn.{key} ignored; zen-route picks model and effort"
+        )
+    idle = zr(spawn_env, f"{WED}T06:01:30", "tick")
+    assert idle.returncode == 0 and not idle.stderr
+    assert log_text(spawn_env) == logged
+
+
+@pytest.mark.parametrize(
     "spawn",
     [
         {"modle": "sonnet"},
         {"note": "yes"},
-        {"model": 4},
+        {"legacy": []},
         {"group": ""},
         "sonnet",
         True,
@@ -941,13 +980,13 @@ def test_corrupt_once_keeps_recurring_jobs_running(env: dict[str, str]) -> None:
     assert zr(env, NOW, "status").returncode == 0
 
 
-def test_unavailable_model_falls_back_to_chief(spawn_env: dict[str, str]) -> None:
+def test_missing_cli_falls_back_to_chief(spawn_env: dict[str, str]) -> None:
     Path(spawn_env["FAKE_BIN"], "claude").unlink()
     result = zr(spawn_env, f"{WED}T06:00:30", "tick")
     assert result.returncode == 0, result.stderr
     assert not spawns(spawn_env)
     assert len(sent(spawn_env, "report-06")) == 1
-    assert "unavailable" in log_text(spawn_env)
+    assert "claude: CLI not found on PATH" in log_text(spawn_env)
 
 
 if __name__ == "__main__":

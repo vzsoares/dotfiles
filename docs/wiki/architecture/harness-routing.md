@@ -16,12 +16,19 @@ the documented `allowlist` in `agents/routing.json` stands in. It then launches 
 with explicit flags and rejects model, tool, effort and launch overrides. An unavailable
 route blocks; there is no automatic substitute or paid availability probe.
 `zen-route resolve normal [--provider <name>]` prints the resolved flags without
-launching anything.
+launching anything. A missing provider CLI exits 3; unavailable models or efforts
+and other routing errors exit 2.
 
 Read-only roles (`explorer`, `reviewer`) are enforced by the role env profile
 (`role-<name>`, applied by the Claude shim). They must pass `--env role-<name>`, and a
 provider with `enforces_roles: false` (Codex) refuses them, whether named by `--env`
 or `--saved`.
+
+`--no-worktree` (alias `--worktree=false`) disables the worktree for a spawn.
+Spec-writer, explorer, routine and reviewer sessions default to worktree off
+when named by `--saved` or `--env role-<name>`. Explicit `--worktree` overrides
+that default, and conflicts with `--no-worktree`. Other roles inherit their
+group default when neither flag is given.
 
 Chief, spec-writer, orchestrator, worker, designer, explorer and routine presets
 share this command. Existing sessions keep their model at handoff. Legacy queue
@@ -32,8 +39,9 @@ blocked steps. Direct deterministic checks avoid extra model calls. Delegate
 only through Nanduti and reuse a named worker for its own task.
 
 Both Rust and Python zen-report use the normal tier (the old sonnet jobs); chief's fallback uses the
-same command. Remove legacy model/effort keys from any machine-local
-`report.jobs[].spawn` overrides. Group, directory, note and `spawn: false`
+same command. Legacy model/effort keys in machine-local `report.jobs[].spawn`
+overrides are ignored, with warnings in `report.log` when a job is attempted
+and on stderr during `zen-report status`. Group, directory, note and `spawn: false`
 continue to work. A failed spawn follows the existing chief fallback and
 never changes provider or effort.
 

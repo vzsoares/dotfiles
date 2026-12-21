@@ -34,8 +34,9 @@
 # Delivery spawns a routine session `<job>-<MMDD>` (`zen-route spawn normal`, group
 # `me`, env role-worker, saved prompt `routine`; spawn.group/
 # directory per job) and, with spawn.note, issues it a one-use
-# `zen-inbox note-grant`. A live session of that name already there counts as
-# sent. A failed spawn (a timed-out one only retries), or `spawn: false`, delivers
+# `zen-inbox note-grant`. Legacy spawn.model/effort are ignored with a warning.
+# A live session of that name already there counts as sent. A failed spawn
+# (a timed-out one only retries), or `spawn: false`, delivers
 # `zen-chief "[zen-report] <job> <slot>: <prompt>"` instead. A slot is `sent`
 # only with a session or message id, otherwise it is retried next tick.
 #
@@ -102,6 +103,7 @@ class Spawn:
     group: str = "me"
     directory: str = ""
     note: bool = False
+    legacy: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -163,8 +165,11 @@ def _spawn(value: object, jid: str) -> Spawn | None:
         return None
     if not isinstance(value, dict):
         raise ConfigError(f"{jid}.spawn: expected an object or false")
-    known = {f.name for f in fields(Spawn)}
+    known = {"group", "directory", "note"}
+    legacy = tuple(key for key in ("model", "effort") if key in value)
     for key, v in value.items():
+        if key in legacy:
+            continue
         if key not in known:
             raise ConfigError(f"{jid}.spawn: unknown key {key!r}")
         want = bool if key == "note" else str
@@ -174,6 +179,7 @@ def _spawn(value: object, jid: str) -> Spawn | None:
         group=value.get("group", "me"),
         directory=value.get("directory", ""),
         note=value.get("note", False),
+        legacy=legacy,
     )
     if not out.group:
         raise ConfigError(f"{jid}.spawn.group: must not be empty")
@@ -479,6 +485,10 @@ def existing_session(name: str) -> tuple[str, str]:
 def attempt(state: dict[str, dict[str, object]], job: Job, slot: datetime) -> bool:
     why = ""
     if job.spawn is not None:
+        for key in job.spawn.legacy:
+            log(
+                f"{job.id} {iso(slot)} warning: spawn.{key} ignored; zen-route picks model and effort"
+            )
         sid, why = existing_session(session_label(job, slot))
         via = "existing"
         if not sid and not why:
@@ -560,6 +570,12 @@ def status(jobs: list[Job], state_path: Path, as_json: bool) -> int:
     state = load_state(state_path)
     rows = []
     for job in jobs:
+        if job.spawn is not None:
+            for key in job.spawn.legacy:
+                print(
+                    f"zen-report: {job.id}.spawn.{key} ignored; remove it from ~/.config/zen/config.json",
+                    file=sys.stderr,
+                )
         e = state.get(job.id, {})
         rows.append(
             {

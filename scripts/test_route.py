@@ -164,17 +164,66 @@ def test_unavailable_codex_model(launch_env):
     result = spawn(launch_env, "normal", "--provider", "codex")
     assert result.returncode == 2
     assert "unavailable" in result.stderr
+    assert "not found on PATH" not in result.stderr
     assert not result.stdout
     assert spawn(launch_env, "normal").returncode == 0
 
 
-def test_unavailable_claude_without_cli(launch_env, tmp_path):
+@pytest.mark.parametrize("command", ["spawn", "resolve"])
+def test_unavailable_claude_without_cli(launch_env, tmp_path, command):
     (tmp_path / "bin" / "claude").unlink()
-    result = spawn(launch_env, "normal")
-    assert result.returncode == 2
-    assert "claude" in result.stderr
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), command, "normal"],
+        env=launch_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 3
+    assert "claude: CLI not found on PATH" in result.stderr
     assert not result.stdout
     assert spawn(launch_env, "normal", "--provider", "codex").returncode == 0
+
+
+@pytest.mark.parametrize("option", ["--no-worktree", "--worktree=false"])
+def test_worktree_off(launch_env, option):
+    result = spawn(launch_env, "normal", "--saved", "worker-rules", option)
+    assert result.returncode == 0, result.stderr
+    assert "--worktree=false" in result.stdout.splitlines()
+    assert "--no-worktree" not in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize("role", ["spec-writer", "explorer", "routine", "reviewer"])
+@pytest.mark.parametrize("via", ["--saved", "--env"])
+def test_no_code_roles_default_to_no_worktree(launch_env, role, via):
+    args = [via, role if via == "--saved" else f"role-{role}"]
+    if via == "--saved" and role in ("explorer", "reviewer"):
+        args += ["--env", f"role-{role}"]
+    result = spawn(launch_env, "normal", *args)
+    assert result.returncode == 0, result.stderr
+    assert "--worktree=false" in result.stdout.splitlines()
+
+
+def test_explicit_worktree_wins(launch_env):
+    result = spawn(launch_env, "normal", "--saved", "routine", "--worktree")
+    assert result.returncode == 0, result.stderr
+    assert "--worktree" in result.stdout.splitlines()
+    assert "--worktree=false" not in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize("option", ["--no-worktree", "--worktree=false"])
+def test_conflicting_worktree_flags(launch_env, option):
+    result = spawn(launch_env, "normal", "--worktree", option)
+    assert result.returncode == 2
+    assert "conflicts" in result.stderr
+    assert not result.stdout
+
+
+@pytest.mark.parametrize("option", ["--no-worktree", "--worktree=false"])
+def test_worktree_flags_not_consumed_as_values(launch_env, option):
+    result = spawn(launch_env, "normal", "--name", option)
+    assert result.returncode == 2
+    assert "missing value for --name" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -231,6 +280,22 @@ def test_other_roles_run_on_every_provider(launch_env):
             "routine",
         )
         assert result.returncode == 0, result.stderr
+        assert "--worktree=false" in result.stdout.splitlines()
+
+
+def test_review_missing_cli(tmp_path, monkeypatch, launch_env):
+    (tmp_path / "bin" / "claude").unlink()
+    monkeypatch.setenv("PATH", launch_env["PATH"])
+    monkeypatch.setenv("CODEX_HOME", launch_env["CODEX_HOME"])
+    assert route.review(date(2026, 12, 28), tmp_path) == 0
+    report = json.loads((tmp_path / "2026-W53.json").read_text())
+    for tier in TIER_ROUTES["claude"]:
+        key = f"claude/{tier}"
+        assert report["availability"][key] is False
+        assert (
+            f"{key}: claude CLI not found on PATH; install it or review an approved comparable route"
+        ) in report["recommendations"]
+    assert not any("refresh local catalog" in row for row in report["recommendations"])
 
 
 def test_iso_week(tmp_path, monkeypatch, launch_env):

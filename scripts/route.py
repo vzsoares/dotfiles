@@ -26,6 +26,10 @@ class RouteError(Exception):
     pass
 
 
+class MissingCli(RouteError):
+    pass
+
+
 def config() -> dict:
     return json.loads(CONFIG.read_text())
 
@@ -84,11 +88,15 @@ def available(route: dict[str, str], models: dict[str, set[str]]) -> bool:
 
 def route_args(tier: str, requested: str | None = None) -> list[str]:
     name, entry = provider(requested)
+    if shutil.which(name) is None:
+        raise MissingCli(
+            f"{name}: CLI not found on PATH; install it or pass --provider <other>"
+        )
     route = entry["tiers"][ALIASES.get(tier, tier)]
     if not available(route, catalog(name, entry)):
         raise RouteError(
             f"{name}: {route['model']} / {route['effort']} unavailable "
-            f"(is {name} installed, and is the model in its catalog or allowlist?); "
+            "(is the model in its catalog or allowlist?); "
             "refresh the catalog or request an approved routing change"
         )
     return ["--tool", name, "--model", route["model"], "--effort", route["effort"]]
@@ -109,15 +117,22 @@ def check_roles(name: str, entry: dict, values: dict[str, list[str]]) -> None:
 
 def spawn(tier: str, args: list[str]) -> int:
     valued = ("--name", "--prompt", "--saved", "--group", "--directory", "--env")
-    flags = (*valued, "--provider", "--worktree", "--json")
+    flags = (
+        *valued,
+        "--provider",
+        "--worktree",
+        "--no-worktree",
+        "--worktree=false",
+        "--json",
+    )
     values: dict[str, list[str]] = {flag: [] for flag in valued}
     passthrough: list[str] = []
     requested = None
     index = 0
     while index < len(args):
         flag = args[index]
-        if flag in ("--worktree", "--json"):
-            passthrough.append(flag)
+        if flag in ("--worktree", "--no-worktree", "--worktree=false", "--json"):
+            passthrough.append("--worktree=false" if flag == "--no-worktree" else flag)
             index += 1
         elif flag in (*valued, "--provider") and index + 1 < len(args):
             value = args[index + 1]
@@ -131,6 +146,14 @@ def spawn(tier: str, args: list[str]) -> int:
             index += 2
         else:
             raise RouteError(f"unsupported spawn option or missing value: {flag}")
+    if "--worktree" in passthrough and "--worktree=false" in passthrough:
+        raise RouteError("--worktree conflicts with --no-worktree / --worktree=false")
+    no_code_roles = ("spec-writer", "explorer", "routine", "reviewer")
+    if not {"--worktree", "--worktree=false"}.intersection(passthrough) and any(
+        role in values["--saved"] or f"role-{role}" in values["--env"]
+        for role in no_code_roles
+    ):
+        passthrough.append("--worktree=false")
     name, entry = provider(requested)
     check_roles(name, entry, values)
     launch = route_args(tier, name)
@@ -206,7 +229,12 @@ def review(today: date, cache: Path) -> int:
         )
         recommendations = []
         for tier, present in status.items():
-            if not present:
+            name = tier.split("/")[0]
+            if shutil.which(name) is None:
+                recommendations.append(
+                    f"{tier}: {name} CLI not found on PATH; install it or review an approved comparable route"
+                )
+            elif not present:
                 recommendations.append(
                     f"{tier}: refresh local catalog and review an approved comparable model"
                 )
@@ -286,6 +314,9 @@ def main() -> int:
             print(" ".join(route_args(args.tier, args.provider)))
             return 0
         return spawn(args.tier, args.args)
+    except MissingCli as error:
+        print(f"zen-route: {error}", file=sys.stderr)
+        return 3
     except (RouteError, OSError, ValueError, KeyError, TypeError) as error:
         print(f"zen-route: {error}", file=sys.stderr)
         return 2

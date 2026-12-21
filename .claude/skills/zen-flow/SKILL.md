@@ -221,6 +221,8 @@ session with the session's `role-<name>` env profile. Providers, their tiers and
 `--provider` runs one session on another enabled provider. `zen-route` checks the
 provider's CLI and model catalog or allowlist, then passes explicit tool, model and
 effort flags to Nanduti; `zen-route resolve <tier> [--provider <name>]` prints them.
+Use `--no-worktree` to disable worktrees, the default for spec-writer, explorer,
+routine and reviewer sessions unless `--worktree` is explicit.
 
 | Work | Tier | Claude model | Effort |
 | --- | --- | --- | --- |
