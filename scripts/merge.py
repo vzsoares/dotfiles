@@ -41,7 +41,7 @@
 #  PHASES (resumable; state in ~/.local/state/zen-merge/<session>.json)
 #      resolve   worktree + branch from `agent-manager sessions --json`
 #      clean     clean trees in the worker worktree and the main checkout
-#      gate      zen-gate on the worker branch
+#      gate      zen-gate and optional just merge-gate on the worker branch
 #      merge     `git merge --ff-only <branch>` in the main checkout
 #      release   `zen-release --dev --yes --bump patch`, capturing the tag
 #      archive   `agent-manager archive <session>`
@@ -229,7 +229,7 @@ def release_target(main: str) -> str:
 def protected_branches(main: str) -> set[str]:
     """prod, plus the zen-release target in a dev+prod repo; a single-branch
     repo releases from the branch it lands on."""
-    names = set(PROTECTED)
+    names: set[str] = set(PROTECTED)
     target = release_target(main)
     if target and branch_exists(main, "dev"):
         names.add(target)
@@ -405,6 +405,26 @@ def phase_gate(state: State) -> None:
         for hit in report.hits:
             print(hit, file=sys.stderr)
         raise Stop(EXIT_GATE, f"zen-gate: {len(report.hits)} hit(s)")
+
+    if not (Path(state.worktree) / "justfile").is_file():
+        return
+    try:
+        recipe = subprocess.run(
+            ["just", "--show", "merge-gate"],
+            cwd=state.worktree,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if recipe.returncode != 0:
+            return
+        result = mutate(state.worktree, ["just", "merge-gate"])
+    except OSError as exc:
+        raise Stop(EXIT_GATE, f"just merge-gate: {exc}") from exc
+    if result.returncode != 0:
+        print(result.stdout, end="", file=sys.stderr)
+        print(result.stderr, end="", file=sys.stderr)
+        raise Stop(EXIT_GATE, "just merge-gate failed")
 
 
 def phase_merge(state: State) -> None:

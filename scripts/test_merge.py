@@ -227,13 +227,19 @@ def test_failing_kill_only_warns(setup: Setup) -> None:
     assert not merge.state_path("task").exists()
 
 
-def _stub_just(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int = 0) -> Path:
+def _stub_just(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int = 0, show_code: int = 0
+) -> Path:
     """A fake `just` on PATH that logs its cwd and args; never touches a database."""
     bin_dir = tmp_path / "fake-bin"
     bin_dir.mkdir()
     log = tmp_path / "just.log"
     stub = bin_dir / "just"
-    stub.write_text(f'#!/bin/sh\necho "$PWD $*" >> "{log}"\nexit {code}\n')
+    stub.write_text(
+        f'#!/bin/sh\necho "$PWD $*" >> "{log}"\n'
+        f'if [ "$1" = "--show" ]; then exit {show_code}; fi\n'
+        f'echo "recipe output"\nexit {code}\n'
+    )
     stub.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
     return log
@@ -339,6 +345,54 @@ def test_gate_hit(setup: Setup) -> None:
     _commit(setup.worktree, "c.test.ts", "it.only('x', () => {})\n")
     assert _code() == merge.EXIT_GATE
     assert "b.txt" not in _git("ls-files", cwd=setup.main)
+
+
+@pytest.mark.parametrize("kind", ["passing", "no-recipe", "no-justfile"])
+def test_optional_merge_gate(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    log = _stub_just(tmp_path, monkeypatch, show_code=int(kind == "no-recipe"))
+    if kind == "passing":
+        _commit(setup.worktree, "justfile", "merge-gate:\n    true\n")
+    elif kind == "no-recipe":
+        _commit(setup.worktree, "justfile", "check:\n    true\n")
+    wt = setup.worktree.resolve()
+    merge.land("task", "dev")
+    assert (setup.main / "b.txt").exists()
+    expected = {
+        "passing": [f"{wt} --show merge-gate", f"{wt} merge-gate"],
+        "no-recipe": [f"{wt} --show merge-gate"],
+        "no-justfile": [],
+    }
+    assert (log.read_text().splitlines() if log.exists() else []) == expected[kind]
+
+
+def test_failing_merge_gate(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = _stub_just(tmp_path, monkeypatch, code=1)
+    _commit(setup.worktree, "justfile", "merge-gate:\n    false\n")
+    res = CliRunner().invoke(merge.app, ["task"])
+    assert res.exit_code == merge.EXIT_GATE
+    assert "recipe output" in res.stderr
+    assert "just merge-gate failed" in res.stderr
+    assert not (setup.main / "b.txt").exists()
+    assert setup.worktree.exists()
+    assert log.read_text().splitlines()[-1] == f"{setup.worktree.resolve()} merge-gate"
+
+
+def test_dry_run_merge_gate(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = _stub_just(tmp_path, monkeypatch)
+    _commit(setup.worktree, "justfile", "merge-gate:\n    true\n")
+    res = CliRunner().invoke(merge.app, ["task", "--dry-run"])
+    assert res.exit_code == 0
+    assert "&& just merge-gate)" in res.stderr
+    assert log.read_text().splitlines() == [
+        f"{setup.worktree.resolve()} --show merge-gate"
+    ]
+    assert not (setup.main / "b.txt").exists()
 
 
 def test_not_fast_forward(setup: Setup) -> None:
