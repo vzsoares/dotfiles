@@ -102,6 +102,15 @@ poison
 wrap codeartifact login --tool npm --dry-run
 check "dry-run leaves file" 'grep -q "^registry=" "$NPM_CONFIG_USERCONFIG"'
 
+# Agent shell snapshots copy the function but not its globals.
+mkdir -p "$HOME/code/personal/dotfiles"
+ln -s "$HERE" "$HOME/code/personal/dotfiles/scripts"
+for state in "unset _CODEARTIFACT_SCRIPTS" "_CODEARTIFACT_SCRIPTS="; do
+	poison
+	zsh -c 'source "$1"; eval "$2"; aws codeartifact login --tool npm' _ "$WRAP" "$state" 2>"$TMP/err"
+	check "cleans after '$state'" '! grep -q "^registry=" "$NPM_CONFIG_USERCONFIG"'
+done
+
 # --- cleaner ---
 poison
 echo "registry=https://registry.npmjs.org/" >>"$NPM_CONFIG_USERCONFIG"
@@ -126,7 +135,25 @@ out=$("$CLEAN" --check 2>&1)
 rc=$?
 check "--check exits 10" '[ $rc -eq 10 ]'
 check "--check never edits" '[ "$(cat "$NPM_CONFIG_USERCONFIG")" = "$before" ]'
-check "--check output has no token or host" '! printf %s "$out" | grep -qE "FAKE-TOKEN|codeartifact\\."'
+check "--check prints the line" 'printf "%s\n" "$out" | grep -qx "registry=https://$HOST/npm/approva-node/"'
+check "--check output has no token" '! printf %s "$out" | grep -q "FAKE-TOKEN"'
+
+poison
+acct=$(printf '1%.0s' {1..12})
+acct_host="d-$acct.d.codeartifact.us-east-1.amazonaws.com"
+cat >"$NPM_CONFIG_USERCONFIG" <<NPMRC
+registry=https://FAKEUSER:FAKEPASS@$acct_host/npm/x/
+registry=https://$acct_host/npm/x/:_authToken=FAKE-TOKEN-0000
+NPMRC
+before=$(cat "$NPM_CONFIG_USERCONFIG")
+out=$("$CLEAN" --check 2>&1)
+rc=$?
+masked="npmrc-unscope: 2 default-registry line(s) pointing at CodeArtifact
+registry=https://***@d-<acct>.d.codeartifact.us-east-1.amazonaws.com/npm/x/
+registry=https://d-<acct>.d.codeartifact.us-east-1.amazonaws.com/npm/x/:_authToken=***"
+check "--check masks token, userinfo and account id" '[ "$out" = "$masked" ]'
+check "--check masked run exits 10" '[ $rc -eq 10 ]'
+check "--check masked run never edits" '[ "$(cat "$NPM_CONFIG_USERCONFIG")" = "$before" ]'
 "$CLEAN" >/dev/null 2>&1
 "$CLEAN" --check >/dev/null 2>&1
 check "--check exits 0 when clean" '[ $? -eq 0 ]'

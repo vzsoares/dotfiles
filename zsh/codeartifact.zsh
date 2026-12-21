@@ -30,7 +30,8 @@ aws() {
   rc=$?
 
   if ((rc == 0 && !dry)); then
-    "$_CODEARTIFACT_SCRIPTS/npmrc-unscope.sh" "${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}" ||
+    # Agent shell snapshots copy this function without the global above.
+    "${_CODEARTIFACT_SCRIPTS:-$HOME/code/personal/dotfiles/scripts}/npmrc-unscope.sh" "${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}" ||
       print -u2 "aws: could not clean CodeArtifact default registry from npmrc"
   fi
   return $rc

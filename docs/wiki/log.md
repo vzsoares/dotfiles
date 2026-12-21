@@ -233,3 +233,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-12-21] feat | agents propose tasks, the user picks (#1384)
 An agent's `zen-board add` now stores a proposal in `task_proposals` unless `--asked` quotes the user. `zen-board proposals` triages them and asks through `zen-inbox`; `zen-merge` files shortcut follow-ups as one proposal; `zen-board counts` shows board growth; all six roles deny the Notion create-pages tool.
 Pages updated: architecture/decision-inbox.md
+
+## [2026-12-21] fix | CodeArtifact cleanup in agent shells (#1338)
+The `aws` wrapper finds `npmrc-unscope.sh` even when a shell snapshot drops `_CODEARTIFACT_SCRIPTS`. `--check` now lists the lines it would remove, masked.
+Pages updated: architecture/npm-registry-guard.md
