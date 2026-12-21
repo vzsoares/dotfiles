@@ -169,6 +169,7 @@ Process a source into the wiki. The source can be:
    - Add cross-references
    - Note where new information confirms, extends, or contradicts existing pages
    - Update synthesis pages if they exist
+   - When writing a volatile page, set or move `stale_after` (90 days ahead unless the source says otherwise); remove it once the page stops being volatile
 6. Update `index.md`
 7. Append to `log.md`
 
@@ -196,7 +197,8 @@ Health-check the wiki.
 5. Identify missing cross-references — pages that should link to each other but don't
 6. Suggest new pages for concepts mentioned but not yet documented
 7. Look for contradictions between pages
-8. Report findings and offer to fix
+8. List pages with `stale_after` before today, oldest first, as `stale: <path> (since <date>)`; a malformed date is a finding, a missing field never is
+9. Report findings and offer to fix
 
 ### `/second-brain consolidate`
 
@@ -258,6 +260,7 @@ company: approva|zenha-lab|personal|null  # null for non-company pages (concepts
 tags: [relevant, tags]
 sources: [source-file-if-applicable]
 updated: YYYY-MM-DD
+stale_after: YYYY-MM-DD  # optional, volatile facts only (see Conventions)
 related: [other-page, another-page]
 ---
 
@@ -286,6 +289,7 @@ Detailed content with [[wiki-links]] to other pages.
 - **Update, don't append**: When new info supersedes old, update in place.
 - **One topic per page**: Split large pages. Prefer many focused pages over few large ones.
 - **Frontmatter always**: Every page must have title, category, updated, related.
+- **`stale_after`**: optional ISO date, only for volatile facts (prices, versions, account states, vendor limits); never required.
 - **Index always**: Every page must appear in `index.md` under its category.
 - **Log always**: Every ingest/lint/connect operation gets a timestamped entry.
 - **Sources are immutable**: Never modify files in `raw/`. The wiki layer is where synthesis happens.
