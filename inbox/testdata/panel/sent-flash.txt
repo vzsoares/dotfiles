@@ -9,4 +9,4 @@ cockpit · all clear                                quota n/a
 
 
 
-enter open · c chief · ? help · q quit
+enter open · c chief · S agents · ? help · q quit

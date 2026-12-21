@@ -26,4 +26,4 @@ cockpit · all clear                                                            
 
 
 
-↑↓ · enter expand · c chief · ? help · q quit
+↑↓ · enter expand · c chief · S agents · ? help · q quit

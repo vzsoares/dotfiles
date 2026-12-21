@@ -42,12 +42,68 @@ type fakeAM struct {
 	noPopup     bool
 	noCanPopup  bool
 	fail        string
+	options     am.SwitchOptions
+	switches    [][3]string
 }
 
 func (f *fakeAM) Sessions() am.Sessions {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.sessions
+}
+
+func (f *fakeAM) Options() (am.SwitchOptions, string) { return f.options, "" }
+
+func (f *fakeAM) Switch(id, tool, profile string) (bool, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.switches = append(f.switches, [3]string{id, tool, profile})
+	return true, ""
+}
+
+func TestAgentPickerSwitchesAccountProfile(t *testing.T) {
+	d := newDrv(t, 80, 24)
+	d.am.sessions = am.Sessions{
+		am.Session{"id": "chief-id", "name": "chief", "tool": "claude", "environment": "role-chief", "status": "waiting", "running": true},
+	}
+	d.m.snap.sessions = d.am.sessions
+	d.am.options = am.SwitchOptions{
+		Tools:    []am.ToolOption{{Name: "claude"}, {Name: "agy"}},
+		Profiles: []string{"role-chief", "claude-second"},
+	}
+	d.rawKeys("S")
+	if d.m.scr != scAgents || !strings.Contains(d.view(), "chief · claude · waiting · role-chief") {
+		t.Fatalf("agent picker missing session:\n%s", d.view())
+	}
+	d.rawKeys("enter")
+	if d.m.scr != scSwitchProfiles || !strings.Contains(d.view(), "claude-second") {
+		t.Fatalf("profile picker missing alternative:\n%s", d.view())
+	}
+	d.rawKeys("enter")
+	if len(d.am.switches) != 1 || d.am.switches[0] != [3]string{"chief-id", "", "claude-second"} {
+		t.Fatalf("switch calls: %v", d.am.switches)
+	}
+	if d.m.scr != scAgents || !strings.Contains(d.view(), "switched chief to profile claude-second") {
+		t.Fatalf("switch did not return to sessions:\n%s", d.view())
+	}
+}
+
+func TestAgentPickerSwitchesProvider(t *testing.T) {
+	d := newDrv(t, 80, 24)
+	d.am.sessions = am.Sessions{am.Session{"id": "orch-id", "name": "orchestrator", "tool": "claude", "status": "working", "running": true}}
+	d.m.snap.sessions = d.am.sessions
+	d.am.options = am.SwitchOptions{Tools: []am.ToolOption{{Name: "claude"}, {Name: "agy"}}}
+	d.rawKeys("S", "p")
+	if d.m.scr != scSwitchTools || !strings.Contains(d.view(), "agy") {
+		t.Fatalf("provider picker missing alternative:\n%s", d.view())
+	}
+	d.rawKeys("enter")
+	if len(d.am.switches) != 1 || d.am.switches[0] != [3]string{"orch-id", "agy", ""} {
+		t.Fatalf("switch calls: %v", d.am.switches)
+	}
+	if !strings.Contains(d.view(), "fresh conversation") {
+		t.Fatalf("provider handoff was not reported:\n%s", d.view())
+	}
 }
 
 func (f *fakeAM) Send(sid, msg string) (bool, string, string) {

@@ -26,4 +26,4 @@ No task · 1 unread
 
 
 
-↑↓ · enter open · T refile · m read · f reply · c chief · M all read · ? help · q quit
+enter open · T refile · m read · f reply · c chief · M all read · S agents · ? help · q quit

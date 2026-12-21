@@ -111,6 +111,40 @@ func TestSessionsUnavailableIsNil(t *testing.T) {
 	}
 }
 
+func TestOptionsAndSwitchArgv(t *testing.T) {
+	data := fakes(t, live)
+	options := `{"tools":[{"name":"claude","effort":["low","high"],"model":true,"yolo":true}],"profiles":["claude-alt"]}`
+	if err := os.WriteFile(filepath.Join(data, "options.json"), []byte(options), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, errText := (Exec{}).Options()
+	if errText != "" || len(got.Tools) != 1 || got.Tools[0].Name != "claude" || !slices.Equal(got.Profiles, []string{"claude-alt"}) {
+		t.Fatal(got, errText)
+	}
+	ok, errText := (Exec{}).Switch("s1", "", "claude-alt")
+	if !ok || errText != "" {
+		t.Fatal(ok, errText)
+	}
+	entries, err := os.ReadDir(filepath.Join(data, "sends"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotArgv []string
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "switch.") {
+			raw, err := os.ReadFile(filepath.Join(data, "sends", entry.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotArgv = strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00")
+		}
+	}
+	want := []string{"switch", "s1", "--env", "claude-alt", "--json"}
+	if !slices.Equal(gotArgv, want) {
+		t.Fatal(gotArgv)
+	}
+}
+
 func TestPopupArgvTargetsClient(t *testing.T) {
 	for _, socket := range []string{"/tmp/tmux-501/agentmgr", "/tmp/tmux-501/default"} {
 		argv := PopupArgv("ab12", socket, "/dev/ttys003")

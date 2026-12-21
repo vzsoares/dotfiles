@@ -26,4 +26,4 @@ Held · sent when the task's asks close
 
 
 
-↑↓ · enter open · a answer · c chief · ? help · q quit
+↑↓ · enter open · a answer · c chief · S agents · ? help · q quit

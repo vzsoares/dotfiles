@@ -27,4 +27,4 @@ cockpit                                                                         
   decision spec-t47 · #737 · 1 open · 0s · [gone]
   decision spec-t48 · #738 · 1 open · 0s · [gone]
 › decision spec-t49 · #739 · 1 open · 0s · [gone]
-↑↓ · enter open · a answer · c chief · ? help · q quit · ^u/^d J/K scroll · g/G top/bottom
+↑↓ · enter open · a answer · c chief · S agents · ? help · q quit · ^u/^d J/K scroll

@@ -35,6 +35,18 @@ type Session = map[string]any
 // Sessions is nil when agent-manager could not be asked.
 type Sessions []Session
 
+type ToolOption struct {
+	Name   string   `json:"name"`
+	Effort []string `json:"effort"`
+	Model  bool     `json:"model"`
+	Yolo   bool     `json:"yolo"`
+}
+
+type SwitchOptions struct {
+	Tools    []ToolOption `json:"tools"`
+	Profiles []string     `json:"profiles"`
+}
+
 // Client is what the inbox needs from the outside world.
 type Client interface {
 	Sessions() Sessions
@@ -58,6 +70,11 @@ type Client interface {
 	MessageStatus(messageID string) (status, errText string)
 	// Followup runs after a successful Send and returns "", Submitted or StillStuck.
 	Followup(sessionID string) string
+}
+
+type Switcher interface {
+	Options() (SwitchOptions, string)
+	Switch(sessionID, tool, profile string) (ok bool, errText string)
 }
 
 // Exec is the real Client.
@@ -132,6 +149,54 @@ func (Exec) Sessions() Sessions {
 		}
 	}
 	return sessions
+}
+
+func (Exec) Options() (SwitchOptions, string) {
+	r, err := run([]string{"agent-manager", "options", "--json"})
+	if err != nil {
+		return SwitchOptions{}, "agent-manager options failed"
+	}
+	if r.code != 0 {
+		return SwitchOptions{}, commandError("agent-manager options", r)
+	}
+	var options SwitchOptions
+	if err := json.Unmarshal([]byte(r.stdout), &options); err != nil {
+		return SwitchOptions{}, "agent-manager options returned invalid JSON"
+	}
+	return options, ""
+}
+
+func (Exec) Switch(sessionID, tool, profile string) (bool, string) {
+	argv := []string{"agent-manager", "switch", sessionID}
+	if tool != "" {
+		argv = append(argv, "--tool", tool)
+	}
+	if profile != "" {
+		argv = append(argv, "--env", profile)
+	}
+	argv = append(argv, "--json")
+	r, err := run(argv)
+	if errors.Is(err, errTimeout) {
+		return false, "agent-manager switch timed out"
+	}
+	if err != nil {
+		return false, "agent-manager not found"
+	}
+	if r.code != 0 {
+		return false, commandError("agent-manager switch", r)
+	}
+	return true, ""
+}
+
+func commandError(command string, r result) string {
+	text := r.stderr
+	if text == "" {
+		text = r.stdout
+	}
+	if text = pyfmt.Strip(text); text == "" {
+		text = fmt.Sprintf("%s exited %d", command, r.code)
+	}
+	return text
 }
 
 // Find is the session with that id, or nil.

@@ -5,6 +5,11 @@ Tea panel), and each session gets its answers back as one `agent-manager send`.
 Usage, exit codes and flow: `scripts/README.md` and
 `docs/wiki/architecture/decision-inbox.md`.
 
+In `zen-inbox watch`, press `S` to see every agent session. Select one and
+press `enter` or `a` to switch account profiles while resuming its conversation;
+press `p` to change providers and start a fresh conversation with Nanduti's
+automatic handoff. The session detail screen has the same `S` and `p` keys.
+
 ## Build
 
 `./link-bin` links `~/.local/bin/zen-inbox` to the launcher `inbox/zen-inbox`. On

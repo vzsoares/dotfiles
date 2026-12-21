@@ -235,6 +235,10 @@ func (m *Model) frame() frame {
 	switch m.scr {
 	case scList:
 		return m.viewList()
+	case scAgents:
+		return m.viewAgents()
+	case scSwitchTools, scSwitchProfiles:
+		return m.viewSwitchChoices()
 	case scSession:
 		return m.viewSession()
 	case scWalk:
@@ -278,6 +282,42 @@ func (m *Model) frame() frame {
 			body: []section{{lines: strings.Split(m.ti.View(), "\n")}}, cur: -1, help: true}
 	}
 	return frame{s: m.scr, cur: -1}
+}
+
+func (m *Model) viewAgents() frame {
+	items := m.agentItems()
+	body := []section{{lines: view.WrapRest("Choose a session whose provider or account hit its token limit.", m.w, "", "")}}
+	if m.flash != "" {
+		style := &bannerStyle
+		if m.flashOK {
+			style = &okStyle
+		}
+		body = append(body, section{lines: view.WrapRest("» "+m.flash, m.w, "", "  "), style: style})
+	}
+	if len(items) == 0 {
+		body = append(body, section{lines: []string{"No agent sessions are available."}, style: &readStyle})
+	}
+	menuH := menuRows(len(items), count(body), m.rows()-m.footRows(scAgents))
+	return frame{s: scAgents, body: body, menu: menuSection(items, m.cursor, menuH, m.w), cur: -1, help: true}
+}
+
+func (m *Model) viewSwitchChoices() frame {
+	items := make([]item, len(m.switchChoices))
+	for i, choice := range m.switchChoices {
+		items[i] = item{choice, choice}
+	}
+	heading := "Choose a new account profile. The current provider conversation will resume."
+	scr := scSwitchProfiles
+	if m.scr == scSwitchTools {
+		heading = "Choose a provider. Nanduti starts a new conversation with an automatic handoff."
+		scr = scSwitchTools
+	}
+	body := []section{{lines: view.WrapRest(heading, m.w, "", "")}}
+	if len(items) == 0 {
+		body = append(body, section{lines: []string{"No other choices are configured."}, style: &readStyle})
+	}
+	menuH := menuRows(len(items), count(body), m.rows()-m.footRows(scr))
+	return frame{s: scr, body: body, menu: menuSection(items, m.cursor, menuH, m.w), cur: -1, help: true}
 }
 
 // viewBusy is the whole screen while a send, retry or talk is in flight: no

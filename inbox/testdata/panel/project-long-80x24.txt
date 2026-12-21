@@ -21,4 +21,4 @@ Threads · 3
 
 
 
-enter fold · o thread · a answer · m read all · c chief · ? help · q quit
+enter fold · o thread · a answer · m read all · c chief · S agents · q quit

@@ -21,4 +21,4 @@ cockpit                                                                quota n/a
 
 
 
-↑↓ · enter open · a answer · c chief · M all read · ? help · q quit
+↑↓ · enter open · a answer · c chief · M all read · S agents · ? help · q quit

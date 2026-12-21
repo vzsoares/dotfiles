@@ -26,4 +26,4 @@ Threads · 1
 
 
 
-↑↓ · enter open · c chief · ? help · q quit
+↑↓ · enter open · c chief · S agents · ? help · q quit

@@ -110,7 +110,7 @@ func TestNotesOnlyStatusAndCursorAcrossRows(t *testing.T) {
 	if d.head() != "cockpit" {
 		t.Fatalf("%q", d.head())
 	}
-	if d.last() != "enter open · m read · f reply · c chief · ? help · q quit" {
+	if d.last() != "enter open · m read · f reply · c chief · S agents · q quit" {
 		t.Fatalf("footer %q", d.last())
 	}
 	d.ask("7", "s1", "Q?", "a", "b")

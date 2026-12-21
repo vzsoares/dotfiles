@@ -1,6 +1,5 @@
 cockpit                                                                            quota n/a
-↑ 23 more
-│ context line 20
+↑ 24 more
 │ context line 21
 │ context line 22
 │ context line 23
@@ -27,4 +26,5 @@ b) no
   Review all
   Talk
   Back
-↑↓ · enter · r review · t talk · esc back · ? help · ^u/^d J/K scroll · g/G top/bottom
+↑↓ · enter · r review · t talk · S account · p provider · esc back · ? help
+^u/^d J/K scroll · g/G top/bottom

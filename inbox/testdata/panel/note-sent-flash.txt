@@ -17,4 +17,4 @@ Threads · 1
 
 
 
-enter open · m unread · f reply · c chief · ? help · q quit
+enter open · m unread · f reply · c chief · q quit

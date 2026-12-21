@@ -26,4 +26,4 @@ Threads · 2
 
 
 
-enter expand · o thread · a answer · m read all · c chief · M all read · ? help · q quit
+enter expand · o thread · a answer · m read all · c chief · S agents · ? help · q quit

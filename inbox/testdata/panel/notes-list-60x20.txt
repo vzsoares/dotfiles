@@ -17,4 +17,4 @@ No task · 0 unread
 
 
 
-enter open · a answer · c chief · ? help · q quit
+enter open · a answer · c chief · S agents · ? help · q quit

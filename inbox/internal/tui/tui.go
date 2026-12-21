@@ -39,6 +39,9 @@ type screen int
 
 const (
 	scList screen = iota
+	scAgents
+	scSwitchTools
+	scSwitchProfiles
 	scSession
 	scWalk
 	scFree
@@ -143,6 +146,16 @@ type retriedMsg struct {
 	snap  snapshot
 }
 type draftsSavedMsg struct{ err error }
+type switchChoicesMsg struct {
+	screen  screen
+	choices []string
+	err     string
+}
+type switchDoneMsg struct {
+	flash string
+	ok    bool
+	snap  snapshot
+}
 
 // draftOp is one queued draft write: s saved for id, nil s deleting it, or
 // every draft of session clear dropped.
@@ -232,9 +245,11 @@ type Model struct {
 	copied string
 	clip   func(string)
 
-	sid, sname string
-	known      map[string]bool
-	markers    []string
+	sid, sname    string
+	switchTarget  am.Session
+	switchChoices []string
+	known         map[string]bool
+	markers       []string
 	// visited is every decision a pass showed, per session, so its list
 	// still names those closed while the user was away.
 	visited map[string][]string
@@ -1451,6 +1466,29 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, m.after(PollEvery, tickMsg{}))
 		}
 		return m, tea.Batch(cmds...)
+	case switchChoicesMsg:
+		m.busy = ""
+		if msg.err != "" {
+			m.flash = msg.err
+			m.flashOK = false
+			m.flashAt = m.now()
+			m.scr = scAgents
+			return m, nil
+		}
+		if len(msg.choices) == 0 {
+			m.flash = "no other options are configured"
+			m.flashOK = false
+			m.flashAt = m.now()
+			m.scr = scAgents
+			return m, nil
+		}
+		m.switchChoices = msg.choices
+		m.scr, m.cursor = msg.screen, 0
+		return m, nil
+	case switchDoneMsg:
+		m.busy, m.snap, m.scr, m.cursor = "", msg.snap, scAgents, 0
+		m.flash, m.flashOK, m.flashAt = msg.flash, msg.ok, m.now()
+		return m, nil
 	case projectsMsg:
 		m.projBusy = false
 		return m, m.loadCmd(false)
@@ -1502,6 +1540,10 @@ func (m *Model) menuLen() int {
 	switch m.scr {
 	case scList:
 		return len(m.listItems())
+	case scAgents:
+		return len(m.agentItems())
+	case scSwitchTools, scSwitchProfiles:
+		return len(m.switchChoices)
 	case scSession:
 		return len(sessionMenu)
 	case scWalk:
@@ -1520,6 +1562,106 @@ func (m *Model) menuLen() int {
 		return len(m.deliveryShown())
 	}
 	return 0
+}
+
+func (m *Model) agentItems() []item {
+	field := func(s am.Session, key string) string {
+		v, _ := s[key].(string)
+		return v
+	}
+	sessions := append(am.Sessions(nil), m.snap.sessions...)
+	slices.SortStableFunc(sessions, func(a, b am.Session) int {
+		name := func(s am.Session) string { return field(s, "name") }
+		priority := func(n string) int {
+			switch n {
+			case "chief":
+				return 0
+			case "orchestrator":
+				return 1
+			default:
+				return 2
+			}
+		}
+		na, nb := name(a), name(b)
+		if priority(na) != priority(nb) {
+			return priority(na) - priority(nb)
+		}
+		return strings.Compare(na, nb)
+	})
+	items := make([]item, 0, len(sessions))
+	for _, s := range sessions {
+		id := field(s, "id")
+		if id == "" || pyfmt.Truthy(s["archived"]) {
+			continue
+		}
+		name := field(s, "name")
+		if name == "" {
+			name = id
+		}
+		label := fmt.Sprintf("%s · %s · %s", name, field(s, "tool"), am.Status(s))
+		if profile := field(s, "environment"); profile != "" {
+			label += " · " + profile
+		}
+		items = append(items, item{label, id})
+	}
+	return items
+}
+
+func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
+	switcher, ok := m.am.(am.Switcher)
+	if !ok {
+		m.flash, m.flashOK, m.flashAt = "session switching is unavailable", false, m.now()
+		return nil
+	}
+	m.switchTarget = target
+	m.busy = "Loading switch options…"
+	current, _ := target["tool"].(string)
+	return func() tea.Msg {
+		options, errText := switcher.Options()
+		if errText != "" {
+			return switchChoicesMsg{err: errText}
+		}
+		choices := make([]string, 0)
+		if want == scSwitchProfiles {
+			active, _ := target["environment"].(string)
+			for _, profile := range options.Profiles {
+				if profile != active {
+					choices = append(choices, profile)
+				}
+			}
+		} else {
+			for _, tool := range options.Tools {
+				if tool.Name != current {
+					choices = append(choices, tool.Name)
+				}
+			}
+		}
+		return switchChoicesMsg{screen: want, choices: choices}
+	}
+}
+
+func (m *Model) switchCmd(tool, profile string) tea.Cmd {
+	switcher, ok := m.am.(am.Switcher)
+	if !ok {
+		return nil
+	}
+	id, _ := m.switchTarget["id"].(string)
+	name, _ := m.switchTarget["name"].(string)
+	m.busy = "Switching " + name + "…"
+	ib, client, w, sessions := m.ib, m.am, m.watched(), m.snap.sessions
+	return func() tea.Msg {
+		ok, errText := switcher.Switch(id, tool, profile)
+		flash := "switched " + name
+		if profile != "" {
+			flash += " to profile " + profile
+		} else if tool != "" {
+			flash += " to " + tool + " with a fresh conversation"
+		}
+		if errText != "" {
+			flash, ok = errText, false
+		}
+		return switchDoneMsg{flash: flash, ok: ok, snap: load(ib, client, w, sessions, true)}
+	}
 }
 
 var sessionMenu = []item{{"Answer", "answer"}, {"Review all", "all"}, {"Talk", "talk"}, {"Back", "back"}}
@@ -1587,6 +1729,10 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch m.scr {
+	case scAgents:
+		return m.keyAgents(k)
+	case scSwitchTools, scSwitchProfiles:
+		return m.keySwitchChoices(k)
 	case scList:
 		return m.keyList(k)
 	case scSession:
@@ -1776,6 +1922,7 @@ func (m *Model) listKeys() []ranked {
 	if inbox.Unread(m.snap.notes) > 0 {
 		keys = append(keys, ranked{key{"M", "all read"}, 6})
 	}
+	keys = append(keys, ranked{key{"S", "agents"}, 4})
 	return append(keys, ranked{key{"?", "help"}, 5}, ranked{key{"q", "quit"}, 3})
 }
 
@@ -1843,6 +1990,9 @@ func (m *Model) keyList(k string) (tea.Model, tea.Cmd) {
 		return m, m.retryFirst()
 	case "c":
 		return m, m.openChief(m.rowTask(m.focusedRow()), scList)
+	case "S":
+		m.scr, m.cursor, m.scroll, m.flash = scAgents, 0, 0, ""
+		return m, nil
 	case "R":
 		if kind, id, _ := strings.Cut(m.focusedRow(), ":"); kind == "r" || kind == "w" {
 			return m, m.toChiefCmd(id)
@@ -1930,6 +2080,14 @@ func (m *Model) keySession(k string) (tea.Model, tea.Cmd) {
 		choice = "all"
 	case "t":
 		choice = "talk"
+	case "S":
+		if target := am.Find(m.snap.sessions, m.sid); target != nil {
+			return m, m.loadSwitchChoices(target, scSwitchProfiles)
+		}
+	case "p":
+		if target := am.Find(m.snap.sessions, m.sid); target != nil {
+			return m, m.loadSwitchChoices(target, scSwitchTools)
+		}
 	case "esc":
 		choice = "back"
 	}
@@ -1944,6 +2102,43 @@ func (m *Model) keySession(k string) (tea.Model, tea.Cmd) {
 		m.startTalk(scSession)
 	case "back":
 		m.toList("")
+	}
+	return m, nil
+}
+
+func (m *Model) keyAgents(k string) (tea.Model, tea.Cmd) {
+	if k == "esc" || k == "backspace" {
+		m.scr, m.cursor, m.scroll = scList, 0, 0
+		return m, nil
+	}
+	items := m.agentItems()
+	if m.cursor >= len(items) {
+		return m, nil
+	}
+	target := am.Find(m.snap.sessions, items[m.cursor].value)
+	if target == nil {
+		return m, nil
+	}
+	switch k {
+	case "enter", "a":
+		return m, m.loadSwitchChoices(target, scSwitchProfiles)
+	case "p":
+		return m, m.loadSwitchChoices(target, scSwitchTools)
+	}
+	return m, nil
+}
+
+func (m *Model) keySwitchChoices(k string) (tea.Model, tea.Cmd) {
+	if k == "esc" || k == "backspace" {
+		m.scr, m.cursor = scAgents, 0
+		return m, nil
+	}
+	if k == "enter" && m.cursor < len(m.switchChoices) {
+		choice := m.switchChoices[m.cursor]
+		if m.scr == scSwitchProfiles {
+			return m, m.switchCmd("", choice)
+		}
+		return m, m.switchCmd(choice, "")
 	}
 	return m, nil
 }
