@@ -1453,3 +1453,81 @@ func TestFailedDraftWriteCancelsQuit(t *testing.T) {
 		t.Fatal("quit hid the failed draft write")
 	}
 }
+
+func (f *fakeAM) SetYolo(id, conversation string, enabled bool) (string, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.switches = append(f.switches, [3]string{id, conversation, "yolo"})
+	if f.fail != "" {
+		return "", f.fail
+	}
+	am.Find(f.sessions, id)["yolo"] = enabled
+	return conversation, ""
+}
+
+func TestPickerYolo(t *testing.T) {
+	d := newDrv(t, 90, 24)
+	d.m.ib.User = true
+	row := am.Session{"id": "s1", "name": "chief", "tool": "codex", "running": true, "status": "waiting", "agent_session_id": "c1", "yolo": false}
+	d.am.sessions = am.Sessions{row}
+	d.m.snap.sessions = d.am.sessions
+	d.am.options = am.SwitchOptions{Tools: []am.ToolOption{{Name: "codex", Yolo: true}}}
+	d.rawKeys("S", "y")
+	if d.m.scr != scYolo || !strings.Contains(d.view(), "Enable YOLO") {
+		t.Fatal(d.view())
+	}
+	d.rawKeys("enter")
+	if len(d.am.switches) != 0 {
+		t.Fatal("confirmation should default to cancel")
+	}
+	d.rawKeys("y", "down", "enter")
+	if len(d.am.switches) != 1 || d.am.switches[0] != [3]string{"s1", "c1", "yolo"} || row["yolo"] != true || !d.m.flashOK {
+		t.Fatal(d.view(), d.am.switches)
+	}
+	d.rawKeys("y", "down", "enter")
+	if row["yolo"] != false || !d.m.flashOK {
+		t.Fatal(d.view())
+	}
+	d.rawKeys("y", "down")
+	d.m.ib.User = false
+	d.rawKeys("enter", "y")
+	if len(d.am.switches) != 2 || d.m.scr != scAgents {
+		t.Fatal("agent allowed")
+	}
+	d.m.ib.User = true
+	d.am.fail = "restart failed"
+	d.rawKeys("y", "down", "enter")
+	if d.m.flashOK || d.m.flash != "restart failed" {
+		t.Fatal(d.view())
+	}
+	row["agent_session_id"] = ""
+	d.rawKeys("y")
+	if d.m.scr != scAgents || d.m.flashOK {
+		t.Fatal(d.view())
+	}
+	row["agent_session_id"] = "c1"
+	delete(row, "yolo")
+	d.rawKeys("y")
+	if d.m.scr != scAgents || d.m.flashOK {
+		t.Fatal(d.view())
+	}
+}
+
+func TestYoloCockpitRechecksConfirmation(t *testing.T) {
+	d := newDrv(t, 90, 24)
+	d.m.ib.User = false
+	verified := true
+	d.m.verifyYoloCockpit = func() (bool, string) { return verified, "wrong pane" }
+	d.am.sessions = am.Sessions{{"id": "s1", "name": "chief", "tool": "codex", "running": true, "status": "waiting", "agent_session_id": "c1", "yolo": false}}
+	d.m.snap.sessions = d.am.sessions
+	d.am.options = am.SwitchOptions{Tools: []am.ToolOption{{Name: "codex", Yolo: true}}}
+	d.rawKeys("S", "y", "down")
+	if d.m.scr != scYolo || d.m.ib.User {
+		t.Fatal(d.view())
+	}
+	verified = false
+	d.rawKeys("enter")
+	if len(d.am.switches) != 0 || d.m.flash != "YOLO blocked: wrong pane" || d.m.ib.User {
+		t.Fatal(d.view())
+	}
+}

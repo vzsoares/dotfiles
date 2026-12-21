@@ -10,6 +10,14 @@ press `enter` or `a` to switch account profiles while resuming its conversation;
 press `p` to change providers and start a fresh conversation with Nanduti's
 automatic handoff. The session detail screen has the same `S` and `p` keys.
 
+In the session picker, press `y` to review YOLO for a running session.
+Select Enable or Disable and press Enter to confirm. Cancel is selected
+by default. YOLO bypasses permission prompts. The change interrupts active
+work and restarts the same provider with its existing conversation.
+Both the CLI and daemon must support guarded conversation switching.
+A managed cockpit also needs `agent-manager user-terminal` verification at
+selection and confirmation. This exception applies only to YOLO.
+
 ## Build
 
 `./link-bin` links `~/.local/bin/zen-inbox` to the launcher `inbox/zen-inbox`. On

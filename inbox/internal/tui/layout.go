@@ -160,7 +160,8 @@ var spare = map[string]bool{"t talk": true, "v full": true, "T refile": true, "c
 // Footer labels stay short so the walk's keys fit in two rows at 40 columns;
 // ? adds the longer explanation. The list builds its own from the cursor.
 var footers = map[screen][]key{
-	scAgents:         {{"↑↓", "move"}, {"enter/a", "account"}, {"p", "provider"}, {"esc", "back"}, {"?", "help"}},
+	scYolo:           {{"↑↓", "move"}, {"enter", "select"}, {"esc", "cancel"}, {"?", "help"}},
+	scAgents:         {{"↑↓", "move"}, {"enter/a", "account"}, {"p", "provider"}, {"y", "YOLO"}, {"esc", "back"}, {"?", "help"}},
 	scSwitchTools:    {{"↑↓", "move"}, {"enter", "switch"}, {"esc", "back"}, {"?", "help"}},
 	scSwitchProfiles: {{"↑↓", "move"}, {"enter", "switch"}, {"esc", "back"}, {"?", "help"}},
 	scSession:        {{"↑↓", ""}, {"enter", ""}, {"r", "review"}, {"t", "talk"}, {"S", "account"}, {"p", "provider"}, {"esc", "back"}, {"?", "help"}},
@@ -196,7 +197,8 @@ var helps = map[screen]string{
 		" tab and shift+tab move the › mark; enter opens the marked note or open ask; f replies to the marked note (else the newest)," +
 		" m marks the thread's notes read, a answers its open asks, c writes to chief about it, T moves the marked note to another task. J/K scroll 3 lines; g and G jump to the top and end; y then a number copies that code block.",
 	scRefile:         "Type the task to move this note to, then ctrl+d; - or empty moves it to No task.",
-	scAgents:         "All active and stopped agent sessions, chief and orchestrator first. Enter or a picks another account profile for the same CLI and resumes the conversation; p changes provider and starts a fresh conversation with an automatic handoff.",
+	scYolo:           "Confirm a restart to change YOLO for this conversation.",
+	scAgents:         "Press y to review and change YOLO. All active and stopped agent sessions, chief and orchestrator first. Enter or a picks another account profile for the same CLI and resumes the conversation; p changes provider and starts a fresh conversation with an automatic handoff.",
 	scSwitchTools:    "Choose a different provider. Nanduti starts a fresh provider conversation and passes the original task and latest request as handoff context.",
 	scSwitchProfiles: "Choose another account profile. Nanduti restarts the same CLI and resumes the current conversation.",
 	scSession:        "Answer walks the questions one by one; Review all shows every open decision on one screen; Talk opens the agent in a popup. S changes account profile; p changes provider. y then a number copies that code block.",

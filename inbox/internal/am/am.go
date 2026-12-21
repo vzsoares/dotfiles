@@ -75,6 +75,7 @@ type Client interface {
 type Switcher interface {
 	Options() (SwitchOptions, string)
 	Switch(sessionID, tool, profile string) (ok bool, errText string)
+	SetYolo(id, conversation string, enabled bool) (string, string)
 }
 
 // Exec is the real Client.
@@ -174,18 +175,39 @@ func (Exec) Switch(sessionID, tool, profile string) (bool, string) {
 	if profile != "" {
 		argv = append(argv, "--env", profile)
 	}
-	argv = append(argv, "--json")
-	r, err := run(argv)
+	_, msg := runSwitch(argv)
+	return msg == "", msg
+}
+
+func (Exec) SetYolo(id, conversation string, enabled bool) (string, string) {
+	raw, msg := runSwitch([]string{"agent-manager", "switch", id, "--expect-conversation", conversation, "--yolo=" + strconv.FormatBool(enabled)})
+	if msg != "" {
+		return "", msg
+	}
+	var reply struct {
+		ID           string `json:"id"`
+		Tool         string `json:"tool"`
+		Conversation string `json:"agent_session_id"`
+		Previous     string `json:"previous_agent_session_id"`
+	}
+	if json.Unmarshal([]byte(raw), &reply) != nil || reply.ID != id || reply.Conversation == "" || (reply.Conversation != conversation && (reply.Tool != "codex" || reply.Previous != conversation)) {
+		return "", "Could not verify restarted conversation"
+	}
+	return reply.Conversation, ""
+}
+
+func runSwitch(argv []string) (string, string) {
+	r, err := run(append(argv, "--json"))
 	if errors.Is(err, errTimeout) {
-		return false, "agent-manager switch timed out"
+		return "", "agent-manager switch timed out"
 	}
 	if err != nil {
-		return false, "agent-manager not found"
+		return "", "agent-manager not found"
 	}
 	if r.code != 0 {
-		return false, commandError("agent-manager switch", r)
+		return "", commandError("agent-manager switch", r)
 	}
-	return true, ""
+	return r.stdout, ""
 }
 
 func commandError(command string, r result) string {
@@ -601,4 +623,25 @@ func Transient(errText string) bool {
 		}
 	}
 	return false
+}
+
+func VerifyCockpit() (bool, string) {
+	r, err := run([]string{"agent-manager", "user-terminal", "--json"})
+	if err != nil {
+		return false, "cockpit verification failed: " + err.Error()
+	}
+	if r.code != 0 {
+		return false, commandError("agent-manager user-terminal", r)
+	}
+	var reply struct {
+		Verified bool   `json:"verified"`
+		Reason   string `json:"reason"`
+	}
+	if json.Unmarshal([]byte(r.stdout), &reply) != nil {
+		return false, "invalid user-terminal response"
+	}
+	if !reply.Verified && reply.Reason == "" {
+		return false, "unverified cockpit terminal"
+	}
+	return reply.Verified, reply.Reason
 }

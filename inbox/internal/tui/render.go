@@ -237,7 +237,7 @@ func (m *Model) frame() frame {
 		return m.viewList()
 	case scAgents:
 		return m.viewAgents()
-	case scSwitchTools, scSwitchProfiles:
+	case scYolo, scSwitchTools, scSwitchProfiles:
 		return m.viewSwitchChoices()
 	case scSession:
 		return m.viewSession()
@@ -286,7 +286,7 @@ func (m *Model) frame() frame {
 
 func (m *Model) viewAgents() frame {
 	items := m.agentItems()
-	body := []section{{lines: view.WrapRest("Choose a session whose provider or account hit its token limit.", m.w, "", "")}}
+	body := []section{{lines: view.WrapRest("Choose a session to change account, provider or YOLO settings.", m.w, "", "")}}
 	if m.flash != "" {
 		style := &bannerStyle
 		if m.flashOK {
@@ -308,7 +308,14 @@ func (m *Model) viewSwitchChoices() frame {
 	}
 	heading := "Choose a new account profile. The current provider conversation will resume."
 	scr := scSwitchProfiles
-	if m.scr == scSwitchTools {
+	if m.scr == scYolo {
+		state := "off"
+		if m.switchTarget["yolo"] == true {
+			state = "on"
+		}
+		heading = fmt.Sprintf("%s (%s) · YOLO is %s. YOLO bypasses permission prompts. Restarting interrupts active work and resumes the same conversation.", m.switchTarget["name"], m.switchTarget["tool"], state)
+		scr = scYolo
+	} else if m.scr == scSwitchTools {
 		heading = "Choose a provider. Nanduti starts a new conversation with an automatic handoff."
 		scr = scSwitchTools
 	}

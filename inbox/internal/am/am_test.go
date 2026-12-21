@@ -268,3 +268,60 @@ func TestTransient(t *testing.T) {
 		}
 	}
 }
+
+func TestSetYoloArgv(t *testing.T) {
+	for _, value := range []bool{true, false} {
+		data := fakes(t, live)
+		reply := `{"id":"s1","tool":"codex","agent_session_id":"real","previous_agent_session_id":"c1"}`
+		if err := os.WriteFile(filepath.Join(data, "switch.json"), []byte(reply), 0600); err != nil {
+			t.Fatal(err)
+		}
+		resumed, msg := (Exec{}).SetYolo("s1", "c1", value)
+		if resumed != "real" {
+			t.Fatal(msg)
+		}
+		paths, err := filepath.Glob(filepath.Join(data, "sends", "switch.*"))
+		if err != nil || len(paths) != 1 {
+			t.Fatal(paths, err)
+		}
+		raw, err := os.ReadFile(paths[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "--yolo=false"
+		if value {
+			want = "--yolo=true"
+		}
+		if !slices.Equal(strings.Split(strings.TrimSuffix(string(raw), "\x00"), "\x00"), []string{"switch", "s1", "--expect-conversation", "c1", want, "--json"}) {
+			t.Fatal(string(raw))
+		}
+	}
+}
+
+func TestSetYoloRejectsUnrelatedConversation(t *testing.T) {
+	data := fakes(t, live)
+	reply := `{"id":"s1","tool":"codex","agent_session_id":"other"}`
+	if err := os.WriteFile(filepath.Join(data, "switch.json"), []byte(reply), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if resumed, msg := (Exec{}).SetYolo("s1", "c1", true); resumed != "" || msg == "" {
+		t.Fatal(resumed, msg)
+	}
+}
+
+func TestVerifyCockpit(t *testing.T) {
+	data := fakes(t, live)
+	for _, tc := range []struct{ raw, reason string }{
+		{`{"verified":true}`, ""},
+		{`{"verified":false,"reason":"wrong pane"}`, "wrong pane"},
+		{`{}`, "unverified cockpit terminal"},
+		{`invalid`, "invalid user-terminal response"},
+	} {
+		if err := os.WriteFile(filepath.Join(data, "user-terminal.json"), []byte(tc.raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if ok, reason := VerifyCockpit(); ok != (tc.reason == "") || reason != tc.reason {
+			t.Fatal(ok, reason)
+		}
+	}
+}

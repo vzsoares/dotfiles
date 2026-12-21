@@ -8,6 +8,7 @@ limits)
     cat "$FAKE_AM/limits.json"
     ;;
 sessions) cat "$FAKE_AM/sessions.json" ;;
+user-terminal) cat "$FAKE_AM/user-terminal.json" ;;
 options) cat "$FAKE_AM/options.json" ;;
 switch)
     f=$(mktemp "$FAKE_AM/sends/switch.XXXXXX")
@@ -16,7 +17,11 @@ switch)
         echo "switch refused" >&2
         exit "$(cat "$FAKE_AM/switch_rc")"
     fi
-    echo '{}'
+    if [ -f "$FAKE_AM/switch.json" ]; then
+        cat "$FAKE_AM/switch.json"
+    else
+        echo '{}'
+    fi
     ;;
 send)
     n=$(find "$FAKE_AM/sends" -type f | wc -l | tr -d ' ')

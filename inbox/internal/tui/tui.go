@@ -40,6 +40,7 @@ type screen int
 const (
 	scList screen = iota
 	scAgents
+	scYolo
 	scSwitchTools
 	scSwitchProfiles
 	scSession
@@ -283,7 +284,8 @@ type Model struct {
 
 	// prodBlock is why prod-action asks are locked here; it applies only
 	// while ib.User is false.
-	prodBlock string
+	prodBlock         string
+	verifyYoloCockpit func() (bool, string)
 	// confirm is the letter scConfirm stages on y, confirmRev the rev it was
 	// shown at.
 	confirm    string
@@ -358,6 +360,9 @@ func Watch(client am.Client) func(*inbox.Inbox) error {
 		m := New(ib, client)
 		m.lookup = inbox.BoardLookup(boardBin())
 		m.prodBlock = reason
+		if reason == "AGENT_MANAGER_SESSION_ID is set" {
+			m.verifyYoloCockpit = func() (bool, string) { return guard.YoloCockpit(am.VerifyCockpit) }
+		}
 		_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 		if errors.Is(err, tea.ErrInterrupted) {
 			return nil
@@ -1542,7 +1547,7 @@ func (m *Model) menuLen() int {
 		return len(m.listItems())
 	case scAgents:
 		return len(m.agentItems())
-	case scSwitchTools, scSwitchProfiles:
+	case scYolo, scSwitchTools, scSwitchProfiles:
 		return len(m.switchChoices)
 	case scSession:
 		return len(sessionMenu)
@@ -1613,6 +1618,9 @@ func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
 		m.flash, m.flashOK, m.flashAt = "session switching is unavailable", false, m.now()
 		return nil
 	}
+	if want == scYolo && !m.allowYolo() {
+		return nil
+	}
 	m.switchTarget = target
 	m.busy = "Loading switch options…"
 	current, _ := target["tool"].(string)
@@ -1622,7 +1630,25 @@ func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
 			return switchChoicesMsg{err: errText}
 		}
 		choices := make([]string, 0)
-		if want == scSwitchProfiles {
+		if want == scYolo {
+			if target["running"] != true || target["archived"] == true || !hasConversation(target) {
+				return switchChoicesMsg{err: "YOLO requires a running session with a conversation"}
+			}
+			enabled, known := target["yolo"].(bool)
+			if !known {
+				return switchChoicesMsg{err: "YOLO state unavailable. Update agent-manager and its daemon."}
+			}
+			for _, tool := range options.Tools {
+				if tool.Name == current && tool.Yolo {
+					action := "Enable YOLO"
+					if enabled {
+						action = "Disable YOLO"
+					}
+					return switchChoicesMsg{screen: want, choices: []string{"Cancel", action + " and restart"}}
+				}
+			}
+			return switchChoicesMsg{err: "YOLO is unavailable for " + current}
+		} else if want == scSwitchProfiles {
 			active, _ := target["environment"].(string)
 			for _, profile := range options.Profiles {
 				if profile != active {
@@ -1637,6 +1663,59 @@ func (m *Model) loadSwitchChoices(target am.Session, want screen) tea.Cmd {
 			}
 		}
 		return switchChoicesMsg{screen: want, choices: choices}
+	}
+}
+
+func hasConversation(target am.Session) bool {
+	id, _ := target["id"].(string)
+	conversation, _ := target["agent_session_id"].(string)
+	return id != "" && strings.TrimSpace(conversation) != ""
+}
+
+func (m *Model) allowYolo() bool {
+	if m.ib.User {
+		return true
+	}
+	reason := m.prodBlock
+	if m.verifyYoloCockpit != nil {
+		ok, why := m.verifyYoloCockpit()
+		if ok {
+			return true
+		}
+		reason = why
+	}
+	m.flash, m.flashOK, m.flashAt = "YOLO blocked: "+reason, false, m.now()
+	return false
+}
+
+func (m *Model) yoloCmd() tea.Cmd {
+	if !m.allowYolo() {
+		m.scr, m.cursor = scAgents, 0
+		return nil
+	}
+	switcher := m.am.(am.Switcher)
+	id := m.switchTarget["id"].(string)
+	conversation := m.switchTarget["agent_session_id"].(string)
+	enabled := !m.switchTarget["yolo"].(bool)
+	name, _ := m.switchTarget["name"].(string)
+	m.busy = "Restarting " + name + "…"
+	ib, client, w := m.ib, m.am, m.watched()
+	return func() tea.Msg {
+		resumed, flash := switcher.SetYolo(id, conversation, enabled)
+		ok := resumed != "" && flash == ""
+		snap := load(ib, client, w, nil, true)
+		if ok {
+			row := am.Find(snap.sessions, id)
+			ok = row["id"] == id && row["running"] == true && row["agent_session_id"] == resumed && row["yolo"] == enabled
+			flash = "Could not verify restart or YOLO setting for " + name
+			if ok {
+				flash = "YOLO disabled for " + name
+				if enabled {
+					flash = "YOLO enabled for " + name
+				}
+			}
+		}
+		return switchDoneMsg{flash: flash, ok: ok, snap: snap}
 	}
 }
 
@@ -1731,7 +1810,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch m.scr {
 	case scAgents:
 		return m.keyAgents(k)
-	case scSwitchTools, scSwitchProfiles:
+	case scYolo, scSwitchTools, scSwitchProfiles:
 		return m.keySwitchChoices(k)
 	case scList:
 		return m.keyList(k)
@@ -2120,6 +2199,8 @@ func (m *Model) keyAgents(k string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch k {
+	case "y":
+		return m, m.loadSwitchChoices(target, scYolo)
 	case "enter", "a":
 		return m, m.loadSwitchChoices(target, scSwitchProfiles)
 	case "p":
@@ -2134,6 +2215,13 @@ func (m *Model) keySwitchChoices(k string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if k == "enter" && m.cursor < len(m.switchChoices) {
+		if m.scr == scYolo {
+			if m.cursor == 0 {
+				m.scr, m.cursor = scAgents, 0
+				return m, nil
+			}
+			return m, m.yoloCmd()
+		}
 		choice := m.switchChoices[m.cursor]
 		if m.scr == scSwitchProfiles {
 			return m, m.switchCmd("", choice)

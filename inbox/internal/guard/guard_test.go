@@ -128,3 +128,34 @@ func TestSSHConnectionAloneDoesNotRefuse(t *testing.T) {
 		t.Fatalf("%v %q", ok, reason)
 	}
 }
+
+func TestYoloCockpit(t *testing.T) {
+	for _, tc := range []struct {
+		name, extra string
+		parent      Parent
+		verified    bool
+		reason      string
+	}{
+		{"cockpit", "", tree(nil), true, ""},
+		{"refused", "", tree(nil), false, "wrong pane"},
+		{"agent pid", "AGENT_MANAGER_AGENT_PID", tree(nil), true, "AGENT_MANAGER_AGENT_PID is set"},
+		{"claude env", "CLAUDECODE", tree(nil), true, "CLAUDECODE is set"},
+		{"ancestor", "", tree(map[int]proc{40: {30, "codex"}}), true, "inside codex (pid 40)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			vars := env(map[string]string{"AGENT_MANAGER_SESSION_ID": "cockpit", tc.extra: "1"})
+			ok, reason := yoloCockpit(vars, tc.parent, 40, func() (bool, string) {
+				if !tc.verified {
+					return false, "wrong pane"
+				}
+				return true, ""
+			})
+			if ok != (tc.reason == "") || reason != tc.reason {
+				t.Fatal(ok, reason)
+			}
+			if user, _ := Check(vars, tc.parent, 40); user {
+				t.Fatal("normal guard opened")
+			}
+		})
+	}
+}

@@ -119,3 +119,25 @@ func ps(pid int) (int, string, error) {
 	}
 	return ppid, strings.TrimSpace(args), nil
 }
+
+// YoloCockpit only exempts a verified cockpit's session marker.
+func YoloCockpit(verify func() (bool, string)) (bool, string) {
+	return yoloCockpit(os.Getenv, ps, os.Getppid(), verify)
+}
+
+func yoloCockpit(getenv func(string) string, parent Parent, pid int, verify func() (bool, string)) (bool, string) {
+	const marker = "AGENT_MANAGER_SESSION_ID"
+	if getenv(marker) == "" {
+		return false, "missing cockpit session ID"
+	}
+	ok, reason := Check(func(k string) string {
+		if k == marker {
+			return ""
+		}
+		return getenv(k)
+	}, parent, pid)
+	if !ok {
+		return false, reason
+	}
+	return verify()
+}
