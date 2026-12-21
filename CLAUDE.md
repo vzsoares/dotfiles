@@ -101,11 +101,12 @@ scripts/      # utility scripts (release.py, commit.py, run.sh, ...)
 zen/          # Rust workspace: one `zen` binary for the ported zen-* tools
               #   (zen-config, zen-hash, zen-bell, zen-report, zen-rotate,
               #   zen-resume-watch, zen-await so far; `zen telemetry`
-              #   and `zen inbox` CLI built, LINKS still on Go until
-              #   the watcher port;
+              #   and `zen inbox` (CLI and watch cockpit) built, LINKS still
+              #   on Go until the soak ends;
               #   inbox cases: zen/tests/parity/gen/inbox.py); zen-am is its agent-manager
-              #   client crate, zen-flowdb its zen-flow.db access, zen-tui the cockpit
-              #   chat input (paste chips, images); ./link-bin builds it
+              #   client crate, zen-flowdb its zen-flow.db access, zen-inbox the
+              #   inbox store and CLI, zen-tui the cockpit (`zen inbox watch`;
+              #   Go frames to match: zen/crates/zen-tui/testdata/record.sh); ./link-bin builds it
               #   to ~/.cache/zen/bin/zen and links `name:zen:<script>` LINKS
               #   entries to it; `ZEN_RUST=0 ./link-bin` relinks the scripts.
               #   test: `cd zen && cargo test` (parity vs the old scripts);

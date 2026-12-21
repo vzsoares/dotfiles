@@ -855,11 +855,11 @@ impl App {
             self.hush();
         }
         self.tick_chief(now);
-        if !self.loaded {
-            return;
-        }
         if since(self.loaded_at, now) >= REREAD {
             self.reload();
+        }
+        if !self.loaded {
+            return;
         }
         if since(self.fetched_at, now) >= self.fetch_every() && !self.fetching {
             self.fetch();

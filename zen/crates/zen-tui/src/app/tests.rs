@@ -1183,6 +1183,50 @@ fn a_failed_read_keeps_the_screen_and_says_why() {
     d.shows("» db error: disk I/O error");
 }
 
+#[test]
+fn a_failed_first_read_is_tried_again() {
+    if !pinned("a_failed_first_read_is_tried_again") {
+        return;
+    }
+    let mut d = Drv::open("first-read", "rich");
+    let mut app = App::new(&d.ctx, &user(), d.dir.join("state.json"));
+    std::mem::swap(&mut app.now, &mut d.app.now);
+    d.app = app;
+    d.app.start(92, 29);
+    d.app.out.clear();
+    d.send(Msg::Loaded {
+        snap: Err("db error: database is locked".into()),
+        quota: Quota::default(),
+        draft_gen: 0,
+    });
+    d.shows("loading…");
+    d.shows("database is locked");
+    d.pass(30);
+    d.shows("Inbox · 7 decisions");
+}
+
+/// Agent text cannot reach the terminal as escapes.
+#[test]
+fn control_characters_never_reach_the_terminal() {
+    if !pinned("control_characters_never_reach_the_terminal") {
+        return;
+    }
+    let mut d = Drv::open("escapes", "rich");
+    d.sql(
+        "UPDATE notes SET title = 'x' || char(27) || ']52;c;cHduZWQ=' || char(7), \
+         body = 'a' || char(27) || '[2Jb' || char(155) || '31m' WHERE id = 3",
+    );
+    let clean = |d: &Drv| {
+        let b = d.cells();
+        let all: String = b.content.iter().map(Cell::symbol).collect();
+        assert!(!all.contains(char::is_control), "{all:?}");
+    };
+    clean(&d);
+    d.focus_on("52;c;");
+    d.key("enter");
+    clean(&d);
+}
+
 // ------------------------------------------------------ deliveries, chief --
 
 #[test]

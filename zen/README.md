@@ -10,9 +10,10 @@ they replace.
 | --- | --- |
 | `zen-am` | the agent-manager client (`--json` CLI contract) and session transcript parsing (port of `scripts/lib/sessions.py`) |
 | `zen-core` | paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
+| `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks; the telemetry and zen-inbox (v18) DDL is shipped for tests only, since the Go writers still own it |
-| `zen-tui` | the cockpit's UI pieces, ahead of the `zen-inbox watch` port: the chief chat input's `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (ask, brief, amend, withdraw, answer, resolve, retry, show, list, approval, note, note-grant, notes, read, refile, chats, delete, projects, delivery. The Go binary still handles watch, so `LINKS` stays on Go) |
+| `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
 
 ## Install and rollback
 
@@ -25,6 +26,33 @@ older than a file under `zen/`, as drift.
 Rollback, all ported tools at once: `ZEN_RUST=0 ./link-bin` (relinks the old
 scripts; `ZEN_RUST=0 ./link-bin --check` is then clean). Undo it with a plain
 `./link-bin`. The old scripts stay until their 7-day soak ends.
+
+## The cockpit
+
+`~/.cache/zen/bin/zen inbox watch` runs the Rust cockpit next to the Go one,
+which stays the live `zen-inbox watch`: both take their claims in the db, so
+nothing is sent twice. Screens and keys are the Go panel's. What differs:
+
+- **Events, no poll.** A write to `zen-flow.db-wal` (kqueue or inotify), a line
+  of `agent-manager __watch` (nanduti's event stream) or a deadline wakes it.
+  Bursts of writes cost one read a second. Without the stream it polls
+  `sessions --json` every 30 s; every 30 s it also rereads the db for the ages.
+  Only the WAL file is watched, because closing a handle on the db file itself
+  would drop sqlite's locks.
+- **Text boxes.** All of them take pasted-text chips and images: `ctrl+v` (or an
+  empty paste) reads the clipboard, a dropped image path is copied. One
+  backspace removes a chip. A chat or note reply over the send limit goes as a
+  pointer to a file (the Go panel refuses the chat and cuts the reply). Files
+  land in `~/.cache/zen/cockpit/` and are never deleted.
+- **Resize.** Text wraps down to 10 columns, scrolled text keeps its place, and
+  a box takes the rows the screen has.
+- **Markdown.** Code blocks have one colour (no token colours), wrapped list
+  items hang under their text, tables are as wide as their content, and lines do
+  not break at hyphens.
+
+`crates/zen-tui/testdata/record.sh` records the Go panel's frames for
+`scenarios.json` (text and colours); a test replays the same keys on the same db
+and compares every cell. `ZEN_FRAME=<case>` limits the compare to one case.
 
 ## Tests
 
@@ -78,7 +106,7 @@ approximated (controls, separators, format characters, private use and
 noncharacters are refused).
 `ZEN_INBOX_NOW` (RFC 3339) pins its clock and `ZEN_INBOX_NO_SPAWN` stops the
 background lookup, in both.
-`watch` still exits 2 and points at the Go binary until phase 4c. The bell for a paste still stuck after an answer is
+The bell for a paste still stuck after an answer is
 sent runs as a detached child process (Go rings it from a goroutine that can
 die with the command).
 

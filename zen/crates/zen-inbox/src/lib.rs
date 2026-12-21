@@ -1,5 +1,5 @@
-//! zen-inbox: the decision inbox's command line (Go `inbox/`). Agents ask,
-//! the user answers from the Go watcher. Output and exit codes match the Go
+//! zen-inbox: the decision inbox's store and command line (Go `inbox/`).
+//! Agents ask, the user answers from the watch panel (crate zen-tui). Output and exit codes match the Go
 //! binary; cobra's own usage text does not.
 
 pub mod am;
@@ -35,10 +35,6 @@ const USAGE: &str = "Decision inbox: agents ask, the user answers from a live wa
 Exit codes: 0 ok · 1 not found or wrong state · 2 usage ·
 3 answer recorded, delivery failed or waiting for a session that is down ·
 4 vault or db unavailable.";
-
-/// Subcommands the Go binary still owns.
-/// shortcut: watch stays on Go until phase 4c of #1274.
-const GO_ONLY: &[&str] = &["watch"];
 
 const COMMANDS: &[(&str, &str)] = &[
     ("ask", "Record a decision; print its ID."),
@@ -210,9 +206,8 @@ fn dispatch(argv: &[String]) -> Out {
         "refile" => cmd_refile(rest),
         "delete" => cmd_delete(rest),
         "chats" => cmd_chats(rest),
-        name if GO_ONLY.contains(&name) => Err(usage_err(&format!(
-            "{name} is not in the Rust zen-inbox yet; run the Go zen-inbox"
-        ))),
+        // The binary starts the panel (crate zen-tui) before it gets here.
+        "watch" => Err(usage_err("watch runs only as the first argument")),
         flag if flag.starts_with('-') => match args::parse(argv, &[]) {
             Err(e) => Err(Fail::Usage(e)),
             Ok(_) => {

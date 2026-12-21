@@ -262,9 +262,11 @@ pub fn run(mut ctx: Ctx) -> Result<(), String> {
     let io = |e: io::Error| format!("terminal: {e}");
     let _screen = Screen::enter().map_err(io)?;
     let hook = std::panic::take_hook();
+    // A command that panicked would leave the panel waiting for its answer.
     std::panic::set_hook(Box::new(move |info| {
         Screen::leave();
         hook(info);
+        std::process::exit(101);
     }));
     let mut term = Terminal::new(CrosstermBackend::new(io::stdout())).map_err(io)?;
     let size = term.size().map_err(io)?;

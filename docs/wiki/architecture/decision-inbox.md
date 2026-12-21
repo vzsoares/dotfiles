@@ -1,7 +1,7 @@
 ---
 title: Decision Inbox — zen-inbox
 category: architecture
-updated: 2026-11-27
+updated: 2026-12-21
 related: [overview, release-tooling, agent-rotation]
 ---
 
@@ -13,6 +13,11 @@ replaced `scripts/inbox.py` with the same commands, flags, output, exit codes an
 Spec-writers and the orchestrator run `zen-inbox ask` and end their turn; the user
 answers from a watcher terminal; the answers go back to the asking session in one
 message.
+
+The Rust port lives in `zen/crates/zen-inbox` (store and CLI) and `zen/crates/zen-tui`
+(this panel, `zen inbox watch`, driven by db writes and nanduti events instead of the
+2 s poll; #1274). The Go binary stays the live one until the soak ends; see
+`zen/README.md` for what differs.
 
 ## Flow
 
