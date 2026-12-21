@@ -39,8 +39,6 @@ const USAGE: &str = "usage: zen-report [-h] {tick,status,run,at,list,cancel} ...
 
 #[derive(Clone, Default)]
 struct Spawn {
-    model: String,
-    effort: String,
     group: String,
     directory: String,
     note: bool,
@@ -424,7 +422,7 @@ fn parse_spawn(value: Option<&Value>, jid: &str) -> Res<Option<Spawn>> {
         Some(_) => return Err(format!("{jid}.spawn: expected an object or false")),
     };
     for (key, v) in obj {
-        if !["model", "effort", "group", "directory", "note"].contains(&key.as_str()) {
+        if !["group", "directory", "note"].contains(&key.as_str()) {
             return Err(format!("{jid}.spawn: unknown key {}", py::repr_str(key)));
         }
         let ok = if key == "note" {
@@ -439,8 +437,6 @@ fn parse_spawn(value: Option<&Value>, jid: &str) -> Res<Option<Spawn>> {
     }
     let text = |k: &str, d: &str| obj.get(k).and_then(Value::as_str).unwrap_or(d).to_string();
     let out = Spawn {
-        model: text("model", ""),
-        effort: text("effort", ""),
         group: text("group", "me"),
         directory: text("directory", ""),
         note: obj.get("note").and_then(Value::as_bool).unwrap_or(false),
@@ -700,8 +696,8 @@ fn spawned_id(data: &Value) -> String {
 
 /// `(session id, failure reason)`: spawn the slot's routine session.
 fn spawn_session(job: &Job, slot: NaiveDateTime, sp: &Spawn) -> Res<(String, String)> {
-    let mut cmd = Command::new("agent-manager");
-    cmd.args(["spawn", "--name", &session_label(job, slot)])
+    let mut cmd = Command::new("zen-route");
+    cmd.args(["spawn", "normal", "--name", &session_label(job, slot)])
         .args([
             "--group",
             &sp.group,
@@ -710,20 +706,16 @@ fn spawn_session(job: &Job, slot: NaiveDateTime, sp: &Spawn) -> Res<(String, Str
             "--saved",
             "routine",
         ]);
-    for (flag, value) in [
-        ("--model", &sp.model),
-        ("--effort", &sp.effort),
-        ("--directory", &sp.directory),
-    ] {
-        if !value.is_empty() {
-            cmd.args([flag, value]);
-        }
+    if !sp.directory.is_empty() {
+        cmd.args(["--directory", &sp.directory]);
     }
     cmd.args(["--prompt", &routine_prompt(job, slot)?, "--json"]);
     cmd.current_dir(paths::home());
     let out = match sh(&mut cmd, Some(Duration::from_secs(120))) {
         Ok(o) => o,
-        Err(RunError::NotFound) => return Ok((String::new(), "agent-manager not found".into())),
+        Err(RunError::NotFound) => {
+            return Ok((String::new(), "zen-route or agent-manager not found".into()));
+        }
         Err(RunError::TimedOut) => return Ok((String::new(), SPAWN_TIMEOUT.into())),
     };
     if out.code != 0 {
@@ -1136,8 +1128,8 @@ mod tests {
 
     #[test]
     fn spawn_config_rules() {
-        let ok = parse_spawn(Some(&json!({"model": "m", "note": true})), "j");
-        assert!(matches!(ok, Ok(Some(s)) if s.model == "m" && s.note && s.group == "me"));
+        let ok = parse_spawn(Some(&json!({"note": true})), "j");
+        assert!(matches!(ok, Ok(Some(s)) if s.note && s.group == "me"));
         assert!(matches!(parse_spawn(Some(&json!(false)), "j"), Ok(None)));
         assert!(parse_spawn(Some(&json!({"x": 1})), "j").is_err());
         assert!(parse_spawn(Some(&json!({"note": "y"})), "j").is_err());

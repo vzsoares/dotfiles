@@ -12,5 +12,6 @@
     "agent-manager [sessions] [--json]",
     "agent-manager [send] [w1] [[zen-report] once o1 due 2026-12-18 09:00 (late by 30m), set by user at 2026-12-18 08:00: p] [--json] [--from] [zen-report]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

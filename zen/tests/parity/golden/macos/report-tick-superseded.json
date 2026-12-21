@@ -9,7 +9,8 @@
   },
   "calls": [
     "agent-manager [sessions] [--json]",
-    "agent-manager [spawn] [--name] [b-1218] [--group] [me] [--env] [role-worker] [--saved] [routine] [--prompt] [[zen-report] b 2026-12-18T09:00 (late by 30m): do the daily] [--json]"
+    "agent-manager [spawn] [--name] [b-1218] [--group] [me] [--env] [role-worker] [--saved] [routine] [--prompt] [[zen-report] b 2026-12-18T09:00 (late by 30m): do the daily] [--json] [--tool] [claude] [--model] [claude-sonnet-5-5] [--effort] [medium]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

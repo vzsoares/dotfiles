@@ -10,5 +10,6 @@
   "calls": [
     "zen-chief [[zen-report] daily 2026-12-18T09:00: do the daily] [--json]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

@@ -10,5 +10,6 @@
   "calls": [
     "osascript [-e] [display notification \"daily 2026-12-18T09:00 missed: window closed undelivered\" with title \"zen-report\"]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

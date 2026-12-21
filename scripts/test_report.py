@@ -116,6 +116,13 @@ def env(tmp_path: Path) -> dict[str, str]:
         path.chmod(path.stat().st_mode | stat.S_IEXEC)
     home = tmp_path / "home"
     home.mkdir()
+    (fake / "nanduti").symlink_to(fake / "agent-manager")
+    (fake / "claude").symlink_to("/usr/bin/true")
+    route = fake / "zen-route"
+    route.write_text(
+        f'#!/bin/sh\nexec "{sys.executable}" "{SCRIPTS / "route.py"}" "$@"\n'
+    )
+    route.chmod(0o755)
     return {
         "PATH": f"{fake}:/usr/bin:/bin",
         "HOME": str(home),
@@ -387,8 +394,10 @@ def test_due_job_spawns_once_and_grants_a_note(spawn_env: dict[str, str]) -> Non
         "role-worker",
         "routine",
     ]
-    assert flag(argv, "--model") == "sonnet"
-    assert flag(argv, "--effort") is None and flag(argv, "--directory") is None
+    assert flag(argv, "--model") == "claude-sonnet-5-5"
+    assert flag(argv, "--tool") == "claude"
+    assert flag(argv, "--effort") == "low"
+    assert flag(argv, "--directory") is None
     prompt = flag(argv, "--prompt")
     assert prompt is not None
     assert prompt.startswith(f"[zen-report] report-06 {WED}T06:00: Write the 06h")
@@ -414,7 +423,10 @@ def test_weekly_jobs_spawn_without_grant(spawn_env: dict[str, str]) -> None:
     zr(spawn_env, "2026-11-23T09:20:00", "tick")
     weekly = spawns(spawn_env, "survey") + spawns(spawn_env, "board-sweep")
     assert [flag(a, "--name") for a in weekly] == ["survey-1123", "board-sweep-1123"]
-    assert [flag(a, "--model") for a in weekly] == [None, "sonnet"]
+    assert [flag(a, "--model") for a in weekly] == [
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-5",
+    ]
     [prune] = spawns(spawn_env, "am-prune")
     assert flag(prune, "--name") == "am-prune-1122"
     assert sorted(g.split()[1] for g in grants(spawn_env)) == sorted(
@@ -536,7 +548,7 @@ def test_spawn_false_keeps_chief(spawn_env: dict[str, str]) -> None:
 
 
 def test_spawn_config_fields_reach_the_spawn(spawn_env: dict[str, str]) -> None:
-    spec = {"model": "opus", "effort": "low", "group": "chief", "directory": "/tmp"}
+    spec = {"group": "chief", "directory": "/tmp"}
     jobs_config(spawn_env, {"spawn": spec})
     zr(spawn_env, f"{WED}T06:00:30", "tick")
     [argv] = spawns(spawn_env)
@@ -927,6 +939,15 @@ def test_corrupt_once_keeps_recurring_jobs_running(env: dict[str, str]) -> None:
     zr(env, f"{WED}T06:00:30", "tick")
     assert len(sent(env, "report-06")) == 1
     assert zr(env, NOW, "status").returncode == 0
+
+
+def test_unavailable_model_falls_back_to_chief(spawn_env: dict[str, str]) -> None:
+    Path(spawn_env["FAKE_BIN"], "claude").unlink()
+    result = zr(spawn_env, f"{WED}T06:00:30", "tick")
+    assert result.returncode == 0, result.stderr
+    assert not spawns(spawn_env)
+    assert len(sent(spawn_env, "report-06")) == 1
+    assert "unavailable" in log_text(spawn_env)
 
 
 if __name__ == "__main__":

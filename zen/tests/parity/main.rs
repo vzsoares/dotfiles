@@ -325,6 +325,33 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         }
     }
 
+    if tool == "zen-report" {
+        let route = Path::new(ROOT).join("../scripts/route.py");
+        symlink(route, root.join("tools/zen-route")).map_err(|e| e.to_string())?;
+        let am = root.join("stubs/agent-manager");
+        if am.exists() {
+            symlink(am, root.join("stubs/nanduti")).map_err(|e| e.to_string())?;
+        }
+        let omitted: Vec<&str> = case
+            .get("omit_tools")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        for provider in ["claude", "codex"] {
+            if !omitted.contains(&provider) {
+                symlink("/usr/bin/true", root.join("tools").join(provider))
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        let catalog = root.join("catalog");
+        fs::create_dir_all(&catalog).map_err(|e| e.to_string())?;
+        fs::write(
+            catalog.join("models_cache.json"),
+            r#"{"models":[{"slug":"gpt-6-luna","supported_reasoning_levels":[{"effort":"low"}]}]}"#,
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
     let server = match case.get("http").and_then(Value::as_array) {
         Some(routes) => Some(FakeHttp::start(routes.clone())?),
         None => None,
@@ -357,6 +384,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     .env("XDG_RUNTIME_DIR", home.join("run"))
     .env("ZEN_FLOW_DB", home.join("zen-flow.db"))
     .env("ZEN_REPO", root.join("repo"))
+    .env("CODEX_HOME", root.join("catalog"))
     .env("LC_ALL", "C")
     .env("UV_CACHE_DIR", uv_cache())
     .env("TMPDIR", root.join("tmp"))

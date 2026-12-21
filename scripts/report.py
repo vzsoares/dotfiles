@@ -31,8 +31,8 @@
 # time until window_until (`next-week`: the following week's slot). Only the
 # latest due daily job runs; one superseded by a later slot is recorded `stale`,
 # one whose window closed undelivered `missed` (and announced once with a banner).
-# Delivery spawns a routine session `<job>-<MMDD>` (`agent-manager spawn`, group
-# `me`, env role-worker, saved prompt `routine`; spawn.model/effort/group/
+# Delivery spawns a routine session `<job>-<MMDD>` (`zen-route spawn normal`, group
+# `me`, env role-worker, saved prompt `routine`; spawn.group/
 # directory per job) and, with spawn.note, issues it a one-use
 # `zen-inbox note-grant`. A live session of that name already there counts as
 # sent. A failed spawn (a timed-out one only retries), or `spawn: false`, delivers
@@ -99,8 +99,6 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class Spawn:
-    model: str = ""
-    effort: str = ""
     group: str = "me"
     directory: str = ""
     note: bool = False
@@ -173,8 +171,6 @@ def _spawn(value: object, jid: str) -> Spawn | None:
         if not isinstance(v, want):
             raise ConfigError(f"{jid}.spawn.{key}: expected {want.__name__}")
     out = Spawn(
-        model=value.get("model", ""),
-        effort=value.get("effort", ""),
         group=value.get("group", "me"),
         directory=value.get("directory", ""),
         note=value.get("note", False),
@@ -368,19 +364,14 @@ def routine_prompt(job: Job, slot: datetime) -> str:
 def spawn_session(job: Job, slot: datetime, sp: Spawn) -> tuple[str, str]:
     """(session id, failure reason): spawn the slot's routine session."""
     cmd = [
-        "agent-manager", "spawn",
+        "zen-route", "spawn", "normal",
         "--name", session_label(job, slot),
         "--group", sp.group,
         "--env", "role-worker",
         "--saved", "routine",
     ]  # fmt: skip
-    for flag, value in (
-        ("--model", sp.model),
-        ("--effort", sp.effort),
-        ("--directory", sp.directory),
-    ):
-        if value:
-            cmd += [flag, value]
+    if sp.directory:
+        cmd += ["--directory", sp.directory]
     cmd += ["--prompt", routine_prompt(job, slot), "--json"]
     try:
         # Outside a session, spawn defaults to our cwd, which is / under launchd.
@@ -393,7 +384,7 @@ def spawn_session(job: Job, slot: datetime, sp: Spawn) -> tuple[str, str]:
             cwd=Path.home(),
         )
     except FileNotFoundError:
-        return "", "agent-manager not found"
+        return "", "zen-route or agent-manager not found"
     except subprocess.TimeoutExpired:
         return "", SPAWN_TIMEOUT
     if r.returncode != 0:

@@ -53,15 +53,14 @@ chief's turn: a long routine there kept agent-manager from delivering chief's qu
 `tick` spawns each due slot as its own session:
 
 ```
-agent-manager spawn --name <job>-<MMDD> --group me --env role-worker \
-  --saved routine [--model M] [--effort E] [--directory D] \
+zen-route spawn normal --name <job>-<MMDD> --group me --env role-worker \
+  --saved routine [--directory D] \
   --prompt "[zen-report] <job> <slot>[ (late by <dur>)]: <prompt>" --json
 ```
 
-- Per job, zen.json `report.jobs[].spawn`: `model`, `effort`, `group` (default `me`),
+- Per job, zen.json `report.jobs[].spawn`: `group` (default `me`),
   `directory`, `note` (bool). Absent means spawn with the defaults; `spawn: false`
-  keeps chief delivery. Unknown keys or bad types exit 2. Reports and board-sweep
-  run on Sonnet, survey on the role-worker default.
+  keeps chief delivery. Unknown keys or bad types exit 2. All jobs use the normal tier from [[harness-routing]].
 - Idempotent: a live session already named `<job>-<MMDD>` is recorded `sent` with
   its id and nothing is spawned (a spawn that timed out may still have made it).
   The `report` lock serialises ticks, so two ticks never spawn twice.

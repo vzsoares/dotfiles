@@ -1,0 +1,34 @@
+{
+  "default": "claude",
+  "read_only_roles": ["explorer", "reviewer"],
+  "providers": {
+    "claude": {
+      "enabled": true,
+      "enforces_roles": true,
+      "availability": "allowlist",
+      "allowlist": {
+        "claude-haiku-5-5": ["low", "medium", "high"],
+        "claude-sonnet-5-5": ["low", "medium", "high"],
+        "claude-opus-5-5": ["low", "medium", "high"]
+      },
+      "tiers": {
+        "routine": {"model": "claude-haiku-5-5", "effort": "low"},
+        "normal": {"model": "claude-sonnet-5-5", "effort": "medium"},
+        "complex": {"model": "claude-opus-5-5", "effort": "high"}
+      }
+    },
+    "codex": {
+      "enabled": true,
+      "enforces_roles": false,
+      "availability": "codex-cache",
+      "tiers": {
+        "routine": {"model": "gpt-6-luna", "effort": "low"},
+        "normal": {"model": "gpt-6.2-sol", "effort": "medium"},
+        "complex": {"model": "gpt-6.3-astra", "effort": "high"}
+      }
+    },
+    "pi": {"enabled": false},
+    "opencode": {"enabled": false},
+    "agy": {"enabled": false}
+  }
+}

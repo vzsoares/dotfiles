@@ -9,5 +9,6 @@
   "calls": [
     "agent-manager [sessions] [--json]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

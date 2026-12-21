@@ -211,24 +211,36 @@ Triage, block, reopen and title/body edits stay on MCP.
 
 ## Agent roles
 
-### Claude routing and usage
+### Routing and usage
 
 Use Nanduti (AM) for all delegation. Keep workers visible as named sessions
-in the owning group. Never spawn native subagents. Use Claude only.
-Pass `--tool claude` with the session's `role-<name>` env profile; add
-`--model` or `--effort` only to override the role.
+in the owning group. Never spawn native subagents. Use
+`zen-route spawn <routine|normal|complex> [--provider <name>] ...` for each new
+session with the session's `role-<name>` env profile. Providers, their tiers and the
+`default` live in `agents/routing.json`; several can be enabled at once, and
+`--provider` runs one session on another enabled provider. `zen-route` checks the
+provider's CLI and model catalog or allowlist, then passes explicit tool, model and
+effort flags to Nanduti; `zen-route resolve <tier> [--provider <name>]` prints them.
 
-| Work | Model | Effort |
-| --- | --- | --- |
-| Bounded lookup, triage, routine summaries | haiku | low |
-| Implementation, tests, ordinary review | sonnet | medium |
-| Architecture, difficult debugging, permission or data safety review | opus | high |
+| Work | Tier | Claude model | Effort |
+| --- | --- | --- | --- |
+| Bounded lookup, triage, routine summaries | routine | haiku | low |
+| Implementation, tests, ordinary review | normal | sonnet | medium |
+| Architecture, difficult debugging, permission or data safety review | complex | opus | high |
 
 Use direct commands for deterministic checks. Reuse a suitable worker for
 follow-ups. Hand off the task, paths, constraints and failing checks concisely.
 Avoid duplicate investigations and polling. Escalate only the blocked step,
 with evidence of the blocker. Keep a working session on its current model
-until a natural handoff.
+until a natural handoff. If a model is unavailable the launch stops; check the
+provider's catalog for a comparable option and never fall back silently. Read-only
+roles (explorer, reviewer) must pass their `role-<name>` env profile and are refused
+on a provider that cannot enforce it. Any routing change needs approval.
+
+At chief's first start each ISO week, run `zen-route review`. Exit 10 means
+already recorded. Review the cached availability, model usage, aggregate tool
+outcomes and recommendations. Missing evidence is recorded explicitly. No paid
+probe, provider enablement, model upgrade or permission change is automatic.
 
 ### Role profiles
 
@@ -236,7 +248,7 @@ Agent-manager presets (`agent-manager/config.json`) hold the instructions.
 `agent-manager/roles.json` holds each role's Claude Code config: model, effort,
 compaction window, skills, output style, plugins. A session gets it from its env
 profile `role-<name>` (`create_session` `environment`, or `agent-manager spawn
---env`); pass `model` or `effort` only to override the role. A spawn that names no
+--env`); the route selects model and effort explicitly. A provider that cannot enforce a role's settings gets only roles that do not rely on them. A spawn that names no
 profile inherits its group's, else its spawner's, so every spawn names one.
 `zen-role show <name>` prints what a role resolves to; see
 `docs/wiki/architecture/agent-roles.md`.
@@ -248,7 +260,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
 | orchestrator | `orchestrator` | `role-orchestrator` | one, long-running; group `chief`; no worktree         |
 | worker       | `worker-rules` | `role-worker`       | one per task and repo; project group; worktree        |
 | designer     | `designer`     | `role-designer`     | design or Fable entries; project group; worktree      |
-| explorer     | `explorer`     | `role-explorer`     | question-only digging; Haiku; project group; no worktree |
+| explorer     | `explorer`     | `role-explorer`     | question-only digging; routine; project group; no worktree |
 | routine      | `routine`      | `role-worker`       | one per zen-report slot, `<job>-<MMDD>`; group `me`    |
 
 - **chief** reads the board, gets the user's approval and spawns a spec-writer per task
@@ -289,11 +301,11 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   steps. Open decisions go to the inbox, one `zen-inbox ask` each; the answers arrive
   together in one message. Its only board write is that
   page body. Sends the orchestrator (the one live `orchestrator` in group chief; chief
-  when none is live) `SPEC_READY <id> — <page url> — repo: <repo> — tier: <opus|sonnet>
+  when none is live) `SPEC_READY <id> — <page url> — repo: <repo> — tier: <normal|complex>
   (<5-word reason>)`, ends with `SPEC_READY <id>`, then archives itself (`archive_self`).
 - **orchestrator** takes each `SPEC_READY` (sets the task In Progress with `zen-board
-  start`, queues it in claim order) and spawns workers (`saved: worker-rules`; Opus for design-heavy or
-  cross-cutting work, Sonnet for pattern or spec work; max 3 core workers, or 2 while the
+  start`, queues it in claim order) and spawns workers (`saved: worker-rules`; complex for design-heavy or
+  cross-cutting work, normal for pattern or spec work; max 3 core workers, or 2 while the
   5-minute load average (middle number of `uptime`) is over 150, checked before each core
   claim (check entries count) and never by stopping running workers, except that with the load over 60 and more
   than 3 workers live it parks the newest or least urgent (commit first, branch stays)
@@ -303,8 +315,8 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   covers browser runs, `just check`, tsc/tsgo, `just test` and builds; `list_reservations`
   before a second worker in one repo) and waits on them. When auto mode blocks a spawn it
   files a gate (`zen-inbox ask <task> --gate`) telling the user to type `go #<id>` in
-  chief's chat, then adopts the worker chief starts (zen-await, merge as usual). A stuck Sonnet worker gets one
-  relaunch on Opus on the same branch; anything else becomes a gate in the inbox
+  chief's chat, then adopts the worker chief starts (zen-await, merge as usual). A blocked normal worker may get one
+  complex session for the blocked step on the same branch, with evidence; anything else becomes a gate in the inbox
   (`zen-inbox ask <task> --gate`, `failing · tried · cause · needs` in `--context`).
   It passes a worker's Human Only and prod-gated steps to chief for the checklist
   tasks and never files a task per step. It claims queue entries in claim order
@@ -325,11 +337,10 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   Its rules list the banned ways to get green (skipped tests, widened timeouts, mocked
   code under test, catch-all fallbacks, RLS/auth bypass) and the "Lessons from
   ponytail" coding rules, adopted from ponytail.
-- **explorer** (`saved: explorer`, `environment role-explorer`, Haiku, Edit/Write
+- **explorer** (`saved: explorer`, `environment role-explorer`, routine, Edit/Write
   denied) answers one question-only investigation, research or support question chief
   hands off, replies with send_session, then `archive_self`. Digging that may change
-  code or data stays a `role-worker` session. The `Explore` subagent also runs on
-  Haiku through `.claude/agents/Explore.md`.
+  code or data stays a `role-worker` session. Native Explore is disabled for delegation.
 
 ### Proactive starts
 
@@ -381,8 +392,8 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
   handoff note the session writes itself; off until `rotate.roles.<role>.enabled` is set.
 - `zen-report tick|status|run <job>` (launchd agent, every minute): spawns each scheduled
   routine (06h/12h/18h reports, Monday survey and board sweep) as its own session
-  `<job>-<MMDD>` (saved `routine`, `--env role-worker`, group `me`; model and effort per
-  job in zen.json `report.jobs[].spawn`) and issues report sessions a one-use note grant.
+  `<job>-<MMDD>` (saved `routine`, `--env role-worker`, group `me`; normal tier from `zen-route`; per-job group, directory and note in
+  zen.json `report.jobs[].spawn`) and issues report sessions a one-use note grant.
   A live session of that name counts as delivered; a failed spawn (or `spawn: false`)
   falls back to `zen-chief`.
 - `zen-report at <when> [--to <session>] [--expires <dur>] [--key <name>] "<prompt>"` (also
@@ -509,7 +520,7 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
 The user never reviews diffs. A worker is done only on `WORKER_DONE <id>`; then the
 orchestrator:
 
-- checks green was reported and one `/code-review` round ran, then runs `zen-merge`:
+- checks green was reported and one normal-tier Nanduti review round ran, then runs `zen-merge`:
   `zen-gate` on the branch diff, `git merge --ff-only` into the base (`dev`, or the
   single branch) in the repo's main checkout, `zen-release --dev --yes --bump patch`
   on `dev` only, then cleanup (below); each
@@ -537,10 +548,9 @@ dev+prod repos go through the same ask.
 Start chief from any shell; check `agent-manager sessions` first so only one runs:
 
 ```
-agent-manager spawn \
+zen-route spawn normal \
   --name chief \
   --saved chief \
-  --tool claude \
   --env role-chief \
   --group chief \
   --prompt "Start: check the board."
@@ -607,10 +617,7 @@ those APIs on their own: each use is a
 `zen-inbox ask <task> --prod run --repo dotfiles --cmd "<exact command>"` that the user
 approves in the cockpit, then chief runs it. The user's own pi use needs no ask.
 
-Route a task to pi-box, not a claude worker, when it is public-web research, crawling or
-scraping at volume, media download or transcoding, content Claude refuses, or bulk data
-gathering into files. Code changes in a repo stay with claude workers; pi's `out/` can
-feed one.
+Pi is disabled in automated routing. The following setup and commands are for a separately approved user-directed pi-box run.
 
 - **Logged-in browsing:** a task that needs the user's own logins (reading their
   dashboards, inboxes, notifications) also routes to pi-box: the run drives the user's

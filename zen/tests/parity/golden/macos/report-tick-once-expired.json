@@ -11,5 +11,6 @@
   "calls": [
     "terminal-notifier [-title] [zen-report] [-message] [o1 2026-12-18 08:00 missed: window closed undelivered]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

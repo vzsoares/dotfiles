@@ -9,14 +9,15 @@
 
 - Follow the zen-flow routing rules before delegation. Use Nanduti (AM) for every
   worker, including reviewers and explorers. Never use native subagents.
-- Claude is the enabled provider. Use the Claude tiers in zen-flow and the role
-  profiles in `agent-manager/roles.json`. Older role prompts cannot authorize a
-  different provider or a higher effort level.
+- Providers and the default live in `agents/routing.json`; several can be enabled at
+  once. Use `zen-route spawn <routine|normal|complex> [--provider <name>] ...` for new
+  sessions and the role profiles in `agent-manager/roles.json`. Older role prompts
+  cannot authorize a different provider or a higher effort level.
 - Run deterministic checks directly. Reuse a suitable named worker and pass only
   the relevant task, paths and evidence. Escalate only the step that needs it.
 - Review model availability, usage and outcomes once per ISO week through
-  zen-flow. Record missing evidence and proposed changes. Provider changes,
-  higher budgets and permission changes require the user's explicit approval.
+  zen-flow (`zen-route review`). Record missing evidence and proposed changes. Provider
+  changes, higher budgets and permission changes require the user's explicit approval.
 
 # Quality checks
 

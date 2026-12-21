@@ -678,13 +678,17 @@ def _preset(name: str) -> str:
 @pytest.mark.parametrize("preset", ["chief", "orchestrator"])
 def test_spawn_lines_name_a_role_profile(tracked: None, preset: str) -> None:
     profiles = {f"role-{name}" for name in DAY_ONE}
-    lines = [line for line in _preset(preset).splitlines() if "create_session" in line]
+    lines = [
+        line
+        for line in _preset(preset).splitlines()
+        if "zen-route spawn" in line and "role-" in line
+    ]
     assert lines
     for line in lines:
         named = set(re.findall(r"role-[a-z-]+", line))
         assert named, line
         assert named <= profiles, line
-        assert "effort" not in line, line
+        assert "--model" not in line and "--effort" not in line, line
 
 
 def test_explorer_is_haiku_and_read_only(tracked: None) -> None:
@@ -697,9 +701,7 @@ def test_explorer_is_haiku_and_read_only(tracked: None) -> None:
 
 def test_chief_sends_questions_to_the_explorer(tracked: None) -> None:
     step = next(
-        line
-        for line in _preset("chief").splitlines()
-        if line.startswith("12.")
+        line for line in _preset("chief").splitlines() if line.startswith("12.")
     )
     assert "role-explorer" in step and "role-worker" in step
     text = _preset("explorer")
@@ -720,7 +722,9 @@ def test_explore_override_runs_on_haiku_read_only() -> None:
 def test_chief_header_and_start_command(tracked: None) -> None:
     assert "effort max" not in _preset("chief").splitlines()[0]
     skill = (TRACKED / ".claude" / "skills" / "zen-flow" / "SKILL.md").read_text()
-    start = re.search(r"agent-manager spawn \\\n  --name chief.*?```", skill, re.DOTALL)
+    start = re.search(
+        r"zen-route spawn normal \\\n  --name chief.*?```", skill, re.DOTALL
+    )
     assert start is not None
     command = start.group(0)
     assert "--env role-chief" in command

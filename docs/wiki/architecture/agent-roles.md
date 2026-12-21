@@ -162,8 +162,7 @@ silently drop its rules.
 ## Routine sessions use the worker role
 
 The `routine` preset (#1258) has no role of its own: zen-report spawns it with
-`--env role-worker --saved routine`, per-job model and effort from zen.json
-`report.jobs[].spawn` (see [[zen-report-oneshots]]). `zen-role check` only checks the
+`--env role-worker --saved routine`, the routine model and effort via `zen-route` (see [[harness-routing]]). `zen-role check` only checks the
 presets that `roles.json` names, so an extra preset needs no entry there.
 
 ## Explorer role and the Explore shadow

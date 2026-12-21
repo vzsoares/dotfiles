@@ -8,5 +8,6 @@
     "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\"}]}}"
   },
   "calls": [],
-  "http": []
+  "http": [],
+  "db": null
 }

@@ -5,12 +5,13 @@
   "files": {
     "home/.cache/zen/report/state.json": "{\n  \"daily\": {\n    \"slot\": \"2026-12-18T09:00\",\n    \"result\": \"sent\",\n    \"at\": \"2026-12-18T09:30:00\",\n    \"id\": \"s9\",\n    \"via\": \"spawn\"\n  }\n}\n",
     "home/.cache/zen/report/report.log": "2026-12-18T09:30:00 daily 2026-12-18T09:00 spawned s9\n2026-12-18T09:30:00 daily 2026-12-18T09:00 note-grant n3 for s9\n",
-    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\", \"spawn\": {\"model\": \"sonnet\", \"effort\": \"low\", \"directory\": \"/work\", \"note\": true}}]}}"
+    "repo/zen.json": "{\"report\": {\"jobs\": [{\"id\": \"daily\", \"at\": \"09:00\", \"window_until\": \"12:00\", \"prompt\": \"do the daily\", \"spawn\": {\"directory\": \"/work\", \"note\": true}}]}}"
   },
   "calls": [
     "agent-manager [sessions] [--json]",
-    "agent-manager [spawn] [--name] [daily-1218] [--group] [me] [--env] [role-worker] [--saved] [routine] [--model] [sonnet] [--effort] [low] [--directory] [/work] [--prompt] [[zen-report] daily 2026-12-18T09:00 (late by 30m): do the daily] [--json]",
+    "agent-manager [spawn] [--name] [daily-1218] [--group] [me] [--env] [role-worker] [--saved] [routine] [--directory] [/work] [--prompt] [[zen-report] daily 2026-12-18T09:00 (late by 30m): do the daily] [--json] [--tool] [claude] [--model] [claude-sonnet-5-5] [--effort] [medium]",
     "zen-inbox [note-grant] [s9] [--expires] [9000s]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }
