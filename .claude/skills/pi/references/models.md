@@ -198,5 +198,6 @@ Source: https://docs.pi.dev/latest/llama-cpp, https://docs.pi.dev/latest/nvidia-
   model. Cannot route to another virtual model.
 - dotfiles `auto-router` extension: `router/auto` routes low/high to `github-copilot/<id>` via
   `routes.json` (ordered fallbacks; skips unavailable ones with a notice, never a paid API provider).
+  `availableModelIds` is advertised, not guaranteed: Auto learns Copilot `model_not_supported` denials per session and routes around them.
 
 Source: https://docs.pi.dev/latest/custom-provider, https://docs.pi.dev/latest/virtual-models
