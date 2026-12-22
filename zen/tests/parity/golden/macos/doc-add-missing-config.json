@@ -1,0 +1,15 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-doc: missing $TMP/home/.claude/second-brain.json\n",
+  "files": {
+    "home/src/page.html": "<p>hi</p>\n",
+    "home/src/note.md": "# note\n",
+    "home/src/noext": "x\n",
+    "home/src/n.txt": "plain\n",
+    "home/src/My Doc.pdf": "%PDF\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

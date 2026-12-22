@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nASSISTANT: kept\n\nUSER: lost\n",
+  "stderr": "jq: error (at $TMP/home/t.jsonl:2): Cannot index string with string \"description\"\n",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": \"kept\"}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"X\", \"input\": \"str\"}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"lost\"}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,13 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "frob"
+ ],
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true,
+  "stderr": "nonempty"
+ }
+}

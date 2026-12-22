@@ -1,0 +1,11 @@
+{
+ "tool": "zen-cockpit",
+ "args": [],
+ "stubs": {
+  "zen-inbox": [
+   {
+    "match": ""
+   }
+  ]
+ }
+}

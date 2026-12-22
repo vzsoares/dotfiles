@@ -1,0 +1,37 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "enc",
+  "./sub//a.tar.gz"
+ ],
+ "files": {
+  "home/sub/a.tar.gz": "x"
+ },
+ "stubs": {
+  "gum": [
+   {
+    "match": "Encryption mode",
+    "stdout": "Password (symmetric)\n"
+   },
+   {
+    "match": "--placeholder Encryption passphrase",
+    "stdout": "s3cret\n"
+   },
+   {
+    "match": "--placeholder Confirm passphrase",
+    "stdout": "s3cret\n"
+   },
+   {
+    "match": "Cipher",
+    "stdout": "CAMELLIA256\n"
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ },
+ "cwd": "home"
+}

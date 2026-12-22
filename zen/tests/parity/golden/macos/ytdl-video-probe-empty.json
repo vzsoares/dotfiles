@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/out/Some Title.mp4": "encoded\n"
+  },
+  "calls": [
+    "gum [style] [--faint] [Downloading video from https://example.com/watch?v=1 ...]",
+    "yt-dlp [--no-simulate] [--print-to-file] [after_move:filepath] [$TMP/tmp/zen-ytdl-XXXXXXXX/.filepath] [-o] [$TMP/tmp/zen-ytdl-XXXXXXXX/%(title)s.%(ext)s] [-f] [bv*[height<=720]+ba/b[height<=720]/b] [--merge-output-format] [mp4] [https://example.com/watch?v=1]",
+    "gum [style] [--faint] [Re-encoding for WhatsApp compatibility ...]",
+    "ffprobe [-v] [error] [-select_streams] [v:0] [-show_entries] [stream=height] [-of] [csv=p=0] [$TMP/tmp/zen-ytdl-XXXXXXXX/Some Title.webm]",
+    "ffmpeg [-y] [-loglevel] [error] [-stats] [-i] [$TMP/tmp/zen-ytdl-XXXXXXXX/Some Title.webm] [-c:v] [libx264] [-profile:v] [high] [-pix_fmt] [yuv420p] [-vf] [scale=trunc(iw/2)*2:trunc(ih/2)*2] [-c:a] [aac] [-b:a] [128k] [-movflags] [+faststart] [out/Some Title.mp4]",
+    "gum [style] [--foreground] [82] [Done -> out/Some Title.mp4]"
+  ],
+  "http": [],
+  "db": null
+}

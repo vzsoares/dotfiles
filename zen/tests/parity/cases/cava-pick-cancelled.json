@@ -1,0 +1,24 @@
+{
+ "tool": "zen-cava",
+ "args": [],
+ "files": {
+  "repo/cava/presets/rounded": "[general]\n; rounded\n",
+  "repo/cava/presets/bars": "[general]\n; bars\n",
+  "repo/cava/presets/mono": "[general]\n; mono\n",
+  "repo/cava/presets/sub/nested": "x\n"
+ },
+ "stubs": {
+  "cava": [
+   {
+    "match": ""
+   }
+  ],
+  "gum": [
+   {
+    "match": "choose",
+    "exit": 130,
+    "stdin": true
+   }
+  ]
+ }
+}

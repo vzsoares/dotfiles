@@ -1,0 +1,22 @@
+{
+  "exit": 0,
+  "stdout": "converted  inbox/page.html -> page.md (9 lines)\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/inbox/page.html": "<p>hi</p>\n",
+    "home/vault/raw/docs/inbox/page.md": "---\nsource: page.html\nconverter: markitdown\nconverted: DATE\n---\n\n# converted body\n\ntext\n",
+    "home/src/page.html": "<p>hi</p>\n",
+    "home/src/note.md": "# note\n",
+    "home/src/noext": "x\n",
+    "home/src/n.txt": "plain\n",
+    "home/src/My Doc.pdf": "%PDF\n"
+  },
+  "calls": [
+    "uvx [--from] [markitdown[all]] [markitdown] [$TMP/home/vault/raw/docs/inbox/page.html]",
+    "qmd [update]",
+    "qmd [embed] [-c] [valt]"
+  ],
+  "http": [],
+  "db": null
+}

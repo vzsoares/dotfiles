@@ -1,0 +1,15 @@
+{
+ "tool": "zen-cockpit",
+ "args": [],
+ "stubs": {
+  "zen-inbox": [
+   {
+    "match": "",
+    "exit": 7
+   }
+  ]
+ },
+ "env": {
+  "SSH_CONNECTION": "10.0.0.2 5000 10.0.0.1 22"
+ }
+}

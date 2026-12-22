@@ -1,0 +1,16 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-doc: --url takes exactly one file\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/src/page.html": "<p>hi</p>\n",
+    "home/src/note.md": "# note\n",
+    "home/src/noext": "x\n",
+    "home/src/n.txt": "plain\n",
+    "home/src/My Doc.pdf": "%PDF\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

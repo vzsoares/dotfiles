@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nUSER: kept\n\nUSER: lost\n",
+  "stderr": "jq: error (at $TMP/home/t.jsonl:2): null (null) cannot be matched, as it is not a string\n",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"kept\"}}\n{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"text\"}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"lost\"}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

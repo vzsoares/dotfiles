@@ -1,0 +1,16 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n",
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/.cache/zen-wrapup/t.md": "\nUSER: turn 1\n\nUSER: turn 2\n\nUSER: turn 3\n",
+    "repo/zen.json": "{\"wrapup\": {\"model\": \"haiku\"}}\n"
+  },
+  "calls": [
+    "claude [-p] [Run the wrapup skill in headless mode. Session id: t. Project cwd: $TMP/repo. Transcript digest: $TMP/home/.cache/zen-wrapup/t.md. Vault: $TMP/home/vault.] [--model] [haiku] [--permission-mode] [acceptEdits] [--add-dir] [$TMP/home/vault] [--add-dir] [$TMP/home/.claude/projects] [--add-dir] [$TMP/home/.cache/zen-wrapup] [--allowedTools] [Skill Read Write Edit Glob Grep Bash(zen-doc reindex) Bash(git -C $TMP/home/vault *) Bash(git -C $TMP/repo status *) Bash(git -C $TMP/repo log *) Bash(ls *) Bash(date *)]"
+  ],
+  "http": [],
+  "db": null
+}

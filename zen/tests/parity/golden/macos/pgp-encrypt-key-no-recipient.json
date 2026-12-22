@@ -1,0 +1,15 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/doc.txt": "plain\n"
+  },
+  "calls": [
+    "gum [choose] [--header] [Encryption mode] [Password (symmetric)] [Recipient key (asymmetric)]",
+    "gum [input] [--placeholder] [Recipient (email or key id)]",
+    "gum [style] [--foreground] [1] [✗ no recipient given]"
+  ],
+  "http": [],
+  "db": null
+}

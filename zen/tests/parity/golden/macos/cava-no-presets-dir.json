@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-cava: no presets dir at $TMP/repo/cava/presets\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

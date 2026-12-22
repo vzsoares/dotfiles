@@ -1,0 +1,18 @@
+{
+ "tool": "zen-pgp",
+ "args": [],
+ "stubs": {
+  "gum": [
+   {
+    "match": "choose",
+    "exit": 1
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ }
+}

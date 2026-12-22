@@ -1,0 +1,13 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-doc: download failed: https://example.com/terms?a=1\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+  },
+  "calls": [
+    "curl [-fsSL] [--max-time] [60] [-A] [Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36] [-o] [$MKTEMP/download] [-w] [%{content_type}] [https://example.com/terms?a=1]"
+  ],
+  "http": [],
+  "db": null
+}

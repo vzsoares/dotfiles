@@ -1,0 +1,28 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "fetch",
+  "https://x",
+  "--name",
+  "Bad Name"
+ ],
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+  "stubs/curl": "#!/bin/bash\n{ printf '%s' \"$0\" | sed 's|.*/||'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>$TMP/calls.log\n[ -n \"$STUB_FAIL\" ] && exit 22\nwhile [ $# -gt 0 ]; do case \"$1\" in -o) out=$2; shift 2;; *) shift;; esac; done\necho \"<html><body>Contrato</body></html>\" >\"$out\"\nprintf \"%s\" \"$STUB_CTYPE\"\n",
+  "stubs/uvx": "#!/bin/bash\n{ printf '%s' \"$0\" | sed 's|.*/||'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>$TMP/calls.log\n[ -n \"$STUB_CONVERT_FAIL\" ] && exit 3\nif [ \"$1\" = docling ]; then\n  while [ $# -gt 0 ]; do [ \"$1\" = --output ] && out=$2; shift; done\n  printf \"# docling body\\n\\n| a | b |\\n\" >\"$out/doc.md\"\nelse printf \"# converted body\\n\\ntext\\n\"; fi\n"
+ },
+ "stubs": {
+  "qmd": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "cwd": "home",
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "tool": "zen-ytdl",
+ "args": [
+  "https://example.com/watch?v=1",
+  "-y"
+ ],
+ "compare": {
+  "stdout": "exact"
+ }
+}

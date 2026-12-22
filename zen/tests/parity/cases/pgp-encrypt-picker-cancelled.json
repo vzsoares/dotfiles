@@ -1,0 +1,21 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "encrypt"
+ ],
+ "stubs": {
+  "gum": [
+   {
+    "match": "file --header",
+    "exit": 1
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ },
+ "cwd": "home"
+}

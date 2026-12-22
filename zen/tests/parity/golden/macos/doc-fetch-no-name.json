@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "usage: zen-doc add <file...> [--notebook NAME] [--docling] [--url URL]\n       zen-doc fetch <url> --name SLUG [--notebook NAME] [--docling]\n       zen-doc reindex\n\n  add        copy files into <vault>/raw/docs/<notebook>/, convert to .md, reindex\n  fetch      download a URL as <SLUG>-<YYYY-MM-DD>.<ext>, then add it with --url\n  reindex    re-scan the vault and refresh embeddings (qmd update + embed)\n\n  -n, --notebook NAME   group sources under raw/docs/NAME (default: inbox)\n  -d, --docling         convert with docling (tables, multi-column, scans);\n                        default is markitdown (fast)\n  -u, --url URL         record the page's address as `url:` (one file only)\n  -N, --name SLUG       fetch: file name stem; today's date is appended\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

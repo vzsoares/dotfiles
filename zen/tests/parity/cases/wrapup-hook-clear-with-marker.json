@@ -1,0 +1,25 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "hook"
+ ],
+ "stdin": "{\"transcript_path\": \"$TMP/home/t.jsonl\", \"cwd\": \"$TMP/repo\", \"reason\": \"clear\"}",
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n",
+  "home/.cache/zen/rotate/clearing-s1": ""
+ },
+ "stubs": {
+  "claude": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "env": {
+  "AGENT_MANAGER_SESSION_ID": "s1"
+ },
+ "cwd": "repo",
+ "real": [
+  "nohup"
+ ]
+}

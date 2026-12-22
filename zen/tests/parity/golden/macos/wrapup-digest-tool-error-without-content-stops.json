@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nASSISTANT: kept\n\nUSER: lost\n",
+  "stderr": "jq: error (at $TMP/home/t.jsonl:2): Cannot iterate over null (null)\n",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": \"kept\"}}\n{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"is_error\": true}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"lost\"}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

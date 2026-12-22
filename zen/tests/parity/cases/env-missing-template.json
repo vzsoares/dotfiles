@@ -1,0 +1,11 @@
+{
+ "tool": "zen-env",
+ "args": [],
+ "stubs": {
+  "gum": []
+ },
+ "cwd": "home",
+ "real": [
+  "which"
+ ]
+}

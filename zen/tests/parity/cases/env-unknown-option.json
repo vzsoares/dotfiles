@@ -1,0 +1,16 @@
+{
+ "tool": "zen-env",
+ "args": [
+  "--nope"
+ ],
+ "stubs": {
+  "gum": []
+ },
+ "cwd": "home",
+ "real": [
+  "which"
+ ],
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

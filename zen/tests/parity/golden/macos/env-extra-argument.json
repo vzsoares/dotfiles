@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Usage: zen-env [OPTIONS]\nTry 'zen-env --help' for help.\n╭─ Error ──────────────────────────────────────────────────────────────────────╮\n│ Got unexpected extra argument(s) (stray)                                     │\n╰──────────────────────────────────────────────────────────────────────────────╯\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

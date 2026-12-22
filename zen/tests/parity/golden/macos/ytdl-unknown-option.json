@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Usage: zen-ytdl [OPTIONS] [url]\nTry 'zen-ytdl --help' for help.\n╭─ Error ──────────────────────────────────────────────────────────────────────╮\n│ No such option: --nope                                                       │\n╰──────────────────────────────────────────────────────────────────────────────╯\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

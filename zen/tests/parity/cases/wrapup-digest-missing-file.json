@@ -1,0 +1,10 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "digest",
+  "$TMP/home/ghost.jsonl"
+ ],
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

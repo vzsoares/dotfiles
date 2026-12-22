@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "stdout": "# zen-cava — pick a cava preset and run it.\n#\n#   zen-cava            gum-pick a preset\n#   zen-cava rounded    run that preset directly\n#   zen-cava --list     print preset names\n#\n# Presets live in cava/presets/ in the dotfiles repo.\n\n",
+  "stderr": "",
+  "files": {
+    "repo/cava/presets/rounded": "[general]\n; rounded\n",
+    "repo/cava/presets/bars": "[general]\n; bars\n",
+    "repo/cava/presets/sub/nested": "x\n",
+    "repo/cava/presets/mono": "[general]\n; mono\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

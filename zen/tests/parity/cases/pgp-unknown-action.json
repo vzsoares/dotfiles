@@ -1,0 +1,15 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "frobnicate"
+ ],
+ "stubs": {
+  "gum": [],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ }
+}

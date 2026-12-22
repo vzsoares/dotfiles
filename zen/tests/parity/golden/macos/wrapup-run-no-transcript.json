@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-wrapup: no transcript at $TMP/home/t.jsonl\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

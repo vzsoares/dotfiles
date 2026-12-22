@@ -1,0 +1,22 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "add",
+  "src/note.md"
+ ],
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+  "home/src/page.html": "<p>hi</p>\n",
+  "home/src/note.md": "# note\n",
+  "home/src/n.txt": "plain\n",
+  "home/src/My Doc.pdf": "%PDF\n",
+  "home/src/noext": "x\n"
+ },
+ "cwd": "home",
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true
+ }
+}

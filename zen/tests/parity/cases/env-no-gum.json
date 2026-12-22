@@ -1,0 +1,11 @@
+{
+ "tool": "zen-env",
+ "args": [],
+ "files": {
+  "home/.env.example": "A=1\n"
+ },
+ "cwd": "home",
+ "real": [
+  "which"
+ ]
+}

@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/doc.txt": "plain\n"
+  },
+  "calls": [
+    "gum [file] [--header] [File to encrypt]",
+    "gum [choose] [--header] [Encryption mode] [Password (symmetric)] [Recipient key (asymmetric)]",
+    "gum [input] [--placeholder] [Recipient (email or key id)]",
+    "gpg [--encrypt] [--recipient] [me@x.y] [--output] [doc.txt.gpg] [doc.txt]",
+    "stdin: ",
+    "gum [style] [--foreground] [2] [✓ encrypted → doc.txt.gpg]"
+  ],
+  "http": [],
+  "db": null
+}

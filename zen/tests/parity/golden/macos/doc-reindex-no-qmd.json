@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-doc: qmd not installed (bun install -g @tobilu/qmd)\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

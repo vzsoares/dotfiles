@@ -1,0 +1,13 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "jq: parse error: Invalid numeric literal at line 2, column 0\n",
+  "files": {
+    "home/t.jsonl": "{oops\n",
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/.cache/zen-wrapup/t.md": ""
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

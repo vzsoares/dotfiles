@@ -1,0 +1,6 @@
+{
+ "tool": "zen-cava",
+ "args": [
+  "--list"
+ ]
+}

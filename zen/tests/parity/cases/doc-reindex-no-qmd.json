@@ -1,0 +1,13 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "reindex"
+ ],
+ "cwd": "home",
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true
+ }
+}

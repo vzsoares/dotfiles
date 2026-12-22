@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-cockpit: run it over SSH; the desk cockpit is the tmux pane\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

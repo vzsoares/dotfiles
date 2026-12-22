@@ -1,0 +1,18 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "run",
+  "$TMP/home/t.jsonl"
+ ],
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+ },
+ "stubs": {
+  "claude": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "cwd": "repo"
+}

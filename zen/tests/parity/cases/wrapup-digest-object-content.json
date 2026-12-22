@@ -1,0 +1,10 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "digest",
+  "$TMP/home/t.jsonl"
+ ],
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": {\"a\": {\"type\": \"text\", \"text\": \"in object\"}}}}\n"
+ }
+}

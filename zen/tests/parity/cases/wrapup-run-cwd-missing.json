@@ -1,0 +1,23 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "run",
+  "$TMP/home/t.jsonl",
+  "$TMP/ghost"
+ ],
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n"
+ },
+ "stubs": {
+  "claude": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "cwd": "repo",
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

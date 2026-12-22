@@ -1,0 +1,21 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "reindex"
+ ],
+ "stubs": {
+  "qmd": [
+   {
+    "match": "embed",
+    "exit": 5
+   }
+  ]
+ },
+ "cwd": "home",
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true
+ }
+}

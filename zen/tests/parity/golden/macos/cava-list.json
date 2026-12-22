@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "stdout": "bars\nmono\nrounded\n",
+  "stderr": "",
+  "files": {
+    "repo/cava/presets/rounded": "[general]\n; rounded\n",
+    "repo/cava/presets/bars": "[general]\n; bars\n",
+    "repo/cava/presets/sub/nested": "x\n",
+    "repo/cava/presets/mono": "[general]\n; mono\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,37 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "decrypt",
+  "a.txt.gpg"
+ ],
+ "files": {
+  "home/a.txt.gpg": "x",
+  "home/b.asc": "x",
+  "home/c.bin": "x",
+  "home/.gpg": "x",
+  "home/a.txt": "old"
+ },
+ "stubs": {
+  "gum": [
+   {
+    "match": "--placeholder Output path",
+    "stdout": "\n"
+   },
+   {
+    "match": "confirm",
+    "exit": 1
+   },
+   {
+    "match": "Decryption mode",
+    "stdout": "Private key\n"
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ },
+ "cwd": "home"
+}

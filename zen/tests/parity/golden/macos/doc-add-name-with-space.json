@@ -1,0 +1,22 @@
+{
+  "exit": 0,
+  "stdout": "converted  legal/My Doc.pdf -> My Doc.md (9 lines)\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/legal/My Doc.md": "---\nsource: My Doc.pdf\nconverter: markitdown\nconverted: DATE\n---\n\n# converted body\n\ntext\n",
+    "home/vault/raw/docs/legal/My Doc.pdf": "%PDF\n",
+    "home/src/page.html": "<p>hi</p>\n",
+    "home/src/note.md": "# note\n",
+    "home/src/noext": "x\n",
+    "home/src/n.txt": "plain\n",
+    "home/src/My Doc.pdf": "%PDF\n"
+  },
+  "calls": [
+    "uvx [--from] [markitdown[all]] [markitdown] [$TMP/home/vault/raw/docs/legal/My Doc.pdf]",
+    "qmd [update]",
+    "qmd [embed] [-c] [valt]"
+  ],
+  "http": [],
+  "db": null
+}

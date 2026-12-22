@@ -1,0 +1,22 @@
+{
+ "tool": "zen-ytdl",
+ "args": [
+  "https://example.com/watch?v=1",
+  "--resolution",
+  "720",
+  "-o",
+  "out"
+ ],
+ "files": {
+  "stubs/yt-dlp": "#!/bin/bash\n{ printf '%s' \"$0\" | sed 's|.*/||'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>$TMP/calls.log\n[ -n \"$STUB_FAIL\" ] && exit 1\npf=\"\"; while [ $# -gt 0 ]; do [ \"$1\" = after_move:filepath ] && pf=$2; shift; done\n[ -n \"$STUB_NOPATH\" ] && exit 0\nd=$(dirname \"$pf\"); f=\"$d/Some Title.${STUB_EXT:-webm}\"\necho raw >\"$f\"; printf \"%s\\n\" \"$f\" >\"$pf\"\n",
+  "stubs/ffprobe": "#!/bin/bash\n{ printf '%s' \"$0\" | sed 's|.*/||'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>$TMP/calls.log\nprintf \"%s\" \"$STUB_HEIGHT\"\n",
+  "stubs/ffmpeg": "#!/bin/bash\n{ printf '%s' \"$0\" | sed 's|.*/||'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >>$TMP/calls.log\n[ -n \"$STUB_FFMPEG_FAIL\" ] && exit 1\necho encoded >\"${@: -1}\"\n"
+ },
+ "stubs": {
+  "gum": []
+ },
+ "env": {
+  "STUB_HEIGHT": "720"
+ },
+ "cwd": "home"
+}

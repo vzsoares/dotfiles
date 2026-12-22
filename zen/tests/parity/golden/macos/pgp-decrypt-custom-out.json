@@ -1,0 +1,20 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/.gpg": "x",
+    "home/c.bin": "x",
+    "home/b.asc": "x",
+    "home/a.txt.gpg": "x"
+  },
+  "calls": [
+    "gum [input] [--placeholder] [Output path] [--value] [a.txt]",
+    "gum [choose] [--header] [Decryption mode] [Password (symmetric)] [Private key]",
+    "gpg [--decrypt] [--output] [$TMP/home/out.txt] [a.txt.gpg]",
+    "stdin: ",
+    "gum [style] [--foreground] [2] [✓ decrypted → $TMP/home/out.txt]"
+  ],
+  "http": [],
+  "db": null
+}

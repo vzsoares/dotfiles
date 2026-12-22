@@ -1,0 +1,16 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/doc.txt": "plain\n"
+  },
+  "calls": [
+    "gum [choose] [--header] [Encryption mode] [Password (symmetric)] [Recipient key (asymmetric)]",
+    "gum [input] [--password] [--placeholder] [Encryption passphrase]",
+    "gum [input] [--password] [--placeholder] [Confirm passphrase]",
+    "gum [style] [--foreground] [1] [✗ passphrases do not match]"
+  ],
+  "http": [],
+  "db": null
+}

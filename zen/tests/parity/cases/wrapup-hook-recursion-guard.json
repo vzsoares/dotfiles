@@ -1,0 +1,14 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "hook"
+ ],
+ "stdin": "{\"transcript_path\": \"$TMP/home/t.jsonl\", \"cwd\": \"$TMP/repo\"}",
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n"
+ },
+ "env": {
+  "ZEN_WRAPUP": "1"
+ },
+ "cwd": "repo"
+}

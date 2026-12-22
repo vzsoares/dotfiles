@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [style] [--foreground] [1] [✗ unknown action: frobnicate]"
+  ],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,12 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "qmd [update]",
+    "qmd [embed] [-c] [valt]"
+  ],
+  "http": [],
+  "db": null
+}

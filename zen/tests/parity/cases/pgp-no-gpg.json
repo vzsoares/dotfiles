@@ -1,0 +1,17 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "encrypt",
+  "doc.txt"
+ ],
+ "files": {
+  "home/doc.txt": "plain\n"
+ },
+ "stubs": {
+  "gum": []
+ },
+ "cwd": "home",
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

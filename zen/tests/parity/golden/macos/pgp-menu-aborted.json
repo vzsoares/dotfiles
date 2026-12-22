@@ -1,0 +1,11 @@
+{
+  "exit": 130,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [choose] [--header] [zen-pgp] [Encrypt] [Decrypt]"
+  ],
+  "http": [],
+  "db": null
+}

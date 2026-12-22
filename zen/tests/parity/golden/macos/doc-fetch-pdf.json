@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "stdout": "converted  inbox/some-law-DATE.pdf -> some-law-DATE.md (10 lines)\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/inbox/some-law-DATE.pdf": "<html><body>Contrato</body></html>\n",
+    "home/vault/raw/docs/inbox/some-law-DATE.md": "---\nsource: some-law-DATE.pdf\nurl: https://example.com/law.pdf\nconverter: markitdown\nconverted: DATE\n---\n\n# converted body\n\ntext\n"
+  },
+  "calls": [
+    "curl [-fsSL] [--max-time] [60] [-A] [Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36] [-o] [$MKTEMP/download] [-w] [%{content_type}] [https://example.com/law.pdf]",
+    "uvx [--from] [markitdown[all]] [markitdown] [$TMP/home/vault/raw/docs/inbox/some-law-DATE.pdf]",
+    "qmd [update]",
+    "qmd [embed] [-c] [valt]"
+  ],
+  "http": [],
+  "db": null
+}

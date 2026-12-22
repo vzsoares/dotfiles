@@ -1,0 +1,10 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "digest",
+  "$TMP/home/t.jsonl"
+ ],
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"<system-reminder>\\nrules\\nmore\\n</system-reminder>\\nreal question\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"<system-reminder>only</system-reminder>\"}}\n{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"a<system-reminder>x</system-reminder>b<system-reminder>y</system-reminder>c\"}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"<system-reminder>unclosed\"}}\n"
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "hook"
+ ],
+ "stdin": "{\"transcript_path\": \"$TMP/home/t.jsonl\", \"cwd\": \"$TMP/repo\"}",
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"a\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"b\"}, \"isMeta\": true}\n{\"type\": \"assistant\", \"message\": {\"content\": \"x\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"c\"}, \"isMeta\": true}\n"
+ },
+ "stubs": {
+  "claude": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "cwd": "repo",
+ "real": [
+  "nohup"
+ ]
+}

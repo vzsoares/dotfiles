@@ -1,0 +1,22 @@
+{
+  "exit": 0,
+  "stdout": "converted  tech/page.html -> page.md (9 lines)\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/tech/page.html": "<p>hi</p>\n",
+    "home/vault/raw/docs/tech/page.md": "---\nsource: page.html\nconverter: docling\nconverted: DATE\n---\n\n# docling body\n\n| a | b |\n",
+    "home/src/page.html": "<p>hi</p>\n",
+    "home/src/note.md": "# note\n",
+    "home/src/noext": "x\n",
+    "home/src/n.txt": "plain\n",
+    "home/src/My Doc.pdf": "%PDF\n"
+  },
+  "calls": [
+    "uvx [docling] [$TMP/home/vault/raw/docs/tech/page.html] [--to] [md] [--output] [$MKTEMP]",
+    "qmd [update]",
+    "qmd [embed] [-c] [valt]"
+  ],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "stdout": "converted  legal/amazon-terms-DATE.html -> amazon-terms-DATE.md (10 lines)\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/legal/amazon-terms-DATE.html": "<html><body>Contrato</body></html>\n",
+    "home/vault/raw/docs/legal/amazon-terms-DATE.md": "---\nsource: amazon-terms-DATE.html\nurl: https://example.com/terms?a=1\nconverter: docling\nconverted: DATE\n---\n\n# docling body\n\n| a | b |\n"
+  },
+  "calls": [
+    "curl [-fsSL] [--max-time] [60] [-A] [Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36] [-o] [$MKTEMP/download] [-w] [%{content_type}] [https://example.com/terms?a=1]",
+    "uvx [docling] [$TMP/home/vault/raw/docs/legal/amazon-terms-DATE.html] [--to] [md] [--output] [$MKTEMP]",
+    "qmd [update]",
+    "qmd [embed] [-c] [valt]"
+  ],
+  "http": [],
+  "db": null
+}

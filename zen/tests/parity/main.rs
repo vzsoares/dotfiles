@@ -437,9 +437,11 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     let http = server.map(FakeHttp::stop).unwrap_or_default();
 
     let stamps = case.pointer("/compare/stamps").and_then(Value::as_bool) == Some(true);
+    let dates = case.pointer("/compare/dates").and_then(Value::as_bool) == Some(true);
     let norm = |s: &str| {
         let s = normalize(s, &root);
-        if stamps { scrub_stamps(&s) } else { s }
+        let s = if stamps { scrub_stamps(&s) } else { s };
+        if dates { scrub_dates(&s) } else { s }
     };
     let calls = fs::read_to_string(&log).unwrap_or_default();
     let mut files = Map::new();
@@ -470,6 +472,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
             } else {
                 norm(v)
             };
+            let k = if dates { scrub_dates(&k) } else { k };
             (scrub_pid_dirs(&k), Value::String(v))
         })
         .collect();
@@ -577,8 +580,31 @@ fn normalize(s: &str, root: &Path) -> String {
     if let Ok(canon) = root.canonicalize() {
         s = s.replace(&*canon.to_string_lossy(), "$TMP");
     }
-    let s = scrub_pid_dirs(&s.replace(&*root.to_string_lossy(), "$TMP"));
+    let s = scrub_mkdtemp(&scrub_pid_dirs(
+        &s.replace(&*root.to_string_lossy(), "$TMP"),
+    ));
     s.split_inclusive('\n').map(scrub_lock_line).collect()
+}
+
+/// A `YYYY-MM-DD` date, for tools that stamp today's date into names and files.
+fn scrub_dates(s: &str) -> String {
+    static DATE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"\d{4}-\d{2}-\d{2}").expect("a valid pattern")
+    });
+    DATE.replace_all(s, "DATE").into_owned()
+}
+
+/// Temp names differ per run: `zen-ytdl-` plus 8 characters, and `mktemp -d`'s
+/// `tmp.` plus 10 under a directory that depends on the OS and the user.
+fn scrub_mkdtemp(s: &str) -> String {
+    static YTDL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"zen-ytdl-[A-Za-z0-9_]{8}").expect("a valid pattern")
+    });
+    static MKTEMP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"[^\s\[\]]*/tmp\.[A-Za-z0-9]{10}").expect("a valid pattern")
+    });
+    let s = YTDL.replace_all(s, "zen-ytdl-XXXXXXXX");
+    MKTEMP.replace_all(&s, "$$MKTEMP").into_owned()
 }
 
 /// `pid-<n>` names a zen-role run set.
@@ -886,19 +912,23 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
 /// `uv run --script` reports its ephemeral environment on stderr.
 fn strip_uv_noise(s: &str) -> String {
     let noise = |l: &str| {
+        let words: Vec<&str> = l.split_whitespace().collect();
+        let download = matches!(words.as_slice(), ["Downloading" | "Downloaded", _])
+            || matches!(words.as_slice(), ["Downloading", _, size] if size.starts_with('('));
         let mut w = l.split_whitespace();
-        matches!(
-            (
-                w.next(),
-                w.next().and_then(|n| n.parse::<u32>().ok()),
-                w.next()
-            ),
-            (
-                Some("Installed" | "Resolved" | "Prepared" | "Audited" | "Uninstalled"),
-                Some(_),
-                Some("package" | "packages")
+        download
+            || matches!(
+                (
+                    w.next(),
+                    w.next().and_then(|n| n.parse::<u32>().ok()),
+                    w.next()
+                ),
+                (
+                    Some("Installed" | "Resolved" | "Prepared" | "Audited" | "Uninstalled"),
+                    Some(_),
+                    Some("package" | "packages")
+                )
             )
-        )
     };
     s.split_inclusive('\n').filter(|l| !noise(l)).collect()
 }

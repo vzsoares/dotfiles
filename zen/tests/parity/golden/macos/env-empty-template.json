@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/e.env": ""
+  },
+  "calls": [
+    "gum [style] [--foreground] [214] [No variables found in e.env]"
+  ],
+  "http": [],
+  "db": null
+}

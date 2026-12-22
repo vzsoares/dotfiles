@@ -1,0 +1,29 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "encrypt",
+  "~/doc.txt"
+ ],
+ "files": {
+  "home/doc.txt": "plain\n"
+ },
+ "stubs": {
+  "gum": [
+   {
+    "match": "Encryption mode",
+    "stdout": "Recipient key (asymmetric)\n"
+   },
+   {
+    "match": "--placeholder Recipient",
+    "stdout": "me@x.y\n"
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ },
+ "cwd": "home"
+}

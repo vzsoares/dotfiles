@@ -1,0 +1,9 @@
+{
+  "exit": 127,
+  "stdout": "",
+  "stderr": "$TMP/bin/zen-cockpit: line 11: exec: zen-inbox: not found\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

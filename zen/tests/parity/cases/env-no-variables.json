@@ -1,0 +1,14 @@
+{
+ "tool": "zen-env",
+ "args": [],
+ "files": {
+  "home/.env.example": "# only a comment\n\nnot a var\n1BAD=x\n"
+ },
+ "stubs": {
+  "gum": []
+ },
+ "cwd": "home",
+ "real": [
+  "which"
+ ]
+}

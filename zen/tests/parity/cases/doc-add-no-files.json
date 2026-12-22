@@ -1,0 +1,23 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "add"
+ ],
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+ },
+ "stubs": {
+  "qmd": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "cwd": "home",
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true
+ }
+}

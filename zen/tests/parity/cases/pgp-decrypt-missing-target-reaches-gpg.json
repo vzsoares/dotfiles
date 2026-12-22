@@ -1,0 +1,27 @@
+{
+ "tool": "zen-pgp",
+ "args": [
+  "decrypt",
+  "ghost.gpg"
+ ],
+ "stubs": {
+  "gum": [
+   {
+    "match": "--placeholder Output path",
+    "stdout": "\n"
+   },
+   {
+    "match": "Decryption mode",
+    "stdout": "Private key\n"
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true,
+    "exit": 2
+   }
+  ]
+ },
+ "cwd": "home"
+}

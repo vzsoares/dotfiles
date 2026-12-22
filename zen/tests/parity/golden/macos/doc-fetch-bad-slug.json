@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-doc: --name must be lowercase a-z, 0-9 and -\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

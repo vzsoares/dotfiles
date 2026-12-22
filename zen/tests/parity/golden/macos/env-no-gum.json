@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "Error: gum is required but not found on PATH.\n",
+  "files": {
+    "home/.env.example": "A=1\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

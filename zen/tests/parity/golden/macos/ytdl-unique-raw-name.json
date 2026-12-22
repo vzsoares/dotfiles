@@ -1,0 +1,16 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/out/Some Title (1).webm": "raw\n",
+    "home/out/Some Title.webm": "a"
+  },
+  "calls": [
+    "gum [style] [--faint] [Downloading video from https://example.com/watch?v=1 ...]",
+    "yt-dlp [--no-simulate] [--print-to-file] [after_move:filepath] [$TMP/tmp/zen-ytdl-XXXXXXXX/.filepath] [-o] [$TMP/tmp/zen-ytdl-XXXXXXXX/%(title)s.%(ext)s] [-f] [bv*[height<=720]+ba/b[height<=720]/b] [--merge-output-format] [mp4] [https://example.com/watch?v=1]",
+    "gum [style] [--foreground] [82] [Done -> out/Some Title (1).webm]"
+  ],
+  "http": [],
+  "db": null
+}

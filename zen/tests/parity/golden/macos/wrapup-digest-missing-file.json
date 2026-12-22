@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "jq: error: Could not open file $TMP/home/ghost.jsonl: No such file or directory\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

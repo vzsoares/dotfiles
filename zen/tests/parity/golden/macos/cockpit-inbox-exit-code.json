@@ -1,0 +1,11 @@
+{
+  "exit": 7,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "zen-inbox [watch]"
+  ],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,20 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "repo/cava/presets/rounded": "[general]\n; rounded\n",
+    "repo/cava/presets/bars": "[general]\n; bars\n",
+    "repo/cava/presets/sub/nested": "x\n",
+    "repo/cava/presets/mono": "[general]\n; mono\n"
+  },
+  "calls": [
+    "gum [choose] [--header] [cava preset:]",
+    "stdin: bars",
+    "mono",
+    "rounded",
+    ""
+  ],
+  "http": [],
+  "db": null
+}

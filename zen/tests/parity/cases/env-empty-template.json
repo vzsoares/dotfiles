@@ -1,0 +1,17 @@
+{
+ "tool": "zen-env",
+ "args": [
+  "--input",
+  "e.env"
+ ],
+ "files": {
+  "home/e.env": ""
+ },
+ "stubs": {
+  "gum": []
+ },
+ "cwd": "home",
+ "real": [
+  "which"
+ ]
+}

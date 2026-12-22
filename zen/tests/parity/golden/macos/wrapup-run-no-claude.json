@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-wrapup: claude not on PATH\n",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n",
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

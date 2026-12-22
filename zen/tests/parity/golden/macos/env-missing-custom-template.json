@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [style] [--foreground] [196] [Template not found: x/t.env]"
+  ],
+  "http": [],
+  "db": null
+}

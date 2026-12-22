@@ -1,0 +1,9 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "jq: parse error: Invalid numeric literal at line 2, column 0\njq: parse error: Invalid numeric literal at line 2, column 0\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

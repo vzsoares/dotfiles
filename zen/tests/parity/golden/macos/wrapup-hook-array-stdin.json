@@ -1,0 +1,9 @@
+{
+  "exit": 5,
+  "stdout": "",
+  "stderr": "jq: error (at <stdin>:1): Cannot index array with string \"reason\"\njq: error (at <stdin>:1): Cannot index array with string \"transcript_path\"\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

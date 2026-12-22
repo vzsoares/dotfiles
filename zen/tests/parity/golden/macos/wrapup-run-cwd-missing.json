@@ -1,0 +1,13 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "$TMP/bin/zen-wrapup: line 78: cd: $TMP/ghost: No such file or directory\n",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n",
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/.cache/zen-wrapup/t.md": "\nUSER: turn 1\n\nUSER: turn 2\n\nUSER: turn 3\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

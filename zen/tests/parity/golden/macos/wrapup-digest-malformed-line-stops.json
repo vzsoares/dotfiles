@@ -1,0 +1,11 @@
+{
+  "exit": 5,
+  "stdout": "\nUSER: kept\n",
+  "stderr": "jq: parse error: Invalid numeric literal at line 3, column 0\n",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"kept\"}}\n{oops\n{\"type\": \"user\", \"message\": {\"content\": \"lost\"}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

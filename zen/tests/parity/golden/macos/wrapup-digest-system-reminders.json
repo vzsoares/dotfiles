@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nUSER: real question\n\nUSER: abc\n\nUSER: <system-reminder>unclosed\n",
+  "stderr": "",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"<system-reminder>\\nrules\\nmore\\n</system-reminder>\\nreal question\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"<system-reminder>only</system-reminder>\"}}\n{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"a<system-reminder>x</system-reminder>b<system-reminder>y</system-reminder>c\"}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"<system-reminder>unclosed\"}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

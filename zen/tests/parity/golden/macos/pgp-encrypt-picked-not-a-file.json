@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [file] [--header] [File to encrypt]",
+    "gum [style] [--foreground] [1] [✗ not a file: ghost.txt]"
+  ],
+  "http": [],
+  "db": null
+}

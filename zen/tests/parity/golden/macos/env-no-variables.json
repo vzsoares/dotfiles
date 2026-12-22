@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/.env.example": "# only a comment\n\nnot a var\n1BAD=x\n"
+  },
+  "calls": [
+    "gum [style] [--foreground] [214] [No variables found in .env.example]"
+  ],
+  "http": [],
+  "db": null
+}

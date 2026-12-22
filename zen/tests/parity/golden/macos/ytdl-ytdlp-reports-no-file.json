@@ -1,0 +1,13 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [style] [--faint] [Downloading video from https://example.com/watch?v=1 ...]",
+    "yt-dlp [--no-simulate] [--print-to-file] [after_move:filepath] [$TMP/tmp/zen-ytdl-XXXXXXXX/.filepath] [-o] [$TMP/tmp/zen-ytdl-XXXXXXXX/%(title)s.%(ext)s] [-f] [bv*[height<=720]+ba/b[height<=720]/b] [--merge-output-format] [mp4] [https://example.com/watch?v=1]",
+    "gum [style] [--foreground] [196] [yt-dlp did not report an output file.]"
+  ],
+  "http": [],
+  "db": null
+}

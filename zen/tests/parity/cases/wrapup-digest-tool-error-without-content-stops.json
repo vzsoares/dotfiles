@@ -1,0 +1,13 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "digest",
+  "$TMP/home/t.jsonl"
+ ],
+ "files": {
+  "home/t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": \"kept\"}}\n{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"is_error\": true}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"lost\"}}\n"
+ },
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

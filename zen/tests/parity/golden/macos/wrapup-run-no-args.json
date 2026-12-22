@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "stdout": "usage: zen-wrapup hook\n       zen-wrapup run <transcript.jsonl> [cwd]\n       zen-wrapup digest <transcript.jsonl>\n\n  hook     read the SessionEnd JSON on stdin, then wrap up in the background\n  run      wrap up one transcript in the foreground (cwd defaults to $PWD)\n  digest   print the condensed transcript the skill reads\n\n  model: $ZEN_WRAPUP_MODEL, else zen.json wrapup.model, else sonnet\n  skips sessions under $ZEN_WRAPUP_MIN_TURNS / wrapup.minUserTurns (3) turns,\n  and a /clear typed by zen-rotate (reason clear plus its clearing-<id> marker)\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,7 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "digest",
+  ""
+ ]
+}

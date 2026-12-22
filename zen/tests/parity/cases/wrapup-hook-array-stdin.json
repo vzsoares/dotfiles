@@ -1,0 +1,21 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "hook"
+ ],
+ "stdin": "[1]",
+ "stubs": {
+  "claude": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "cwd": "repo",
+ "real": [
+  "nohup"
+ ],
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

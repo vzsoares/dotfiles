@@ -1,0 +1,11 @@
+{
+  "exit": 127,
+  "stdout": "",
+  "stderr": "zen-pgp: `gum` not found on PATH\n",
+  "files": {
+    "home/doc.txt": "plain\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

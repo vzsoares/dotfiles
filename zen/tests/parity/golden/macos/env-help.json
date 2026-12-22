@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "stdout": "                                                                                \n Usage: zen-env [OPTIONS]                                                       \n                                                                                \n╭─ Options ────────────────────────────────────────────────────────────────────╮\n│ --input    -i      <path>  Template file [default: .env.example]             │\n│ --output   -o      <path>  Output .env file [default: .env]                  │\n│ --env      -e      <str>   Env prefix (dev/prod/...)                         │\n│ --prefix   -p      <str>   SSM path prefix                                   │\n│ --dry-run          <bool>  Print without writing                             │\n│ --profile          <str>   AWS profile                                       │\n│ --region           <str>   AWS region                                        │\n│ --yes      -y      <bool>  Skip confirmation                                 │\n│ --help             <bool>  Show this message and exit.                       │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,10 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "digest",
+  "$TMP/home/t.jsonl"
+ ],
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"hello there\"}}\n{\"type\": \"assistant\", \"message\": {\"content\": \"hi\"}}\n{\"type\": \"summary\", \"message\": {\"content\": \"ignored\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"bye\"}, \"isMeta\": true}\n"
+ }
+}

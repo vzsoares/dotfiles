@@ -1,0 +1,20 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {
+    "home/doc.txt": "plain\n"
+  },
+  "calls": [
+    "gum [choose] [--header] [Encryption mode] [Password (symmetric)] [Recipient key (asymmetric)]",
+    "gum [input] [--password] [--placeholder] [Encryption passphrase]",
+    "gum [input] [--password] [--placeholder] [Confirm passphrase]",
+    "gum [choose] [--header] [Cipher algorithm] [AES256] [AES192] [AES] [TWOFISH] [CAMELLIA256] [CAMELLIA192] [CAMELLIA128]",
+    "gpg [--batch] [--yes] [--pinentry-mode] [loopback] [--passphrase-fd] [0] [--symmetric] [--cipher-algo] [AES256] [--output] [doc.txt.gpg] [doc.txt]",
+    "stdin: s3cret",
+    "",
+    "gum [style] [--foreground] [2] [✓ encrypted → doc.txt.gpg]"
+  ],
+  "http": [],
+  "db": null
+}

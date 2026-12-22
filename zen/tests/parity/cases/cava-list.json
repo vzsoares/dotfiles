@@ -1,0 +1,12 @@
+{
+ "tool": "zen-cava",
+ "args": [
+  "--list"
+ ],
+ "files": {
+  "repo/cava/presets/rounded": "[general]\n; rounded\n",
+  "repo/cava/presets/bars": "[general]\n; bars\n",
+  "repo/cava/presets/mono": "[general]\n; mono\n",
+  "repo/cava/presets/sub/nested": "x\n"
+ }
+}

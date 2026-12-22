@@ -1,0 +1,10 @@
+{
+ "tool": "zen-cockpit",
+ "args": [],
+ "env": {
+  "SSH_CONNECTION": "10.0.0.2 5000 10.0.0.1 22"
+ },
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

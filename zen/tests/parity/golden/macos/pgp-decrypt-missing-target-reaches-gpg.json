@@ -1,0 +1,15 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [input] [--placeholder] [Output path] [--value] [ghost]",
+    "gum [choose] [--header] [Decryption mode] [Password (symmetric)] [Private key]",
+    "gpg [--decrypt] [--output] [ghost] [ghost.gpg]",
+    "stdin: ",
+    "gum [style] [--foreground] [1] [✗ gpg failed]"
+  ],
+  "http": [],
+  "db": null
+}

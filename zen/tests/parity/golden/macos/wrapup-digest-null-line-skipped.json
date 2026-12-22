@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nUSER: a\n\nUSER: b\n",
+  "stderr": "",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"a\"}}\nnull\n{\"type\": \"user\", \"message\": {\"content\": \"b\"}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

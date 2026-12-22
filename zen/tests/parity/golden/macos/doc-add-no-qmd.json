@@ -1,0 +1,17 @@
+{
+  "exit": 1,
+  "stdout": "copied  inbox/note.md\n",
+  "stderr": "zen-doc: qmd not installed (bun install -g @tobilu/qmd)\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/inbox/note.md": "# note\n",
+    "home/src/page.html": "<p>hi</p>\n",
+    "home/src/note.md": "# note\n",
+    "home/src/noext": "x\n",
+    "home/src/n.txt": "plain\n",
+    "home/src/My Doc.pdf": "%PDF\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,14 @@
+{
+ "tool": "zen-env",
+ "args": [
+  "-i",
+  "x/./t.env"
+ ],
+ "stubs": {
+  "gum": []
+ },
+ "cwd": "home",
+ "real": [
+  "which"
+ ]
+}

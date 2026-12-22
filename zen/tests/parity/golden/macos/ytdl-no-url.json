@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "gum [style] [--foreground] [196] [Error: a URL is required in headless mode.]"
+  ],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,25 @@
+{
+ "tool": "zen-wrapup",
+ "args": [
+  "hook"
+ ],
+ "stdin": "{\"transcript_path\": \"$TMP/home/t.jsonl\", \"cwd\": \"$TMP/repo\"}",
+ "files": {
+  "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"turn 1\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 2\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"turn 3\"}}\n",
+  "repo/zen.json": "{\"wrapup\": {\"minUserTurns\": 9}}\n"
+ },
+ "stubs": {
+  "claude": [
+   {
+    "match": ""
+   }
+  ]
+ },
+ "env": {
+  "ZEN_WRAPUP_MIN_TURNS": ""
+ },
+ "cwd": "repo",
+ "real": [
+  "nohup"
+ ]
+}

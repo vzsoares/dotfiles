@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nUSER: padded\n\nASSISTANT: answer\n  [tool] Bash: \n  [tool] Read: /a/b\n  [tool] Skill: wrapup\n  [tool] Grep: needle\n  [tool] Task: do x\n  [tool] Odd: \n  [tool] Obj: {\"a\":[1,\"b\"]}\n  [tool] Num: 7\n  [tool] null: unnamed\n  [tool] NoInput: \n  [tool error] boom line two\n  [tool error] part one  5   true\n",
+  "stderr": "",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"  padded \\n\"}, {\"type\": \"image\"}]}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"thinking\", \"thinking\": \"hmm\"}, {\"type\": \"text\", \"text\": \"answer\"}, {\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"ls -la\\nsecond\", \"description\": \"\"}}, {\"type\": \"tool_use\", \"name\": \"Read\", \"input\": {\"file_path\": \"/a/b\"}}, {\"type\": \"tool_use\", \"name\": \"Skill\", \"input\": {\"skill\": \"wrapup\"}}, {\"type\": \"tool_use\", \"name\": \"Grep\", \"input\": {\"query\": \"needle\", \"description\": false}}, {\"type\": \"tool_use\", \"name\": \"Task\", \"input\": {\"description\": \"do x\", \"command\": \"no\"}}, {\"type\": \"tool_use\", \"name\": \"Odd\", \"input\": {}}, {\"type\": \"tool_use\", \"name\": \"Obj\", \"input\": {\"command\": {\"a\": [1, \"b\"]}}}, {\"type\": \"tool_use\", \"name\": \"Num\", \"input\": {\"file_path\": 7}}, {\"type\": \"tool_use\", \"input\": {\"query\": \"unnamed\"}}, {\"type\": \"tool_use\", \"name\": \"NoInput\"}]}}\n{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"is_error\": true, \"content\": \"boom\\nline two\"}, {\"type\": \"tool_result\", \"is_error\": false, \"content\": \"fine\"}, {\"type\": \"tool_result\", \"content\": \"unflagged\"}, {\"type\": \"tool_result\", \"is_error\": true, \"content\": [{\"type\": \"text\", \"text\": \"part one\"}, {\"type\": \"image\"}, {\"text\": 5}, {\"text\": null}, \"str\", {\"text\": true}]}]}}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

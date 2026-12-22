@@ -1,0 +1,42 @@
+{
+ "tool": "zen-pgp",
+ "args": [],
+ "files": {
+  "home/doc.txt": "plain\n"
+ },
+ "stubs": {
+  "gum": [
+   {
+    "match": "choose --header zen-pgp",
+    "stdout": "Encrypt\n"
+   },
+   {
+    "match": "File to encrypt",
+    "stdout": "doc.txt\n"
+   },
+   {
+    "match": "Encryption mode",
+    "stdout": "Password (symmetric)\n"
+   },
+   {
+    "match": "--placeholder Encryption passphrase",
+    "stdout": "s3cret\n"
+   },
+   {
+    "match": "--placeholder Confirm passphrase",
+    "stdout": "s3cret\n"
+   },
+   {
+    "match": "Cipher algorithm",
+    "stdout": "AES256\n"
+   }
+  ],
+  "gpg": [
+   {
+    "match": "",
+    "stdin": true
+   }
+  ]
+ },
+ "cwd": "home"
+}

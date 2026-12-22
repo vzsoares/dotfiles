@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "\nUSER: hello there\n\nASSISTANT: hi\n",
+  "stderr": "",
+  "files": {
+    "home/t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"hello there\"}}\n{\"type\": \"assistant\", \"message\": {\"content\": \"hi\"}}\n{\"type\": \"summary\", \"message\": {\"content\": \"ignored\"}}\n{\"type\": \"user\", \"message\": {\"content\": \"bye\"}, \"isMeta\": true}\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,13 @@
+{
+ "tool": "zen-doc",
+ "args": [
+  "-h"
+ ],
+ "cwd": "home",
+ "real": [
+  "wc"
+ ],
+ "compare": {
+  "dates": true
+ }
+}
