@@ -6,11 +6,14 @@ mod await_;
 mod bell;
 mod board;
 mod chief;
+mod commit;
 mod config;
 mod gate;
 mod hash;
 mod lock;
+mod merge;
 mod quota;
+mod release;
 mod report;
 mod resume_watch;
 mod role;
@@ -29,12 +32,15 @@ const TOOLS: &[(&str, Run)] = &[
     ("bell", bell::run),
     ("board", board::run),
     ("chief", chief::run),
+    ("commit", commit::run),
     ("config", config::run),
     ("gate", gate::run),
     ("hash", hash::run),
     ("inbox", inbox),
     ("lock", lock::run),
+    ("merge", merge::run),
     ("quota", quota::run),
+    ("release", release::run),
     ("report", report::run),
     ("resume-watch", resume_watch::run),
     ("role", role::run),
