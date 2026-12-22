@@ -1,6 +1,7 @@
 //! zen: one binary for the zen-* tools. Called as `zen-<tool> ...` (a link
 //! named after the tool) or as `zen <tool> ...`.
 
+mod am_prune;
 mod await_;
 mod bell;
 mod board;
@@ -22,6 +23,7 @@ use std::path::Path;
 type Run = fn(Vec<OsString>) -> i32;
 
 const TOOLS: &[(&str, Run)] = &[
+    ("am-prune", am_prune::run),
     ("await", await_::run),
     ("bell", bell::run),
     ("board", board::run),

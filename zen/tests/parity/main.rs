@@ -300,6 +300,29 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
             symlink(real, root.join("tools").join(name)).map_err(|e| e.to_string())?;
         }
     }
+    // Real tools a case opts into, beyond REAL.
+    for name in case["real"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        if let Some(real) = which_real(name) {
+            symlink(real, root.join("tools").join(name)).map_err(|e| e.to_string())?;
+        }
+    }
+    // `sqlite`: {path: SQL} databases the tool reads; left out of the snapshot.
+    let dbs = case["sqlite"].as_object().cloned().unwrap_or_default();
+    for (rel, sql) in &dbs {
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap_or(&root)).map_err(|e| e.to_string())?;
+        zen_flowdb::rusqlite::Connection::open(&p)
+            .and_then(|c| c.execute_batch(sql.as_str().unwrap_or_default()))
+            .map_err(|e| format!("sqlite {rel}: {e}"))?;
+    }
+    if let Some(script) = case["setup"].as_str() {
+        run_setup(&root, &script.replace("$TMP", &root.to_string_lossy()))?;
+    }
     // zen-lock is not ported: both impls reach the real script by name.
     let lock = Path::new(ROOT).join("../scripts/lock.sh");
     symlink(&lock, root.join("tools/zen-lock")).map_err(|e| e.to_string())?;
@@ -422,6 +445,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     let mut files = Map::new();
     snapshot(&root, &root.join("home"), &mut files);
     snapshot(&root, &root.join("repo"), &mut files);
+    files.retain(|k, _| !dbs.contains_key(k) && !k.contains("/.git/"));
     let db = match db_seed {
         Some(_) => {
             files.retain(|k, _| !k.starts_with("home/zen-flow.db"));
@@ -458,6 +482,26 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         "http": http,
         "db": db,
     }))
+}
+
+/// A case's `setup` shell script, run in the temp root with a fixed git identity.
+fn run_setup(root: &Path, script: &str) -> Result<(), String> {
+    let done = Command::new("bash")
+        .args(["-ec", script])
+        .current_dir(root)
+        .env("HOME", root.join("home"))
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.com")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.com")
+        .output()
+        .map_err(|e| format!("setup: {e}"))?;
+    if done.status.success() {
+        Ok(())
+    } else {
+        Err(format!("setup: {}", String::from_utf8_lossy(&done.stderr)))
+    }
 }
 
 fn seed_db(path: &Path, sql: &str, inbox: bool) -> Result<(), String> {
@@ -621,8 +665,8 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
     for (i, rule) in rules.iter().enumerate() {
         fs::write(data.join(format!("{i}.match")), str_of(rule, "match"))
             .map_err(|e| e.to_string())?;
-        fs::write(data.join(format!("{i}.out")), str_of(rule, "stdout"))
-            .map_err(|e| e.to_string())?;
+        let stdout = str_of(rule, "stdout").replace("$TMP", &root.to_string_lossy());
+        fs::write(data.join(format!("{i}.out")), stdout).map_err(|e| e.to_string())?;
         let code = rule.get("exit").and_then(Value::as_i64).unwrap_or(0);
         let d = data.display();
         let sleep = rule

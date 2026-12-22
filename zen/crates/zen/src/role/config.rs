@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
-use zen_core::paths;
+use zen_core::paths::{self, resolve};
 
 pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 const MIN_WINDOW: i64 = 100_000;
@@ -104,28 +104,6 @@ fn string(at: &str, value: &Value) -> Result<String> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .ok_or_else(|| format!("{at}: must be a non-empty string"))
-}
-
-/// `Path.resolve()`: symlinks followed, `..` applied to the resolved path,
-/// missing parts kept.
-pub fn resolve(path: &Path) -> PathBuf {
-    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut out = PathBuf::new();
-    for part in absolute.components() {
-        match part {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => {
-                out.push(other);
-                if let Ok(real) = fs::canonicalize(&out) {
-                    out = real;
-                }
-            }
-        }
-    }
-    out
 }
 
 pub fn parse_role(name: &str, raw: &Value) -> Result<Role> {

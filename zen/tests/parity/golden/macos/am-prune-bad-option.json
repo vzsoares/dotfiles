@@ -1,0 +1,51 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "usage: zen-am-prune [-h] [--days DAYS] [--apply]\nzen-am-prune: error: unrecognized arguments: --nope\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [
+      "[\"t.1\",\"t\",1,0,\"dec\",\"n\",\"q\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"t.2\",\"t\",2,0,\"ans\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"waiting\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"t.3\",\"t\",3,0,\"old\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [
+      "[1,\"k\",\"s\",\"1\",\"\",\"log\",\"\",\"\",\"\",\"\",\"now\",\"now\",\"open\",\"\",\"\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [
+      "[1,\"\",\"note\",\"n\",\"t\",\"\",\"now\",\"\",\"\",\"\",\"held\",\"\",\"\",\"\",\"\"]",
+      "[2,\"\",\"gone-note\",\"n\",\"t\",\"\",\"now\",\"\",\"\",\"\",\"held\",\"\",\"\",\"\",\"x\"]"
+    ],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"delivery_log\",1]",
+      "[\"notes\",2]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"c1\",\"c1\",\"meta\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"now\",null,\"Bash\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[2,\"c2\",\"c2\",\"has-meta\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"now\",null,\"Bash\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]"
+    ],
+    "tool_sessions": [
+      "[\"c2\",\"\",\"\",\"\",\"\",\"\",\"\",\"now\"]"
+    ],
+    "tool_usage": []
+  }
+}

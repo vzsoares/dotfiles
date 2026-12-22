@@ -1,0 +1,53 @@
+{
+  "exit": 0,
+  "stdout": "keep    old  w  [g]  (archived within 100000 days)\nkeep    ms  w  [g]  (archived within 100000 days)\nkeep    s  w  [g]  (archived within 100000 days)\nkeep    recent  w  [g]  (archived within 100000 days)\nkeep    live  w  [g]  (live or unarchived)\nkeep    busy  w  [g]  (live or unarchived)\nkeep    run  w  [g]  (live or unarchived)\nkeep    c  Chief  [g]  (named chief)\nkeep    o  orchestrator  [g]  (named orchestrator)\nkeep    noat  w  [g]  (no archive time in state.db)\nkeep    dec  w  [g]  (archived within 100000 days)\nkeep    ans  w  [g]  (archived within 100000 days)\nkeep    note  w  [g]  (archived within 100000 days)\nkeep    gone-note  w  [g]  (archived within 100000 days)\nkeep    log  w  [g]  (archived within 100000 days)\nkeep    meta  w  [g]  (archived within 100000 days)\nkeep    has-meta  w  [g]  (archived within 100000 days)\nwould delete 0; kept 17 (11 archived within 100000 days, 3 live or unarchived, 1 named chief, 1 named orchestrator, 1 no archive time in state.db)\ndry run: nothing deleted; --apply deletes\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [
+      "[\"t.1\",\"t\",1,0,\"dec\",\"n\",\"q\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"t.2\",\"t\",2,0,\"ans\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"waiting\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"t.3\",\"t\",3,0,\"old\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [
+      "[1,\"k\",\"s\",\"1\",\"\",\"log\",\"\",\"\",\"\",\"\",\"now\",\"now\",\"open\",\"\",\"\"]"
+    ],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [
+      "[1,\"\",\"note\",\"n\",\"t\",\"\",\"now\",\"\",\"\",\"\",\"held\",\"\",\"\",\"\",\"\"]",
+      "[2,\"\",\"gone-note\",\"n\",\"t\",\"\",\"now\",\"\",\"\",\"\",\"held\",\"\",\"\",\"\",\"x\"]"
+    ],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"delivery_log\",1]",
+      "[\"notes\",2]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [
+      "[1,\"c1\",\"c1\",\"meta\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"now\",null,\"Bash\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]",
+      "[2,\"c2\",\"c2\",\"has-meta\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"now\",null,\"Bash\",\"\",\"\",\"\",\"\",1,null,\"\",0,0,0,0,0,\"hook\"]"
+    ],
+    "tool_sessions": [
+      "[\"c2\",\"\",\"\",\"\",\"\",\"\",\"\",\"now\"]"
+    ],
+    "tool_usage": []
+  }
+}

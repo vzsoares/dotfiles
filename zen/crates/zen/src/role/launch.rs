@@ -101,7 +101,7 @@ fn read_launcher(value: &str) -> Result<(Map<String, Value>, Option<PathBuf>)> {
     let Value::Object(data) = data else {
         return Err("launcher --settings must be a JSON object".into());
     };
-    let path = (!inline).then(|| config::resolve(Path::new(value)));
+    let path = (!inline).then(|| paths::resolve(Path::new(value)));
     Ok((data, path))
 }
 
