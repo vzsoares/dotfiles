@@ -15,6 +15,7 @@ mod report;
 mod resume_watch;
 mod role;
 mod rotate;
+mod sweep;
 mod telemetry;
 
 use std::ffi::OsString;
@@ -38,6 +39,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("resume-watch", resume_watch::run),
     ("role", role::run),
     ("rotate", rotate::run),
+    ("sweep", sweep::run),
     ("telemetry", telemetry::run),
 ];
 

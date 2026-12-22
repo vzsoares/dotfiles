@@ -1,0 +1,15 @@
+{
+  "exit": 1,
+  "stdout": "{\"clean\": false, \"repos\": [\"$TMP/home/work/routine\", \"$TMP/home/code/personal/clean\", \"$TMP/home/work/root/deep\", \"$TMP/home/work/top\"], \"findings\": [{\"repo\": \"$TMP/home/work/root/deep\", \"kind\": \"dirty\", \"detail\": \"$TMP/home/work/root/deep (1 changed)\"}], \"notes\": []}\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/work/root/deep/untracked": "x\n",
+    "home/vault/config/zen-flow.json": "{\"repos\": {\"release_routine\": [\"$TMP/home/work/routine/\", \"$TMP/home/code/personal/clean\", \"$TMP/home/missing\"], \"root\": \"~/work\"}}"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

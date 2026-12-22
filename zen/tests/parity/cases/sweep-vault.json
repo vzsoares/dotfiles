@@ -1,0 +1,29 @@
+{
+ "tool": "zen-sweep",
+ "args": [
+  "--json"
+ ],
+ "real": [
+  "git"
+ ],
+ "setup": "export GIT_CONFIG_GLOBAL=/dev/null; new() { git init -q -b \"$2\" \"$1\"; git -C \"$1\" commit -q --allow-empty -m a; }; new home/work/routine main; new home/work/root/deep main; new home/work/root/.hidden main\nnew home/work/top dev; git -C home/work/top branch prod; git -C home/work/top branch master\nnew home/work/a/b/toodeep main; new home/code/personal/clean main\necho x > home/work/root/deep/untracked",
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "stdout": "[]",
+    "exit": 0
+   }
+  ]
+ },
+ "env": {
+  "GIT_CONFIG_NOSYSTEM": "1"
+ },
+ "compare": {
+  "files": "ignore"
+ },
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+  "home/vault/config/zen-flow.json": "{\"repos\": {\"release_routine\": [\"$TMP/home/work/routine/\", \"$TMP/home/code/personal/clean\", \"$TMP/home/missing\"], \"root\": \"~/work\"}}"
+ }
+}

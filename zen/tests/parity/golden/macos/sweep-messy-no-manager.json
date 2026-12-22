@@ -1,0 +1,19 @@
+{
+  "exit": 1,
+  "stdout": "$TMP/home/code/personal/messy: dirty $TMP/home/code/personal/messy (2 changed)\n$TMP/home/code/personal/messy: dirty $TMP/home/wt-dead (1 changed)\n$TMP/home/code/personal/messy: orphan-worktree $TMP/home/wt-gone (missing on disk)\n$TMP/home/code/personal/messy: orphan-branch am/orphan-1\n$TMP/home/code/personal/messy: merged ahead (into main)\n$TMP/home/code/personal/messy: merged am/dead (into main)\n$TMP/home/code/personal/messy: merged am/gone (into main)\n$TMP/home/code/personal/messy: merged am/live (into main)\n$TMP/home/code/personal/messy: merged am/orphan-1 (into main)\n$TMP/home/code/personal/messy: merged merged-one (into main)\n$TMP/home/code/personal/messy: hooks-path .githooks (skips the global prod-push hook)\n$TMP/home/code/personal/messy: stash 1 entry\n",
+  "stderr": "note: agent-manager unavailable: live-worker and orphan-worktree checks skipped\n",
+  "files": {
+    "home/wt-live/t": "y\n",
+    "home/wt-live/.git": "gitdir: $TMP/home/code/personal/messy/.git/worktrees/wt-live\n",
+    "home/code/personal/messy/untracked": "x\n",
+    "home/code/personal/messy/t": "y\nw\n",
+    "home/wt-dead/t": "y\n",
+    "home/wt-dead/f": "d\n",
+    "home/wt-dead/.git": "gitdir: $TMP/home/code/personal/messy/.git/worktrees/wt-dead\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

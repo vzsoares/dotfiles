@@ -1,0 +1,25 @@
+{
+ "tool": "zen-sweep",
+ "args": [
+  "--json"
+ ],
+ "real": [
+  "git"
+ ],
+ "setup": "export GIT_CONFIG_GLOBAL=/dev/null; new() { git init -q -b \"$2\" \"$1\"; git -C \"$1\" commit -q --allow-empty -m a; }; new home/code/personal/messy main; cd home/code/personal/messy\necho x > untracked; echo y > t; git add t; git commit -qm t; echo z >> t; git stash -q; echo w >> t\ngit branch merged-one; git branch am/orphan-1; git branch ahead\ngit worktree add -q ../../../wt-live am/live >/dev/null 2>&1 || git worktree add -q -b am/live $TMP/home/wt-live\ngit worktree add -q -b am/dead $TMP/home/wt-dead; echo d > $TMP/home/wt-dead/f\ngit worktree add -q -b am/gone $TMP/home/wt-gone; rm -rf $TMP/home/wt-gone\ngit config core.hooksPath .githooks; cd $TMP",
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "stdout": "[{\"id\": \"s\", \"directory\": \"$TMP/home/wt-live\", \"status\": \"busy\", \"running\": true}, {\"id\": \"s\", \"directory\": \"$TMP/home/wt-dead\", \"status\": \"dead\", \"running\": true}, {\"id\": \"s\", \"directory\": \"$TMP/home/code/personal/messy\", \"status\": \"busy\", \"running\": true}, {\"id\": \"n\", \"status\": \"idle\"}]",
+    "exit": 0
+   }
+  ]
+ },
+ "env": {
+  "GIT_CONFIG_NOSYSTEM": "1"
+ },
+ "compare": {
+  "files": "ignore"
+ }
+}

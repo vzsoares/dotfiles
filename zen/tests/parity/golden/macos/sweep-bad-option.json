@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Usage: zen-sweep [OPTIONS]\nTry 'zen-sweep --help' for help.\n╭─ Error ──────────────────────────────────────────────────────────────────────╮\n│ No such option: --nope                                                       │\n╰──────────────────────────────────────────────────────────────────────────────╯\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

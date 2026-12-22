@@ -1,0 +1,19 @@
+{
+  "exit": 1,
+  "stdout": "{\"clean\": false, \"repos\": [\"$TMP/home/code/personal/messy\"], \"findings\": [{\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"dirty\", \"detail\": \"$TMP/home/code/personal/messy (2 changed)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"dirty\", \"detail\": \"$TMP/home/wt-dead (1 changed)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"orphan-worktree\", \"detail\": \"$TMP/home/wt-dead\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"orphan-worktree\", \"detail\": \"$TMP/home/wt-gone (missing on disk)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"orphan-branch\", \"detail\": \"am/orphan-1\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"merged\", \"detail\": \"ahead (into main)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"merged\", \"detail\": \"am/dead (into main)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"merged\", \"detail\": \"am/gone (into main)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"merged\", \"detail\": \"am/orphan-1 (into main)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"merged\", \"detail\": \"merged-one (into main)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"hooks-path\", \"detail\": \".githooks (skips the global prod-push hook)\"}, {\"repo\": \"$TMP/home/code/personal/messy\", \"kind\": \"stash\", \"detail\": \"1 entry\"}], \"notes\": [\"live worker: $TMP/home/wt-live (am/live)\"]}\n",
+  "stderr": "",
+  "files": {
+    "home/wt-live/t": "y\n",
+    "home/wt-live/.git": "gitdir: $TMP/home/code/personal/messy/.git/worktrees/wt-live\n",
+    "home/code/personal/messy/untracked": "x\n",
+    "home/code/personal/messy/t": "y\nw\n",
+    "home/wt-dead/t": "y\n",
+    "home/wt-dead/f": "d\n",
+    "home/wt-dead/.git": "gitdir: $TMP/home/code/personal/messy/.git/worktrees/wt-dead\n"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

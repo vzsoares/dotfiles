@@ -1,0 +1,23 @@
+{
+ "tool": "zen-sweep",
+ "args": [],
+ "real": [
+  "git"
+ ],
+ "setup": "export GIT_CONFIG_GLOBAL=/dev/null; new() { git init -q -b \"$2\" \"$1\"; git -C \"$1\" commit -q --allow-empty -m a; }; true",
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "stdout": "[]",
+    "exit": 0
+   }
+  ]
+ },
+ "env": {
+  "GIT_CONFIG_NOSYSTEM": "1"
+ },
+ "compare": {
+  "files": "ignore"
+ }
+}

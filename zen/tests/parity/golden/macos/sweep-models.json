@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "$TMP/home/code/personal/both: branch-model leftover master beside dev+prod\n$TMP/home/code/personal/bothremote: branch-model origin/HEAD is origin/prod, not origin/dev (git remote set-head origin -a after changing it)\n$TMP/home/code/personal/dev-only: branch-model dev without prod\n$TMP/home/code/personal/prod-only: branch-model prod without dev\n$TMP/home/code/personal/two-stash: stash 2 entries\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

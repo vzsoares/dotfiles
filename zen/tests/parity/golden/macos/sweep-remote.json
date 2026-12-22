@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "$TMP/home/code/personal/remote: no-upstream local-only\n$TMP/home/code/personal/remote: unpushed main [ahead 1]\n",
+  "stderr": "note: $TMP/home/code/personal/remote: husky hooks: prod gate via zen-release only\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

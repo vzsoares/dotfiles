@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "{\"clean\": true, \"repos\": [\"$TMP/home/code/personal/clean\"], \"findings\": [], \"notes\": []}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}
