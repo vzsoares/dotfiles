@@ -12,6 +12,7 @@ mod lock;
 mod quota;
 mod report;
 mod resume_watch;
+mod role;
 mod rotate;
 mod telemetry;
 
@@ -33,6 +34,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("quota", quota::run),
     ("report", report::run),
     ("resume-watch", resume_watch::run),
+    ("role", role::run),
     ("rotate", rotate::run),
     ("telemetry", telemetry::run),
 ];

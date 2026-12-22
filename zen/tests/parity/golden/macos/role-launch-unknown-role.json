@@ -1,0 +1,24 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-role: unknown role 'nope' (roles: chief, solo, bare)\n",
+  "files": {
+    "home/launch/sess-1.json": "{\"permissions\": {\"allow\": [\"x\", \"w\"]}, \"hooks\": {}}",
+    "home/.claude/settings.json": "{\"model\": \"x\", \"permissions\": {\"allow\": [\"z\"], \"deny\": []}, \"ratio\": 1.5, \"modelSettings\": {\"m1\": {\"autoCompactWindow\": 100000}, \"m2\": {\"other\": 1}, \"m3\": []}}",
+    "home/.claude/skills/synced/.b2/nope/SKILL.md": "n",
+    "home/.claude/skills/synced/b1/.hidden/SKILL.md": "h",
+    "home/.claude/skills/synced/b1/pdf/SKILL.md": "p",
+    "home/.claude/skills/wiki/SKILL.md": "w",
+    "home/.claude/skills/zen-flow/SKILL.md": "z",
+    "home/.claude/skills/clawd-status/README.md": "no skill",
+    "home/.claude/CLAUDE.md": "preamble, dropped\n# Delegation — rules\nbody one\n\n```sh\n# not a title\n```\n\n# Quality\nbody two\n~~~\n# also not\n~~~\n# Package managers\nlast\n",
+    "repo/agent-manager/roles.json": "{\"chief\": {\"saved\": \"chief\", \"model\": \"opus\", \"effort\": \"high\", \"autocompact\": 300000, \"settings\": {\"env\": {\"A\": \"1\", \"B\": \"é\"}, \"permissions\": {\"allow\": [\"x\"]}}, \"skills\": {\"off\": [\"wiki\"]}, \"tools\": {\"deny\": [\"Agent\", \"Bash\"]}, \"append\": \"chief.md\"}, \"solo\": {\"saved\": \"worker-rules\", \"isolate\": true, \"skills\": {\"only\": [\"zen-flow\", \"anthropic-skills:pdf\", \"ghost\"]}, \"instructions\": {\"keep\": [\"Quality\", \"Delegation — rules\"]}, \"settings\": {\"permissions\": {\"allow\": [\"y\", \"z\"]}}}, \"bare\": {\"saved\": \"worker-rules\"}}",
+    "repo/agent-manager/config.json": "{\"presets\": [{\"name\": \"chief\"}, {\"name\": \"worker-rules\"}, {\"x\": 1}]}",
+    "repo/agent-manager/roles/chief.md": "chief rules\n\n\n",
+    "repo/agents/mcp.json": "{}",
+    "repo/CLAUDE.md": "# Project\nproject text\n\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

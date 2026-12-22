@@ -58,5 +58,6 @@
     "",
     "Defer instead when a background run that is not a waiter is still running, a multi-step action is half done (a merge, a release, an approved prod action), or the user is mid-conversation with you. Then change nothing (stop no run, delete no timer, write no note) and end your turn with the single line HANDOFF_DEFER <reason>]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

@@ -438,7 +438,16 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     };
     let files = files
         .into_iter()
-        .map(|(k, v)| (k, Value::String(norm(v.as_str().unwrap_or_default()))))
+        .map(|(k, v)| {
+            let v = v.as_str().unwrap_or_default();
+            // zen-role writes the pid it execs as into its run set.
+            let v = if k.starts_with("home/.cache/zen/roles/run/") && k.ends_with("/pid") {
+                "N\n".to_string()
+            } else {
+                norm(v)
+            };
+            (scrub_pid_dirs(&k), Value::String(v))
+        })
         .collect();
     Ok(json!({
         "exit": out.status.code().unwrap_or(-1),
@@ -524,8 +533,24 @@ fn normalize(s: &str, root: &Path) -> String {
     if let Ok(canon) = root.canonicalize() {
         s = s.replace(&*canon.to_string_lossy(), "$TMP");
     }
-    let s = s.replace(&*root.to_string_lossy(), "$TMP");
+    let s = scrub_pid_dirs(&s.replace(&*root.to_string_lossy(), "$TMP"));
     s.split_inclusive('\n').map(scrub_lock_line).collect()
+}
+
+/// `pid-<n>` names a zen-role run set.
+fn scrub_pid_dirs(s: &str) -> String {
+    let mut parts = s.split("run/pid-");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
+        out.push_str(if rest.len() < part.len() {
+            "run/pid-N"
+        } else {
+            "run/pid-"
+        });
+        out.push_str(rest);
+    }
+    out
 }
 
 /// zen-lock's summary line carries timings and a timestamped log name.

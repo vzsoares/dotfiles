@@ -6,5 +6,6 @@
     "repo/zen.json": "{\"rotate\": {\"roles\": {\"chief\": 1}}}"
   },
   "calls": [],
-  "http": []
+  "http": [],
+  "db": null
 }

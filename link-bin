@@ -28,6 +28,7 @@ LINKS=(
     "zen-merge:scripts/merge.py"
     "zen-sweep:scripts/sweep.py"
     "zen-am-prune:scripts/am_prune.py"
+    # Ported into zen (`zen role`), not switched: "zen-role:zen:scripts/role.py"
     "zen-role:scripts/role.py"
     "zen-route:scripts/route.py"
     # Ported into zen (`zen lock`), not switched: "zen-lock:zen:scripts/lock.sh"
