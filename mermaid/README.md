@@ -152,3 +152,19 @@ templates/          scaffolds for `zen-diagram new`
 examples/           showcase using the repo's own screenshots
 test/               `bun test`
 ```
+
+## Mermaid library for zen-view
+
+`./link-bin` also installs the browser build of mermaid for `zen-view` pages
+(not used by `zen-diagram`, which takes its own copy through mermaid-cli):
+
+- file: `~/.cache/zen/vendor/mermaid/mermaid.min.js`
+- version: 11.17.2 (MIT), taken from the npm package with `bun add`
+- sha256: `581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8`
+
+The pin lives in `link-bin` (`MERMAID_VERSION`, `MERMAID_SHA256`). A copy that
+fails the checksum is not installed (an existing bad one is removed), a second
+run does nothing, and a failed download or a missing `bun` never stops the
+rest of `link-bin`. Without the file, pages show the diagram source and
+`mermaid not installed: run ./link-bin`. To upgrade, change both values after
+checking the new `dist/mermaid.min.js`.

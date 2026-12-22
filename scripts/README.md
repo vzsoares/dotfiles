@@ -35,6 +35,7 @@ or the same session for merge after rollback.
 | `telemetry/` (Go) | `zen-telemetry` | Hook that logs every agent tool call to `zen-flow.db`; weekly time-sink report for chief; `fill` writes missing session meta (run by `zen-am-prune --apply`). |
 | `pgp.py` | `zen-pgp` | gum-driven `gpg` encrypt/decrypt helper (symmetric or to a recipient key). |
 | `env-build.py` | `zen-env` | Resolves `.env.example` parameters from AWS SSM Parameter Store. |
+| `view.py` | `zen-view` | `zen-view <d1399.1\|n12> [--no-open] [--out FILE]`: builds one offline HTML page (`~/.cache/zen/view/<owner>.html`) for an inbox item's pictures: images as data URIs, before/after pairs side by side, mermaid diagrams (fences in the body and `.mmd` files) drawn with the library `./link-bin` installs. A CSP forbids every network load. Reads `zen-inbox attachments/show/notes --json`; tests: `uv run scripts/test_view.py` |
 | `hash.sh` | `zen-hash` | `sha256sum` helper: hashes files given as args, or gum-picks them. Ported to `zen/` (Rust); the script is the fallback until the soak ends. |
 | `ytdl.py` | `zen-ytdl` | Interactive `yt-dlp` downloader with WhatsApp-safe re-encode. |
 | `doc.sh` | `zen-doc` | Adds PDFs/docs to the second-brain vault as Markdown (markitdown/docling) and refreshes the qmd index. `fetch <url> --name SLUG` snapshots a web page or PDF as `SLUG-<date>` with `url:` frontmatter; `add --url` stamps a page saved by hand. Tests: `bash scripts/test_doc.sh`. |

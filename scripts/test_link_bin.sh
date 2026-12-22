@@ -66,6 +66,48 @@ PATH=$WITH_CARGO XDG_CACHE_HOME="$TMP/wtcache" "$TMP/wt/link-bin" >/dev/null 2>&
 [ ! -e "$TMP/wtcache/zen/bin/zen" ] && ok "worktree: zen not installed" || bad "worktree: zen installed from a linked worktree"
 [ ! -e "$TMP/wt/zen/target/release/zen" ] && ok "worktree: zen not built" || bad "worktree: zen built"
 
+# mermaid install: a fake bun writes a fake package; the copy of link-bin is pinned to its sha.
+FAKELIB='window.mermaid={};'
+MM="$TMP/mm"
+mkdir -p "$MM/stubs"
+cat >"$MM/stubs/bun" <<'STUB'
+#!/bin/bash
+echo x >>"$BUN_LOG"
+[ -n "$BUN_FAIL" ] && exit 1
+mkdir -p node_modules/mermaid/dist
+printf '%s' "$BUN_BODY" >node_modules/mermaid/dist/mermaid.min.js
+STUB
+chmod +x "$MM/stubs/bun"
+SUM=$(printf '%s' "$FAKELIB" | shasum -a 256 | cut -d' ' -f1)
+sed "s/^MERMAID_SHA256=.*/MERMAID_SHA256=\"$SUM\"/" "$REPO/link-bin" >"$REPO/link-bin.pinned"
+chmod +x "$REPO/link-bin.pinned"
+LIB="$XDG_CACHE_HOME/zen/vendor/mermaid/mermaid.min.js"
+MMPATH="$MM/stubs:$WITH_CARGO"
+runmm() { PATH=$MMPATH BUN_LOG="$MM/log" BUN_BODY="$1" BUN_FAIL="$2" "$REPO/link-bin.pinned" >"$TMP/out" 2>&1; }
+rm -rf "$XDG_CACHE_HOME/zen/vendor"
+: >"$MM/log"
+
+runmm "evil"
+[ ! -e "$LIB" ] && grep -q "checksum mismatch" "$TMP/out" && ok "mermaid: mismatch refused, nothing installed" || bad "mermaid mismatch: $(cat "$TMP/out")"
+grep -q "linked zen-view" "$TMP/out" && ok "mermaid: mismatch does not stop linking" || bad "mermaid mismatch stopped link-bin"
+
+mkdir -p "$(dirname "$LIB")"; printf 'tampered' >"$LIB"
+runmm "evil"
+[ ! -e "$LIB" ] && ok "mermaid: bad existing copy removed" || bad "mermaid: bad copy kept"
+
+runmm "$FAKELIB" 1
+[ ! -e "$LIB" ] && grep -q "download failed" "$TMP/out" && grep -q "linked zen-view" "$TMP/out" && ok "mermaid: failed download leaves the rest working" || bad "mermaid failed download: $(cat "$TMP/out")"
+
+runmm "$FAKELIB"
+[ "$(cat "$LIB")" = "$FAKELIB" ] && grep -q "installed mermaid" "$TMP/out" && ok "mermaid: installed after checksum" || bad "mermaid install: $(cat "$TMP/out")"
+
+: >"$MM/log"
+runmm "$FAKELIB"
+[ ! -s "$MM/log" ] && grep -q "present" "$TMP/out" && ok "mermaid: second run is a no-op" || bad "mermaid rerun: $(cat "$TMP/out")"
+
+PATH=$WITH_CARGO "$REPO/link-bin.pinned" >"$TMP/out" 2>&1
+[ "$(cat "$LIB")" = "$FAKELIB" ] && grep -q "present" "$TMP/out" && ok "mermaid: offline run with the file present works" || bad "mermaid offline: $(cat "$TMP/out")"
+
 echo
 if [ "$FAILS" = 0 ]; then
 	echo "all passed"

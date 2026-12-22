@@ -51,6 +51,7 @@ LINKS=(
     "zen-doc:scripts/doc.sh"
     "zen-wrapup:scripts/wrapup.sh"
     "zen-diagram:mermaid/src/cli.ts"
+    "zen-view:scripts/view.py"
     "zen-telemetry:scripts/telemetry/bin/zen-telemetry"
     "pi-box:pi-box/wrapper"
 )
@@ -110,6 +111,60 @@ build_clawd() {
     echo "built clawd"
 }
 
+# Mermaid for zen-view pages (MIT). Pinned; dist/mermaid.min.js of the npm
+# package is checked against its sha256 before it replaces anything.
+MERMAID_VERSION="11.17.2"
+MERMAID_SHA256="581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8"
+MERMAID_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zen/vendor/mermaid"
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    else
+        shasum -a 256 "$1" | cut -d' ' -f1
+    fi
+}
+
+# Downloads once, then is a no-op; a failure never stops the rest of link-bin.
+# A copy that fails the checksum is removed so zen-view never inlines it.
+install_mermaid() {
+    local dest="$MERMAID_DIR/mermaid.min.js" tmp got
+    if [ -f "$dest" ]; then
+        if [ "$(sha256_of "$dest")" = "$MERMAID_SHA256" ]; then
+            echo "mermaid $MERMAID_VERSION present"
+            return 0
+        fi
+        echo "  mermaid in $MERMAID_DIR fails its checksum; removing it" >&2
+        rm -f "$dest"
+    fi
+    if ! command -v bun >/dev/null 2>&1; then
+        echo "  bun not found: install it, then rerun ./link-bin to fetch mermaid (zen-view shows diagram source until then)" >&2
+        return 0
+    fi
+    tmp=$(mktemp -d) || return 0
+    if ! (cd "$tmp" && bun add --ignore-scripts "mermaid@$MERMAID_VERSION" >&2); then
+        echo "  mermaid download failed; rerun ./link-bin when online" >&2
+        rm -rf "$tmp"
+        return 0
+    fi
+    got=$(sha256_of "$tmp/node_modules/mermaid/dist/mermaid.min.js" 2>/dev/null || true)
+    if [ "$got" != "$MERMAID_SHA256" ]; then
+        echo "  mermaid $MERMAID_VERSION checksum mismatch (got ${got:-none}); not installed" >&2
+        rm -rf "$tmp"
+        return 0
+    fi
+    if ! { mkdir -p "$MERMAID_DIR" &&
+        cp "$tmp/node_modules/mermaid/dist/mermaid.min.js" "$MERMAID_DIR/.mermaid.$$" &&
+        mv -f "$MERMAID_DIR/.mermaid.$$" "$dest"; }; then
+        rm -f "$MERMAID_DIR/.mermaid.$$"
+        echo "  mermaid install failed; linking the rest" >&2
+        rm -rf "$tmp"
+        return 0
+    fi
+    rm -rf "$tmp"
+    echo "installed mermaid $MERMAID_VERSION"
+}
+
 ZEN_BIN="${XDG_CACHE_HOME:-$HOME/.cache}/zen/bin/zen"
 
 # The zen multi-call binary (zen/ workspace). Temp + rename, as for clawd.
@@ -165,6 +220,7 @@ do_link() {
     build_telemetry
     build_clawd
     build_zen
+    install_mermaid
     for entry in "${LINKS[@]}"; do
         name=${entry%%:*}
         src=${entry#*:}
