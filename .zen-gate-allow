@@ -31,3 +31,5 @@ zen/crates/zen/src/gate.rs auth-bypass
 zen/tests/parity/cases/gate-*.json
 zen/tests/parity/golden/*/gate-*.json
 zen/tests/parity/gen/gate.py
+# #1139: the Copilot Auto router extension was removed with its tests
+agents/pi/extensions/copilot-auto-router/route.test.ts
