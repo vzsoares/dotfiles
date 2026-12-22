@@ -438,3 +438,24 @@ def test_review_ignores_model_pins(tmp_path, monkeypatch, launch_env):
     report = json.loads((tmp_path / "2026-W53.json").read_text())
     assert not any("opus-5-6" in key for key in report["availability"])
     assert set(report["availability"]) == set(route.routes())
+
+
+@pytest.mark.parametrize("tier", ["routine", "normal"])
+def test_spawn_model_with_read_only_role(launch_env, tier):
+    result = spawn(
+        launch_env,
+        tier,
+        "--saved",
+        "explorer",
+        "--env",
+        "role-explorer",
+        "--model",
+        "claude-opus-5-6",
+    )
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert lines[-6:] == OPUS_56[:2] + ["--model", "claude-opus-5-6"] + [
+        "--effort",
+        {"routine": "low", "normal": "medium"}[tier],
+    ]
+    assert lines.count("--model") == 1
