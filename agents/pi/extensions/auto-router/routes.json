@@ -1,0 +1,11 @@
+{
+    "low": [
+        "github-copilot/claude-haiku-5.5",
+        "github-copilot/claude-haiku-4.5",
+        "github-copilot/mai-code-2-flash"
+    ],
+    "high": [
+        "github-copilot/claude-sonnet-5.5",
+        "github-copilot/gpt-6-luna"
+    ]
+}

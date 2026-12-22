@@ -1,0 +1,15 @@
+{
+    "name": "pi-auto-router",
+    "private": true,
+    "type": "module",
+    "pi": {
+        "extensions": [
+            "./index.ts"
+        ]
+    },
+    "devDependencies": {
+        "@earendil-works/pi-coding-agent": "1.7.0",
+        "@types/bun": "1.4.5",
+        "typescript": "7.0.2"
+    }
+}

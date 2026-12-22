@@ -165,6 +165,8 @@ bak="$(find "$HOME/.pi/agent/extensions" -maxdepth 1 -name 'vim-mode.bak.*')"
 [ -n "$bak" ] && [ "$(cat "$bak/index.ts")" = mine ] &&
   [ "$(readlink "$HOME/.pi/agent/extensions/vim-mode")" = "$REPO/agents/pi/extensions/vim-mode" ]
 check "an existing vim-mode directory is backed up, then linked" $?
+[ "$(readlink "$HOME/.pi/agent/extensions/auto-router")" = "$REPO/agents/pi/extensions/auto-router" ]
+check "the auto-router extension is linked" $?
 
 # 4. dry run
 newhome
@@ -181,7 +183,8 @@ grep -q "would move $HOME/.codex/AGENTS.md to $HOME/.codex/AGENTS.md.bak\." <<<"
   grep -q "would link $HOME/.gemini/config/AGENTS.md -> $src" <<<"$out" &&
   grep -q 'would add codex mcp qmd' <<<"$out" &&
   grep -q 'would add agy mcp pw' <<<"$out" &&
-  grep -q "would link $HOME/.pi/agent/extensions/vim-mode -> $REPO/agents/pi/extensions/vim-mode" <<<"$out"
+  grep -q "would link $HOME/.pi/agent/extensions/vim-mode -> $REPO/agents/pi/extensions/vim-mode" <<<"$out" &&
+  grep -q "would link $HOME/.pi/agent/extensions/auto-router -> $REPO/agents/pi/extensions/auto-router" <<<"$out"
 check "dry run prints every planned change with its backup path" $?
 [ ! -e "$HOME/.pi" ]
 check "dry run creates no pi extension dir" $?

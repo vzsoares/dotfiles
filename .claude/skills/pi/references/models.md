@@ -196,5 +196,7 @@ Source: https://docs.pi.dev/latest/llama-cpp, https://docs.pi.dev/latest/nvidia-
   `request.reason` is `user`/`continuation`/`retry`/`direct`; return `request.previous` on continuations to
   keep the prompt cache. `PI_MODEL` shows the virtual selection; assistant messages record the physical
   model. Cannot route to another virtual model.
+- dotfiles `auto-router` extension: `router/auto` routes low/high to `github-copilot/<id>` via
+  `routes.json` (ordered fallbacks; skips unavailable ones with a notice, never a paid API provider).
 
 Source: https://docs.pi.dev/latest/custom-provider, https://docs.pi.dev/latest/virtual-models

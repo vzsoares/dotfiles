@@ -183,6 +183,7 @@ do_pi() {
   link_one "$SCRIPT_DIR/mcp.json" "$PI_DIR/mcp.json"
   link_one "$REPO/.claude/CLAUDE.md" "$PI_DIR/AGENTS.md"
   link_one "$SCRIPT_DIR/pi/extensions/vim-mode" "$PI_DIR/extensions/vim-mode"
+  link_one "$SCRIPT_DIR/pi/extensions/auto-router" "$PI_DIR/extensions/auto-router"
   link_skills "$HOME/.agents/skills"
 }
 
