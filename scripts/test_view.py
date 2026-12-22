@@ -321,6 +321,14 @@ def test_note_header_uses_note_fields(env: Env) -> None:
     assert "other" not in page
 
 
+def test_unreadable_show_still_builds_the_pictures(env: Env) -> None:
+    env.file("a.png")
+    env.attach("1399.1", [env.att("a.png")])
+    page = env.build("d1399.1")
+    assert "<img " in page
+    assert "<h1>d1399.1</h1>" in page
+
+
 def test_unknown_id_exits_2_with_message(
     env: Env, capsys: pytest.CaptureFixture[str]
 ) -> None:
