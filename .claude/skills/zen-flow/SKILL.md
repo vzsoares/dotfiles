@@ -77,7 +77,8 @@ The relation is two-way, so one write links both pages.
   step that goes to the inbox is a manual-step ask: `zen-inbox ask <task> --manual -q
   "<the step>" --body "<its commands>"` (options fixed: Done, Later). Picking Done
   asks the user to type `y` in the panel; agents never answer Done on one. A command
-  you run yourself after the answer goes in `--body` with `--agent-runs`; a fenced
+  you run yourself after the answer goes in `--body` with `--agent-runs` (no `-o`: options
+  Approve: an agent runs it / Later, rec a); a fenced
   `--body` with neither flag is refused (exit 2).
 - `Human Approval` — a step an agent can run from this machine with credentials it
   already has, once the user approves: pushes, remote branch deletes, edits to

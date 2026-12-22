@@ -1,0 +1,59 @@
+{
+  "exit": 0,
+  "stdout": "sent n5, n6 to chief as m-9\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [limits] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c1] [[zen-inbox] This reply was meant for spec-s1 (s1), sent to you instead:",
+    "[zen-inbox] Reply to your note n5 (#7 Plan): (written 1h ago)",
+    "] [--from] [zen-inbox] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c1] [[zen-inbox] This reply was meant for spec-s1 (s1), sent to you instead:",
+    "[zen-inbox] Reply to your note n6 (Heads up): (written 30m ago)",
+    "] [--from] [zen-inbox] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [
+      "[1,5,\"do it\",\"2026-11-10T11:00:00+00:00\"]",
+      "[2,6,\"later\",\"2026-11-10T11:30:00+00:00\"]",
+      "[3,7,\"done\",\"2026-11-10T11:00:00+00:00\"]"
+    ],
+    "notes": [
+      "[5,\"7\",\"s1\",\"spec-s1\",\"Plan\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"2026-11-10T11:00:00+00:00\",\"sent\",\"m-9\",\"\",\"2026-11-10T12:00:00+00:00\",\"\"]",
+      "[6,\"\",\"s1\",\"spec-s1\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"2026-11-10T11:30:00+00:00\",\"sent\",\"m-9\",\"\",\"2026-11-10T12:00:00+00:00\",\"\"]",
+      "[7,\"\",\"s1\",\"spec-s1\",\"Heads up\",\"\",\"2026-11-10T11:00:00+00:00\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"sent\",\"\",\"\",\"\",\"\"]"
+    ],
+    "prod_actions": [],
+    "send_log": [
+      "[\"c1\",\"2026-11-10T12:00:00+00:00\"]",
+      "[\"c1\",\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"note_replies\",3]",
+      "[\"notes\",7]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

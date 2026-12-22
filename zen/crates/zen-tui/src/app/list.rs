@@ -808,7 +808,18 @@ impl App {
                 self.hush();
             }
             "R" => {
-                if let Some(Target::Answers(sid)) = row {
+                let sid = match row {
+                    Some(Target::Answers(sid)) => Some(sid),
+                    Some(Target::Reply(id)) => self
+                        .snap
+                        .failed_notes
+                        .iter()
+                        .chain(&self.snap.waiting_notes)
+                        .find(|n| n.id == id)
+                        .map(|n| n.session_id.clone()),
+                    _ => None,
+                };
+                if let Some(sid) = sid {
                     self.redirect_to_chief(sid);
                 }
             }
@@ -923,7 +934,16 @@ impl App {
     fn undelivered_name(&self, sid: &str) -> String {
         let all = self.snap.undelivered.iter().chain(&self.snap.waiting);
         let mut mine = all.filter(|b| b.session_id == sid);
-        mine.next().map_or(sid, |b| batch_name(b)).to_owned()
+        if let Some(b) = mine.next() {
+            return batch_name(b).to_owned();
+        }
+        let notes = self
+            .snap
+            .failed_notes
+            .iter()
+            .chain(&self.snap.waiting_notes);
+        let mut mine = notes.filter(|n| n.session_id == sid);
+        mine.next().map_or(sid, |n| &n.session_name).to_owned()
     }
 
     fn retry_row(&mut self, row: &Target) {
@@ -963,10 +983,10 @@ impl App {
         }
     }
 
-    /// Sends a session's failed or waiting answers to chief.
+    /// Sends a session's failed or waiting answers and note replies to chief.
     fn redirect_to_chief(&mut self, sid: String) {
         let busy = format!(
-            "Sending {}'s answers to chief…",
+            "Sending {}'s answers and replies to chief…",
             self.undelivered_name(&sid)
         );
         self.retry_with(busy, move |ib| {

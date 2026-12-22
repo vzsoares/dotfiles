@@ -2090,9 +2090,9 @@ func (m *Model) retryRowCmd(kind, id string) tea.Cmd {
 	return m.passNowCmd()
 }
 
-// toChiefCmd sends a session's failed or waiting answers to chief.
+// toChiefCmd sends a session's failed or waiting answers and note replies to chief.
 func (m *Model) toChiefCmd(sid string) tea.Cmd {
-	m.busy = "Sending " + m.undeliveredName(sid) + "'s answers to chief…"
+	m.busy = "Sending " + m.undeliveredName(sid) + "'s answers and replies to chief…"
 	ib, client, sessions := m.ib, m.am, m.snap.sessions
 	return func() tea.Msg {
 		res, err := ib.RetryToChief(sid)
@@ -2110,6 +2110,11 @@ func (m *Model) undeliveredName(sid string) string {
 	for _, b := range slices.Concat(m.snap.undelivered, m.snap.waiting) {
 		if b.SessionID == sid {
 			return b.Decisions[0].SessionName
+		}
+	}
+	for _, n := range slices.Concat(m.snap.failedNotes, m.snap.waitingNotes) {
+		if n.SessionID == sid {
+			return n.SessionName
 		}
 	}
 	return sid
@@ -2143,8 +2148,17 @@ func (m *Model) keyList(k string) (tea.Model, tea.Cmd) {
 		m.scr, m.cursor, m.scroll, m.flash = scAgents, 0, 0, ""
 		return m, nil
 	case "R":
-		if kind, id, _ := strings.Cut(m.focusedRow(), ":"); kind == "r" || kind == "w" {
+		kind, id, _ := strings.Cut(m.focusedRow(), ":")
+		switch kind {
+		case "r", "w":
 			return m, m.toChiefCmd(id)
+		case "nr", "nw":
+			n, _ := strconv.ParseInt(id, 10, 64)
+			for _, x := range slices.Concat(m.snap.failedNotes, m.snap.waitingNotes) {
+				if x.ID == n {
+					return m, m.toChiefCmd(x.SessionID)
+				}
+			}
 		}
 	case "T":
 		if n, ok := m.cursorNote(); ok {

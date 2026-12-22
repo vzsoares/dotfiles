@@ -6,6 +6,8 @@ use chrono::{DateTime, Utc};
 use zen_flowdb::rusqlite::{OptionalExtension, params};
 
 use super::am::{self, Sessions};
+use super::notes::Note;
+use super::pass::reply_message;
 use super::store::{
     ANSWER_NOTE, Decision, Inbox, KIND_AGENT_RUNS, Result, amended_err, answer_line, compare_id,
     err, now, parse_stamp, sort_by_id, stale_cutoff, stamp, stamp_of,
@@ -160,6 +162,10 @@ fn to_chief_header(name: &str, sid: &str, prod: bool) -> String {
         h += " (a prod approval below is a notice only; zen-inbox approval use consumes it)";
     }
     h
+}
+
+fn to_chief_reply_header(name: &str, sid: &str) -> String {
+    format!("[zen-inbox] This reply was meant for {name} ({sid}), sent to you instead:")
 }
 
 fn left_open_line(open: &[String]) -> String {
@@ -773,14 +779,21 @@ impl Inbox {
         }
     }
 
-    /// Sends a session's failed and waiting answers to the one live chief;
-    /// refuses, leaving the rows as they were, when chief is not exactly one.
+    /// Sends a session's failed and waiting answers and note replies to the one
+    /// live chief; refuses, leaving the rows as they were, when chief is not
+    /// exactly one.
     pub fn retry_to_chief(&self, session: &str) -> Result<Delivery> {
         let sessions = self.am.sessions();
-        let (sid, batch, chief) = self.immediate(|ib| {
-            let Some((sid, batch)) = ib.retry_rows(session)? else {
-                return err(1, format!("no failed delivery for session {session}"));
+        let (sid, name, batch, notes, chief) = self.immediate(|ib| {
+            let rows = ib.retry_rows(session)?;
+            let all = ib.retry_note_rows(session)?;
+            let (sid, name) = match (&rows, all.first()) {
+                (Some((sid, batch)), _) => (sid.clone(), batch[0].session_name.clone()),
+                (None, Some(n)) => (n.session_id.clone(), n.session_name.clone()),
+                (None, None) => return err(1, format!("no failed delivery for session {session}")),
             };
+            let batch = rows.map(|(_, b)| b).unwrap_or_default();
+            let notes: Vec<Note> = all.into_iter().filter(|n| n.session_id == sid).collect();
             if sessions.is_none() {
                 return err(1, "agent-manager did not answer; cannot find chief");
             }
@@ -796,9 +809,22 @@ impl Inbox {
                 );
             }
             ib.claim(&ids(&batch))?;
-            Ok((sid, batch, chief[0].clone()))
+            ib.claim_note_ids(&notes)?;
+            Ok((sid, name, batch, notes, chief[0].clone()))
         })?;
-        let name = batch[0].session_name.clone();
+        let release = |from: &[Decision], notes: &[Note]| {
+            for d in from {
+                let _ = self.settle(
+                    std::slice::from_ref(d),
+                    &d.delivery,
+                    &d.message_id,
+                    &d.delivery_error,
+                );
+            }
+            for n in notes {
+                let _ = self.mark_reply(n.clone(), &n.delivery, &n.message_id, &n.delivery_error);
+            }
+        };
         let header = to_chief_header(&name, &sid, batch.iter().any(|d| d.prod.is_some()));
         let mut res = Delivery {
             session_id: sid.clone(),
@@ -827,19 +853,44 @@ impl Inbox {
             match sent {
                 Ok(mid) => res.message_id = mid,
                 Err(e) => {
-                    for d in groups[i..].iter().flatten() {
-                        let _ = self.settle(
-                            std::slice::from_ref(d),
-                            &d.delivery,
-                            &d.message_id,
-                            &d.delivery_error,
-                        );
-                    }
+                    release(&groups[i..].concat(), &notes);
                     return Err(e);
                 }
             }
         }
-        self.close_refusals(&format!("answers:{sid}:"))?;
+        if !batch.is_empty() {
+            self.close_refusals(&format!("answers:{sid}:"))?;
+        }
+        let head = to_chief_reply_header(&name, &sid);
+        for (i, n) in notes.iter().enumerate() {
+            let text = format!(
+                "{head}\n{}",
+                reply_message(n, self.send_limit() - len_of(&head) - 1)
+            );
+            let msg = Outgoing {
+                name: am::CHIEF_NAME,
+                body: &text,
+                key: format!("tochief:{sid}:{}", n.label()),
+            };
+            let sent = self
+                .attempt(&chief, &msg, || self.am.send(&chief, &text))
+                .and_then(|(ok, mid, e, _)| {
+                    if !ok {
+                        return err(3, format!("send to {} failed: {e}", am::CHIEF_NAME));
+                    }
+                    self.mark_reply(n.clone(), "sent", &mid, "").map(|_| mid)
+                });
+            match sent {
+                Ok(mid) => {
+                    res.ids.push(n.label());
+                    res.message_id = mid;
+                }
+                Err(e) => {
+                    release(&[], &notes[i..]);
+                    return Err(e);
+                }
+            }
+        }
         Ok(res)
     }
 

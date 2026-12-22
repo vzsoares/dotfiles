@@ -453,13 +453,16 @@ func ReplyHeader(n Note) string {
 // ReplyMessage is the header then the text, cut at a UTF-8 boundary to fit
 // the send limit. A reply delivered lateAfter or more after it was written
 // says so on the header line.
-func ReplyMessage(n Note, text string) string {
+func ReplyMessage(n Note, text string) string { return replyMessage(n, text, 0) }
+
+// replyMessage leaves reserve bytes of the send limit to a caller's prefix.
+func replyMessage(n Note, text string, reserve int) string {
 	head := ReplyHeader(n)
 	if age, late := writtenAgo(n.RepliedAt); late {
 		head += " (written " + age + " ago)"
 	}
 	msg := head + "\n" + text
-	if budget := SendLimit() - SendMargin; len(msg) > budget {
+	if budget := SendLimit() - SendMargin - reserve; len(msg) > budget {
 		msg = strings.ToValidUTF8(msg[:budget], "")
 	}
 	return msg
@@ -682,6 +685,17 @@ func (ib *Inbox) RetryNotes(session string) ([]NoteDelivery, error) {
 		out = append(out, res)
 	}
 	return out, nil
+}
+
+// claimNoteIDs moves the given notes to sending; callers hold the lock inside a transaction.
+func (ib *Inbox) claimNoteIDs(ns []Note) error {
+	now := stamp()
+	for _, n := range ns {
+		if err := ib.exec("UPDATE notes SET delivery = 'sending', claimed_at = ? WHERE id = ?", now, n.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // claimRetries claims the failed and waiting replies matching where.

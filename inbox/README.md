@@ -78,7 +78,8 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
   answer. Don't run it yourself." If the user copies a block anyway (`y`, a number)
   the panel asks "Did you run it? type y"; on `y` the answer reads `... (user ran
   it; skip your run)` and `show <id> --json` has a non-empty `confirmed_at` with
-  `"kind": "agent-runs"`, so the asker skips its run.
+  `"kind": "agent-runs"`, so the asker skips its run. Without `-o` the options
+  are `Approve: an agent runs it` and `Later`, rec `a`.
 - Every list row and view header leads with `{project} ● {type}`, the project name
   in its stable colour and the type in a fixed one: `note`, `decision` (an
   `--agent-runs` ask is one and keeps its "The agent runs this" line), `gate`,
@@ -140,10 +141,11 @@ A message for a session that is down is kept and sent when the session is back:
   failed delivery with a manual `r`.
 - Answers go to the asking session while it is live, else to the one live session
   with its name.
-- `R` (panel, on a failed or waiting answer row, or in a Delivery entry) and
+- `R` (panel, on a failed or waiting answer or note-reply row, or in a Delivery entry) and
   `retry SESSION --to-chief` / `delivery resend ID --to-chief` send to the one live
   `chief` instead, headed as meant for the original recipient, whether it is gone,
-  down or refusing. They refuse, rows untouched, unless chief is exactly one.
+  down or refusing. `retry --to-chief` also takes that session's failed and
+  waiting note replies, one message each. They refuse, rows untouched, unless chief is exactly one.
 - The pass (`inbox.Pass`: the panel every 15 s and at start, or `zen-inbox retry
   --waiting`) lists sessions once, claims each item in its own `BEGIN IMMEDIATE`
   and sends at most one message per target: answers, then replies oldest first,

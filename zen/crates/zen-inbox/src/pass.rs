@@ -45,7 +45,7 @@ pub fn reply_header(n: &Note) -> String {
     format!("[zen-inbox] {reply} to your note {} ({about}):", n.label())
 }
 
-fn reply_message(n: &Note, limit: i64) -> String {
+pub(crate) fn reply_message(n: &Note, limit: i64) -> String {
     let mut head = reply_header(n);
     if let Some(ago) = written_ago(&n.replied_at) {
         head += &format!(" (written {ago} ago)");
@@ -189,6 +189,31 @@ impl Inbox {
         })
     }
 
+    /// A session's failed and waiting replies, oldest first.
+    pub(crate) fn retry_note_rows(&self, session: &str) -> Result<Vec<Note>> {
+        let mut ns = self.sel_notes(
+            &format!(
+                "(session_id = ?1 OR session_name = ?1) AND ({} OR delivery = 'waiting')",
+                failed_notes(2)
+            ),
+            params![session, stale_cutoff()],
+        )?;
+        ns.reverse();
+        Ok(ns)
+    }
+
+    /// Moves `ns` to sending.
+    pub(crate) fn claim_note_ids(&self, ns: &[Note]) -> Result<()> {
+        let now = stamp();
+        for n in ns {
+            self.exec(
+                "UPDATE notes SET delivery = 'sending', claimed_at = ?1 WHERE id = ?2",
+                params![now, n.id],
+            )?;
+        }
+        Ok(())
+    }
+
     /// Resends a session's failed and waiting replies, oldest first.
     /// The sends made before an error are kept.
     pub fn retry_notes(&self, session: &str) -> (Vec<NoteDelivery>, Result<()>) {
@@ -222,7 +247,13 @@ impl Inbox {
         e.is_empty() && !status.is_empty() && status != "dropped"
     }
 
-    fn mark_reply(&self, mut n: Note, state: &str, mid: &str, error: &str) -> Result<Note> {
+    pub(crate) fn mark_reply(
+        &self,
+        mut n: Note,
+        state: &str,
+        mid: &str,
+        error: &str,
+    ) -> Result<Note> {
         if state == "sent" && n.read_at.is_empty() {
             n.read_at = stamp();
         }

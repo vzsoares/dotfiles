@@ -11,6 +11,7 @@ use super::text::{blank, repr};
 
 pub const BODY_MAX: usize = 16 * 1024;
 const MANUAL_OPTIONS: [&str; 2] = ["Done", "Later"];
+const AGENT_RUNS_OPTIONS: [&str; 2] = ["Approve: an agent runs it", "Later"];
 const PROD_OPTIONS: [&str; 2] = ["Approve", "Hold"];
 
 /// The refusal for a body with a command and no word on who runs it.
@@ -142,6 +143,12 @@ impl Inbox {
         }
         if a.agent_runs {
             kind = KIND_AGENT_RUNS;
+            if a.options.is_empty() {
+                a.options = AGENT_RUNS_OPTIONS.iter().map(|s| (*s).to_owned()).collect();
+                if a.rec.is_empty() {
+                    a.rec = "a".into();
+                }
+            }
         }
         if a.manual {
             if !a.options.is_empty() || a.gate || a.prod.is_some() {

@@ -169,3 +169,89 @@ func TestResendToChiefRefusals(t *testing.T) {
 		})
 	}
 }
+
+// waitingReply leaves a reply to a note from s1 waiting while s1 is gone.
+func waitingReply(t *testing.T, ib *Inbox, fake *fakeAM, extra ...am.Session) {
+	t.Helper()
+	fake.sessions = append(am.Sessions{{"id": "s1", "name": "spec-s1", "running": true, "archived": true}}, extra...)
+	grant(t, ib, "s1", "", GrantTTL)
+	if _, err := ib.AddNote(NoteInput{Task: "7", Title: "Done", SessionID: "s1", Name: "spec-s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := ib.Reply(1, "thanks"); err != nil || res.OK || !res.Waiting {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+func TestRetryToChiefTakesAGoneSendersNoteReply(t *testing.T) {
+	ib, fake, _ := open(t)
+	waitingReply(t, ib, fake, session("c1", "chief", "idle"))
+	res, err := ib.RetryToChief("s1")
+	if err != nil || !res.OK || strings.Join(res.IDs, ",") != "n1" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	want := "[zen-inbox] This reply was meant for spec-s1 (s1), sent to you instead:\n" +
+		"[zen-inbox] Reply to your note n1 (#7 Done):\nthanks"
+	if len(fake.sends) != 1 || fake.sends[0] != [2]string{"c1", want} {
+		t.Fatalf("%q", fake.sends)
+	}
+	if n, _ := ib.Note(1); n.Delivery != "sent" || n.MessageID != "42" {
+		t.Fatalf("%+v", n)
+	}
+	if _, err := ib.RetryToChief("s1"); err == nil || code(err) != 1 {
+		t.Fatalf("a sent reply is taken again: %v", err)
+	}
+}
+
+func TestRetryToChiefTakesAnswersAndRepliesTogether(t *testing.T) {
+	ib, fake, _ := open(t)
+	failGone(t, ib, fake, session("c1", "chief", "idle"))
+	grant(t, ib, "s1", "", GrantTTL)
+	if _, err := ib.AddNote(NoteInput{Task: "7", Title: "Done", SessionID: "s1", Name: "spec-s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ib.Reply(1, "thanks"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ib.RetryToChief("spec-s1")
+	if err != nil || strings.Join(res.IDs, ",") != "7.1,n1" || len(fake.sends) != 2 {
+		t.Fatalf("%+v %v %q", res, err, fake.sends)
+	}
+	if d := get(t, ib, "7.1"); d.Delivery != "sent" {
+		t.Fatalf("%+v", d)
+	}
+	if n, _ := ib.Note(1); n.Delivery != "sent" {
+		t.Fatalf("%+v", n)
+	}
+}
+
+func TestRetryToChiefLeavesAReplyWhenChiefIsNotOne(t *testing.T) {
+	for name, extra := range map[string][]am.Session{
+		"no chief":   nil,
+		"two chiefs": {session("c1", "chief", "idle"), session("c2", "chief", "idle")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ib, fake, _ := open(t)
+			waitingReply(t, ib, fake, extra...)
+			before, _ := ib.Note(1)
+			if _, err := ib.RetryToChief("s1"); err == nil || code(err) == 0 {
+				t.Fatal(err)
+			}
+			if after, _ := ib.Note(1); after.Delivery != "waiting" || !reflect.DeepEqual(after, before) {
+				t.Fatalf("%+v", after)
+			}
+		})
+	}
+}
+
+func TestRetryToChiefRestoresAReplyWhenTheSendFails(t *testing.T) {
+	ib, fake, _ := open(t)
+	waitingReply(t, ib, fake, session("c1", "chief", "idle"))
+	fake.fail = "boom"
+	if _, err := ib.RetryToChief("s1"); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatal(err)
+	}
+	if n, _ := ib.Note(1); n.Delivery != "waiting" || n.Unread() == false {
+		t.Fatalf("%+v", n)
+	}
+}

@@ -209,6 +209,10 @@ case("ask-manual-with-option", ask("7", "-q", "Q?", "--manual", "-o", "x", "-o",
 case("ask-manual-gate", ask("7", "-q", "Q?", "--manual", "--gate"))
 case("ask-agent-runs", ask("7", "-q", "May I run it?", "--agent-runs", "-o", "Run", "-o", "Skip",
                            "--body", "```\nrm -rf build\n```", "--json"))
+case("ask-agent-runs-default", ask("7", "-q", "May I run it?", "--agent-runs", "--body", "```\nmake x\n```", "--json"))
+case("ask-agent-runs-default-rec-b", ask("7", "-q", "May I run it?", "--agent-runs", "--rec", "b", "--json"))
+case("ask-agent-runs-default-rec-bad", ask("7", "-q", "May I run it?", "--agent-runs", "--rec", "c"))
+case("ask-agent-runs-explicit-options", ask("7", "-q", "Run?", "--agent-runs", "-o", "x", "-o", "y", "-o", "z", "--json"))
 case("ask-manual-and-agent-runs", ask("7", "-q", "Q?", "--manual", "--agent-runs"))
 case("ask-agent-runs-bad-task", ask("bad task", "-q", "Q?", "--manual", "--agent-runs"))
 case("ask-unknown-flag", ask("7", "-q", "Q?", "--bogus"), stderr=SUSAGE)
@@ -769,6 +773,18 @@ case("retry-to-chief-none", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs
 case("retry-to-chief-am-down", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs={}, me="w1")
 case("retry-to-chief-nothing", ["retry", "s2", "--to-chief"], db=UNDELIVERED, stubs=OK, me="w1")
 case("retry-to-chief-fails", ["retry", "s1", "--to-chief"], db=UNDELIVERED, stubs=FAIL, me="w1")
+
+GONE_REPLIES = (NOTE(5, title="Plan", task="7", sid="s1", name="spec-s1", replies=[("do it", T0)], delivery="waiting",
+                     replied_at=T0, delivery_error="no live session named spec-s1")
+                + NOTE(6, sid="s1", name="spec-s1", replies=[("later", T1)], delivery="failed", replied_at=T1,
+                       delivery_error="x")
+                + NOTE(7, sid="s1", name="spec-s1", replies=[("done", T0)], delivery="sent", replied_at=T0))
+case("retry-to-chief-replies-only", ["retry", "s1", "--to-chief"], db=GONE_REPLIES, stubs=am(sess=GONE), me="w1")
+case("retry-to-chief-replies-by-name", ["retry", "spec-s1", "--to-chief"], db=GONE_REPLIES, stubs=am(sess=GONE), me="w1")
+case("retry-to-chief-answers-and-replies", ["retry", "s1", "--to-chief"], db=UNDELIVERED + GONE_REPLIES,
+     stubs=am(sess=GONE), me="w1")
+case("retry-to-chief-replies-none", ["retry", "s1", "--to-chief"], db=GONE_REPLIES, stubs=am(sess=NOCHIEF), me="w1")
+case("retry-to-chief-replies-fails", ["retry", "s1", "--to-chief"], db=GONE_REPLIES, stubs=FAIL, me="w1")
 
 REPLIES = (NOTE(1, title="Plan", task="7", sid="w1", name="worker-1", replies=[("do it", T0)], delivery="failed",
                 delivery_error="x", replied_at=T0)

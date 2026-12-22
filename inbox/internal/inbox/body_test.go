@@ -221,3 +221,32 @@ func TestOnlyShellFencesNeedARunner(t *testing.T) {
 		t.Fatalf("a bash fence passed or the hint is wrong: %v", err)
 	}
 }
+
+func TestAgentRunsDefaultsItsOptions(t *testing.T) {
+	ib, _, _ := open(t)
+	in := AskInput{Task: "7", Question: "Run?", AgentRuns: true, SessionID: "s1", Name: "spec-s1"}
+	d, err := ib.Ask(in)
+	if err != nil || d.Rec != "a" || len(d.Options) != 2 || d.Options[0].Text != "Approve: an agent runs it" || d.Options[1].Text != "Later" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	in.Rec = "b"
+	if d, err := ib.Ask(in); err != nil || d.Rec != "b" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	in.Rec = "c"
+	if _, err := ib.Ask(in); code(err) != 2 {
+		t.Fatalf("%v", err)
+	}
+	in.Rec, in.Options = "", []string{"x", "y", "z"}
+	if d, err := ib.Ask(in); err != nil || len(d.Options) != 3 || d.Rec != "" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	in.Options, in.Manual = nil, true
+	if _, err := ib.Ask(in); code(err) != 2 {
+		t.Fatalf("%v", err)
+	}
+	in.Manual, in.Prod = false, &ProdAction{}
+	if _, err := ib.Ask(in); code(err) != 2 {
+		t.Fatalf("%v", err)
+	}
+}

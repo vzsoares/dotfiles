@@ -119,6 +119,9 @@ const RanItNote = "user ran it; skip your run"
 
 var ManualOptions = []string{"Done", "Later"}
 
+// AgentRunsOptions are the options of an --agent-runs ask given none.
+var AgentRunsOptions = []string{"Approve: an agent runs it", "Later"}
+
 // schemaV17 adds soft delete and the per-(task, gate) sequence high-water
 // mark that keeps a purged decision's ID from being reissued. Additive: a v16
 // reader keeps working but shows hidden rows.
