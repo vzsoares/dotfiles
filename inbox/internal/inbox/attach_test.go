@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -119,11 +120,11 @@ func TestAttachLaterAndCapsCountWhatIsHeld(t *testing.T) {
 	for i := 0; i < attach.MaxCount; i++ {
 		paths = append(paths, pic(t, src, string(rune('a'+i))+".png", 1))
 	}
-	added, err := ib.Attach(d.ID, paths)
+	added, err := ib.Attach(d.ID, "s1", false, paths)
 	if err != nil || len(added) != attach.MaxCount {
 		t.Fatalf("%v %v", added, err)
 	}
-	if _, err := ib.Attach(d.ID, []string{pic(t, src, "z.png", 1)}); code(err) != 2 || !strings.Contains(err.Error(), "z.png") {
+	if _, err := ib.Attach(d.ID, "s1", false, []string{pic(t, src, "z.png", 1)}); code(err) != 2 || !strings.Contains(err.Error(), "z.png") {
 		t.Fatalf("a 13th file: %v", err)
 	}
 	if as, _ := ib.Attachments(d.ID); len(as) != attach.MaxCount {
@@ -145,6 +146,7 @@ func TestAmendAttach(t *testing.T) {
 	ib, _, _ := open(t)
 	src := t.TempDir()
 	d, _ := askWith(ib, "5")
+	before, _ := ib.Get(d.ID)
 	if _, err := ib.Amend(d.ID, "s1", false, AmendInput{Attach: []string{pic(t, src, "a.png", 1)}}); err != nil {
 		t.Fatal(err)
 	}
@@ -153,8 +155,10 @@ func TestAmendAttach(t *testing.T) {
 		t.Fatalf("%+v", as)
 	}
 	got, _ := ib.Get(d.ID)
-	if got.Question != "Q?" || !got.Amended {
-		t.Fatalf("%+v", got)
+	want := before
+	want.Amended, want.Rev, want.UpdatedAt = true, before.Rev+1, got.UpdatedAt
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("amend --attach changes only amended, rev and the files:\n got %+v\nwant %+v", got, want)
 	}
 	if _, err := ib.Amend(d.ID, "s1", false, AmendInput{Question: p("New?"), Attach: []string{filepath.Join(src, "no.png")}}); code(err) != 2 {
 		t.Fatal(err)
@@ -188,8 +192,8 @@ func TestPurgeRemovesCopiesOnlyInsideTheOwnerFolder(t *testing.T) {
 		t.Fatal("a dry run removed files")
 	}
 	del(t, ib, []string{d.ID}, "", true, false)
-	if _, err := os.Stat(filepath.Join(attach.Root(h), "d5.1")); !os.IsNotExist(err) {
-		t.Fatal("owner folder stays after purge")
+	if _, err := os.Stat(filepath.Join(attach.Root(h), "d5.1")); err != nil {
+		t.Fatal("a stored path outside the folder was the only row; the folder holds nothing of it")
 	}
 	if _, err := os.Stat(outside); err != nil {
 		t.Fatal("purge touched a stored path outside the attach folder")
@@ -285,7 +289,119 @@ func TestV18DBMigratesToV19KeepingEveryRow(t *testing.T) {
 	if as, err := ib.Attachments("7.1"); err != nil || len(as) != 0 {
 		t.Fatalf("%v %v", as, err)
 	}
-	if _, err := ib.Attach("n1", []string{pic(t, t.TempDir(), "a.png", 1)}); err != nil {
+	if _, err := ib.Attach("n1", "c1", false, []string{pic(t, t.TempDir(), "a.png", 1)}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPurgeUsesStoredPathsUnderAnotherHome(t *testing.T) {
+	home(t)
+	ib, _, _ := open(t)
+	d, _ := askWith(ib, "5", pic(t, t.TempDir(), "a.png", 1))
+	as, _ := ib.Attachments(d.ID)
+	t.Setenv("HOME", t.TempDir())
+	if _, err := ib.Answer(d.ID, p("a"), nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	del(t, ib, []string{d.ID}, "", true, false)
+	if _, err := os.Stat(as[0].Path); !os.IsNotExist(err) {
+		t.Fatal("copy written under the earlier HOME stays")
+	}
+	if _, err := os.Stat(filepath.Dir(as[0].Path)); !os.IsNotExist(err) {
+		t.Fatal("empty owner folder stays")
+	}
+}
+
+func TestPurgeLeavesAForeignRowAlone(t *testing.T) {
+	home(t)
+	ib, _, _ := open(t)
+	d, _ := askWith(ib, "5", pic(t, t.TempDir(), "a.png", 1))
+	foreign := pic(t, filepath.Join(t.TempDir(), "attach", "d9.9"), "f.png", 1)
+	if err := ib.Exec("UPDATE attachments SET path = ?", foreign); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ib.Answer(d.ID, p("a"), nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	del(t, ib, []string{d.ID}, "", true, false)
+	if _, err := os.Stat(foreign); err != nil {
+		t.Fatal("a row pointing into another owner's folder deleted that file")
+	}
+}
+
+func TestAttachOwnershipAndRev(t *testing.T) {
+	home(t)
+	ib, _, _ := open(t)
+	src := t.TempDir()
+	d, _ := askWith(ib, "5")
+	b4, _ := ib.Get(d.ID)
+	if _, err := ib.Attach(d.ID, "s2", false, []string{pic(t, src, "a.png", 1)}); code(err) != 1 {
+		t.Fatalf("another session: %v", err)
+	}
+	if _, err := ib.Attach(d.ID, "", false, []string{pic(t, src, "a.png", 1)}); code(err) != 1 {
+		t.Fatalf("no session: %v", err)
+	}
+	if _, err := ib.Attach(d.ID, "s2", true, []string{pic(t, src, "a.png", 1)}); err != nil {
+		t.Fatalf("force: %v", err)
+	}
+	after, _ := ib.Get(d.ID)
+	if after.Rev != b4.Rev+1 || after.Amended != b4.Amended {
+		t.Fatalf("rev %d -> %d, amended %v", b4.Rev, after.Rev, after.Amended)
+	}
+	if _, err := ib.Answer(d.ID, p("a"), nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ib.Attach(d.ID, "s1", true, []string{pic(t, src, "b.png", 1)}); code(err) != 1 {
+		t.Fatalf("a closed ask: %v", err)
+	}
+	n, _ := ib.AddNote(NoteInput{Title: "t", Name: NoteSender, SessionID: "c1"})
+	if _, err := ib.Attach(n.Label(), "s1", false, []string{pic(t, src, "c.png", 1)}); code(err) != 1 {
+		t.Fatalf("another session's note: %v", err)
+	}
+	if _, err := ib.Attach(n.Label(), "c1", false, []string{pic(t, src, "c.png", 1)}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// failAfterCopy makes the next write after the copies fail, so the call
+// rolls back with files already on disk.
+func TestFailedWriteRemovesOnlyItsOwnCopies(t *testing.T) {
+	h := home(t)
+	ib, _, _ := open(t)
+	src := t.TempDir()
+	d, _ := askWith(ib, "5", pic(t, src, "keep.png", 1))
+	folder := filepath.Join(attach.Root(h), "d5.1")
+	if err := ib.Exec("CREATE TRIGGER boom BEFORE UPDATE ON decisions BEGIN SELECT RAISE(ABORT, 'boom'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ib.Attach(d.ID, "s1", false, []string{pic(t, src, "new.png", 1)}); err == nil {
+		t.Fatal("expected the trigger to fail the call")
+	}
+	if _, err := os.Stat(filepath.Join(folder, "new.png")); !os.IsNotExist(err) {
+		t.Fatal("the rolled-back copy stays")
+	}
+	if _, err := os.Stat(filepath.Join(folder, "keep.png")); err != nil {
+		t.Fatal("a file this call did not create was removed")
+	}
+	if as, _ := ib.Attachments(d.ID); len(as) != 1 {
+		t.Fatalf("%+v", as)
+	}
+
+	if err := ib.Exec("DROP TRIGGER boom"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ib.Exec("CREATE TRIGGER boom2 BEFORE INSERT ON decision_briefs BEGIN SELECT RAISE(ABORT, 'boom'); END"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ib.Ask(AskInput{Task: "6", Question: "Q?", Options: []string{"a", "b"}, SessionID: "s1", Name: "x",
+		Title: "t", Attach: []string{pic(t, src, "z.png", 1)}})
+	if err == nil {
+		t.Fatal("expected the trigger to fail the ask")
+	}
+	if _, err := os.Stat(filepath.Join(attach.Root(h), "d6.1", "z.png")); !os.IsNotExist(err) {
+		t.Fatal("the failed ask's copy stays")
+	}
+	if n := count(t, ib, "SELECT COUNT(*) FROM decisions WHERE task = '6'"); n != 0 {
+		t.Fatal(n)
 	}
 }

@@ -100,12 +100,12 @@ func (ib *Inbox) Delete(ids []string, task string, purge, dryRun bool) (DeleteRe
 		mode = ModePurge
 	}
 	var res DeleteResult
-	var purged []string
+	var purged map[string][]string
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	err := ib.immediate(func() error {
 		res = DeleteResult{}
-		purged = nil
+		purged = map[string][]string{}
 		var rows []row
 		seen := map[string]bool{}
 		add := func(r row, strict bool) {
@@ -161,10 +161,13 @@ func (ib *Inbox) Delete(ids []string, task string, purge, dryRun bool) (DeleteRe
 			}
 			var err error
 			if purge {
-				err = r.purge()
+				var stored map[string][]string
+				if stored, err = ib.storedPaths("owner = ?", r.owner); err == nil {
+					err = r.purge()
+				}
 				if err == nil {
 					err = ib.exec("DELETE FROM attachments WHERE owner = ?", r.owner)
-					purged = append(purged, r.owner)
+					purged[r.owner] = stored[r.owner]
 				}
 			} else {
 				err = r.hide(at)
@@ -176,7 +179,7 @@ func (ib *Inbox) Delete(ids []string, task string, purge, dryRun bool) (DeleteRe
 		return nil
 	})
 	if err == nil && !dryRun && !res.Refused {
-		ib.dropCopies(purged)
+		dropStored(purged)
 	}
 	return res, err
 }

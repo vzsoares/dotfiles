@@ -62,7 +62,7 @@ func TestAttachCLI(t *testing.T) {
 	if r := f.zen(asC1, "note", "77", "--title", "done", "--attach", diagram); r.code != 0 || r.stdout != "n1\n" {
 		t.Fatalf("%+v", r)
 	}
-	if r := f.zen(home, "attach", "n1", filepath.Join(shots, "x-before.png")); r.code != 0 || !strings.Contains(r.stdout, "x-before.png") {
+	if r := f.zen(asC1, "attach", "n1", filepath.Join(shots, "x-before.png")); r.code != 0 || !strings.Contains(r.stdout, "x-before.png") {
 		t.Fatalf("%+v", r)
 	}
 	if rows := f.attachments(home, "n1"); len(rows) != 2 {
@@ -107,6 +107,7 @@ func TestAttachCLIRefusals(t *testing.T) {
 		{"attachments", "9.9"},
 		{"attachments", "n40"},
 		{"attach", "9.9", bad},
+		{"attach", "77.1", bad, "--force"},
 	} {
 		if r := f.zen(s1, args...); r.code != 2 || r.stderr == "" || r.stdout != "" {
 			t.Errorf("%v: %+v", args, r)

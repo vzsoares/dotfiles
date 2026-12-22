@@ -199,36 +199,38 @@ func TestSanitizeName(t *testing.T) {
 	}
 }
 
-func TestRemoveOwnerStaysInsideItsFolder(t *testing.T) {
-	root := t.TempDir()
-	outside := write(t, filepath.Join(t.TempDir(), "keep.png"), 1)
-	write(t, filepath.Join(root, "d7.1", "a.png"), 1)
-	write(t, filepath.Join(root, "n1", "b.png"), 1)
-	if err := os.Symlink(filepath.Dir(outside), filepath.Join(root, "n2")); err != nil {
+func TestRemoveStoredOnlyTouchesTheOwnersFolder(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "attach")
+	mine := write(t, filepath.Join(root, "d7.1", "a.png"), 1)
+	sib := write(t, filepath.Join(root, "d7.1", "unlisted.png"), 1)
+	other := write(t, filepath.Join(root, "n1", "b.png"), 1)
+	outside := write(t, filepath.Join(base, "elsewhere", "keep.png"), 1)
+	wrongDir := write(t, filepath.Join(base, "stuff", "d7.1", "c.png"), 1)
+	nested := write(t, filepath.Join(root, "d7.1", "sub", "n.png"), 1)
+	link := filepath.Join(root, "d7.1", "link.png")
+	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := RemoveOwner(root, "d7.1"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "d7.1")); !os.IsNotExist(err) {
-		t.Fatal("owner folder stays")
-	}
-	if _, err := os.Stat(filepath.Join(root, "n1", "b.png")); err != nil {
-		t.Fatal("another owner touched")
-	}
-	if err := RemoveOwner(root, "n2"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(outside); err != nil {
-		t.Fatal("a symlinked owner folder was followed")
-	}
-	for _, bad := range []string{"", "..", "../x", "n1/../d7", "draft", "n"} {
-		if err := RemoveOwner(root, bad); err == nil {
-			t.Errorf("%q accepted", bad)
+	RemoveStored("d7.1", []string{mine, other, outside, wrongDir, nested, link, filepath.Join(root, "d7.1", "..", "n1", "b.png"), "rel.png"})
+	for _, p := range []string{other, outside, wrongDir, nested, sib} {
+		if _, err := os.Lstat(p); err != nil {
+			t.Errorf("%s removed", p)
 		}
 	}
-	if err := RemoveOwner(root, "n99"); err != nil {
-		t.Fatalf("absent folder: %v", err)
+	if _, err := os.Lstat(link); err != nil {
+		t.Error("a symlink row must not be followed or removed")
+	}
+	if _, err := os.Stat(mine); !os.IsNotExist(err) {
+		t.Error("own file stays")
+	}
+	for _, bad := range []string{"", "..", "draft", "n", "d1"} {
+		RemoveStored(bad, []string{filepath.Join(root, "draft", "x")})
+	}
+	last := write(t, filepath.Join(root, "n5", "z.png"), 1)
+	RemoveStored("n5", []string{last})
+	if _, err := os.Stat(filepath.Dir(last)); !os.IsNotExist(err) {
+		t.Error("an emptied owner folder stays")
 	}
 }
 
@@ -324,5 +326,15 @@ func TestSymlinkTypeIsCheckedOnTheTarget(t *testing.T) {
 	}
 	if _, err := Resolve([]string{link}, nil, Usage{}); err != nil {
 		t.Fatalf("a paste takes any file: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(d, "dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(d, "dir", "y.png")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(d, "dir", "ok.png"), 1)
+	if _, err := Resolve([]string{filepath.Join(d, "dir")}, ItemTypes, Usage{}); reason(t, err) != BadType {
+		t.Fatalf("a png link to a non-image inside a folder: %v", err)
 	}
 }

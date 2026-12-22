@@ -258,7 +258,8 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	var id int64
-	var pruned []string
+	var pruned map[string][]string
+	var added []Attachment
 	err = ib.immediate(func() error {
 		pruned = nil
 		var grant int64
@@ -270,19 +271,8 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 		}
 		gone := " FROM notes WHERE read_at != '' AND read_at < ? AND delivery NOT IN ('sending', 'failed', 'waiting')"
 		cutoff := Stamp(Now().Add(-KeepFor))
-		rows, err := ib.conn.QueryContext(ctx, "SELECT id"+gone, cutoff)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var nid int64
-			if err := rows.Scan(&nid); err != nil {
-				_ = rows.Close()
-				return err
-			}
-			pruned = append(pruned, NoteOwner(nid))
-		}
-		if err := rows.Close(); err != nil {
+		var err error
+		if pruned, err = ib.storedPaths("owner IN (SELECT 'n' || id"+gone+")", cutoff); err != nil {
 			return err
 		}
 		if err := ib.exec("DELETE FROM note_replies WHERE note_id IN (SELECT id"+gone+")", cutoff); err != nil {
@@ -311,16 +301,14 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 				return err
 			}
 		}
-		_, err = ib.storeAttachments(NoteOwner(id), files)
+		added, err = ib.storeAttachments(NoteOwner(id), files)
 		return err
 	})
 	if err != nil {
-		if len(files) > 0 && id != 0 {
-			ib.dropCopies([]string{NoteOwner(id)})
-		}
+		removeCopies(added)
 		return Note{}, err
 	}
-	ib.dropCopies(pruned)
+	dropStored(pruned)
 	n, err := ib.note(id)
 	return n, dbErr(err)
 }

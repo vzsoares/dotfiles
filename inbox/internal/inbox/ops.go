@@ -178,6 +178,7 @@ func (ib *Inbox) Ask(in AskInput) (Decision, error) {
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	var id string
+	var added []Attachment
 	err = ib.immediate(func() error {
 		var seq int64
 		if err := ib.conn.QueryRowContext(ctx,
@@ -210,7 +211,8 @@ func (ib *Inbox) Ask(in AskInput) (Decision, error) {
 				return err
 			}
 		}
-		if _, err := ib.storeAttachments(DecisionOwner(id), files); err != nil {
+		var err error
+		if added, err = ib.storeAttachments(DecisionOwner(id), files); err != nil {
 			return err
 		}
 		if in.Title != "" || in.Brief != "" {
@@ -219,6 +221,7 @@ func (ib *Inbox) Ask(in AskInput) (Decision, error) {
 		return nil
 	})
 	if err != nil {
+		removeCopies(added)
 		return Decision{}, err
 	}
 	d, err := ib.get(id)

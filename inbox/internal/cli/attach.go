@@ -11,8 +11,9 @@ import (
 const attachHelp = "copy a file or folder in (png jpg jpeg gif webp svg mmd; 10 MiB each, 12 files, 25 MiB), repeatable"
 
 func (a *App) attach() *cobra.Command {
-	return &cobra.Command{
-		Use:   "attach ID PATH...",
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "attach ID PATH... [--force]",
 		Short: "Copy files or folders onto an ask or note.",
 		Args:  cobra.MinimumNArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -21,7 +22,7 @@ func (a *App) attach() *cobra.Command {
 				return err
 			}
 			defer ib.Close()
-			added, err := ib.Attach(args[0], args[1:])
+			added, err := ib.Attach(args[0], caller(), force, args[1:])
 			if err != nil {
 				return err
 			}
@@ -31,6 +32,8 @@ func (a *App) attach() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&force, "force", false, "attach to another session's ask or note")
+	return cmd
 }
 
 func (a *App) attachments() *cobra.Command {

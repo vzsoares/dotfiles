@@ -167,11 +167,6 @@ func checkFile(real, name string, st os.FileInfo, types map[string]string) (File
 	if st.Size() > MaxFile {
 		return File{}, &Error{Name: name, Reason: TooBig}
 	}
-	fh, err := os.Open(real)
-	if err != nil {
-		return File{}, &Error{Name: name, Reason: Unreadable, Err: err}
-	}
-	_ = fh.Close()
 	return File{Src: real, Name: SanitizeName(name), Kind: kind, Bytes: st.Size()}, nil
 }
 
@@ -257,6 +252,7 @@ func Copy(dir string, files []File) ([]Stored, error) {
 			for _, w := range out {
 				_ = os.Remove(w.Path)
 			}
+			_ = os.Remove(dir)
 			return nil, err
 		}
 		out = append(out, s)
@@ -310,24 +306,25 @@ func OwnerDir(root, owner string) (string, error) {
 	return filepath.Join(root, owner), nil
 }
 
-// RemoveOwner deletes the owner's folder and nothing else; a folder that is
-// a symlink is unlinked, never followed.
-func RemoveOwner(root, owner string) error {
-	dir, err := OwnerDir(root, owner)
-	if err != nil {
-		return err
+// RemoveStored deletes the stored paths of one owner's rows. Only a regular
+// file directly inside an attach/<owner>/ folder for that same owner goes;
+// any other path is left alone. The owner folder goes too once empty.
+func RemoveStored(owner string, paths []string) {
+	if _, err := OwnerDir("", owner); err != nil {
+		return
 	}
-	st, err := os.Lstat(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
+	for _, p := range paths {
+		dir := filepath.Dir(p)
+		if !filepath.IsAbs(p) || filepath.Clean(p) != p || filepath.Base(dir) != owner ||
+			filepath.Base(filepath.Dir(dir)) != "attach" {
+			continue
+		}
+		if st, err := os.Lstat(p); err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		_ = os.Remove(p)
+		_ = os.Remove(dir)
 	}
-	if err != nil {
-		return err
-	}
-	if st.Mode()&os.ModeSymlink != 0 || !st.IsDir() {
-		return os.Remove(dir)
-	}
-	return os.RemoveAll(dir)
 }
 
 var draftRE = regexp.MustCompile(`^(\d{8}-\d{6})-\d+$`)

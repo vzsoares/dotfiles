@@ -137,11 +137,12 @@ adds later and `zen-inbox attachments <id> [--json]` lists them in attach order.
 - Files are copied (never linked) into `~/.cache/zen/attach/<owner>/` (`d1399.1` or `n12`; folders 0700, files
   0600); a taken name gets `-2`. The copy runs inside the write transaction, so a failed copy also rolls the row back.
 - A stored path that has vanished lists as `missing: <name>` (`"missing": true` in JSON); the rest still lists.
-- `delete --purge` and the 30-day note prune remove the owner's folder and rows, never a path outside it; a plain
-  hide keeps the copies. Rows live in `attachments` (schema v19, additive: a v18 binary ignores the table and so
+- `attach` on an existing item follows amend's rule: the asker's open ask or the sender's note, else `--force`; it bumps the ask's `rev`.
+- `delete --purge` and the 30-day note prune delete the files named by the item's rows, only when they sit in
+  `attach/<owner>/` for that same owner, and the rows; a plain hide keeps the copies. Rows live in `attachments` (schema v19, additive: a v18 binary ignores the table and so
   leaves the rows and copies behind when it purges).
 - `internal/attach` also holds the cockpit-paste helpers: any-type copy, `draft/<yyyymmdd-hhmmss>-<n>/` folders and
-  `PruneDrafts` (14 days; nothing calls it yet).
+  `PruneDrafts` (14 days); the cockpit paste calls them (P6a).
 
 ## Delete
 

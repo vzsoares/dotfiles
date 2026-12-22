@@ -3,6 +3,7 @@ package inbox
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/vzsoares/dotfiles/inbox/internal/attach"
@@ -122,21 +123,37 @@ func (ib *Inbox) storeAttachments(owner string, files []attach.File) ([]Attachme
 	return out, nil
 }
 
-// removeCopies deletes the files of rows a failed commit rolled back.
+// removeCopies deletes the files a call copied when its transaction failed,
+// by their stored paths; the owner folder is never removed wholesale.
 func removeCopies(added []Attachment) {
 	for _, a := range added {
 		_ = os.Remove(a.Path)
+		_ = os.Remove(filepath.Dir(a.Path))
 	}
 }
 
-// dropCopies removes the owners' folders after their rows are gone.
-func (ib *Inbox) dropCopies(owners []string) {
-	root, err := ib.attachRoot()
+// storedPaths are the paths of the owner's rows, read before the rows go.
+func (ib *Inbox) storedPaths(where string, args ...any) (map[string][]string, error) {
+	rows, err := ib.conn.QueryContext(ctx, "SELECT owner, path FROM attachments WHERE "+where+" ORDER BY id", args...)
 	if err != nil {
-		return
+		return nil, err
 	}
-	for _, o := range owners {
-		_ = attach.RemoveOwner(root, o)
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var owner, path string
+		if err := rows.Scan(&owner, &path); err != nil {
+			return nil, err
+		}
+		out[owner] = append(out[owner], path)
+	}
+	return out, rows.Err()
+}
+
+// dropStored removes the copies of rows that are gone.
+func dropStored(stored map[string][]string) {
+	for owner, paths := range stored {
+		attach.RemoveStored(owner, paths)
 	}
 }
 
@@ -203,7 +220,9 @@ func (ib *Inbox) attachmentsOf(owner string) ([]Attachment, error) {
 }
 
 // Attach adds files to an existing ask or note and returns what it stored.
-func (ib *Inbox) Attach(id string, paths []string) ([]Attachment, error) {
+// The ownership rule is amend's: an open ask of the caller's session, or a
+// note the caller sent, unless force.
+func (ib *Inbox) Attach(id, caller string, force bool, paths []string) ([]Attachment, error) {
 	if len(paths) == 0 {
 		return nil, errf(2, "give a file or folder to attach")
 	}
@@ -215,6 +234,9 @@ func (ib *Inbox) Attach(id string, paths []string) ([]Attachment, error) {
 		if err != nil {
 			return err
 		}
+		if err := ib.mayAttach(id, owner, caller, force); err != nil {
+			return err
+		}
 		have, err := ib.attachUsage(owner)
 		if err != nil {
 			return err
@@ -223,12 +245,33 @@ func (ib *Inbox) Attach(id string, paths []string) ([]Attachment, error) {
 		if err != nil {
 			return err
 		}
-		added, err = ib.storeAttachments(owner, files)
-		return err
+		if added, err = ib.storeAttachments(owner, files); err != nil || len(added) == 0 || owner[0] != 'd' {
+			return err
+		}
+		return ib.exec("UPDATE decisions SET updated_at = ?, rev = rev + 1 WHERE id = ?", stamp(), owner[1:])
 	})
 	if err != nil {
 		removeCopies(added)
 		return nil, err
 	}
 	return added, nil
+}
+
+func (ib *Inbox) mayAttach(id, owner, caller string, force bool) error {
+	if owner[0] == 'd' {
+		_, err := ib.openOwned(owner[1:], caller, force)
+		return err
+	}
+	n, _ := strconv.ParseInt(owner[1:], 10, 64)
+	ns, err := ib.selNotes("id = ?", n)
+	if err != nil {
+		return err
+	}
+	if len(ns) == 0 {
+		return errf(2, "no note %s", owner)
+	}
+	if !force && caller != ns[0].SessionID {
+		return errf(1, "%s was sent by session %s; --force overrides", owner, ns[0].SessionID)
+	}
+	return nil
 }
