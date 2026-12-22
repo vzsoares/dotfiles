@@ -13,5 +13,6 @@
     "zen-rotate [tick]",
     "zen-inbox [delivery] [scan]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

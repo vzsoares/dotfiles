@@ -10,5 +10,6 @@
     "terminal-notifier [-title] [T] [-message] [B] [-group] [zen-bell]",
     "afplay [-v] [0.4] [/System/Library/Sounds/Glass.aiff]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

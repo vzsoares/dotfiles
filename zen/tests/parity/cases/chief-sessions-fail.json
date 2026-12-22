@@ -1,0 +1,14 @@
+{
+ "tool": "zen-chief",
+ "args": [
+  "x"
+ ],
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "exit": 1
+   }
+  ]
+ }
+}

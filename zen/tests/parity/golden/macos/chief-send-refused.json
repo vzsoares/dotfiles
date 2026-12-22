@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-chief: full\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c1] [x] [--json] [--from] [zenha]"
+  ],
+  "http": [],
+  "db": null
+}

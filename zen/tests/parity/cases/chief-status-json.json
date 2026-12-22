@@ -1,0 +1,15 @@
+{
+ "tool": "zen-chief",
+ "args": [
+  "--status=77",
+  "--json"
+ ],
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "message-status",
+    "stdout": "{\"state\": \"delivered\"}"
+   }
+  ]
+ }
+}

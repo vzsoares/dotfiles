@@ -1,0 +1,10 @@
+{
+ "tool": "zen-chief",
+ "args": [],
+ "stubs": {
+  "agent-manager": []
+ },
+ "compare": {
+  "stderr": "nonempty"
+ }
+}

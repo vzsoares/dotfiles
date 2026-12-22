@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-chief: could not list sessions (agent-manager failed)\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

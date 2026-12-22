@@ -1,0 +1,15 @@
+{
+ "tool": "zen-chief",
+ "args": [
+  "--status",
+  "1"
+ ],
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "message-status",
+    "exit": 4
+   }
+  ]
+ }
+}

@@ -9,5 +9,6 @@
     "agent-manager [sessions] [--json]",
     "terminal-notifier [-title] [T] [-message] [B] [-group] [zen-bell]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

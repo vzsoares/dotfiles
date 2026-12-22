@@ -1,0 +1,14 @@
+{
+ "tool": "zen-chief",
+ "args": [
+  "x"
+ ],
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "stdout": "[{\"id\": \"a\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"b\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}]"
+   }
+  ]
+ }
+}

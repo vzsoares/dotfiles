@@ -1,0 +1,12 @@
+{
+  "exit": 0,
+  "stdout": "77\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [c2] [x] [--json] [--from] [zenha]"
+  ],
+  "http": [],
+  "db": null
+}

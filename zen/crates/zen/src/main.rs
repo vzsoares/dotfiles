@@ -4,6 +4,7 @@
 mod await_;
 mod bell;
 mod board;
+mod chief;
 mod config;
 mod gate;
 mod hash;
@@ -23,6 +24,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("await", await_::run),
     ("bell", bell::run),
     ("board", board::run),
+    ("chief", chief::run),
     ("config", config::run),
     ("gate", gate::run),
     ("hash", hash::run),

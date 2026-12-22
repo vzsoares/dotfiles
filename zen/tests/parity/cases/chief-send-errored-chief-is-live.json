@@ -1,0 +1,18 @@
+{
+ "tool": "zen-chief",
+ "args": [
+  "x"
+ ],
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "stdout": "[{\"id\": \"c2\", \"name\": \"chief\", \"status\": \"errored\", \"running\": true}]"
+   },
+   {
+    "match": "send",
+    "stdout": "{\"message_id\": 77}"
+   }
+  ]
+ }
+}

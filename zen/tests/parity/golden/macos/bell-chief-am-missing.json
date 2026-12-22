@@ -6,5 +6,6 @@
     "repo/zen.json": "{\"bell\":{\"enabled\":true}}"
   },
   "calls": [],
-  "http": []
+  "http": [],
+  "db": null
 }

@@ -1,0 +1,11 @@
+{
+  "exit": 3,
+  "stdout": "",
+  "stderr": "zen-chief: no live session named 'chief'\n",
+  "files": {},
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

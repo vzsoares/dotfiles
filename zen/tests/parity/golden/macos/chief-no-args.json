@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "usage: zen-chief [-h] [--status ID] [--json] [message]\nzen-chief: error: give a message, or --status ID\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

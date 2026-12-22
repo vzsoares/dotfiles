@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "zen-chief: message-status printed no JSON\n",
+  "files": {},
+  "calls": [
+    "agent-manager [message-status] [1] [--from] [zenha] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

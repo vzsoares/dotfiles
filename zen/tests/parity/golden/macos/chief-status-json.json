@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "{\"status\": \"delivered\"}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "agent-manager [message-status] [77] [--from] [zenha] [--json]"
+  ],
+  "http": [],
+  "db": null
+}

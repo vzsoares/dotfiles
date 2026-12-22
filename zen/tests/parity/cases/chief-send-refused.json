@@ -1,0 +1,18 @@
+{
+ "tool": "zen-chief",
+ "args": [
+  "x"
+ ],
+ "stubs": {
+  "agent-manager": [
+   {
+    "match": "sessions",
+    "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"c0\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true, \"archived\": true}, {\"id\": \"w\", \"name\": \"worker\", \"status\": \"idle\", \"running\": true}, {\"id\": \"d\", \"name\": \"chief\", \"status\": \"dead\", \"running\": true}, {\"id\": \"off\", \"name\": \"chief\", \"status\": \"idle\", \"running\": false}]"
+   },
+   {
+    "match": "send",
+    "stdout": "{\"refused\": \"full\"}"
+   }
+  ]
+ }
+}
