@@ -122,6 +122,13 @@ func (ib *Inbox) storeAttachments(owner string, files []attach.File) ([]Attachme
 	return out, nil
 }
 
+// removeCopies deletes the files of rows a failed commit rolled back.
+func removeCopies(added []Attachment) {
+	for _, a := range added {
+		_ = os.Remove(a.Path)
+	}
+}
+
 // dropCopies removes the owners' folders after their rows are gone.
 func (ib *Inbox) dropCopies(owners []string) {
 	root, err := ib.attachRoot()
@@ -220,6 +227,7 @@ func (ib *Inbox) Attach(id string, paths []string) ([]Attachment, error) {
 		return err
 	})
 	if err != nil {
+		removeCopies(added)
 		return nil, err
 	}
 	return added, nil

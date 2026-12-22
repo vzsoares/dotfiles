@@ -326,6 +326,7 @@ func (ib *Inbox) Amend(id, caller string, force bool, in AmendInput) (Decision, 
 	}
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
+	var added []Attachment
 	err := ib.immediate(func() error {
 		d, err := ib.openOwned(id, caller, force)
 		if err != nil {
@@ -394,10 +395,11 @@ func (ib *Inbox) Amend(id, caller string, force bool, in AmendInput) (Decision, 
 				return err
 			}
 		}
-		_, err = ib.storeAttachments(DecisionOwner(id), files)
+		added, err = ib.storeAttachments(DecisionOwner(id), files)
 		return err
 	})
 	if err != nil {
+		removeCopies(added)
 		return Decision{}, err
 	}
 	d, err := ib.get(id)

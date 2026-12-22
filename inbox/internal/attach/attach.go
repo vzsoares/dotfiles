@@ -160,7 +160,7 @@ func checkFile(real, name string, st os.FileInfo, types map[string]string) (File
 	kind := KindFile
 	if types != nil {
 		var ok bool
-		if kind, ok = types[strings.ToLower(filepath.Ext(name))]; !ok {
+		if kind, ok = types[strings.ToLower(filepath.Ext(real))]; !ok || types[strings.ToLower(filepath.Ext(name))] != kind {
 			return File{}, &Error{Name: name, Reason: BadType}
 		}
 	}

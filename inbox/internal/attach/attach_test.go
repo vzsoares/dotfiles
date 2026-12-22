@@ -311,3 +311,18 @@ func TestSecondPasteIntoADraftCountsWhatItHolds(t *testing.T) {
 		t.Fatalf("%+v %v", u, err)
 	}
 }
+
+func TestSymlinkTypeIsCheckedOnTheTarget(t *testing.T) {
+	d := t.TempDir()
+	secret := write(t, filepath.Join(d, "id_rsa"), 3)
+	link := filepath.Join(d, "x.png")
+	if err := os.Symlink(secret, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Resolve([]string{link}, ItemTypes, Usage{}); reason(t, err) != BadType {
+		t.Fatalf("a png link to a non-image: %v", err)
+	}
+	if _, err := Resolve([]string{link}, nil, Usage{}); err != nil {
+		t.Fatalf("a paste takes any file: %v", err)
+	}
+}
