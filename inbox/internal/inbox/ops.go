@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/vzsoares/dotfiles/inbox/internal/am"
+	"github.com/vzsoares/dotfiles/inbox/internal/attach"
 	"github.com/vzsoares/dotfiles/inbox/internal/pyfmt"
 )
 
@@ -117,6 +118,8 @@ type AskInput struct {
 	Manual bool
 	// AgentRuns marks that the asker runs the body's command after the answer.
 	AgentRuns bool
+	// Attach are files or folders to copy in with the ask.
+	Attach []string
 }
 
 func (ib *Inbox) Ask(in AskInput) (Decision, error) {
@@ -163,6 +166,10 @@ func (ib *Inbox) Ask(in AskInput) (Decision, error) {
 	if kind == "" && in.Prod == nil && HasFence(in.Body) {
 		return Decision{}, errf(2, "%s", NeedsRunner)
 	}
+	files, err := checkAttach(in.Attach, attach.Usage{})
+	if err != nil {
+		return Decision{}, err
+	}
 	now := stamp()
 	gate := 0
 	if in.Gate {
@@ -171,7 +178,7 @@ func (ib *Inbox) Ask(in AskInput) (Decision, error) {
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	var id string
-	err := ib.immediate(func() error {
+	err = ib.immediate(func() error {
 		var seq int64
 		if err := ib.conn.QueryRowContext(ctx,
 			"SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ? AND gate = ?), 0),"+
@@ -202,6 +209,9 @@ func (ib *Inbox) Ask(in AskInput) (Decision, error) {
 			if err := ib.insertProd(id, *in.Prod); err != nil {
 				return err
 			}
+		}
+		if _, err := ib.storeAttachments(DecisionOwner(id), files); err != nil {
+			return err
 		}
 		if in.Title != "" || in.Brief != "" {
 			return ib.upsertBrief(in.SessionID, in.Task, nonEmpty(in.Title), nonEmpty(in.Brief))
@@ -298,10 +308,12 @@ type AmendInput struct {
 	Rec      *string
 	Context  *string
 	Body     *string
+	// Attach adds files or folders; nothing else about the ask changes.
+	Attach []string
 }
 
 func (ib *Inbox) Amend(id, caller string, force bool, in AmendInput) (Decision, error) {
-	if in.Question == nil && in.Options == nil && in.Rec == nil && in.Context == nil && in.Body == nil {
+	if in.Question == nil && in.Options == nil && in.Rec == nil && in.Context == nil && in.Body == nil && len(in.Attach) == 0 {
 		return Decision{}, errf(2, "nothing to amend")
 	}
 	if in.Question != nil && pyfmt.Blank(*in.Question) {
@@ -361,6 +373,14 @@ func (ib *Inbox) Amend(id, caller string, force bool, in AmendInput) (Decision, 
 		if d.Kind == "" && in.Body != nil && HasFence(body) {
 			return errf(2, "%s", NeedsRunner)
 		}
+		have, err := ib.attachUsage(DecisionOwner(id))
+		if err != nil {
+			return err
+		}
+		files, err := checkAttach(in.Attach, have)
+		if err != nil {
+			return err
+		}
 		if err := ib.exec("UPDATE decisions SET question = ?, body = ?, context = ?, rec = ?, amended = 1,"+
 			" confirmed_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?",
 			question, body, context, rec, confirmed, stamp(), id); err != nil {
@@ -370,9 +390,12 @@ func (ib *Inbox) Amend(id, caller string, force bool, in AmendInput) (Decision, 
 			if err := ib.exec("DELETE FROM decision_options WHERE decision_id = ?", id); err != nil {
 				return err
 			}
-			return ib.insertOptions(id, texts)
+			if err := ib.insertOptions(id, texts); err != nil {
+				return err
+			}
 		}
-		return nil
+		_, err = ib.storeAttachments(DecisionOwner(id), files)
+		return err
 	})
 	if err != nil {
 		return Decision{}, err

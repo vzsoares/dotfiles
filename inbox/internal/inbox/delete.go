@@ -69,6 +69,8 @@ type row struct {
 	// purge and hide write the removal or the hidden stamp.
 	purge func() error
 	hide  func(at string) error
+	// owner is the attachment key whose rows and copies a purge removes.
+	owner string
 }
 
 // Delete hides ids (and every closed decision, note and chat of task) or
@@ -98,10 +100,12 @@ func (ib *Inbox) Delete(ids []string, task string, purge, dryRun bool) (DeleteRe
 		mode = ModePurge
 	}
 	var res DeleteResult
+	var purged []string
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	err := ib.immediate(func() error {
 		res = DeleteResult{}
+		purged = nil
 		var rows []row
 		seen := map[string]bool{}
 		add := func(r row, strict bool) {
@@ -158,6 +162,10 @@ func (ib *Inbox) Delete(ids []string, task string, purge, dryRun bool) (DeleteRe
 			var err error
 			if purge {
 				err = r.purge()
+				if err == nil {
+					err = ib.exec("DELETE FROM attachments WHERE owner = ?", r.owner)
+					purged = append(purged, r.owner)
+				}
 			} else {
 				err = r.hide(at)
 			}
@@ -167,6 +175,9 @@ func (ib *Inbox) Delete(ids []string, task string, purge, dryRun bool) (DeleteRe
 		}
 		return nil
 	})
+	if err == nil && !dryRun && !res.Refused {
+		ib.dropCopies(purged)
+	}
 	return res, err
 }
 
@@ -232,7 +243,7 @@ func (ib *Inbox) deleteRow(t delTarget) (row, bool, error) {
 func refusal(id, reason, msg string) *Skipped { return &Skipped{ID: id, Reason: reason, Msg: msg} }
 
 func (ib *Inbox) decisionRow(d Decision) row {
-	r := row{kind: KindDecision, id: d.ID, hidden: d.DeletedAt != ""}
+	r := row{kind: KindDecision, id: d.ID, hidden: d.DeletedAt != "", owner: DecisionOwner(d.ID)}
 	switch {
 	case d.Status == "open":
 		r.refuse = refusal(d.ID, "open; withdraw it first", d.ID+" is open; withdraw it first")
@@ -273,7 +284,7 @@ func approved(d Decision) bool {
 const inFlight = "in flight; try again in a minute"
 
 func (ib *Inbox) noteRow(n Note) row {
-	r := row{kind: KindNote, id: n.Label(), hidden: n.DeletedAt != ""}
+	r := row{kind: KindNote, id: n.Label(), hidden: n.DeletedAt != "", owner: n.Label()}
 	if n.Delivery == "sending" && n.ClaimedAt >= staleCutoff() {
 		r.refuse = refusal(r.id, inFlight, r.id+" "+inFlight)
 	}

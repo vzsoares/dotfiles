@@ -80,7 +80,7 @@ func (a *App) root() *cobra.Command {
 	root.SetErr(a.Stderr)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return err })
 	root.AddCommand(a.ask(), a.brief(), a.amend(), a.withdraw(), a.list(), a.show(),
-		a.answer(), a.resolve(), a.retry(), a.watch(), a.projects(), a.approval(), a.note(), a.noteGrant(), a.notes(), a.read(), a.refile(), a.delivery(), a.delete(), a.chats())
+		a.answer(), a.resolve(), a.retry(), a.watch(), a.projects(), a.approval(), a.note(), a.noteGrant(), a.notes(), a.read(), a.refile(), a.delivery(), a.delete(), a.chats(), a.attach(), a.attachments())
 	return root
 }
 
@@ -223,6 +223,7 @@ func (a *App) ask() *cobra.Command {
 	f.BoolVar(&asJSON, "json", false, "print the decision as JSON")
 	f.BoolVar(&in.Manual, "manual", false, "a step the user runs by hand: options Done/Later, Done needs a typed y in the panel")
 	f.BoolVar(&in.AgentRuns, "agent-runs", false, "with a command in --body: you run it after the answer; the panel tells the user not to")
+	f.StringArrayVar(&in.Attach, "attach", nil, attachHelp)
 	f.StringVar(&prod.Action, "prod", "", "prod-action ask for ACTION (e.g. release)")
 	f.StringVar(&prod.Repo, "repo", "", "with --prod: repo name")
 	f.StringVar(&prod.Branch, "branch", "", "with --prod: target branch")
@@ -285,6 +286,7 @@ func (a *App) amend() *cobra.Command {
 				Context:  optional(cmd, "context"),
 				Body:     optional(cmd, "body"),
 			}
+			in.Attach, _ = cmd.Flags().GetStringArray("attach")
 			if in.Body != nil {
 				body, err := readBody(*in.Body)
 				if err != nil {
@@ -314,6 +316,7 @@ func (a *App) amend() *cobra.Command {
 	f.String("rec", "", "recommended option letter")
 	f.String("context", "", "new context")
 	f.String("body", "", "new markdown body, or - to read stdin; empty clears it")
+	f.StringArray("attach", nil, attachHelp)
 	f.BoolVar(&force, "force", false, "amend another session's")
 	return cmd
 }

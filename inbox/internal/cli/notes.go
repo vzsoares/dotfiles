@@ -68,6 +68,7 @@ func (a *App) note() *cobra.Command {
 	f.StringVar(&in.Title, "title", "", "one line, at most 120 characters")
 	f.StringVar(&in.Body, "body", "", "markdown body, or - to read stdin")
 	f.StringVar(&session, "session", "", "sending session id")
+	f.StringArrayVar(&in.Attach, "attach", nil, attachHelp)
 	return cmd
 }
 

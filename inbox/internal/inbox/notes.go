@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/vzsoares/dotfiles/inbox/internal/am"
+	"github.com/vzsoares/dotfiles/inbox/internal/attach"
 	"github.com/vzsoares/dotfiles/inbox/internal/pyfmt"
 )
 
@@ -162,6 +163,8 @@ func ParseNoteID(s string) (int64, error) {
 type NoteInput struct {
 	Task, Title, Body string
 	SessionID, Name   string
+	// Attach are files or folders to copy in with the note.
+	Attach []string
 }
 
 func checkNote(in NoteInput) error {
@@ -248,10 +251,16 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 	if err := checkNote(in); err != nil {
 		return Note{}, err
 	}
+	files, err := checkAttach(in.Attach, attach.Usage{})
+	if err != nil {
+		return Note{}, err
+	}
 	ib.mu.Lock()
 	defer ib.mu.Unlock()
 	var id int64
-	err := ib.immediate(func() error {
+	var pruned []string
+	err = ib.immediate(func() error {
+		pruned = nil
 		var grant int64
 		if in.Name != NoteSender {
 			var err error
@@ -259,12 +268,30 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 				return err
 			}
 		}
-		pruned := " FROM notes WHERE read_at != '' AND read_at < ? AND delivery NOT IN ('sending', 'failed', 'waiting')"
+		gone := " FROM notes WHERE read_at != '' AND read_at < ? AND delivery NOT IN ('sending', 'failed', 'waiting')"
 		cutoff := Stamp(Now().Add(-KeepFor))
-		if err := ib.exec("DELETE FROM note_replies WHERE note_id IN (SELECT id"+pruned+")", cutoff); err != nil {
+		rows, err := ib.conn.QueryContext(ctx, "SELECT id"+gone, cutoff)
+		if err != nil {
 			return err
 		}
-		if err := ib.exec("DELETE"+pruned, cutoff); err != nil {
+		for rows.Next() {
+			var nid int64
+			if err := rows.Scan(&nid); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			pruned = append(pruned, NoteOwner(nid))
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if err := ib.exec("DELETE FROM note_replies WHERE note_id IN (SELECT id"+gone+")", cutoff); err != nil {
+			return err
+		}
+		if err := ib.exec("DELETE FROM attachments WHERE owner IN (SELECT 'n' || id"+gone+")", cutoff); err != nil {
+			return err
+		}
+		if err := ib.exec("DELETE"+gone, cutoff); err != nil {
 			return err
 		}
 		if err := ib.exec("DELETE FROM note_grants WHERE id != ? AND (used_at != '' OR expires_at <= ?)",
@@ -276,14 +303,24 @@ func (ib *Inbox) AddNote(in NoteInput) (Note, error) {
 		if err != nil {
 			return err
 		}
-		if id, err = res.LastInsertId(); err != nil || grant == 0 {
+		if id, err = res.LastInsertId(); err != nil {
 			return err
 		}
-		return ib.exec("UPDATE note_grants SET note_id = ? WHERE id = ?", id, grant)
+		if grant != 0 {
+			if err := ib.exec("UPDATE note_grants SET note_id = ? WHERE id = ?", id, grant); err != nil {
+				return err
+			}
+		}
+		_, err = ib.storeAttachments(NoteOwner(id), files)
+		return err
 	})
 	if err != nil {
+		if len(files) > 0 && id != 0 {
+			ib.dropCopies([]string{NoteOwner(id)})
+		}
 		return Note{}, err
 	}
+	ib.dropCopies(pruned)
 	n, err := ib.note(id)
 	return n, dbErr(err)
 }

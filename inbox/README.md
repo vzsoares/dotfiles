@@ -124,6 +124,25 @@ one, `note` exits 1 (`a routine session needs a grant from zen-report or chief`)
 `note --session <id>` naming a session other than the caller's is refused. Grants
 live in `note_grants` (schema v18); used and expired ones are pruned with notes.
 
+## Attachments
+
+`ask`, `note` and `amend` take `--attach <file|dir>` (repeatable); `zen-inbox attach <id> <path>...`
+adds later and `zen-inbox attachments <id> [--json]` lists them in attach order. `<id>` is an ask
+(`1399.1`) or a note (`n12`, or `12`); an unknown id exits 2.
+
+- Allowed: `png jpg jpeg gif webp svg` (image), `mmd` (diagram). A folder attaches its allowed files,
+  non-recursive, sorted by name. A symlink source is resolved and must be a regular file.
+- Caps: 10 MiB a file, 12 files and 25 MiB an item (what the item already holds counts). Every source and cap
+  is checked before anything is written: a refusal exits 2 naming the file and leaves no ask, note or copy.
+- Files are copied (never linked) into `~/.cache/zen/attach/<owner>/` (`d1399.1` or `n12`; folders 0700, files
+  0600); a taken name gets `-2`. The copy runs inside the write transaction, so a failed copy also rolls the row back.
+- A stored path that has vanished lists as `missing: <name>` (`"missing": true` in JSON); the rest still lists.
+- `delete --purge` and the 30-day note prune remove the owner's folder and rows, never a path outside it; a plain
+  hide keeps the copies. Rows live in `attachments` (schema v19, additive: a v18 binary ignores the table and so
+  leaves the rows and copies behind when it purges).
+- `internal/attach` also holds the cockpit-paste helpers: any-type copy, `draft/<yyyymmdd-hhmmss>-<n>/` folders and
+  `PruneDrafts` (14 days; nothing calls it yet).
+
 ## Delete
 
 `zen-inbox delete [ID]... [--task N] [--purge] [--dry-run] [--json]` hides notes
@@ -212,9 +231,10 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
 
 ```
 main.go             wires the CLI to the real agent-manager client and the panel
-internal/inbox      store: schema v18, IDs, guarded transitions, flush, message,
+internal/inbox      store: schema v19, IDs, guarded transitions, flush, message,
                     prod-action approvals, notes and note grants, threads, chats, the
                     waiting pass, the delivery log
+internal/attach     attachment copy, caps, name sanitizing, owner and draft folders
 internal/guard      refuses prod answers and a manual Done from inside an agent session (env, ps walk)
 internal/am         agent-manager, tmux popup, stuck-paste follow-up, banners (terminal-notifier, osascript, zen-bell),
                     read-only state.db reader and transcript match (amtest builds their fixtures)
