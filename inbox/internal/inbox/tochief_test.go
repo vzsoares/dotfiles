@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/vzsoares/dotfiles/inbox/internal/am"
 )
@@ -253,5 +254,25 @@ func TestRetryToChiefRestoresAReplyWhenTheSendFails(t *testing.T) {
 	}
 	if n, _ := ib.Note(1); n.Delivery != "waiting" || n.Unread() == false {
 		t.Fatalf("%+v", n)
+	}
+}
+
+func TestRetryToChiefCutsALongReplyWithItsHeaderWithinTheLimit(t *testing.T) {
+	ib, fake, _ := open(t)
+	withSendLimit(t, 1000)
+	fake.sessions = am.Sessions{{"id": "s1", "name": "spec-s1", "running": true, "archived": true}, session("c1", "chief", "idle")}
+	grant(t, ib, "s1", "", GrantTTL)
+	if _, err := ib.AddNote(NoteInput{Task: "7", Title: "Done", SessionID: "s1", Name: "spec-s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ib.Reply(1, strings.Repeat("é", 800)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ib.RetryToChief("s1"); err != nil {
+		t.Fatal(err)
+	}
+	msg := fake.sends[len(fake.sends)-1][1]
+	if len(msg) > 1000-SendMargin || !utf8.ValidString(msg) || !strings.HasPrefix(msg, "[zen-inbox] This reply was meant for") {
+		t.Fatalf("%d %q", len(msg), msg)
 	}
 }
