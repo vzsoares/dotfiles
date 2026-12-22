@@ -237,3 +237,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-12-21] fix | CodeArtifact cleanup in agent shells (#1338)
 The `aws` wrapper finds `npmrc-unscope.sh` even when a shell snapshot drops `_CODEARTIFACT_SCRIPTS`. `--check` now lists the lines it would remove, masked.
 Pages updated: architecture/npm-registry-guard.md
+
+## [2026-12-22] feat | the remaining zen tools in Rust (#1274)
+`zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` run from the binary when asked for by name, with parity goldens recorded from the scripts. `zen-env` reads SSM through the aws CLI. Their `LINKS` stay on the scripts until the soak.
+Pages updated: architecture/zen-rust-rest.md

@@ -15,7 +15,7 @@ they replace.
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks; the telemetry and zen-inbox (v18) DDL is shipped for tests only, since the Go writers still own it |
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
 
 ## Install and rollback
 
@@ -98,6 +98,44 @@ remaining legs. It stops on failed checkout, version or changelog commit,
 or tag creation. A failed uv build prevents publication. Optional publish
 failures can still leave a successful overall exit, so check the summary.
 
+## The rest
+
+`zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` are built and
+parity-tested; their `LINKS` entries still name the scripts (`wrapup.sh`,
+`doc.sh`, `env-build.py`, `ytdl.py`, `pgp.py`, `cava.sh`, `cockpit.sh`). They
+keep the interactive tools on their helpers: `gum` for prompts, `gpg`,
+`yt-dlp`, `ffmpeg`/`ffprobe`, `curl`, `uvx` (markitdown, docling), `qmd` and
+`claude -p`, each looked up on `PATH` as before.
+
+- `zen-env` reads SSM through the `aws` CLI (`aws ssm get-parameter
+  --with-decryption --output json`, one call per candidate path) instead of
+  boto3. `--profile` and `--region` are passed through. A missing aws CLI, no
+  credentials and other AWS errors end with exit 1 before anything is written.
+  Its parity cases stop short of AWS (the old tool needs boto3, which a stub
+  cannot answer); `crates/zen/tests/env_ssm.rs` covers the SSM paths with a stub
+  `aws`.
+- `zen-wrapup` digests transcripts natively instead of through `jq`. Like jq,
+  a malformed line skips that line, and the exit code is that of the last line
+  read. `hook` starts the detached run through `nohup` on its own binary.
+  `ZEN_BIN=<zen> bash scripts/test_wrapup.sh` and `test_doc.sh` run their tests
+  against the binary.
+- `zen-doc` writes a converted file once, after the converter finishes; a
+  failed conversion leaves no `<name>.md.body` file behind. It expands a `~`
+  in the vault path and fails on a config without `vault`, where the script
+  used the literal text.
+- `zen-cava --help` prints the stripped header on both OSes (BSD sed kept the
+  `# `); its macOS golden is not compared.
+- `zen-ytdl`, `zen-env` and `zen-pgp` take the options of the typer scripts;
+  usage errors and `--help` use click-style text, exit 2 as before. A prompt
+  aborted with Esc exits as before (`Aborted!`, 1; zen-pgp 130).
+- `zen-cockpit` runs `zen-inbox watch` from `PATH`.
+
+Switch and roll back one tool at a time like the git commands above: change its
+`LINKS` line to the `name:zen:<script>` form, run `./link-bin && ./link-bin
+--check`, and drop the `zen:` to go back. The scripts stay for the seven-day
+soak on both machines; deleting them, `scripts/telemetry`, `inbox/` and the
+Python/Go build steps of `link-bin` is a separate commit after it.
+
 ## The cockpit
 
 `~/.cache/zen/bin/zen inbox watch` runs the Rust cockpit next to the Go one,
@@ -147,14 +185,16 @@ clients. A case may add `real` tools, `sqlite` databases and a `setup` shell
 script. It compares exit code, stdout, stderr (`compare.stderr`: `exact`,
 `nonempty` or `ignore`), the files left under `home/` and `repo/`, the stub
 calls and the HTTP requests with `golden/<os>/<case>.json`; `compare.stdout`
-takes the same modes. A case with `db`
+takes the same modes; `compare.dates` and `compare.stamps` mask dates and
+`HH:MM` log stamps. A case with `db`
 (SQL run on a fresh `home/zen-flow.db` with the telemetry schema, plus
 zen-inbox's with `"schema": "inbox"`) also
 compares every table's rows, the short hostname written as `$HOST`. A tool whose
 `LINKS` entry is not yet switched (`zen-telemetry`) is tested against the old
 path that entry names; zen-inbox's entry is a build launcher, so its old tool is
 `inbox/bin/zen-inbox` (`cd inbox && go build -o bin/zen-inbox .`). Its cases
-come from `tests/parity/gen/inbox.py`. With no golden
+come from `tests/parity/gen/inbox.py`; the cases of the tools in "The rest" from
+`tests/parity/gen/rest.py`. With no golden
 for this OS (Linux, until recorded there) old and new must match each other.
 
 Deliberate differences from the scripts: `zen-config` needs no `jq`;
