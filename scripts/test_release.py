@@ -620,6 +620,10 @@ LOCK_CASES = {
         '{"version":"1","lockfileVersion":1,"dependencies":{"d":{"version":"keep"}}}',
         '{"version":"2","lockfileVersion":1,"dependencies":{"d":{"version":"keep"}}}',
     ),
+    "packages-array": (
+        '{"version":"1","packages":[{"":{"version":"keep"}}]}',
+        '{"version":"2","packages":[{"":{"version":"keep"}}]}',
+    ),
     "non-string": (
         '{"version":1,"packages":{"":{"version":null},"d":{"version":"keep"}}}',
         '{"version":1,"packages":{"":{"version":null},"d":{"version":"keep"}}}',

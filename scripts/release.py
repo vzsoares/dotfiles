@@ -1347,7 +1347,7 @@ def set_lock_versions(text: str, version: str) -> str:
             stack[-1][1] = False
             stack[-1][2] = json.loads(tok)
         elif stack[-1][2] == "version" and tok.startswith('"'):
-            path = [f[2] for f in stack[:-1] if f[0]]
+            path = [f[2] if f[0] else None for f in stack[:-1]]
             if path in ([], ["packages", ""]):
                 spans.append((m.start(), m.end()))
     for start, end in reversed(spans):
