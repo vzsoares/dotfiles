@@ -591,6 +591,68 @@ def test_write_version_preserves_toml(git_repo: Path) -> None:
     assert "# inline" in text
 
 
+LOCK_CASES = {
+    "root": (
+        (
+            '{\n  "name": "a",\n  "version": "1",\n  "packages": {\n    "": {\n'
+            '      "version": "1",\n      "x": [{"version": "z"}]\n    },\n'
+            '    "node_modules/d": {"version": "1"}\n  }\n}\n'
+        ),
+        (
+            '{\n  "name": "a",\n  "version": "2",\n  "packages": {\n    "": {\n'
+            '      "version": "2",\n      "x": [{"version": "z"}]\n    },\n'
+            '    "node_modules/d": {"version": "1"}\n  }\n}\n'
+        ),
+    ),
+    "no-root": (
+        '{"version":"1","packages":{"dep":{"version":"keep"}}}',
+        '{"version":"2","packages":{"dep":{"version":"keep"}}}',
+    ),
+    "dependency-first": (
+        '{"packages":{"d":{"version":"keep"},"":{"version":"1"}},"version":"1"}',
+        '{"packages":{"d":{"version":"keep"},"":{"version":"2"}},"version":"2"}',
+    ),
+    "root-without-version": (
+        '{"packages":{"":{"name":"x"},"d":{"version":"keep"}}}',
+        '{"packages":{"":{"name":"x"},"d":{"version":"keep"}}}',
+    ),
+    "legacy": (
+        '{"version":"1","lockfileVersion":1,"dependencies":{"d":{"version":"keep"}}}',
+        '{"version":"2","lockfileVersion":1,"dependencies":{"d":{"version":"keep"}}}',
+    ),
+    "non-string": (
+        '{"version":1,"packages":{"":{"version":null},"d":{"version":"keep"}}}',
+        '{"version":1,"packages":{"":{"version":null},"d":{"version":"keep"}}}',
+    ),
+}
+
+
+@pytest.mark.parametrize("case", LOCK_CASES)
+def test_write_version_lockfile_touches_only_root_fields(
+    git_repo: Path, case: str
+) -> None:
+    before, after = LOCK_CASES[case]
+    lock = git_repo / "package-lock.json"
+    lock.write_text(before)
+    state = release.State(version="2", no_merge=True, target_branch="main")
+    release.phase_write_version(state)
+    assert lock.read_text() == after
+    release.phase_write_version(state)  # resume is idempotent
+    assert lock.read_text() == after
+
+
+def test_write_version_lockfile_dry_run_leaves_file(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock = git_repo / "package-lock.json"
+    lock.write_text(LOCK_CASES["root"][0])
+    monkeypatch.setattr(release, "DRY_RUN", True)
+    release.phase_write_version(
+        release.State(version="2", no_merge=True, target_branch="main")
+    )
+    assert lock.read_text() == LOCK_CASES["root"][0]
+
+
 def test_write_version_skips_duplicate_commit(git_repo: Path) -> None:
     (git_repo / "package.json").write_text('{"name": "x", "version": "1.0.0"}\n')
     state = release.State(version="1.1.0", no_merge=True, target_branch="main")

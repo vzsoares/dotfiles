@@ -124,5 +124,33 @@
         "mcp__claude_ai_Notion__notion-create-pages"
       ]
     }
+  },
+  "reviewer": {
+    "saved": "reviewer",
+    "model": "sonnet",
+    "settings": {
+      "statusLine": {
+        "type": "command",
+        "command": "\"$HOME/.claude/skills/clawd-status/bin/clawd\" statusline 2>/dev/null || \"$HOME/.claude/skills/clawd-status/scripts/statusline.sh\"",
+        "refreshInterval": 5
+      },
+      "outputStyle": "default",
+      "enabledPlugins": { "figma@claude-plugins-official": false }
+    },
+    "skills": { "only": ["zen-flow"] },
+    "tools": {
+      "deny": [
+        "Agent",
+        "Artifact",
+        "ArtifactComments",
+        "ArtifactData",
+        "ArtifactCheck",
+        "ExitPlanMode",
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "mcp__claude_ai_Notion__notion-create-pages"
+      ]
+    }
   }
 }

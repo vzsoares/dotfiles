@@ -7,7 +7,7 @@ related: [overview, decision-inbox, agent-telemetry]
 
 # Agent Roles — zen-role
 
-Each agent-manager role (chief, orchestrator, spec-writer, worker, designer, explorer) gets its
+Each agent-manager role (chief, orchestrator, spec-writer, worker, designer, explorer, reviewer) gets its
 own Claude Code config from one tracked file, `agent-manager/roles.json`. A preset in
 `agent-manager/config.json` still holds the role's instructions; the role file holds
 everything else. A session with no role (the user's own chats, anything outside
@@ -191,6 +191,17 @@ Compare tokens before and after with `zen-telemetry report --by-model`
 | Explore on Haiku | delete `.claude/agents/Explore.md` |
 | explorer role | chief's step 12 back to `role-worker`; remove the `explorer` entry from `roles.json` and the preset from `config.json`. `zen-role build` reports the stale `role-explorer` profile and never removes it: delete it in agent-manager |
 | both | `git revert` the commit, then rerun `agent-manager/link` |
+
+## Reviewer role
+
+`reviewer` (`role-reviewer`, preset `reviewer`) clones the explorer's `tools.deny`
+(Edit, Write, NotebookEdit, Agent, Artifact tools, Notion page creation), skills and
+overlay, on `model: sonnet`; the route passes the normal tier explicitly. It reviews one
+worker diff, reports findings only and archives itself. `agents/routing.json` lists it
+in `read_only_roles`, so `zen-route` refuses it on a provider that cannot enforce the
+denials, and defaults it to no worktree. The worker preset spawns it with
+`--saved reviewer --env role-reviewer`. To undo: remove the `reviewer` entry from
+`roles.json` and the preset from `config.json`.
 
 A wrong or redone explorer answer gets a dated note on its task; two in a week means roll
 back.

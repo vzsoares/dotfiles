@@ -286,6 +286,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
 | worker       | `worker-rules` | `role-worker`       | one per task and repo; project group; worktree        |
 | designer     | `designer`     | `role-designer`     | design or Fable entries; project group; worktree      |
 | explorer     | `explorer`     | `role-explorer`     | question-only digging; routine; project group; no worktree |
+| reviewer     | `reviewer`     | `role-reviewer`     | one diff review round per worker; normal; findings only; no worktree |
 | routine      | `routine`      | `role-worker`       | one per zen-report slot, `<job>-<MMDD>`; group `me`    |
 
 - **chief** reads the board, gets the user's approval and spawns a spec-writer per task
@@ -367,6 +368,10 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   denied) answers one question-only investigation, research or support question chief
   hands off, replies with send_session, then `archive_self`. Digging that may change
   code or data stays a `role-worker` session. Native Explore is disabled for delegation.
+- **reviewer** (`saved: reviewer`, `environment role-reviewer`, normal, Edit/Write
+  denied, same denials as explorer) reviews one worker branch diff for the worker's
+  review round: findings only, then `archive_self`. Workers spawn it with
+  `zen-route spawn normal --saved reviewer --env role-reviewer --no-worktree`.
 
 ### Proactive starts
 

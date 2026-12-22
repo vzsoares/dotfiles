@@ -1322,6 +1322,39 @@ def check_conflict_markers() -> None:
         raise typer.Exit(1)
 
 
+_JSON_TOKEN_RE = re.compile(r'"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s"{}\[\],:]+')
+
+
+def set_lock_versions(text: str, version: str) -> str:
+    """Set the string `version` at the top level and in packages[""] only,
+    editing in place so formatting is untouched."""
+    spans: list[tuple[int, int]] = []
+    # one frame per open container: [is_object, awaiting_key, current_key]
+    stack: list[list[object]] = []
+    for m in _JSON_TOKEN_RE.finditer(text):
+        tok = m.group()
+        if tok in ("{", "["):
+            stack.append([tok == "{", tok == "{", None])
+        elif tok in ("}", "]"):
+            if stack:
+                stack.pop()
+        elif tok == ",":
+            if stack and stack[-1][0]:
+                stack[-1][1] = True
+        elif tok == ":" or not stack or not stack[-1][0]:
+            continue
+        elif stack[-1][1]:
+            stack[-1][1] = False
+            stack[-1][2] = json.loads(tok)
+        elif stack[-1][2] == "version" and tok.startswith('"'):
+            path = [f[2] for f in stack[:-1] if f[0]]
+            if path in ([], ["packages", ""]):
+                spans.append((m.start(), m.end()))
+    for start, end in reversed(spans):
+        text = text[:start] + json.dumps(version) + text[end:]
+    return text
+
+
 def phase_write_version(state: State) -> None:
     """P6 — write version into project files + commit."""
     require_on_target(state)
@@ -1336,11 +1369,9 @@ def phase_write_version(state: State) -> None:
             Path("package.json").write_text(new)
         updated.append("package.json")
 
-    # npm lockfiles duplicate the package version (root + packages[""]); the
-    # first two "version" fields are exactly those, dependency versions follow.
     if Path("package-lock.json").exists():
         text = Path("package-lock.json").read_text()
-        new = re.sub(r'"version":\s*"[^"]*"', f'"version": "{version}"', text, count=2)
+        new = set_lock_versions(text, version)
         if not DRY_RUN:
             Path("package-lock.json").write_text(new)
         updated.append("package-lock.json")

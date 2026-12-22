@@ -595,6 +595,7 @@ DAY_ONE = {
         ["zen-flow", "diagram", "anthropic-skills:chrome-browser"],
     ),
     "explorer": ("explorer", "haiku", None, None, "default", ["zen-flow"]),
+    "reviewer": ("reviewer", "sonnet", None, None, "default", ["zen-flow"]),
 }
 BUILTIN_EXPLORE_DENIED = {
     "Agent",
@@ -628,7 +629,7 @@ def test_tracked_file_is_the_day_one_table(tracked: None) -> None:
         assert r.settings["enabledPlugins"] == {FIGMA: False}
         assert r.only == only
         assert (r.off, r.append) == ([], None)
-        extra = BUILTIN_EXPLORE_DENIED if name == "explorer" else set()
+        extra = BUILTIN_EXPLORE_DENIED if name in ("explorer", "reviewer") else set()
         assert set(r.deny) == extra | {CREATE_PAGES}
 
 
