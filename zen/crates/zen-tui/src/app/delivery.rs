@@ -77,7 +77,7 @@ impl App {
     }
 
     /// The entry a key acts on: the one shown, else the one under the cursor.
-    fn cursor_entry(&self) -> Option<Entry> {
+    pub(super) fn cursor_entry(&self) -> Option<Entry> {
         if self.scr == Screen::DeliveryEntry {
             return self.shown_entry().cloned();
         }

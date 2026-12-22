@@ -399,7 +399,11 @@ impl Inbox {
             "failed"
         }
         .into();
-        self.update_chat(c.id, &id, &c.status, &error)?;
+        let saved = self.update_chat(c.id, &id, &c.status, &error);
+        if !error.is_empty() {
+            saved?;
+        }
+        // Chief has the message: a failed update must not get it typed again.
         if error.is_empty() {
             let _ = self.close_refusals("chat:");
             return Ok(c);

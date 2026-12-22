@@ -35,7 +35,7 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
 
 - **Events, no poll.** A write to `zen-flow.db-wal` (kqueue or inotify), a line
   of `agent-manager __watch` (nanduti's event stream) or a deadline wakes it.
-  Bursts of writes cost one read a second. Without the stream it polls
+  Constant writes cost one read every 2 s. Without the stream it polls
   `sessions --json` every 30 s; every 30 s it also rereads the db for the ages.
   Only the WAL file is watched, because closing a handle on the db file itself
   would drop sqlite's locks.

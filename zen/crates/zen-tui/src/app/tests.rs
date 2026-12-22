@@ -57,6 +57,8 @@ pub(crate) struct World {
     no_popup: bool,
     send_error: String,
     chief_down: bool,
+    /// `agent-manager sessions` fails.
+    unreadable: bool,
     chief_status: String,
     limit: usize,
     busy: usize,
@@ -78,7 +80,8 @@ impl Fake {
 
 impl Client for Fake {
     fn sessions(&self) -> Sessions {
-        Some(self.w().sessions.clone())
+        let w = self.w();
+        (!w.unreadable).then(|| w.sessions.clone())
     }
     fn send(&self, sid: &str, message: &str) -> (bool, String, String) {
         let mut w = self.w();
@@ -1177,7 +1180,6 @@ fn a_failed_read_keeps_the_screen_and_says_why() {
     let before = d.app.list_rows().len();
     d.app.update(Msg::Loaded {
         snap: Err("db error: disk I/O error".into()),
-        quota: Quota::default(),
         draft_gen: 0,
     });
     assert_eq!(d.app.list_rows().len(), before);
@@ -1197,12 +1199,13 @@ fn a_failed_first_read_is_tried_again() {
     d.app.out.clear();
     d.send(Msg::Loaded {
         snap: Err("db error: database is locked".into()),
-        quota: Quota::default(),
         draft_gen: 0,
     });
     d.shows("loading…");
     d.shows("database is locked");
-    d.pass(30);
+    d.pass(29);
+    assert_eq!(d.app.next_wake(), Duration::from_secs(1));
+    d.pass(1);
     d.shows("Inbox · 7 decisions");
 }
 
@@ -1401,4 +1404,146 @@ fn folds_are_kept_across_restarts() {
     d.shows("▾ #843");
     let again = App::new(&d.ctx, &user(), d.dir.join("state.json"));
     assert!(again.notes_folded && again.threads_open.contains("843"));
+}
+
+// ------------------------------------------------ failures at a bad moment --
+
+#[test]
+fn an_answer_the_db_refused_stays_as_a_draft() {
+    if !pinned("an_answer_the_db_refused_stays_as_a_draft") {
+        return;
+    }
+    let mut d = Drv::open("refused-answer", "rich");
+    d.sql(
+        "CREATE TRIGGER no BEFORE UPDATE ON decisions WHEN NEW.id = '570.2' AND NEW.status = 'answered' \
+         BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    d.focus_on("#570 ");
+    d.keys(&[
+        "enter",
+        "enter",
+        "b",
+        "f",
+        "type:maybe redis",
+        "ctrl+d",
+        "s",
+        "enter",
+    ]);
+    assert_eq!(d.ask("570.1").status, "answered");
+    assert_eq!(d.ask("570.2").status, "open");
+    d.shows("570.2: ");
+    let kept = d.db(Inbox::drafts);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(kept["570.2"].text, "maybe redis");
+    // The next walk rests on the gate, with the kept answer behind it.
+    d.sql("DROP TRIGGER no");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "s"]);
+    d.shows("570.2 Which cache? → free text: maybe redis");
+}
+
+#[test]
+fn a_failed_session_read_ends_no_session() {
+    if !pinned("a_failed_session_read_ends_no_session") {
+        return;
+    }
+    let mut d = Drv::open("sessions-down", "rich");
+    d.send(Msg::Events(true));
+    // Waits for the working session to rest.
+    d.keys(&["S", "down", "e", "enter"]);
+    d.shows("waits for idle");
+    d.fake.w().unreadable = true;
+    d.send(Msg::SessionsChanged);
+    d.hides("is not running");
+    // Asked again soon, although the event stream is up.
+    assert!(d.app.next_wake() <= Duration::from_secs(30));
+    d.fake.w().unreadable = false;
+    d.pass(30);
+    d.send(Msg::Status("s1".into(), "idle".into()));
+    d.shows("spec-s1: effort set to low");
+}
+
+#[test]
+fn the_delivery_cursor_stays_on_its_entry() {
+    if !pinned("the_delivery_cursor_stays_on_its_entry") {
+        return;
+    }
+    let mut d = Drv::open("dl-cursor", "rich");
+    d.keys(&["down", "enter", "down"]);
+    d.shows("› lost · chief → spec-s1");
+    d.sql(
+        "INSERT INTO delivery_log (id, kind, source, source_id, sender, recipient_id, recipient_name, body, reason, \
+         sent_at, first_seen, last_seen, state, resolution, closed_at) \
+         VALUES (9, 'lost', 'am_inbox', '99', 'chief', 's2', 'spec-s2', 'Another.', 'dropped', \
+         '2026-12-01T11:50:00+00:00', '2026-12-01T11:50:00+00:00', '2026-12-01T11:50:00+00:00', 'open', '', '')",
+    );
+    d.shows("chief → spec-s2");
+    d.shows("› lost · chief → spec-s1");
+    d.key("r");
+    let sends = d.fake.w().sends.clone();
+    assert_eq!(sends.len(), 1);
+    assert_eq!(sends[0].0, "s1");
+}
+
+#[test]
+fn leaving_waits_for_a_send_unless_asked_twice() {
+    if !pinned("leaving_waits_for_a_send_unless_asked_twice") {
+        return;
+    }
+    let ctrl_c = || {
+        Msg::Term(Event::Key(KeyEvent::new(
+            KeyCode::Char('c'),
+            KeyModifiers::CONTROL,
+        )))
+    };
+    for twice in [false, true] {
+        let mut d = Drv::open("leave", "rich");
+        d.keys(&["c", "type:hello"]);
+        let send = KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL);
+        d.app.update(Msg::Term(Event::Key(send)));
+        d.app.update(ctrl_c());
+        assert!(!d.app.quit, "the message is on its way");
+        d.shows("Finishing a send");
+        if twice {
+            d.app.update(ctrl_c());
+        } else {
+            d.settle();
+            assert_eq!(d.fake.w().chiefs, ["hello"]);
+            assert_eq!(d.db(|ib| ib.chats(""))[0].message_id, "42");
+        }
+        assert!(d.app.quit);
+    }
+}
+
+#[test]
+fn a_confirm_never_lands_on_the_next_ask() {
+    if !pinned("a_confirm_never_lands_on_the_next_ask") {
+        return;
+    }
+    let mut d = Drv::open("confirm-moved", "rich");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a"]);
+    d.shows("Approve? y/N");
+    // Both asks are at rev 1, so the rev alone cannot tell them apart.
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '680.1'");
+    d.key("y");
+    let staged = d.app.p.as_ref().map(|p| p.staged.len());
+    assert_eq!(staged, Some(0));
+    d.hides("Review: Send");
+}
+
+#[test]
+fn a_chat_chief_has_is_not_offered_again() {
+    if !pinned("a_chat_chief_has_is_not_offered_again") {
+        return;
+    }
+    let mut d = Drv::open("chat-unrecorded", "rich");
+    d.sql(
+        "CREATE TRIGGER no BEFORE UPDATE ON chats WHEN NEW.status = 'queued' \
+         BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    d.keys(&["c", "type:hello", "ctrl+d"]);
+    assert_eq!(d.fake.w().chiefs, ["hello"]);
+    d.key("c");
+    d.hides("┃ hello");
 }

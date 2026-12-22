@@ -482,9 +482,6 @@ impl App {
             }
         }
         self.write_drafts();
-        if self.quitting && !self.saving {
-            self.quit = true;
-        }
     }
 
     /// Forgets the staged picks that rested on the cockpit check.
@@ -567,6 +564,12 @@ impl App {
             self.flash.ok = ok;
             return;
         };
+        let stored: HashSet<&String> = m.recorded.iter().chain(&m.closed).collect();
+        let answers = p.staged.iter().filter(|(_, s)| s.kind != "skip");
+        let unsent: HashSet<String> = answers
+            .map(|(id, _)| id.clone())
+            .filter(|id| !stored.contains(id))
+            .collect();
         p.staged.retain(|_, s| s.kind == "skip");
         for id in m.recorded.into_iter().chain(m.closed) {
             p.staged.remove(&id);
@@ -586,8 +589,18 @@ impl App {
         }
         let mut flash = vec![m.flash];
         flash.append(&mut p.notes);
+        // An answer the db refused stays as a draft, to be sent again.
+        let mut ops = vec![DraftOp::Clear(self.sid.clone())];
+        if !unsent.is_empty() {
+            ops.clear();
+        }
         for id in std::mem::take(&mut p.order) {
-            self.drafts.remove(&id);
+            if !unsent.contains(&id) {
+                self.drafts.remove(&id);
+                if !unsent.is_empty() {
+                    ops.push(DraftOp::Delete(id));
+                }
+            }
         }
         let (from, sid) = (self.pass_from, self.sid.clone());
         self.leave_pass(flash.join("; "));
@@ -595,7 +608,9 @@ impl App {
         if ok {
             self.open_next_after_pass(from, &sid);
         }
-        self.queue_draft(DraftOp::Clear(sid));
+        for op in ops {
+            self.queue_draft(op);
+        }
     }
 
     /// Ends a walk on the thread it was started from, else on the list.
@@ -713,6 +728,7 @@ impl App {
                 if confirm {
                     self.confirm = letter.into();
                     self.confirm_rev = d.rev;
+                    self.confirm_id.clone_from(&d.id);
                     self.scr = Screen::Confirm;
                     return;
                 }
@@ -739,7 +755,8 @@ impl App {
             }
         }
         self.scr = Screen::Walk;
-        if k != "y" {
+        // The walk may have moved on under the prompt.
+        if k != "y" || d.id != self.confirm_id {
             return;
         }
         let then = Then::Stage {

@@ -70,7 +70,7 @@ pub struct Thread {
     pub items: Vec<ThreadItem>,
 }
 
-fn batches(ds: Vec<Decision>) -> Vec<Batch> {
+pub fn batches(ds: Vec<Decision>) -> Vec<Batch> {
     group_by_session(ds)
         .into_iter()
         .map(|(session_id, decisions)| Batch {
@@ -83,11 +83,6 @@ fn batches(ds: Vec<Decision>) -> Vec<Batch> {
 impl Inbox {
     pub fn undelivered(&self) -> Result<Vec<Batch>> {
         Ok(batches(self.select(&undelivered_sql(1), [stale_cutoff()])?))
-    }
-
-    /// The answers kept for sessions that are down.
-    pub fn waiting(&self) -> Result<Vec<Batch>> {
-        Ok(batches(self.select("delivery = 'waiting'", [])?))
     }
 
     /// Every reply waiting for a retry, oldest first.
@@ -117,13 +112,11 @@ impl Inbox {
         )
     }
 
-    /// Whether a delivery pass has something to send.
-    pub fn pass_due(&self) -> Result<bool> {
+    /// Whether a delivery pass has a chat to send.
+    pub fn chat_due(&self) -> Result<bool> {
         Ok(self.conn.query_row(
             &format!(
-                "SELECT EXISTS (SELECT 1 FROM decisions WHERE delivery = 'waiting' AND deleted_at = '') \
-                 OR EXISTS (SELECT 1 FROM notes WHERE delivery = 'waiting' AND deleted_at = '') \
-                 OR EXISTS (SELECT 1 FROM chats WHERE deleted_at = '' AND {CHAT_CLAIMABLE})"
+                "SELECT EXISTS (SELECT 1 FROM chats WHERE deleted_at = '' AND {CHAT_CLAIMABLE})"
             ),
             [stale_cutoff()],
             |r| r.get(0),

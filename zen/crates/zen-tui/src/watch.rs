@@ -30,7 +30,9 @@ use crate::line::L;
 /// Writes to the db come in bursts, and other tools log to it: one read
 /// covers all that land within the first, reads stay the second apart.
 const DB_SETTLE: Duration = Duration::from_millis(60);
-const DB_GAP: Duration = Duration::from_secs(1);
+/// Agents' tool calls write to the db all day; a first write after a pause is
+/// still read at once.
+const DB_GAP: Duration = Duration::from_secs(2);
 const SESSIONS_GAP: Duration = Duration::from_secs(1);
 /// How long a lost event stream stays down before it is started again.
 const STREAM_RETRY: Duration = Duration::from_secs(30);
@@ -286,12 +288,16 @@ fn pump<B: Backend>(
     let (mut db, mut sessions) = (Hold::default(), Hold::default());
     let mut wake = Instant::now() + app.next_wake();
     let mut last: Vec<L> = Vec::new();
+    // Held-back events alone change nothing on screen.
+    let mut changed = true;
     loop {
         start(app, ctx, tx);
-        let rows = app.view();
-        if rows != last {
-            draw(term, &rows, colour)?;
-            last = rows;
+        if std::mem::take(&mut changed) {
+            let rows = app.view();
+            if rows != last {
+                draw(term, &rows, colour)?;
+                last = rows;
+            }
         }
         if app.quit {
             return Ok(());
@@ -317,19 +323,26 @@ fn pump<B: Backend>(
                     let s = term.size()?;
                     last.clear();
                     app.update(Msg::Term(Event::Resize(s.width, s.height)));
+                    changed = true;
                 }
-                m => app.update(m),
+                m => {
+                    app.update(m);
+                    changed = true;
+                }
             }
         }
         let now = Instant::now();
         if db.take(now) {
             app.update(Msg::DbChanged);
+            changed = true;
         }
         if sessions.take(now) {
             app.update(Msg::SessionsChanged);
+            changed = true;
         }
         if now >= wake {
             app.update(Msg::Wake);
+            changed = true;
         }
         wake = now + app.next_wake();
     }
@@ -371,8 +384,8 @@ mod tests {
         assert!(h.take(t0 + ms(60)));
         assert!(!h.take(t0 + ms(61)));
         h.note(t0 + ms(70), DB_SETTLE, DB_GAP);
-        assert!(!h.take(t0 + ms(1059)));
-        assert!(h.take(t0 + ms(1060)));
+        assert!(!h.take(t0 + ms(2059)));
+        assert!(h.take(t0 + ms(2060)));
         h.note(t0 + ms(9000), DB_SETTLE, DB_GAP);
         assert!(h.take(t0 + ms(9060)));
     }

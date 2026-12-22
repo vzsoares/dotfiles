@@ -119,7 +119,13 @@ impl Client for Exec {
     }
 
     fn send_limit(&self) -> usize {
-        *self.limit.get_or_init(zen_am::max_message_bytes)
+        if let Some(n) = self.limit.get() {
+            return *n;
+        }
+        // An error is not kept: the next send asks again.
+        zen_am::ask_max_message_bytes().map_or(zen_am::LEGACY_MAX_MESSAGE, |n| {
+            *self.limit.get_or_init(|| n)
+        })
     }
 
     fn can_popup(&self, sid: &str) -> Result<(), String> {

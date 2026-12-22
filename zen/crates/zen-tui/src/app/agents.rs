@@ -524,7 +524,7 @@ impl App {
 
     pub(super) fn on_configured(&mut self, c: Configured) {
         self.agents.applying.remove(&c.id);
-        self.sessions = c.sessions;
+        self.set_sessions(c.sessions);
         let (text, ok) = match c.end {
             End::Busy => {
                 let now = self.now();

@@ -26,7 +26,7 @@ use zen_inbox::am::Sessions;
 use zen_inbox::client::{Client, Cockpit, Setting};
 use zen_inbox::delivery::Entry;
 use zen_inbox::notes::{Chat, Note};
-use zen_inbox::panel::{Batch, Draft, Thread};
+use zen_inbox::panel::{Batch, Draft, Thread, batches};
 use zen_inbox::store::{self, Decision, Inbox, Result};
 
 use crate::guard::Access;
@@ -174,7 +174,7 @@ pub(crate) struct Watch {
 }
 
 /// One read of everything the panel shows.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Snapshot {
     open: Vec<Decision>,
     held: Vec<Decision>,
@@ -204,23 +204,37 @@ pub(crate) struct Snapshot {
 type Snap = std::result::Result<Box<Snapshot>, String>;
 
 fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
+    // One scan of the decisions for every list that needs few of them.
+    let live = ib.select(
+        "status = 'open' OR delivery IN ('held', 'waiting', 'sending', 'failed')",
+        [],
+    )?;
+    let of = |f: fn(&Decision) -> bool| live.iter().filter(|d| f(d)).cloned().collect();
+    let kept = live
+        .iter()
+        .any(|d| !matches!(d.delivery.as_str(), "none" | "waiting"));
+    let waiting = batches(of(|d| d.delivery == "waiting"));
+    let waiting_notes = ib.waiting_notes()?;
     let mut s = Snapshot {
-        open: ib.select("status = 'open'", [])?,
-        held: ib.select("delivery = 'held'", [])?,
-        undelivered: ib.undelivered()?,
+        open: of(|d| d.status == "open"),
+        held: of(|d| d.delivery == "held"),
+        undelivered: if kept { ib.undelivered()? } else { Vec::new() },
         drafts: ib.drafts()?,
         // A failed read leaves rows untagged; it must not hide the inbox.
         projects: ib.projects().unwrap_or_default(),
         unresolved: ib.unresolved().unwrap_or_default(),
         notes: ib.notes(false)?,
         failed_notes: ib.failed_notes()?,
-        waiting: ib.waiting()?,
-        waiting_notes: ib.waiting_notes()?,
         waiting_chats: ib.waiting_chats()?,
         titles: ib.task_titles()?,
         delivery: zen_inbox::delivery::list(ib, w.closed)?,
         false_week: zen_inbox::delivery::false_drops_week(ib)?,
-        pass_due: ib.pass_due()? || !ib.pending_chats(chief::CHAT_DONE)?.is_empty(),
+        pass_due: !waiting.is_empty()
+            || !waiting_notes.is_empty()
+            || ib.chat_due()?
+            || !ib.pending_chats(chief::CHAT_DONE)?.is_empty(),
+        waiting,
+        waiting_notes,
         ..Snapshot::default()
     };
     if !w.task.is_empty() {
@@ -284,10 +298,10 @@ pub(crate) enum Msg {
     Sessions(Sessions),
     Loaded {
         snap: Snap,
-        quota: Quota,
         /// The panel's draft generation when the read started.
         draft_gen: u64,
     },
+    Quota(Quota),
     Projects,
     Verified {
         check: (Cockpit, String),
@@ -378,6 +392,7 @@ pub(crate) struct App {
     loaded_at: Option<Now>,
     fetching: bool,
     fetch_again: bool,
+    fetch_failed: bool,
     fetched_at: Option<Now>,
     events: bool,
     seen: Option<HashSet<String>>,
@@ -438,6 +453,7 @@ pub(crate) struct App {
     cockpit: bool,
     confirm: String,
     confirm_rev: i64,
+    confirm_id: String,
 
     note: Note,
     reply_for: i64,
@@ -453,6 +469,7 @@ pub(crate) struct App {
     quota: Quota,
     collect: Option<fn()>,
     collect_at: Option<Now>,
+    collecting: bool,
     board: bool,
     proj_tried: HashMap<String, Now>,
     proj_busy: bool,
@@ -542,6 +559,7 @@ impl App {
             loaded_at: None,
             fetching: false,
             fetch_again: false,
+            fetch_failed: false,
             fetched_at: None,
             events: false,
             seen: None,
@@ -583,6 +601,7 @@ impl App {
             cockpit: access.via_cockpit,
             confirm: String::new(),
             confirm_rev: 0,
+            confirm_id: String::new(),
             note: Note::default(),
             reply_for: 0,
             refile_note: Note::default(),
@@ -595,6 +614,7 @@ impl App {
             quota: Quota::default(),
             collect: ctx.collect,
             collect_at: None,
+            collecting: false,
             board: ctx.board,
             proj_tried: HashMap::new(),
             proj_busy: false,
@@ -681,23 +701,30 @@ impl App {
             return;
         }
         self.loading = true;
-        let now = self.now();
-        let collect = self
-            .collect
-            .filter(|_| since(self.collect_at, now) >= COLLECT_EVERY);
-        if collect.is_some() {
-            self.collect_at = Some(now);
-        }
         let (w, draft_gen) = (self.watch(), self.draft_gen);
+        self.cmd(move |c| {
+            Some(Msg::Loaded {
+                snap: c.load(&w),
+                draft_gen,
+            })
+        });
+        self.read_quota();
+    }
+
+    /// Reads the quota on its own: a slow collect must not hold a db read up.
+    fn read_quota(&mut self) {
+        let now = self.now();
+        if self.collecting || since(self.collect_at, now) < COLLECT_EVERY {
+            return;
+        }
+        self.collect_at = Some(now);
+        self.collecting = true;
+        let collect = self.collect;
         self.cmd(move |c| {
             if let Some(f) = collect {
                 f();
             }
-            Some(Msg::Loaded {
-                snap: c.load(&w),
-                quota: quota::read(&c.quota.0, &c.quota.1),
-                draft_gen,
-            })
+            Some(Msg::Quota(quota::read(&c.quota.0, &c.quota.1)))
         });
     }
 
@@ -733,6 +760,7 @@ impl App {
     /// failed read keeps the old one and says so.
     fn take(&mut self, snap: Snap) {
         match snap {
+            Ok(s) if self.loaded && *s == self.snap => {}
             Ok(s) => {
                 let focused = self.focused_row();
                 let had = self.inbox_count() != (0, 0);
@@ -749,12 +777,18 @@ impl App {
         }
     }
 
-    fn on_loaded(&mut self, snap: Snap, quota: Quota, draft_gen: u64) {
+    fn on_loaded(&mut self, snap: Snap, draft_gen: u64) {
         self.loading = false;
-        self.quota = quota;
         self.loaded_at = Some(self.now());
         let ok = snap.is_ok();
+        let entry = self.cursor_entry().map(|e| e.id);
         self.take(snap);
+        if self.scr == Screen::Delivery {
+            // A key acts on the entry that was highlighted, whatever arrived.
+            let shown = self.delivery_shown();
+            let at = shown.iter().position(|e| Some(e.id) == entry);
+            self.cursor = at.unwrap_or(self.cursor);
+        }
         if ok {
             if draft_gen == self.draft_gen && !self.saving && self.draft_ops.is_empty() {
                 self.drafts.clone_from(&self.snap.drafts);
@@ -791,7 +825,7 @@ impl App {
         self.fetching = false;
         self.fetched_at = Some(self.now());
         let had = self.sessions.is_some();
-        self.sessions = sessions;
+        self.set_sessions(sessions);
         self.apply_due();
         // A session that came back may be what a delivery waits for.
         if had && self.snap.pass_due {
@@ -799,6 +833,14 @@ impl App {
         }
         if std::mem::take(&mut self.fetch_again) {
             self.fetch();
+        }
+    }
+
+    /// A failed read keeps the last list: no session ended because of it.
+    fn set_sessions(&mut self, sessions: Sessions) {
+        self.fetch_failed = sessions.is_none();
+        if sessions.is_some() {
+            self.sessions = sessions;
         }
     }
 
@@ -880,7 +922,7 @@ impl App {
     }
 
     fn fetch_every(&self) -> i64 {
-        if self.events {
+        if self.events && !self.fetch_failed {
             SESSIONS_SAFETY
         } else {
             SESSIONS_POLL
@@ -902,13 +944,13 @@ impl App {
         if self.flash.ok {
             after(Some(self.flash.at), FLASH);
         }
-        if !self.fetching {
+        if self.loaded && !self.fetching {
             after(self.fetched_at, self.fetch_every());
         }
         if self.snap.pass_due && !self.passing {
             after(self.pass_at.or(Some(now)), PASS_EVERY);
         }
-        if !self.dl_scanning {
+        if self.loaded && !self.dl_scanning {
             after(self.dl_at, SCAN_EVERY);
         }
         match &self.chief {
@@ -990,6 +1032,7 @@ impl App {
         let (scr, cursor) = (self.scr, self.cursor);
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         self.handle(msg);
+        self.quit_once_done();
         if self.scr != scr {
             self.scroll = match (scr, self.scr) {
                 // A thread places itself as it opens.
@@ -1038,11 +1081,11 @@ impl App {
                 }
             }
             Msg::Sessions(s) => self.on_sessions(s),
-            Msg::Loaded {
-                snap,
-                quota,
-                draft_gen,
-            } => self.on_loaded(snap, quota, draft_gen),
+            Msg::Loaded { snap, draft_gen } => self.on_loaded(snap, draft_gen),
+            Msg::Quota(q) => {
+                self.collecting = false;
+                self.quota = q;
+            }
             Msg::Projects => {
                 self.proj_busy = false;
                 self.reload();
@@ -1084,7 +1127,7 @@ impl App {
                 sessions,
             } => {
                 self.busy.clear();
-                self.sessions = sessions;
+                self.set_sessions(sessions);
                 self.scr = Screen::Agents;
                 self.cursor = 0;
                 self.say(flash, ok);
@@ -1387,11 +1430,26 @@ impl App {
     /// q: leaves once every queued draft write has landed.
     fn leave(&mut self) {
         self.quitting = true;
-        if !self.saving && self.draft_ops.is_empty() {
-            self.quit = true;
-        } else {
-            self.write_drafts();
+        self.write_drafts();
+        self.quit_once_done();
+        if !self.quit && self.sending() {
+            let text = "Finishing a send; ctrl+c again leaves now…";
+            if self.busy.is_empty() {
+                self.say(text, false);
+            } else {
+                self.busy = text.into();
+            }
         }
+    }
+
+    /// A send cut off after its message left would go out again later.
+    fn sending(&self) -> bool {
+        self.passing || !self.busy.is_empty()
+    }
+
+    fn quit_once_done(&mut self) {
+        let saved = !self.saving && self.draft_ops.is_empty();
+        self.quit |= self.quitting && saved && !self.sending();
     }
 
     fn project_of(&self, task: &str) -> &str {
