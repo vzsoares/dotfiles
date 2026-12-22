@@ -11,11 +11,19 @@ const RETRIES: u32 = 2;
 /// `$ZEN_NOTION_API` overrides the host, loopback only: the token goes with it.
 pub fn api_base() -> String {
     let base = std::env::var("ZEN_NOTION_API").unwrap_or_default();
-    if base.starts_with("http://127.0.0.1:") || base.starts_with("http://localhost:") {
+    if is_loopback(&base) {
         format!("{base}/v1")
     } else {
         "https://api.notion.com/v1".into()
     }
+}
+
+/// Exactly a loopback host and a port: anything more could name another host.
+fn is_loopback(base: &str) -> bool {
+    ["http://127.0.0.1:", "http://localhost:"]
+        .iter()
+        .filter_map(|host| base.strip_prefix(host))
+        .any(|port| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// `NOTION_TOKEN` from the env, else from `~/.zshrc.local`.
@@ -102,5 +110,25 @@ impl Client {
         let wait = Duration::try_from_secs_f64(wait.max(0.0)).unwrap_or(Duration::from_secs(1));
         let raw = response.body_mut().read_to_vec()?;
         Ok((response.status().as_u16(), wait, raw))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn override_is_loopback_only() {
+        assert!(is_loopback("http://127.0.0.1:8080"));
+        assert!(is_loopback("http://localhost:1"));
+        for other in [
+            "http://localhost:1@evil.example",
+            "http://127.0.0.1:1.evil.example",
+            "http://localhost:",
+            "http://localhost.evil.example:1",
+            "https://api.example",
+        ] {
+            assert!(!is_loopback(other), "{other}");
+        }
     }
 }

@@ -98,7 +98,14 @@ fn usage(msg: &str) -> Failure {
 }
 
 fn chief(args: &[String]) -> Result<(), Failure> {
-    let p = args::parse(args, &["--json", "--help", "-h"], &["--status"]).map_err(|e| usage(&e))?;
+    // As argparse did, a dash-leading argument with a space is a message.
+    let (dashed, options): (Vec<String>, Vec<String>) = args
+        .iter()
+        .cloned()
+        .partition(|a| a.starts_with('-') && a.contains(' ') && !a.starts_with("--status="));
+    let mut p =
+        args::parse(&options, &["--json", "--help", "-h"], &["--status"]).map_err(|e| usage(&e))?;
+    p.pos.extend(dashed);
     if p.flag("--help") || p.flag("-h") {
         out::print(HELP);
         return Ok(());

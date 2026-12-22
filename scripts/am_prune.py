@@ -103,7 +103,12 @@ def archive_times(path: Path) -> dict[str, float]:
     out = {}
     for sid, at in rows:
         # agent-manager stores nanoseconds; tolerate ms and s.
-        at = float(at or 0)
+        try:
+            at = float(at or 0)
+        except ValueError:
+            continue
+        if not at > 0:
+            continue
         out[sid] = at / 1e9 if at > 1e15 else at / 1e3 if at > 1e12 else at
     return out
 
@@ -299,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--apply", action="store_true", help="delete; default is a dry run")
     args = ap.parse_args(argv)
-    if args.days < 0:
+    if not args.days >= 0:
         ap.error("--days must be >= 0")
     try:
         return (

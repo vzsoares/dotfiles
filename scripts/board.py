@@ -142,7 +142,7 @@ EXIT_CONFIG = 3
 def api_base() -> str:
     """ZEN_NOTION_API overrides the host, loopback only: the token goes with it."""
     base = os.environ.get("ZEN_NOTION_API", "")
-    if base.startswith(("http://127.0.0.1:", "http://localhost:")):
+    if re.fullmatch(r"http://(127\.0\.0\.1|localhost):[0-9]+", base):
         return base + "/v1"
     return "https://api.notion.com/v1"
 

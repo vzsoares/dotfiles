@@ -45,6 +45,21 @@ TOKEN = "secret-" + "token-value"
 TODAY = date.today().isoformat()
 
 
+@pytest.mark.parametrize(
+    ("base", "used"),
+    [
+        ("http://127.0.0.1:8080", True),
+        ("http://localhost:1@evil.example", False),
+        ("http://localhost:1.evil.example", False),
+    ],
+)
+def test_api_override_is_loopback_only(
+    monkeypatch: pytest.MonkeyPatch, base: str, used: bool
+) -> None:
+    monkeypatch.setenv("ZEN_NOTION_API", base)
+    assert (board.api_base() == base + "/v1") is used
+
+
 # == Fixtures ================================================================ #
 
 

@@ -109,13 +109,17 @@ fn archive_times(path: &Path) -> Result<Vec<(String, f64)>> {
         .map_err(|e| format!("{what}: {e}"))?;
     Ok(found
         .iter()
-        .map(|[id, at]| {
+        .filter_map(|[id, at]| {
             let at = match at {
                 Sql::Integer(i) => *i as f64,
                 Sql::Real(f) => *f,
                 Sql::Text(s) => s.parse().unwrap_or(0.0),
                 _ => 0.0,
             };
+            // No archive time keeps the row.
+            if at.is_nan() || at <= 0.0 {
+                return None;
+            }
             // agent-manager stores nanoseconds; tolerate ms and s.
             let secs = if at > 1e15 {
                 at / 1e9
@@ -124,7 +128,7 @@ fn archive_times(path: &Path) -> Result<Vec<(String, f64)>> {
             } else {
                 at
             };
-            (text(id), secs)
+            Some((text(id), secs))
         })
         .collect())
 }
@@ -399,7 +403,7 @@ pub fn run(raw: Vec<OsString>) -> i32 {
         Some(Ok(d)) => d,
         Some(Err(_)) => return usage("argument --days: invalid float value"),
     };
-    if days < 0.0 {
+    if days.is_nan() || days < 0.0 {
         return usage("--days must be >= 0");
     }
     let done = if p.flag("--apply") {

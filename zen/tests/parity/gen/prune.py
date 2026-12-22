@@ -94,6 +94,9 @@ prune("apply-no-telemetry", ["--apply"], drop=("zen-telemetry",))
 prune("sessions-fail", [], stubs={"agent-manager": [{"match": "sessions", "exit": 1}]})
 prune("no-state-db", [], st=None)
 prune("state-db-bad", [], st="CREATE TABLE other (x);")
+prune("nan-days", ["--days", "nan", "--apply"], stderr="nonempty")
+prune("no-archive-time", [], rows=[session("null"), session("zero"), session("word")],
+      st=state(("null", "NULL"), ("zero", 0), ("word", "'x'")))
 prune("negative-days", ["--days", "-1"], stderr="nonempty")
 prune("bad-days", ["--days", "x"], stderr="nonempty")
 prune("bad-option", ["--nope"], stderr="nonempty")
@@ -139,7 +142,7 @@ def sweep(name, setup, args=(), sessions=None, files=None, am_exit=0):
          "compare": {"files": "ignore"}}
     if files:
         c["files"] = files
-    if "--nope" in args:
+    if "--nope" in args or name == "brain-broken":
         c["compare"]["stderr"] = "nonempty"
     write(f"sweep-{name}", c)
 
@@ -159,4 +162,6 @@ sweep("messy-no-manager", messy, am_exit=1)
 sweep("remote", remote)
 sweep("models", models)
 sweep("vault", work, ["--json"], files=VAULT)
+sweep("brain-broken", clean, files={"home/.claude/second-brain.json": "{"})
+sweep("brain-no-vault", clean, files={"home/.claude/second-brain.json": "{}"})
 sweep("bad-option", "true", ["--nope"])

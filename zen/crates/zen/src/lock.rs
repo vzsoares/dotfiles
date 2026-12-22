@@ -7,7 +7,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -21,6 +21,7 @@ use signal_hook::iterator::Signals;
 const DEFAULT_WAIT: u64 = 1800;
 const EX_TIMEOUT: i32 = 75;
 const TAIL_LINES: usize = 40;
+const TAIL_CHUNK: u64 = 64 * 1024;
 const LOG_KEEP: Duration = Duration::from_secs(8 * 86_400);
 const GUARD_TTL: i64 = 60;
 
@@ -396,6 +397,36 @@ fn date_line() -> String {
         .unwrap_or_default()
 }
 
+/// The last `TAIL_LINES` lines, reading the log backwards so a huge one costs little.
+fn tail(log: &Path) -> io::Result<Vec<u8>> {
+    let mut file = File::open(log)?;
+    let mut start = file.seek(SeekFrom::End(0))?;
+    let mut data = Vec::new();
+    loop {
+        let body = data.strip_suffix(b"\n").unwrap_or(&data);
+        let cut = body
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, b)| **b == b'\n')
+            .nth(TAIL_LINES - 1)
+            .map(|(i, _)| i + 1);
+        if let Some(cut) = cut {
+            return Ok(data.split_off(cut));
+        }
+        if start == 0 {
+            return Ok(data);
+        }
+        let step = start.min(TAIL_CHUNK);
+        start -= step;
+        file.seek(SeekFrom::Start(start))?;
+        let mut chunk = vec![0; step as usize];
+        file.read_exact(&mut chunk)?;
+        chunk.append(&mut data);
+        data = chunk;
+    }
+}
+
 struct Run<'a> {
     name: &'a str,
     cmdline: String,
@@ -406,17 +437,9 @@ struct Run<'a> {
 impl Run<'_> {
     /// Prints the log's tail and the summary line, and records the run.
     fn finish(&self, status: i32, ran: u64) {
-        let data = fs::read(&self.log).unwrap_or_default();
-        let body = data.strip_suffix(b"\n").unwrap_or(&data);
-        let cut = body
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, b)| **b == b'\n')
-            .nth(TAIL_LINES - 1)
-            .map_or(0, |(i, _)| i + 1);
+        let data = tail(&self.log).unwrap_or_default();
         let mut out = io::stdout().lock();
-        let _ = out.write_all(&data[cut..]);
+        let _ = out.write_all(&data);
         if data.last().is_some_and(|b| *b != b'\n') {
             let _ = out.write_all(b"\n");
         }
@@ -617,5 +640,24 @@ pub fn run(args: Vec<OsString>) -> i32 {
             }
         }
         _ => run_args(&first, &args[1..]),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tail_crosses_chunks() {
+        let path = std::env::temp_dir().join(format!("zen-tail-{}", std::process::id()));
+        // Lines long enough that 40 of them span several chunks.
+        let line = |i: usize| format!("{i} {}\n", "x".repeat(5000));
+        for count in [0, 39, 40, 41, 100] {
+            let all: String = (0..count).map(line).collect();
+            let want: String = (count.saturating_sub(40)..count).map(line).collect();
+            assert!(fs::write(&path, &all).is_ok());
+            assert_eq!(tail(&path).unwrap_or_default(), want.as_bytes(), "{count}");
+        }
+        let _ = fs::remove_file(&path);
     }
 }

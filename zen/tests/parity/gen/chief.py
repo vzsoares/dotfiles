@@ -39,6 +39,8 @@ ONE = [session("c1"), session("c0", archived=True), session("w", "worker"),
 sent = {"match": "send", "stdout": '{"message_id": 77}'}
 case("send", ["hello there"], ONE, [sent])
 case("send-json", ["h\u00e9", "--json"], ONE, [sent])
+case("send-dashed", ["- done: x", "--json"], ONE, [sent])
+case("send-dashed-number", ["-1 blocked"], ONE, [sent])
 case("send-id-key", ["x"], ONE, [{"match": "send", "stdout": '{"id": "m9"}'}])
 case("send-errored-chief-is-live", ["x"], [session("c2", status="errored")], [sent])
 case("send-silent-failure", ["x"], ONE, [

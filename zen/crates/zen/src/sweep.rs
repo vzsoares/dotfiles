@@ -66,7 +66,8 @@ fn read_json(path: &Path) -> Result<Value, String> {
 }
 
 fn vault_config() -> Result<Value, String> {
-    if !paths::home().join(".claude/second-brain.json").exists() {
+    let brain = paths::home().join(".claude/second-brain.json");
+    if !brain.exists() || read_json(&brain)?["vault"].as_str().is_none() {
         return Ok(Value::Null);
     }
     let Ok(dir) = vault::path() else {
