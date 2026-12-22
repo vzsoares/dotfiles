@@ -17,7 +17,9 @@ pub fn style(text: &str, flags: &[&str]) {
 pub fn capture(args: &[&str]) -> Option<String> {
     let out = Command::new("gum")
         .args(args)
+        .stdin(Stdio::inherit())
         .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
         .output()
         .ok()?;
     out.status

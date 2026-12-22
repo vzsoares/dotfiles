@@ -301,6 +301,9 @@ case(D, "add-url-two-files", ["add", "src/page.html", "src/note.md", "-u", "http
      files={**CFG, **SRC, **TOOLSD}, stubs=STUBSD, **common)
 case(D, "add-second-file-missing", ["add", "src/note.md", "src/ghost.md"],
      files={**CFG, **SRC}, stubs=STUBSD, **common)
+case(D, "add-file-already-in-vault", ["add", "vault/raw/docs/inbox/note.md"],
+     files={**CFG, "home/vault/raw/docs/inbox/note.md": "# keep me\n"}, stubs=STUBSD,
+     real=RD, cwd="home", compare={**DC, "stderr": "nonempty"})
 case(D, "add-dash-argument-is-a-file", ["add", "--bogus"], files={**CFG, **SRC},
      stubs=STUBSD, **common)
 case(D, "add-option-without-value", ["add", "src/note.md", "-n"], files={**CFG, **SRC},

@@ -1,0 +1,12 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "cp: $TMP/home/vault/raw/docs/inbox/note.md and vault/raw/docs/inbox/note.md are identical (not copied).\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}\n",
+    "home/vault/raw/docs/inbox/note.md": "# keep me\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

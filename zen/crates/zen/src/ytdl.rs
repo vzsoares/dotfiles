@@ -259,10 +259,14 @@ fn unique(path: PathBuf) -> PathBuf {
     let suffix = py_suffix(&name);
     let stem = &name[..name.len() - suffix.len()];
     let parent = path.parent().unwrap_or(Path::new(""));
-    (1..)
-        .map(|n| parent.join(format!("{stem} ({n}){suffix}")))
-        .find(|c| !c.exists())
-        .unwrap_or(path)
+    let mut n = 1;
+    loop {
+        let candidate = parent.join(format!("{stem} ({n}){suffix}"));
+        if !candidate.exists() {
+            return candidate;
+        }
+        n += 1;
+    }
 }
 
 /// `shutil.move`: a rename, else a copy and delete across filesystems.

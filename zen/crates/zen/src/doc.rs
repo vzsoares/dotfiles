@@ -84,6 +84,7 @@ fn body(src: &Path, engine: Engine) -> Result<String, i32> {
                 .args(["--from", "markitdown[all]", "markitdown"])
                 .arg(src)
                 .stdout(Stdio::piped())
+                .stderr(Stdio::inherit())
                 .output()
                 .map_err(|e| die(&format!("uvx: {e}")))?;
             if !out.status.success() {
@@ -213,7 +214,12 @@ fn cmd_add(args: &[String]) -> Done {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let copy = dest.join(&name);
-        if fs::copy(f, &copy).is_err() {
+        // fs::copy truncates the target first: adding a vault file to itself would empty it.
+        if fs::canonicalize(f)
+            .ok()
+            .is_some_and(|a| Some(a) == fs::canonicalize(&copy).ok())
+            || fs::copy(f, &copy).is_err()
+        {
             eprintln!("cp: {f} and {} are identical or unwritable", copy.display());
             return Err(1);
         }
@@ -276,6 +282,7 @@ fn fetch_into(tmp: &Path, url: &str, slug: &str, pass: &[String]) -> Done {
         .arg(&download)
         .args(["-w", "%{content_type}", url])
         .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
         .output();
     let ctype = match out {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
