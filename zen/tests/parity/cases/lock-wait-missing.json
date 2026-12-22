@@ -1,0 +1,10 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "t",
+  "--wait"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ }
+}

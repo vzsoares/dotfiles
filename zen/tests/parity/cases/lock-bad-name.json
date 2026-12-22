@@ -1,0 +1,11 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "a/b",
+  "--",
+  "true"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ }
+}

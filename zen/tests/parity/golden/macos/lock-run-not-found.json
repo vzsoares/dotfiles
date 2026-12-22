@@ -1,0 +1,9 @@
+{
+  "exit": 127,
+  "stdout": "$TMP/bin/zen-lock: line 300: no-such-command: command not found\nzen-lock: t exit 127 · waited Ns · ran Ns · log $TMP/home/.cache/zen/lock-logs/t-STAMP.log\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "old Mon\npid=99999999\nhost=elsewhere\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/t.lock/owner": "old Mon\npid=99999999\nhost=elsewhere\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

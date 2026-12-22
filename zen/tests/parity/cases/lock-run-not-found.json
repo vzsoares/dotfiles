@@ -1,0 +1,14 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "t",
+  "--",
+  "no-such-command"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ },
+ "compare": {
+  "stdout": "ignore"
+ }
+}

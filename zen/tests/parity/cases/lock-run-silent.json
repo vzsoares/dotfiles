@@ -1,0 +1,13 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "t",
+  "--",
+  "bash",
+  "-c",
+  ":"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ }
+}

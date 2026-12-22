@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "stdout": "zen-lock: t is not held\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "usage: zen-lock <name> [--wait SECS] -- <cmd...>\n       zen-lock status <name>\n       zen-lock break <name>\n\n  --wait SECS  give up after SECS seconds (default 1800); exit 75 on timeout\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,13 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "t",
+  "--",
+  "bash",
+  "-c",
+  "for i in {1..50}; do echo line $i; done; echo err >&2"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ }
+}

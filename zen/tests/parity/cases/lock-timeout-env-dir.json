@@ -1,0 +1,17 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "t",
+  "--wait",
+  "1",
+  "--",
+  "true"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1",
+  "ZEN_LOCK_DIR": "$TMP/home/d"
+ },
+ "files": {
+  "home/d/t.lock/owner": "task-1 Mon Dec 21 10:00:00 -03 2026\n"
+ }
+}

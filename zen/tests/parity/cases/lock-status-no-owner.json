@@ -1,0 +1,13 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "status",
+  "t"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ },
+ "files": {
+  "home/.cache/zen/t.lock/keep": ""
+ }
+}

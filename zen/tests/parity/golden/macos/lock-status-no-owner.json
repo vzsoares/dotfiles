@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "held, no owner file\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/t.lock/keep": ""
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

@@ -1,0 +1,11 @@
+{
+  "exit": 75,
+  "stdout": "",
+  "stderr": "zen-lock: waiting for t, held by: task-1 Mon Dec 21 10:00:00 -03 2026\nzen-lock: timed out after 1s waiting for t\n",
+  "files": {
+    "home/d/t.lock/owner": "task-1 Mon Dec 21 10:00:00 -03 2026\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

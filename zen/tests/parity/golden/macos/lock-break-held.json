@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "stdout": "zen-lock: breaking t held by: task-1 Mon Dec 21 10:00:00 -03 2026\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

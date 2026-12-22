@@ -7,6 +7,7 @@ mod board;
 mod config;
 mod gate;
 mod hash;
+mod lock;
 mod quota;
 mod report;
 mod resume_watch;
@@ -26,6 +27,7 @@ const TOOLS: &[(&str, Run)] = &[
     ("gate", gate::run),
     ("hash", hash::run),
     ("inbox", inbox),
+    ("lock", lock::run),
     ("quota", quota::run),
     ("report", report::run),
     ("resume-watch", resume_watch::run),

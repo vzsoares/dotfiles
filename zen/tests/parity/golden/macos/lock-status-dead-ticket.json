@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "free\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/t.queue/0001.5": "session=x\n"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

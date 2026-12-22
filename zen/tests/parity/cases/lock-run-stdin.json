@@ -1,0 +1,14 @@
+{
+ "tool": "zen-lock",
+ "args": [
+  "t",
+  "--wait",
+  "5",
+  "--",
+  "cat"
+ ],
+ "env": {
+  "ZEN_LOCK_POLL": "0.1"
+ },
+ "stdin": "piped\n"
+}

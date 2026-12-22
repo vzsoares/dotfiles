@@ -29,6 +29,7 @@ LINKS=(
     "zen-am-prune:scripts/am_prune.py"
     "zen-role:scripts/role.py"
     "zen-route:scripts/route.py"
+    # Ported into zen (`zen lock`), not switched: "zen-lock:zen:scripts/lock.sh"
     "zen-lock:scripts/lock.sh"
     "zen-resume-watch:zen:scripts/resume-watch.sh"
     "zen-rotate:zen:scripts/rotate.py"

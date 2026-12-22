@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "zen-lock: invalid lock name '.x'\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

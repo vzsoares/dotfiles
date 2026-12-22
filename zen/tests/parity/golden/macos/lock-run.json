@@ -1,0 +1,9 @@
+{
+  "exit": 3,
+  "stdout": "a\nb\nzen-lock: t exit 3 · waited Ns · ran Ns · log $TMP/home/.cache/zen/lock-logs/t-STAMP.log\n",
+  "stderr": "",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}
