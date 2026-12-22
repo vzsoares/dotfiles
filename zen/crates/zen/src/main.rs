@@ -5,13 +5,19 @@ mod am_prune;
 mod await_;
 mod bell;
 mod board;
+mod cava;
 mod chief;
+mod cockpit;
 mod commit;
 mod config;
+mod doc;
+mod env;
 mod gate;
+mod gum;
 mod hash;
 mod lock;
 mod merge;
+mod pgp;
 mod quota;
 mod release;
 mod report;
@@ -20,6 +26,8 @@ mod role;
 mod rotate;
 mod sweep;
 mod telemetry;
+mod wrapup;
+mod ytdl;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -31,14 +39,19 @@ const TOOLS: &[(&str, Run)] = &[
     ("await", await_::run),
     ("bell", bell::run),
     ("board", board::run),
+    ("cava", cava::run),
     ("chief", chief::run),
+    ("cockpit", cockpit::run),
     ("commit", commit::run),
     ("config", config::run),
+    ("doc", doc::run),
+    ("env", env::run),
     ("gate", gate::run),
     ("hash", hash::run),
     ("inbox", inbox),
     ("lock", lock::run),
     ("merge", merge::run),
+    ("pgp", pgp::run),
     ("quota", quota::run),
     ("release", release::run),
     ("report", report::run),
@@ -47,6 +60,8 @@ const TOOLS: &[(&str, Run)] = &[
     ("rotate", rotate::run),
     ("sweep", sweep::run),
     ("telemetry", telemetry::run),
+    ("wrapup", wrapup::run),
+    ("ytdl", ytdl::run),
 ];
 
 /// `zen inbox watch` runs the panel; every other subcommand is the CLI's.

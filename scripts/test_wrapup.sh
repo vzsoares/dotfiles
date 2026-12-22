@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for the SessionEnd hook of scripts/wrapup.sh. Run with:
 #   bash scripts/test_wrapup.sh
+# ZEN_BIN=<zen binary> runs the same checks against `zen wrapup`.
 # claude is a stub on PATH and HOME is a temp dir; no wrap-up really runs.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,6 +10,12 @@ TMP="$(mktemp -d)"
 FAILS=0
 
 trap 'rm -rf "$TMP"' EXIT
+if [ -n "${ZEN_BIN:-}" ]; then
+	ln -s "$ZEN_BIN" "$TMP/zen-wrapup"
+	RUN=("$TMP/zen-wrapup")
+else
+	RUN=(bash "$WRAPUP")
+fi
 
 mkdir "$TMP/bin"
 cat >"$TMP/bin/claude" <<'STUB'
@@ -37,7 +44,7 @@ reset() {
 }
 hook() { # reason
 	printf '{"transcript_path":"%s","cwd":"%s","reason":"%s"}' "$TMP/t.jsonl" "$TMP" "$1" |
-		bash "$WRAPUP" hook
+		"${RUN[@]}" hook
 }
 # The hook makes $STARTED right before it detaches the run.
 ran() {
