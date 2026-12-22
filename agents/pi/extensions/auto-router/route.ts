@@ -205,6 +205,9 @@ export function decide<M extends ModelRef>(
 
     let used: Level = level;
     let result = pick(routes, level, registry, denied, exclude);
+    if (!result.ok && exclude.size > 0) {
+        result = pick(routes, level, registry, denied);
+    }
     if (!result.ok && level === 'high') {
         const low = pick(routes, 'low', registry, denied, exclude);
         if (low.ok) {

@@ -385,3 +385,31 @@ describe('rewriteForRouter', () => {
         expect(rewriteForRouter(model('other', 'router'), bad)).toBe(bad);
     });
 });
+
+describe('transient errors', () => {
+    test('a 500 on the last undenied high model does not downgrade', () => {
+        const only = registry(model('sonnet'), model('haiku'));
+        const state = {
+            denied: ['github-copilot/gpt'],
+            noticed: [],
+            downgraded: false,
+        };
+        const r = decide(
+            routes,
+            retryReq(model('sonnet'), 'high', '500 server error'),
+            only,
+            state,
+        );
+        expect(r.ok && r.model.id).toBe('sonnet');
+        expect(r.state.downgraded).toBe(false);
+    });
+
+    test('a no-op request keeps the state unchanged', () => {
+        const r = decide(
+            routes,
+            { reason: 'user', thinkingLevel: 'high' },
+            full,
+        );
+        expect(r.state).toEqual(emptyState());
+    });
+});
