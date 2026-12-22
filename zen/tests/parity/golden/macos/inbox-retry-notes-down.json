@@ -5,7 +5,7 @@
   "files": {},
   "calls": [
     "agent-manager [sessions] [--json]",
-    "agent-manager [message-status] [m-1] [--json]",
+    "agent-manager [message-status] [m-1] [--from] [zen-inbox] [--json]",
     "agent-manager [sessions] [--json]"
   ],
   "http": [],

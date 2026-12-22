@@ -667,6 +667,8 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
             .map_err(|e| e.to_string())?;
         let stdout = str_of(rule, "stdout").replace("$TMP", &root.to_string_lossy());
         fs::write(data.join(format!("{i}.out")), stdout).map_err(|e| e.to_string())?;
+        fs::write(data.join(format!("{i}.err")), str_of(rule, "stderr"))
+            .map_err(|e| e.to_string())?;
         let code = rule.get("exit").and_then(Value::as_i64).unwrap_or(0);
         let d = data.display();
         let sleep = rule
@@ -684,7 +686,7 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
             None => (String::new(), ""),
         };
         script += &format!(
-            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then {open}{sleep}cat '{d}/{i}.out'; exit {code}; {close}fi\n",
+            "m=$(cat '{d}/{i}.match'); if [[ $args == *\"$m\"* ]]; then {open}{sleep}cat '{d}/{i}.out'; cat '{d}/{i}.err' >&2; exit {code}; {close}fi\n",
         );
     }
     script += "exit 0\n";

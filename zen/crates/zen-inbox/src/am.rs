@@ -230,9 +230,17 @@ pub(crate) fn chief(message: &str) -> (String, String, bool) {
     }
 }
 
-/// agent-manager's status for a message: `(status, error)`.
+/// agent-manager's state of a message: `(state, error)`.
 pub(crate) fn message_status(mid: &str) -> (String, String) {
-    let out = match exec(&["agent-manager", "message-status", mid, "--json"]) {
+    let base = ["agent-manager", "message-status", mid];
+    let mut r = exec(&[&base[..], &["--from", "zen-inbox", "--json"]].concat());
+    if let Ran::Done(out) = &r
+        && out.code != 0
+        && out.stderr.contains(SENDER_REFUSED)
+    {
+        r = exec(&[&base[..], &["--json"]].concat());
+    }
+    let out = match r {
         Ran::Done(out) => out,
         Ran::TimedOut => {
             return (
@@ -250,11 +258,11 @@ pub(crate) fn message_status(mid: &str) -> (String, String) {
         return (String::new(), text);
     }
     match decode(&out.stdout) {
-        Some(Value::Object(m)) if py::truthy(m.get("status")) => (
-            m.get("status").map(py::str_of).unwrap_or_default(),
+        Some(Value::Object(m)) if py::truthy(m.get("state")) => (
+            m.get("state").map(py::str_of).unwrap_or_default(),
             String::new(),
         ),
-        _ => (String::new(), "message-status printed no status".into()),
+        _ => (String::new(), "message-status printed no state".into()),
     }
 }
 

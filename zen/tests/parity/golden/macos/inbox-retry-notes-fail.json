@@ -10,7 +10,7 @@
     "agent-manager [send] [w1] [[zen-inbox] Reply to your note n1 (#7 Plan): (written 1h ago)",
     "] [--from] [zen-inbox] [--json]",
     "agent-manager [sessions] [--json]",
-    "agent-manager [message-status] [m-1] [--json]",
+    "agent-manager [message-status] [m-1] [--from] [zen-inbox] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [send] [w1] [[zen-inbox] Reply 2 to your note n2 (More): (written 30m ago)",

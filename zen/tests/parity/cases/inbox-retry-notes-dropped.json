@@ -30,7 +30,7 @@
       },
       {
         "match": "message-status",
-        "stdout": "{\"status\": \"dropped\"}"
+        "stdout": "{\"state\": \"dropped\"}"
       },
       {
         "match": "send ",

@@ -778,10 +778,14 @@ REPLIES = (NOTE(1, title="Plan", task="7", sid="w1", name="worker-1", replies=[(
                   claimed_at=FRESH)
            + NOTE(4, sid="w1", name="worker-1", replies=[("d", T0)], delivery="sent", replied_at=T0)
            + BRIEF("w1", "7", title="Port"))
-STATUS = [{"match": "message-status m-1", "stdout": "{\"status\": \"delivered\"}"}]
+STATUS = [{"match": "message-status m-1", "stdout": "{\"state\": \"delivered\"}"}]
 case("retry-notes", ["retry", "w1"], db=REPLIES, stubs=OK, me="s1")
 case("retry-notes-accepted", ["retry", "worker-1"], db=REPLIES, stubs=am(*STATUS), me="s1")
-case("retry-notes-dropped", ["retry", "w1"], db=REPLIES, stubs=am({"match": "message-status", "stdout": "{\"status\": \"dropped\"}"}), me="s1")
+case("retry-notes-dropped", ["retry", "w1"], db=REPLIES, stubs=am({"match": "message-status", "stdout": "{\"state\": \"dropped\"}"}), me="s1")
+case("retry-notes-status-in-session", ["retry", "w1"], db=REPLIES, me="s1", stubs=am(
+    {"match": "--from zen-inbox", "exit": 1,
+     "stderr": "a sender name is for a caller with no session\n"},
+    {"match": "message-status", "stdout": "{\"state\": \"dropped\"}"}))
 case("retry-notes-fail", ["retry", "w1"], db=REPLIES, stubs=FAIL, me="s1")
 case("retry-notes-down", ["retry", "w1"], db=REPLIES,
      stubs=am(sess=SESSIONS.replace("\"busy\", \"running\": true", "\"busy\", \"running\": false")), me="s1")

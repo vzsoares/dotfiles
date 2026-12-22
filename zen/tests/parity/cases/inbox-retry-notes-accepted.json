@@ -30,7 +30,7 @@
       },
       {
         "match": "message-status m-1",
-        "stdout": "{\"status\": \"delivered\"}"
+        "stdout": "{\"state\": \"delivered\"}"
       },
       {
         "match": "send ",
