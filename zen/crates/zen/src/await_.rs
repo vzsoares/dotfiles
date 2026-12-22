@@ -29,6 +29,7 @@ const BG_GRACE: &str = "45m";
 const REREAD_TRIES: usize = 4;
 const SUMMARY_MAX: usize = 1500;
 const POLL: f64 = 1.0;
+const PANE_TAIL: usize = 6;
 
 const HELP: &str = "usage: zen-await <session>... [--timeout 4h] [--bg-grace 45m] [--new] [--json]
        zen-await --summary <session>... [--json]
@@ -96,6 +97,11 @@ fn re(p: &str) -> Regex {
 
 static MARKER: LazyLock<Regex> = LazyLock::new(|| re(r"\b(?:WORKER_DONE|SPEC_READY)\s+#?(\d+)\b"));
 static TASK: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)(?:\btask\s*|#)(\d+)\b"));
+static CODEX_BUSY: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"(?i)^\s*[•◦●○·]?\s*[A-Z][a-z]+(?:\s[a-z]+)?\s*\((?:\d+h\s*)?(?:\d+m\s*)?\d+s\s*[•·]\s*esc to interrupt\)(?:\s+[·•].*)?\s*$",
+    )
+});
 static DURATION_PART: LazyLock<Regex> = LazyLock::new(|| re(r"(\d+(?:\.\d+)?)([hms])"));
 static ESCALATION: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     ["failing", "tried", "cause", "needs"]
@@ -297,6 +303,33 @@ fn reread_session(session_id: &str, gap: f64) -> Reread {
 }
 
 /// False only when the manager shows the session dead or gone.
+/// True when the tail of the pane shows a working status line.
+fn pane_busy(pane: &str) -> bool {
+    let lines: Vec<&str> = pane.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(PANE_TAIL)..]
+        .iter()
+        .any(|l| CODEX_BUSY.is_match(l))
+}
+
+/// A live codex session whose own pane still shows its working status line.
+/// Codex writes no transcript zen-await reads; an unreadable pane is not busy.
+fn codex_busy(s: &Session) -> bool {
+    if field(s, "tool") != "codex" {
+        return false;
+    }
+    let (code, out) = zen_am::agent_manager(&["read", field(s, "id"), "--json"]);
+    if code != 0 {
+        return false;
+    }
+    match serde_json::from_str::<Value>(&out) {
+        Ok(Value::Object(m)) => m
+            .get("output")
+            .and_then(Value::as_str)
+            .is_some_and(pane_busy),
+        _ => false,
+    }
+}
+
 fn session_alive(session_id: &str, gap: f64) -> bool {
     match reread_session(session_id, gap) {
         Reread::Found(s) => is_live(&s),
@@ -425,6 +458,11 @@ fn await_sessions(sessions: &[Session], o: &Opts, root: Option<&Path>) -> Event 
                 .find(|(id, _)| *id == sid)
                 .map_or("", |(_, u)| u);
             if o.new_only && stale && uuid == seen_uuid {
+                sleep(o.poll * 5.0);
+                continue;
+            }
+            if stale && codex_busy(&current) {
+                silent.retain(|(id, _)| *id != sid);
                 sleep(o.poll * 5.0);
                 continue;
             }
@@ -657,6 +695,28 @@ mod tests {
         let (s, id) = classify("waiting on you, see #5");
         assert!(s == State::Idle && id.as_deref() == Some("5"));
         assert!(classify("failing and tried").0 == State::Idle);
+    }
+
+    #[test]
+    fn pane_busy_matches_only_the_status_line() {
+        let composer = "\n› Ask Codex\n\n  gpt-5 high";
+        for (line, busy) in [
+            ("• Working (3s • esc to interrupt)", true),
+            (
+                "◦ Thinking (1h 2m 3s • esc to interrupt) · 1 background terminal",
+                true,
+            ),
+            ("Working (45s • esc to interrupt)", true),
+            ("\"• Working (3s • esc to interrupt)\"", false),
+            ("> • Working (3s • esc to interrupt)", false),
+            ("it says Working (3s • esc to interrupt) here", false),
+            ("• Worked for 3m 02s", false),
+        ] {
+            assert_eq!(pane_busy(&format!("{line}{composer}")), busy, "{line}");
+        }
+        let old = format!("• Working (3s • esc to interrupt)\n{}", "out\n".repeat(10));
+        assert!(!pane_busy(&old));
+        assert!(!pane_busy(""));
     }
 
     #[test]

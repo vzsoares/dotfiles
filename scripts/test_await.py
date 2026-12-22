@@ -458,6 +458,181 @@ def test_fresh_worker_dead_returns_at_once(
     assert ev.exit_code == 20
 
 
+def _codex(status: str = "idle", sid: str = "cdx") -> dict[str, object]:
+    return {**_session("/repo", status=status, sid=sid), "tool": "codex"}
+
+
+BUSY = "• Working (2m 03s • esc to interrupt)"
+COMPOSER = ["", "› Ask Codex to do anything", "", "  gpt-5 high · ~/repo"]
+
+
+def _pane(fake_am: Path, *lines: str) -> None:
+    (fake_am / "read.json").write_text(json.dumps({"output": "\n".join(lines)}))
+
+
+@pytest.mark.parametrize(
+    ("line", "busy"),
+    [
+        ("• Working (3s • esc to interrupt)", True),
+        ("◦ Thinking (1h 2m 3s • esc to interrupt) · 1 background terminal", True),
+        ("Working (45s • esc to interrupt)", True),
+        ('"• Working (3s • esc to interrupt)"', False),
+        ("> • Working (3s • esc to interrupt)", False),
+        ("the status says Working (3s • esc to interrupt) here", False),
+        ("• Worked for 3m 02s", False),
+    ],
+)
+def test_codex_busy_matches_only_the_status_line(
+    fake_am: Path, line: str, busy: bool
+) -> None:
+    _pane(fake_am, line, *COMPOSER)
+    assert zen_await.codex_busy(_codex()) is busy
+
+
+def test_codex_busy_only_in_tail(fake_am: Path) -> None:
+    _pane(fake_am, BUSY, *["more output"] * 10)
+    assert not zen_await.codex_busy(_codex())
+
+
+def test_codex_busy_unreadable_pane(fake_am: Path) -> None:
+    assert not zen_await.codex_busy(_codex())
+    (fake_am / "read.json").write_text("not json")
+    assert not zen_await.codex_busy(_codex())
+
+
+def test_busy_pane_is_ignored_for_other_tools(fake_am: Path) -> None:
+    _pane(fake_am, BUSY, *COMPOSER)
+    assert not zen_await.codex_busy(_session("/repo"))
+
+
+def test_busy_codex_outlasts_startup_grace(
+    projects: Path, fake_am: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _codex()
+    monkeypatch.setattr(zen_await, "STARTUP_GRACE", 0.2)
+    _reached(fake_am, s)
+    _pane(fake_am, "output", BUSY, *COMPOSER)
+    timer = threading.Timer(0.8, _pane, (fake_am, "done", *COMPOSER))
+    timer.start()
+    started = time.monotonic()
+    ev = zen_await.await_sessions([s], timeout=10, root=projects, poll=0.01)
+    timer.join()
+    assert (ev.state, ev.exit_code) == ("idle", 11)
+    assert ev.summary.startswith("no reply yet after")
+    # The grace restarts once the work ends instead of counting the busy time.
+    assert time.monotonic() - started >= 0.8 + 0.2
+
+
+def test_busy_codex_restarts_silent_grace_after_each_burst(
+    projects: Path, fake_am: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _codex()
+    monkeypatch.setattr(zen_await, "STARTUP_GRACE", 0.5)
+    _reached(fake_am, s)
+    _pane(fake_am, BUSY, *COMPOSER)
+    timers = [
+        threading.Timer(0.3, _pane, (fake_am, "idle", *COMPOSER)),
+        threading.Timer(0.6, _pane, (fake_am, BUSY, *COMPOSER)),
+        threading.Timer(1.2, _pane, (fake_am, "idle", *COMPOSER)),
+    ]
+    for t in timers:
+        t.start()
+    started = time.monotonic()
+    ev = zen_await.await_sessions([s], timeout=10, root=projects, poll=0.01)
+    for t in timers:
+        t.join()
+    assert ev.state == "idle"
+    assert time.monotonic() - started >= 1.2 + 0.5
+
+
+def test_busy_codex_times_out_at_caller_timeout(projects: Path, fake_am: Path) -> None:
+    s = _codex()
+    _reached(fake_am, s)
+    _pane(fake_am, BUSY, *COMPOSER)
+    ev = zen_await.await_sessions([s], timeout=0.4, root=projects, poll=0.01)
+    assert (ev.state, ev.exit_code) == ("timeout", 124)
+
+
+def test_busy_codex_beats_stale_marker(
+    projects: Path, fake_am: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _codex()
+    _write_transcript(projects, s, [_assistant("old\nWORKER_DONE 9")])
+    _reached(fake_am, s)
+    _pane(fake_am, BUSY, *COMPOSER)
+    ev = zen_await.await_sessions([s], timeout=0.4, root=projects, poll=0.01)
+    assert ev.state == "timeout"
+
+
+def test_quoted_working_text_does_not_hold_idle_codex(
+    projects: Path, fake_am: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _codex()
+    monkeypatch.setattr(zen_await, "STARTUP_GRACE", 0.2)
+    _reached(fake_am, s)
+    _pane(fake_am, f'"{BUSY}"', "> quoted above", *COMPOSER)
+    ev = zen_await.await_sessions([s], timeout=10, root=projects, poll=0.01)
+    assert ev.summary.startswith("no reply yet after")
+
+
+def test_unreadable_pane_keeps_existing_idle(
+    projects: Path, fake_am: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _codex()
+    monkeypatch.setattr(zen_await, "STARTUP_GRACE", 0.2)
+    _reached(fake_am, s)
+    ev = zen_await.await_sessions([s], timeout=10, root=projects, poll=0.01)
+    assert ev.summary.startswith("no reply yet after")
+
+
+def test_waiting_codex_is_idle_even_with_busy_pane(
+    projects: Path, fake_am: Path
+) -> None:
+    s = _codex(status="waiting")
+    _reached(fake_am, s)
+    _pane(fake_am, BUSY, *COMPOSER)
+    ev = zen_await.await_sessions([s], timeout=10, root=projects, poll=0.01)
+    assert (ev.state, ev.exit_code) == ("idle", 11)
+    assert ev.summary.startswith("waiting for input")
+
+
+def test_dead_codex_is_dead_even_with_busy_pane(projects: Path, fake_am: Path) -> None:
+    s = _codex(status="dead")
+    _reached(fake_am, s)
+    _pane(fake_am, BUSY, *COMPOSER)
+    ev = zen_await.await_sessions([s], timeout=10, root=projects, poll=0.01)
+    assert ev.exit_code == 20
+
+
+def test_busy_codex_does_not_hold_back_another_session(
+    projects: Path, fake_am: Path
+) -> None:
+    busy = _codex(sid="cdx")
+    done = _session("/other", sid="dn")
+    _write_transcript(projects, done, [_assistant("ok\nWORKER_DONE 3")])
+    (fake_am / "wait.json").write_text(json.dumps({"reached": True, "session": busy}))
+    _pane(fake_am, BUSY, *COMPOSER)
+    script = fake_am.parent / "bin" / "agent-manager"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = wait ] && [ "$2" = dn ]; then\n'
+        f"  echo '{json.dumps({'reached': True, 'session': done})}'\n"
+        'else cat "$FAKE_AM/$1.json"; fi\n'
+    )
+    ev = zen_await.await_sessions([busy, done], timeout=10, root=projects, poll=0.01)
+    assert (ev.state, ev.task_id) == ("done", "3")
+
+
+def test_busy_codex_with_new_keeps_waiting(projects: Path, fake_am: Path) -> None:
+    s = _codex()
+    _reached(fake_am, s)
+    _pane(fake_am, BUSY, *COMPOSER)
+    ev = zen_await.await_sessions(
+        [s], timeout=0.4, new_only=True, root=projects, poll=0.01
+    )
+    assert ev.state == "timeout"
+
+
 @pytest.mark.parametrize(
     "current",
     [

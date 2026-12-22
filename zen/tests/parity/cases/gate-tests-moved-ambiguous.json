@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/old/test_a.py b/old/test_a.py\ndeleted file mode 100644\n--- a/old/test_a.py\n+++ /dev/null\n@@ -1,1 +1,0 @@\n-def test_a():\ndiff --git a/x/test_a.py b/x/test_a.py\nnew file mode 100644\n--- /dev/null\n+++ b/x/test_a.py\n@@ -1,0 +1,1 @@\n+def test_a():\ndiff --git a/y/test_a.py b/y/test_a.py\nnew file mode 100644\n--- /dev/null\n+++ b/y/test_a.py\n@@ -1,0 +1,1 @@\n+def test_a():\n",
+    "exit": 0
+   }
+  ]
+ }
+}

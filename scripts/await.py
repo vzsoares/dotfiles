@@ -43,7 +43,9 @@
 #      no turns.
 #      A live session that is not waiting and has no end_turn yet (a worker
 #      still reading its spec) keeps being waited on; after 10m without a reply
-#      it returns idle. A claude turn that ends without a marker while a Bash
+#      it returns idle. A live codex session whose own pane (`agent-manager read`)
+#      still shows its working status line is never idle; the 10m restarts when
+#      the work ends. A claude turn that ends without a marker while a Bash
 #      background run it started has no <task-notification> yet is still
 #      working: the run's notification starts its next turn. Past --bg-grace
 #      from the turn's end it is idle, naming the pending run (a dev server).
@@ -105,6 +107,14 @@ STARTUP_GRACE = 600
 BG_GRACE = "45m"
 REREAD_TRIES = 4
 SUMMARY_MAX = 1500
+
+PANE_TAIL = 6
+CODEX_BUSY_RE = re.compile(
+    r"^\s*[•◦●○·]?\s*[A-Z][a-z]+(?:\s[a-z]+)?\s*"
+    r"\((?:\d+h\s*)?(?:\d+m\s*)?\d+s\s*[•·]\s*esc to interrupt\)"
+    r"(?:\s+[·•].*)?\s*$",
+    re.IGNORECASE,
+)
 
 MARKER_RE = re.compile(r"\b(WORKER_DONE|SPEC_READY)\s+#?(\d+)\b")
 TASK_RE = re.compile(r"(?:\btask\s*|#)(\d+)\b", re.IGNORECASE)
@@ -304,6 +314,27 @@ def session_alive(session_id: str, gap: float = 5.0) -> bool:
     return state == "unknown"
 
 
+def codex_busy(session: dict[str, object]) -> bool:
+    """True while a codex session's own pane tail shows its working status line.
+
+    Codex writes no transcript zen-await reads; an unreadable pane is not busy.
+    """
+    if session.get("tool") != "codex":
+        return False
+    code, out = _sessions.agent_manager("read", str(session["id"]), "--json")
+    if code != 0:
+        return False
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return False
+    pane = data.get("output") if isinstance(data, dict) else None
+    if not isinstance(pane, str):
+        return False
+    tail = [line for line in pane.splitlines() if line.strip()][-PANE_TAIL:]
+    return any(CODEX_BUSY_RE.match(line) for line in tail)
+
+
 def fmt_duration(seconds: float) -> str:
     return f"{seconds / 60:g}m" if seconds >= 60 else f"{seconds:g}s"
 
@@ -374,6 +405,10 @@ def await_sessions(
                 uuid = last_reply(current, root)[0]
                 stale = is_live(current) and current.get("status") != "waiting"
                 if new_only and stale and uuid == seen.get(sid, ""):
+                    time.sleep(poll * 5)
+                    continue
+                if stale and codex_busy(current):
+                    silent.pop(sid, None)
                     time.sleep(poll * 5)
                     continue
                 if stale and not uuid:

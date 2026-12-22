@@ -57,6 +57,7 @@ import posixpath
 import re
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -169,7 +170,9 @@ def parse_diff(text: str) -> list[FileDiff]:
             elif raw.startswith("new file mode"):
                 cur.status = "A"
             elif raw.startswith("+++ b/"):
-                cur.path = raw[6:]
+                cur.path = raw[6:].removesuffix("\t")
+            elif raw.startswith("rename to "):
+                cur.path = raw[10:]
         elif raw.startswith("+"):
             cur.added.append((new_line, raw[1:]))
             new_line += 1
@@ -237,6 +240,16 @@ def scan(files: list[FileDiff]) -> Report:
         for fd in files
         if fd.status != "D" and not is_test_path(fd.path)
     }
+    added_names = Counter(
+        Path(fd.path).name
+        for fd in files
+        if fd.status == "A" and is_test_path(fd.path) and not is_doc(fd.path)
+    )
+    deleted_names = Counter(
+        Path(fd.path).name
+        for fd in files
+        if fd.status == "D" and is_test_path(fd.path) and not is_doc(fd.path)
+    )
     cases_added = cases_removed = 0
     removed_by_file: list[tuple[str, int]] = []
 
@@ -244,7 +257,11 @@ def scan(files: list[FileDiff]) -> Report:
         if is_doc(fd.path):
             continue
         if fd.status == "D":
-            if is_test_path(fd.path):
+            if is_test_path(fd.path) and not (
+                added_names[Path(fd.path).name]
+                == deleted_names[Path(fd.path).name]
+                == 1
+            ):
                 report.hits.append(Hit(fd.path, 0, "test-deleted"))
             continue
         for lineno, text in fd.added:

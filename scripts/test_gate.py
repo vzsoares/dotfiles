@@ -300,6 +300,59 @@ def test_moved_tests_are_fine(repo: Path) -> None:
     assert gate.run_gate(repo, "dev").clean
 
 
+def _move_with_growth(repo: Path, dst: str, extra: int = 20) -> None:
+    body = "".join(f"it('c{i}', () => {{}})\n" for i in range(extra))
+    _git("rm", "-q", "src/auth.test.ts", cwd=repo)
+    _commit(repo, {dst: "it('a', () => {})\nit('b', () => {})\n" + body})
+
+
+def test_moved_and_grown_test_is_not_deleted(repo: Path) -> None:
+    _move_with_growth(repo, "lib/auth.test.ts")
+    assert gate.run_gate(repo, "dev").clean
+
+
+def test_moved_test_without_rename_detection(repo: Path) -> None:
+    _git("config", "diff.renames", "false", cwd=repo)
+    _move_with_growth(repo, "lib/auth.test.ts")
+    assert gate.run_gate(repo, "dev").clean
+
+
+def test_moved_test_that_lost_cases_still_hits(repo: Path) -> None:
+    _git("rm", "-q", "src/auth.test.ts", cwd=repo)
+    _commit(repo, {"lib/auth.test.ts": "it('a', () => {})\n"})
+    assert [h.rule for h in gate.run_gate(repo, "dev").hits] == ["tests-removed"]
+
+
+def test_ambiguous_basename_does_not_exempt(repo: Path) -> None:
+    _git("config", "diff.renames", "false", cwd=repo)
+    _git("rm", "-q", "src/auth.test.ts", cwd=repo)
+    body = "it('a', () => {})\nit('b', () => {})\n"
+    _commit(repo, {"a/auth.test.ts": body, "b/auth.test.ts": body})
+    rules = [(h.file, h.rule) for h in gate.run_gate(repo, "dev").hits]
+    assert ("src/auth.test.ts", "test-deleted") in rules
+
+
+def test_other_basename_is_still_deleted(repo: Path) -> None:
+    _git("config", "diff.renames", "false", cwd=repo)
+    _git("rm", "-q", "src/auth.test.ts", cwd=repo)
+    _commit(repo, {"lib/other.test.ts": "it('a', () => {})\nit('b', () => {})\n"})
+    rules = [(h.file, h.rule) for h in gate.run_gate(repo, "dev").hits]
+    assert rules == [("src/auth.test.ts", "test-deleted")]
+
+
+def test_moved_test_keeps_banned_lines(repo: Path) -> None:
+    _git("rm", "-q", "src/auth.test.ts", cwd=repo)
+    _commit(
+        repo,
+        {
+            "lib/auth.test.ts": (
+                "it('a', () => {})\nit('b', () => {})\nit.only('c', () => {})\n"
+            )
+        },
+    )
+    assert [h.rule for h in gate.run_gate(repo, "dev").hits] == ["skip-focus"]
+
+
 def test_mock_of_changed_file(repo: Path) -> None:
     _commit(
         repo,

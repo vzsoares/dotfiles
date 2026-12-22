@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/old/test_a.py b/new/test_a.py\nsimilarity index 90%\nrename from old/test_a.py\nrename to new/test_a.py\n--- a/old/test_a.py\n+++ b/new/test_a.py\n@@ -1 +1,2 @@\n-def test_a():\n+def test_a():\n+def test_b():\n",
+    "exit": 0
+   }
+  ]
+ }
+}

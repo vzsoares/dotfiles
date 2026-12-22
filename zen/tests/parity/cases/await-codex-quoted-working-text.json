@@ -1,0 +1,28 @@
+{
+  "tool": "zen-await",
+  "args": [
+    "w1"
+  ],
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "wait",
+        "stdout": "{\"reached\": true, \"session\": {\"id\": \"w1\", \"name\": \"worker\", \"status\": \"finished\", \"directory\": \"/work/repo\", \"agent_session_id\": \"conv1\", \"running\": true, \"archived\": false, \"tool\": \"codex\"}}",
+        "exit": 0
+      },
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"w1\", \"name\": \"worker\", \"status\": \"finished\", \"directory\": \"/work/repo\", \"agent_session_id\": \"conv1\", \"running\": true, \"archived\": false, \"tool\": \"codex\"}]",
+        "exit": 0
+      },
+      {
+        "match": "read",
+        "stdout": "{\"output\": \"\\\"\\u2022 Working (2m 03s \\u2022 esc to interrupt)\\\"\\n> \\u2022 Working (2s \\u2022 esc to interrupt)\\n\\n\\u203a Ask Codex to do anything\\n\\n  gpt-5 high \\u00b7 ~/repo\"}",
+        "exit": 0
+      }
+    ]
+  },
+  "files": {
+    "home/.claude/projects/-work-repo/conv1.jsonl": "{\"type\": \"assistant\", \"uuid\": \"u1\", \"timestamp\": \"2026-12-18T10:00:00.000Z\", \"message\": {\"id\": \"m-u1\", \"role\": \"assistant\", \"stop_reason\": \"end_turn\", \"content\": [{\"type\": \"text\", \"text\": \"built it\\nWORKER_DONE 1274\"}]}}\n"
+  }
+}

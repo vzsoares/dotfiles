@@ -67,6 +67,13 @@ case("mocks", [], diff("src/user/repo.ts", ["x"]) + diff("src/lib/index.ts", ["y
      + diff("src/user/repo.test.ts", [
          "vi.mock('./repo')", "jest.mock(\"../lib\", f)", "vi.mock('@/user/repo'); vi.mock('src/lib')",
          "vi.mock('lodash')", "vi.mock('../gone')", "vi.mock('./repo.js')", "vi.mock('~/other')"]))
+case("tests-moved-same-name", [], diff("old/test_a.py", removed=["def test_a():", "def test_b():"], status="D")
+     + diff("new/test_a.py", ["def test_a():", "def test_b():", "def test_c():"], status="A"))
+case("tests-moved-shrunk", [], diff("old/test_a.py", removed=["def test_a():", "def test_b():"], status="D")
+     + diff("new/test_a.py", ["def test_a():"], status="A"))
+case("tests-moved-ambiguous", [], diff("old/test_a.py", removed=["def test_a():"], status="D")
+     + diff("x/test_a.py", ["def test_a():"], status="A") + diff("y/test_a.py", ["def test_a():"], status="A"))
+case("tests-renamed-git", [], "diff --git a/old/test_a.py b/new/test_a.py\nsimilarity index 90%\nrename from old/test_a.py\nrename to new/test_a.py\n--- a/old/test_a.py\n+++ b/new/test_a.py\n@@ -1 +1,2 @@\n-def test_a():\n+def test_a():\n+def test_b():\n")
 case("not-test-mock", [], diff("src/a.ts", ["x"]) + diff("src/b.ts", ["vi.mock('./a')"]))
 ALLOW = "# why\nsrc/*.ts skip-focus # all depths\n\ngen/*\nsrc/[ab].py\nsrc/[!a-c]?.go auth-bypass\n[bad\n"
 ALLOWED = (diff("src/deep/a.ts", [".only(", "service_role", "shortcut: x"]) + diff("gen/z.py", ["service_role", "shortcut: y"])

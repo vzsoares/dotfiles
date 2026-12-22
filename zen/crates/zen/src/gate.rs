@@ -1,6 +1,7 @@
 //! zen-gate: flag banned ways to get a branch green, in the lines
 //! `git diff <base>...HEAD` adds. `.zen-gate-allow` lists accepted exceptions.
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
 use std::process::Command;
@@ -130,6 +131,8 @@ fn parse_diff(text: &str) -> Vec<FileDiff> {
             } else if raw.starts_with("new file mode") {
                 cur.status = 'A';
             } else if let Some(path) = raw.strip_prefix("+++ b/") {
+                cur.path = path.trim_end_matches('\t').into();
+            } else if let Some(path) = raw.strip_prefix("rename to ") {
                 cur.path = path.into();
             }
         } else if let Some(line) = raw.strip_prefix('+') {
@@ -206,6 +209,18 @@ fn scan(files: &[FileDiff]) -> (Vec<Hit>, Vec<Hit>) {
             }
         }
     }
+    let mut names = HashMap::<&str, (usize, usize)>::new();
+    for f in files {
+        if is_test_path(&f.path) && !is_doc(&f.path) {
+            let name = f.path.rsplit('/').next().unwrap_or(&f.path);
+            let counts = names.entry(name).or_default();
+            match f.status {
+                'A' => counts.0 += 1,
+                'D' => counts.1 += 1,
+                _ => {}
+            }
+        }
+    }
     let (mut cases_added, mut cases_removed) = (0, 0);
     let mut removed_by_file: Vec<&str> = Vec::new();
     let cases = |lines: &[String]| lines.iter().filter(|t| TEST_CASE.is_match(t)).count();
@@ -215,7 +230,9 @@ fn scan(files: &[FileDiff]) -> (Vec<Hit>, Vec<Hit>) {
             continue;
         }
         if f.status == 'D' {
-            if is_test_path(&f.path) {
+            if is_test_path(&f.path)
+                && names.get(f.path.rsplit('/').next().unwrap_or(&f.path)) != Some(&(1, 1))
+            {
                 hits.push(Hit::new(&f.path, 0, "test-deleted", ""));
             }
             continue;
