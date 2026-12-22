@@ -409,7 +409,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
     .env("ZEN_REPO", root.join("repo"))
     .env("CODEX_HOME", root.join("catalog"))
     .env("LC_ALL", "C")
-    .env("UV_CACHE_DIR", uv_cache())
+    .env("UV_CACHE_DIR", case_uv_cache(&root)?)
     .env("TMPDIR", root.join("tmp"))
     .current_dir(root.join(case.get("cwd").and_then(Value::as_str).unwrap_or("")))
     .stdin(Stdio::piped())
@@ -852,6 +852,22 @@ fn uv_cache() -> String {
             .unwrap_or_default()
     })
     .clone()
+}
+
+/// uv keys a script's environment by the script's path, so every temp root adds one.
+/// Links the real cache's buckets but keeps environments inside the temp root.
+fn case_uv_cache(root: &Path) -> Result<PathBuf, String> {
+    let dir = root.join("uv-cache");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for entry in fs::read_dir(uv_cache()).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let shared = !name.to_string_lossy().starts_with('.')
+            && !name.to_string_lossy().starts_with("environments-");
+        if shared && entry.path().is_dir() {
+            symlink(entry.path(), dir.join(&name)).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(dir)
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
