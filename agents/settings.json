@@ -2,5 +2,8 @@
   "defaultProvider": "anthropic",
   "defaultModel": "claude-opus-5-5",
   "lastChangelogVersion": "1.11.0",
-  "tuiMode": "regular"
+  "tuiMode": "regular",
+  "warnings": {
+    "anthropicExtraUsage": false
+  }
 }

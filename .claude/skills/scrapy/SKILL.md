@@ -1,6 +1,6 @@
 ---
 name: scrapy
-description: Write, run and test Scrapy spiders correctly and cheaply. Use before writing any crawler or scraper in Python with Scrapy: uv setup, standalone spider vs project, CSS/XPath selectors (parsel), items and validating pipelines, feed exports, robots.txt/delay/AutoThrottle/retry settings, CLOSESPIDER stop rules, JOBDIR incremental runs, offline tests on saved HTML, and fitting Scrapy into a project that already owns its HTTP client. Also for scrapy shell, scrapy check, runspider.
+description: "Write, run and test Scrapy spiders correctly and cheaply. Use before writing any crawler or scraper in Python with Scrapy: uv setup, standalone spider vs project, CSS/XPath selectors (parsel), items and validating pipelines, feed exports, robots.txt/delay/AutoThrottle/retry settings, CLOSESPIDER stop rules, JOBDIR incremental runs, offline tests on saved HTML, and fitting Scrapy into a project that already owns its HTTP client. Also for scrapy shell, scrapy check, runspider."
 ---
 
 # scrapy

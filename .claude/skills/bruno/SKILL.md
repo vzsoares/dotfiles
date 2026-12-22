@@ -1,7 +1,7 @@
 ---
 name: bruno
 description: Generate, edit, and manage Bruno API client collections (.bru files), environments, tests, and scripts. Use when working with Bruno API collections, writing .bru files, creating API tests, or setting up Bruno CLI pipelines.
-argument-hint: [action] [details]
+argument-hint: "[action] [details]"
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent
 ---
 
