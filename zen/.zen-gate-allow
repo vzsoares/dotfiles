@@ -1,0 +1,6 @@
+# zen gate's own pattern table, and the fixtures that exercise each rule
+zen/crates/zen/src/gate.rs timeout-bump
+zen/crates/zen/src/gate.rs auth-bypass
+zen/tests/parity/cases/gate-*.json
+zen/tests/parity/golden/*/gate-*.json
+zen/tests/parity/gen/gate.py

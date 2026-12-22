@@ -9,11 +9,12 @@ they replace.
 | Crate | Holds |
 | --- | --- |
 | `zen-am` | the agent-manager client (`--json` CLI contract) and session transcript parsing (port of `scripts/lib/sessions.py`) |
-| `zen-core` | paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
+| `zen-notion` | Notion over blocking ureq + rustls (token from `NOTION_TOKEN` or `~/.zshrc.local`), the vault's board config and the task model |
+| `zen-core` | the Python tools' option grammar, paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks; the telemetry and zen-inbox (v18) DDL is shipped for tests only, since the Go writers still own it |
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
 
 ## Install and rollback
 
@@ -26,6 +27,27 @@ older than a file under `zen/`, as drift.
 Rollback, all ported tools at once: `ZEN_RUST=0 ./link-bin` (relinks the old
 scripts; `ZEN_RUST=0 ./link-bin --check` is then clean). Undo it with a plain
 `./link-bin`. The old scripts stay until their 7-day soak ends.
+
+## Built but not switched
+
+`zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` run from
+the binary only when asked for by name; their commands still link to the
+scripts. To switch one, replace its `LINKS` line in `link-bin` with the
+`zen:` form in the comment above it and rerun `./link-bin`. `zen-role` also
+needs `agent-manager/shim/claude` to run `zen-role launch` instead of
+`scripts/role.py launch`.
+
+Differences from the scripts, besides help and usage-error wording:
+
+- `zen-board`: TLS trusts the bundled web roots, not the system store.
+  `ZEN_NOTION_API` (loopback only) and `ZEN_BOARD_NOW` override the API host and
+  the clock, in both, for tests. It still creates its own `task_proposals`
+  table, as board.py does.
+- `zen-lock`: the command is executed directly, so a shell builtin or function
+  is "command not found". Lock, ticket and stats files are shared with lock.sh,
+  so both can run at once. `ZEN_BIN=<zen> bash scripts/test_lock.sh` runs its
+  tests against the binary.
+- `zen-role`: run-set files are written 0600, as before.
 
 ## The cockpit
 
@@ -70,8 +92,10 @@ script named in the tool's `LINKS` entry and against the binary, each in a
 fresh temp root: `HOME`, the XDG dirs and `ZEN_FLOW_DB` inside it, `PATH`
 limited to recording stubs (the case's `stubs`, answered by the first rule
 whose `match` is in the arguments) plus a short list of real tools, and a
-local fake HTTP server (`http` routes, URL in `ZEN_NOTION_API`) for Notion
-clients. It compares exit code, stdout, stderr (`compare.stderr`: `exact`,
+local fake HTTP server (`http` routes, URL in `ZEN_NOTION_API`; a route may
+narrow to a body substring with `match` and retire with `once`) for Notion
+clients. A case may add `real` tools, `sqlite` databases and a `setup` shell
+script. It compares exit code, stdout, stderr (`compare.stderr`: `exact`,
 `nonempty` or `ignore`), the files left under `home/` and `repo/`, the stub
 calls and the HTTP requests with `golden/<os>/<case>.json`; `compare.stdout`
 takes the same modes. A case with `db`
