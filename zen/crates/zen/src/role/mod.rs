@@ -5,6 +5,7 @@ mod launch;
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
+use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
@@ -117,14 +118,16 @@ fn manager_json(manager: &str, args: &[&str]) -> Result<Value> {
 
 /// The shim dir once, in front; relative entries and rm-guard dirs are dropped.
 fn profile_path(shim: &str, path: &str) -> String {
-    let guard = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".claude/rm-guard"));
+    let guard = std::env::var_os("HOME").map(|h| Path::new(&h).join(".claude/rm-guard"));
+    filter_path(shim, path, guard.as_deref())
+}
+
+fn filter_path(shim: &str, path: &str, guard: Option<&Path>) -> String {
     std::iter::once(shim)
         .chain(path.split(':').filter(|p| {
             p.starts_with('/')
                 && p.trim_end_matches('/') != shim
-                && guard
-                    .as_deref()
-                    .is_none_or(|g| std::path::Path::new(p).parent() != Some(g))
+                && guard.is_none_or(|g| Path::new(p).parent() != Some(g))
         }))
         .collect::<Vec<_>>()
         .join(":")
@@ -238,4 +241,19 @@ pub fn run(raw: Vec<OsString>) -> i32 {
         command(&args::text(raw))
     };
     result.unwrap_or_else(|e| out::fail("zen-role", &e, 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rm_guard_dirs_are_dropped_and_shim_leads() {
+        let guard = Path::new("/h/.claude/rm-guard");
+        let path = "/bin:/h/.claude/rm-guard/abc:/usr/bin:/h/.claude/rm-guard/def/:/h/.claude/rm-guard:/shim";
+        assert_eq!(
+            filter_path("/shim", path, Some(guard)),
+            "/shim:/bin:/usr/bin:/h/.claude/rm-guard"
+        );
+    }
 }
