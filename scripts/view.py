@@ -122,6 +122,7 @@ def text_of(item: dict[str, object], key: str) -> str:
 
 def split_fences(body: str) -> tuple[str, list[str]]:
     """Body without mermaid fences, and the fence sources in order."""
+    body = body.replace("\r\n", "\n")
     sources = [m.group("src").rstrip("\n") for m in FENCE_RE.finditer(body)]
     return FENCE_RE.sub("", body).strip(), sources
 
@@ -166,6 +167,8 @@ def missing_box(name: str) -> str:
 
 def image_html(att: dict[str, object]) -> str:
     name = str(att.get("name", ""))
+    if Path(name).suffix.lower() not in IMAGE_MIME:
+        return f'<div class="missing">unsupported: {esc(name)}</div>'
     uri = read_image(att)
     if uri is None:
         return missing_box(name)
@@ -243,6 +246,14 @@ def escape_script(js: str) -> str:
 DRAW_JS = """
 (async () => {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  if (typeof mermaid === 'undefined') {
+    for (const el of document.querySelectorAll('pre.mermaid')) {
+      el.className = 'src';
+      el.insertAdjacentHTML('afterend',
+        '<p class="note">the diagram library did not load; source shown</p>');
+    }
+    return;
+  }
   mermaid.initialize({startOnLoad: false, securityLevel: 'strict',
     theme: dark ? 'dark' : 'default'});
   let n = 0;

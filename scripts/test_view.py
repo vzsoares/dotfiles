@@ -208,6 +208,25 @@ def test_mermaid_fence_in_ask_body(env: Env) -> None:
     assert 'class="mermaid"' in env.build("d1399.1")
 
 
+def test_unsupported_extension_is_not_called_missing(env: Env) -> None:
+    env.file("scan.bmp")
+    env.attach("n3", [env.att("scan.bmp")])
+    (env.fake / "notes.json").write_text("[]")
+    page = env.build("n3")
+    assert "unsupported: scan.bmp" in page
+    assert "missing:" not in page
+
+
+def test_crlf_body_fence_extracted(env: Env) -> None:
+    env.lib("window.mermaid={};")
+    body = "A\r\n```mermaid\r\ngraph TD\r\n A-->B\r\n```\r\nB"
+    (env.fake / "notes.json").write_text(json.dumps([{"id": "n3", "body": body}]))
+    env.attach("n3", [])
+    page = env.build("n3")
+    assert 'class="mermaid"' in page
+    assert "```" not in page
+
+
 def test_diagram_attachment_without_lib_shows_source(env: Env) -> None:
     env.file("flow.mmd", "graph TD\n A-->B\n")
     env.attach("n3", [env.att("flow.mmd", kind="diagram")])
