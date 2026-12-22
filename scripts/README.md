@@ -9,6 +9,12 @@ The `zen-*` commands are symlinked onto `PATH` by the root `./link-bin` script,
 which owns the authoritative name → source table. `./link-bin --check` reports
 drift (missing, dangling, or unmanaged links) without changing anything.
 
+The commit, merge and release links still run Python. To try the opt-in
+Rust commands, follow [the Git workflow instructions](../zen/README.md#git-workflow).
+Keep both implementations during each tool's seven-day soak. They use
+the same state files, so resume a failed run with `--resume` for release
+or the same session for merge after rollback.
+
 ## Commands
 
 | Script | Command | What it does |

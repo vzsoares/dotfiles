@@ -8,6 +8,7 @@ they replace.
 
 | Crate | Holds |
 | --- | --- |
+| `zen-git` | Git CLI, captured process output, gum prompts and JSON state for commit, merge and release |
 | `zen-am` | the agent-manager client (`--json` CLI contract) and session transcript parsing (port of `scripts/lib/sessions.py`) |
 | `zen-notion` | Notion over blocking ureq + rustls (token from `NOTION_TOKEN` or `~/.zshrc.local`), the vault's board config and the task model |
 | `zen-core` | the Python tools' option grammar, paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
@@ -48,6 +49,54 @@ Differences from the scripts, besides help and usage-error wording:
   so both can run at once. `ZEN_BIN=<zen> bash scripts/test_lock.sh` runs its
   tests against the binary.
 - `zen-role`: run-set files are written 0600, as before.
+
+## Git workflow
+
+Build from `zen/` with `cargo build --release --locked`. Try
+`target/release/zen commit --help`, `target/release/zen merge --help` or
+`target/release/zen release --help`. These subcommands operate on the
+current checkout. Merge uses the installed `zen-board` and `zen-release`
+commands. Full releases call `zen-inbox approval check` for dry runs and
+`use` for real approvals. Git pushes run the configured hooks.
+
+Run the Git fixtures from `zen/` with a built binary and Go available.
+
+```sh
+uv run tests/parity/gen/git_tools.py target/release/zen
+ZEN_BIN=$PWD/target/release/zen uv run tests/parity/gen/test_git_flow.py
+```
+
+The first command compares temporary argv[0] links against Python goldens
+in `tests/parity/golden/git/`. Use `--record` in place of the binary path to
+regenerate from Python. Git dates and identities are fixed. The runner
+normalizes temp paths, board command location, setup timestamps, Git version,
+and JSON object order. The second command uses a scratch database initialized
+by Go, each inbox CLI, the real global hook and local bare remotes only.
+
+Keep the three Python LINKS until each switch is approved. From the main
+dotfiles checkout, change just the approved entry in `link-bin` to its
+corresponding line below and run `./link-bin && ./link-bin --check`.
+
+```text
+"zen-commit:zen:scripts/commit.py"
+"zen-merge:zen:scripts/merge.py"
+"zen-release:zen:scripts/release.py"
+```
+
+To roll back one, remove the middle `zen:` and repeat the link and check.
+For all tools run `ZEN_RUST=0 ./link-bin && ZEN_RUST=0 ./link-bin --check`.
+Keep the Python scripts for at least seven days on both machines after
+each switch. Resume release with `zen-release --resume`, merge with
+`zen-merge SESSION`. Never run both implementations on the same job at once.
+
+Help and usage errors are shorter. Commit passes literal paths to Git.
+Release uses curl for PyPI availability, edits root package versions by JSON
+key, and skips tag fetch, config writes and conflict resolution in dry runs.
+It refuses detached dev releases. When a merge is interrupted it checks
+the current leg against the saved branch chain and continues through the
+remaining legs. It stops on failed checkout, version or changelog commit,
+or tag creation. A failed uv build prevents publication. Optional publish
+failures can still leave a successful overall exit, so check the summary.
 
 ## The cockpit
 

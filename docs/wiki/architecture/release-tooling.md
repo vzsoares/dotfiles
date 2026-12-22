@@ -1,11 +1,29 @@
 ---
 title: Release Tooling — zen-release
 category: architecture
-updated: 2026-11-10
+updated: 2026-12-22
 related: [overview, decision-inbox]
 ---
 
 # Release Tooling — zen-release
+
+## Opt-in Rust workflow
+
+`zen commit`, `zen merge` and `zen release` use the `zen-git` crate and the
+installed Git CLI. Their `zen-*` links still run Python. The Rust release
+reads and writes the same global and repo config and release state described
+below. It uses `toml_edit` for Python metadata. Merge checkpoints live in
+`$XDG_STATE_HOME/zen-merge` (default `~/.local/state/zen-merge`), keyed by
+session with slashes replaced by underscores. Resume with the same session.
+Merge runs the Rust gate, then calls the installed `zen-release` and
+`zen-board`. Release invokes `zen-inbox` on PATH for the gate. The global
+pre-push hook still checks the actual delta and records the push.
+
+[Installation and rollback](../../../zen/README.md#git-workflow) are per
+tool. Verify on both machines, observe the first approved production release
+and retain Python for the seven-day soak after each switch.
+
+## Python implementation
 
 `scripts/release.py` (`zen-release`) is a single-file `uv` script (PEP 723 deps)
 that drives an interactive, idempotent, **resumable** release. It's a thin
@@ -48,8 +66,8 @@ stand, so you're never forced onto another branch unless a merge needs it:
 - **Release in place** (single-element chain) does **no merge and no checkout** —
   the tag/bump/push happen on the branch you're on.
 - After the release lands on the target, the chain is **synced back down**
-  (`rebase_source`): each lower branch is rebased onto the one above and pushed,
-  so `develop` and the feature branch end aligned with the released `master`.
+  (`rebase_source`): the immediate source is rebased onto the target and pushed.
+  A feature branch below the source stays where it was.
 - `--source` / `--target` override the saved config for a single run (the branch
   you're on still leads the chain); `--target` defaults to the current branch.
 - Every branch in the chain is validated up front; a missing one aborts pointing
