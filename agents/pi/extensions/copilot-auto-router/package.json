@@ -1,5 +1,5 @@
 {
-    "name": "pi-auto-router",
+    "name": "pi-copilot-auto-router",
     "private": true,
     "type": "module",
     "pi": {

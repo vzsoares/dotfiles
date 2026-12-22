@@ -177,13 +177,29 @@ run_mcp() {
   fi
 }
 
+# Removes a symlink left by a renamed extension, only when it points at the old repo path.
+remove_stale_link() {
+  local dst="$1" old_src="$2"
+  if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$old_src" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "would remove stale $dst -> $old_src"
+      return
+    fi
+    rm -f "$dst"
+    echo "removed stale $dst -> $old_src"
+  elif [ -e "$dst" ] || [ -L "$dst" ]; then
+    echo "left $dst alone (not a link to $old_src)"
+  fi
+}
+
 do_pi() {
   link_one "$SCRIPT_DIR/settings.json" "$PI_DIR/settings.json"
   link_one "$SCRIPT_DIR/models.json" "$PI_DIR/models.json"
   link_one "$SCRIPT_DIR/mcp.json" "$PI_DIR/mcp.json"
   link_one "$REPO/.claude/CLAUDE.md" "$PI_DIR/AGENTS.md"
   link_one "$SCRIPT_DIR/pi/extensions/vim-mode" "$PI_DIR/extensions/vim-mode"
-  link_one "$SCRIPT_DIR/pi/extensions/auto-router" "$PI_DIR/extensions/auto-router"
+  remove_stale_link "$PI_DIR/extensions/auto-router" "$SCRIPT_DIR/pi/extensions/auto-router"
+  link_one "$SCRIPT_DIR/pi/extensions/copilot-auto-router" "$PI_DIR/extensions/copilot-auto-router"
   link_skills "$HOME/.agents/skills"
 }
 

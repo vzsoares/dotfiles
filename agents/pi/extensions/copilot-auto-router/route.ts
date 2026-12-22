@@ -83,7 +83,7 @@ export function rewriteDenied<M extends MessageLike>(message: M): M {
 
 const ALLOWED_PROVIDER = 'github-copilot';
 export const ROUTER_PROVIDER = 'router';
-export const ROUTER_ID = 'auto';
+export const ROUTER_ID = 'copilot-auto';
 
 export function parseRoutes(raw: unknown): Routes {
     const low = list(raw, 'low');
@@ -141,7 +141,7 @@ export function pick<M extends ModelRef>(
     return {
         ok: false,
         skipped,
-        message: `auto: no usable ${level} model (denied: ${deniedHere.join(', ') || 'none'}; unavailable: ${skipped.join(', ') || 'none'}); check routes.json and /login ${ALLOWED_PROVIDER}`,
+        message: `copilot-auto: no usable ${level} model (denied: ${deniedHere.join(', ') || 'none'}; unavailable: ${skipped.join(', ') || 'none'}); check routes.json and /login ${ALLOWED_PROVIDER}`,
     };
 }
 
@@ -216,7 +216,7 @@ export function decide<M extends ModelRef>(
             if (!next.downgraded) {
                 next.downgraded = true;
                 notices.push(
-                    `auto: every high model is denied or unavailable; downgraded to low (${refOf(low.model)})`,
+                    `copilot-auto: every high model is denied or unavailable; downgraded to low (${refOf(low.model)})`,
                 );
             }
         } else {
@@ -226,13 +226,13 @@ export function decide<M extends ModelRef>(
     if (!result.ok) return { ok: false, message: result.message, state: next };
     if (newlyDenied) {
         notices.push(
-            `auto: ${newlyDenied} is not supported by Copilot; using ${refOf(result.model)}`,
+            `copilot-auto: ${newlyDenied} is not supported by Copilot; using ${refOf(result.model)}`,
         );
     }
     if (result.skipped.length > 0 && !next.noticed.includes(used)) {
         next.noticed.push(used);
         notices.push(
-            `auto: skipped ${result.skipped.join(', ')}; using ${refOf(result.model)}`,
+            `copilot-auto: skipped ${result.skipped.join(', ')}; using ${refOf(result.model)}`,
         );
     }
     return { ok: true, model: result.model, notices, state: next };

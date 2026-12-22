@@ -18,7 +18,9 @@ const routes = parseRoutes(
 // Direct requests carry no router state and a throwing route() cannot return any; this keeps denials for them.
 let learned: string[] = [];
 
-export default function (pi: ExtensionAPI) {
+export default function (
+    pi: Pick<ExtensionAPI, 'registerVirtualModel' | 'on'>,
+) {
     pi.on('session_start', () => {
         learned = [];
     });
@@ -26,7 +28,7 @@ export default function (pi: ExtensionAPI) {
     pi.registerVirtualModel<RouterState>({
         provider: ROUTER_PROVIDER,
         id: ROUTER_ID,
-        name: 'Auto',
+        name: 'Copilot Auto',
         thinkingLevels: ['low', 'high'],
         route(request, ctx) {
             const stored = parseState(request.state);

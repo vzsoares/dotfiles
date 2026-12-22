@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import register from './index.ts';
 import {
     decide,
     emptyState,
@@ -376,7 +377,7 @@ describe('rewriteForRouter', () => {
         errorMessage: BAD,
     };
     test('rewrites while the router model is selected', () => {
-        const out = rewriteForRouter(model('auto', 'router'), bad);
+        const out = rewriteForRouter(model('copilot-auto', 'router'), bad);
         expect(PI_RETRYABLE.test(out.errorMessage)).toBe(true);
     });
     test('leaves a manual Copilot selection or no selection untouched', () => {
@@ -411,5 +412,26 @@ describe('transient errors', () => {
             full,
         );
         expect(r.state).toEqual(emptyState());
+    });
+});
+
+describe('registration', () => {
+    test('registers router/copilot-auto and no plain auto, and wires the rewrite', () => {
+        const ids: string[] = [];
+        const names: string[] = [];
+        let onEnd: unknown;
+        register({
+            registerVirtualModel: (m) => {
+                ids.push(`${m.provider}/${m.id}`);
+                names.push(m.name);
+            },
+            on: (event, handler) => {
+                if (event === 'message_end') onEnd = handler;
+                return () => {};
+            },
+        });
+        expect(ids).toEqual(['router/copilot-auto']);
+        expect(names).toEqual(['Copilot Auto']);
+        expect(typeof onEnd).toBe('function');
     });
 });
