@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 
 import { decide, parseRoutes } from './route.ts';
@@ -36,7 +35,8 @@ export default function (pi: ExtensionAPI) {
                 model: result.model,
                 thinkingLevel:
                     request.reason === 'continuation' && request.previous
-                        ? (request.previous.thinkingLevel ?? request.thinkingLevel)
+                        ? (request.previous.thinkingLevel ??
+                          request.thinkingLevel)
                         : request.thinkingLevel,
             };
         },

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { decide, levelOf, parseRoutes, pick, type ModelRef } from './route.ts';
+import { decide, levelOf, type ModelRef, parseRoutes, pick } from './route.ts';
 
 const routes = parseRoutes({
     low: ['github-copilot/haiku', 'github-copilot/flash'],
@@ -15,7 +15,11 @@ const registry = (...ms: ModelRef[]) => ({ getAvailable: () => ms });
 
 describe('pick', () => {
     test('takes the first candidate of its level', () => {
-        const r = pick(routes, 'high', registry(model('sonnet'), model('haiku')));
+        const r = pick(
+            routes,
+            'high',
+            registry(model('sonnet'), model('haiku')),
+        );
         expect(r.ok && r.model.id).toBe('sonnet');
         expect(r.skipped).toEqual([]);
     });
@@ -59,13 +63,18 @@ describe('parseRoutes', () => {
         ).toThrow('not a github-copilot');
     });
     test('rejects an empty or missing level', () => {
-        expect(() => parseRoutes({ low: [], high: ['github-copilot/y'] })).toThrow();
+        expect(() =>
+            parseRoutes({ low: [], high: ['github-copilot/y'] }),
+        ).toThrow();
         expect(() => parseRoutes({ low: ['github-copilot/y'] })).toThrow();
         expect(() => parseRoutes(null)).toThrow();
     });
     test('rejects a bare provider prefix', () => {
         expect(() =>
-            parseRoutes({ low: ['github-copilot/'], high: ['github-copilot/y'] }),
+            parseRoutes({
+                low: ['github-copilot/'],
+                high: ['github-copilot/y'],
+            }),
         ).toThrow();
     });
 });
@@ -82,7 +91,11 @@ describe('decide', () => {
     test('continuation keeps a usable previous model of the level', () => {
         const r = decide(
             routes,
-            { reason: 'continuation', thinkingLevel: 'low', previous: model('flash') },
+            {
+                reason: 'continuation',
+                thinkingLevel: 'low',
+                previous: model('flash'),
+            },
             reg,
         );
         expect(r.ok && r.model.id).toBe('flash');
@@ -91,7 +104,11 @@ describe('decide', () => {
     test('continuation re-picks when the level changed', () => {
         const r = decide(
             routes,
-            { reason: 'continuation', thinkingLevel: 'high', previous: model('haiku') },
+            {
+                reason: 'continuation',
+                thinkingLevel: 'high',
+                previous: model('haiku'),
+            },
             reg,
         );
         expect(r.ok && r.model.id).toBe('sonnet');
@@ -100,7 +117,11 @@ describe('decide', () => {
     test('continuation re-picks when previous is unavailable or unmapped', () => {
         const gone = decide(
             routes,
-            { reason: 'continuation', thinkingLevel: 'low', previous: model('flash') },
+            {
+                reason: 'continuation',
+                thinkingLevel: 'low',
+                previous: model('flash'),
+            },
             registry(model('haiku')),
         );
         expect(gone.ok && gone.model.id).toBe('haiku');
@@ -127,7 +148,11 @@ describe('decide', () => {
     });
 
     test('nothing usable is a message', () => {
-        const r = decide(routes, { reason: 'user', thinkingLevel: 'high' }, registry());
+        const r = decide(
+            routes,
+            { reason: 'user', thinkingLevel: 'high' },
+            registry(),
+        );
         expect(r.ok).toBe(false);
     });
 });

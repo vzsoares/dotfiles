@@ -42,7 +42,9 @@ function list(raw: unknown, level: Level): string[] {
 }
 
 export function levelOf(thinkingLevel: string): Level {
-    return thinkingLevel === 'high' || thinkingLevel === 'xhigh' || thinkingLevel === 'max'
+    return thinkingLevel === 'high' ||
+        thinkingLevel === 'xhigh' ||
+        thinkingLevel === 'max'
         ? 'high'
         : 'low';
 }
