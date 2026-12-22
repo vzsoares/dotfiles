@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "src/b.ts:1 timeout-bump\nsrc/b.ts:2 timeout-bump\nsrc/b.ts:3 timeout-bump\nsrc/b.ts:5 auth-bypass\nsrc/b.ts:6 auth-bypass\nsrc/b.ts:7 auth-bypass\nsrc/b.ts:8 auth-bypass\nsrc/b.ts:9 auth-bypass\nsrc/b.ts:10 auth-bypass\nsrc/b.ts:11 empty-catch\nsrc/b.ts:12 empty-catch\nsrc/b.ts:13 empty-catch\nsrc/b.ts:14 empty-catch\nsrc/b.ts:17 skip-focus\nsrc/b.ts:16 shortcut (follow-up)\nsrc/b.ts:17 shortcut (follow-up)\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

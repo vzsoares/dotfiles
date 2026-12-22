@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/test_x.py b/test_x.py\n--- a/test_x.py\n+++ b/test_x.py\n@@ -1,2 +1,1 @@\n-def test_a():\n-async def test_b():\n+def test_new():\ndiff --git a/y.spec.tsx b/y.spec.tsx\n--- a/y.spec.tsx\n+++ b/y.spec.tsx\n@@ -1,4 +1,0 @@\n-  it('z', () => {})\n-test.each(rows)('t', f)\n-func TestA(t)\n-#[tokio::test]\n",
+    "exit": 0
+   }
+  ]
+ }
+}

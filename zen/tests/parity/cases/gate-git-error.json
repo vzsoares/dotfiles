@@ -1,0 +1,17 @@
+{
+ "tool": "zen-gate",
+ "args": [
+  "--base",
+  "nope"
+ ],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "",
+    "exit": 128
+   }
+  ]
+ }
+}

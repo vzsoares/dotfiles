@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/db/seeds/x.ts b/db/seeds/x.ts\n--- a/db/seeds/x.ts\n+++ b/db/seeds/x.ts\n@@ -1,0 +1,1 @@\n+systemDb.insert()\ndiff --git a/tests/fixtures/a.py b/tests/fixtures/a.py\n--- a/tests/fixtures/a.py\n+++ b/tests/fixtures/a.py\n@@ -1,0 +1,1 @@\n+adminClient\ndiff --git a/conftest.py b/conftest.py\n--- a/conftest.py\n+++ b/conftest.py\n@@ -1,0 +1,2 @@\n+AdminDbThing\n+service_role\n",
+    "exit": 0
+   }
+  ]
+ }
+}

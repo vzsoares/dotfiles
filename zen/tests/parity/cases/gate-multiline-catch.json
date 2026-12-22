@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/src/c.ts b/src/c.ts\n--- a/src/c.ts\n+++ b/src/c.ts\n@@ -1,0 +1,6 @@\n+try {\n+} catch (e) {\n+}\n+x() } catch {\n+  log()\n+}\ndiff --git a/s.py b/s.py\n--- a/s.py\n+++ b/s.py\n@@ -1,0 +1,7 @@\n+try:\n+except:\n+  pass\n+except Exception as e:\n+pass\n+except OSError:\n+pass\n",
+    "exit": 0
+   }
+  ]
+ }
+}

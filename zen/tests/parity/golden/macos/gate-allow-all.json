@@ -1,0 +1,13 @@
+{
+  "exit": 0,
+  "stdout": "{\"clean\": true, \"hits\": [], \"followups\": []}\n",
+  "stderr": "",
+  "files": {
+    "repo/.zen-gate-allow": "*\n"
+  },
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

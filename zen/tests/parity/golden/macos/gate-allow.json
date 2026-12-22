@@ -1,0 +1,13 @@
+{
+  "exit": 1,
+  "stdout": "src/ay.go:1 auth-bypass\nsrc/d.py:1 auth-bypass\nsrc/deep/a.ts:2 auth-bypass\nsrc/xy.go:2 skip-focus\nsrc/deep/a.ts:3 shortcut (follow-up)\n",
+  "stderr": "",
+  "files": {
+    "repo/.zen-gate-allow": "# why\nsrc/*.ts skip-focus # all depths\n\ngen/*\nsrc/[ab].py\nsrc/[!a-c]?.go auth-bypass\n[bad\n"
+  },
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

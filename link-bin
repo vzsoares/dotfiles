@@ -22,6 +22,7 @@ LINKS=(
     "zen-await:zen:scripts/await.py"
     "zen-chief:scripts/chief.py"
     "zen-report:zen:scripts/report.py"
+    # Ported into zen (`zen gate`), not switched: "zen-gate:zen:scripts/gate.py"
     "zen-gate:scripts/gate.py"
     "zen-merge:scripts/merge.py"
     "zen-sweep:scripts/sweep.py"

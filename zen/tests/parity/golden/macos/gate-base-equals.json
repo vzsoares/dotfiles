@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "a.ts:1 skip-focus\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [main...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

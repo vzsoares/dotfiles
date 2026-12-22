@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "test_x.py:0 tests-removed\ny.spec.tsx:0 tests-removed\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

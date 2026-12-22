@@ -1,0 +1,16 @@
+{
+ "tool": "zen-gate",
+ "args": [
+  "--json"
+ ],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/src/b.ts b/src/b.ts\n--- a/src/b.ts\n+++ b/src/b.ts\n@@ -1,0 +1,18 @@\n+testTimeout: 5000,\n+jest.setTimeout(100)\n+run --timeout 5\n+--timeouts x\n+const k = SERVICE_ROLE_KEY\n+bypassRLS: true\n+set row_security=OFF;\n+await systemCtx()\n+const c = supabaseAdminClient()\n+getAdminDb()\n+try {} catch {}\n+} catch (e) { }\n+except Exception: pass\n+    except BaseException as e:  pass\n+except ValueError: pass\n+// shortcut: one page only, paginate later\n+Shortcut: also .only( here\n+caf\u00e9 service_role\n",
+    "exit": 0
+   }
+  ]
+ }
+}

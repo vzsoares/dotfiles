@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/g.ts b/g.ts\n+++ b/g.ts\n@@ -0,0 +1 @@\n+catch {\n@@ -0,0 +5 @@\n+}\n",
+    "exit": 0
+   }
+  ]
+ }
+}

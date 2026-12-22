@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [master...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

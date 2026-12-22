@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/src/user/repo.ts b/src/user/repo.ts\n--- a/src/user/repo.ts\n+++ b/src/user/repo.ts\n@@ -1,0 +1,1 @@\n+x\ndiff --git a/src/lib/index.ts b/src/lib/index.ts\n--- a/src/lib/index.ts\n+++ b/src/lib/index.ts\n@@ -1,0 +1,1 @@\n+y\ndiff --git a/src/gone.ts b/src/gone.ts\ndeleted file mode 100644\n--- a/src/gone.ts\n+++ /dev/null\n@@ -1,0 +1,0 @@\ndiff --git a/src/user/repo.test.ts b/src/user/repo.test.ts\n--- a/src/user/repo.test.ts\n+++ b/src/user/repo.test.ts\n@@ -1,0 +1,7 @@\n+vi.mock('./repo')\n+jest.mock(\"../lib\", f)\n+vi.mock('@/user/repo'); vi.mock('src/lib')\n+vi.mock('lodash')\n+vi.mock('../gone')\n+vi.mock('./repo.js')\n+vi.mock('~/other')\n",
+    "exit": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "tool": "zen-gate",
+ "args": [
+  "--base",
+  "master"
+ ],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,0 +1,1 @@\n+const a = 1\n",
+    "exit": 0
+   }
+  ]
+ }
+}

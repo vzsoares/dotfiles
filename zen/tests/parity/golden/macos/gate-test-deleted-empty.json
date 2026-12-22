@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "a_test.go:0 test-deleted\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

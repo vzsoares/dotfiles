@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/old.ts b/new name.ts\nrename from old.ts\nrename to new name.ts\n",
+    "exit": 0
+   }
+  ]
+ }
+}

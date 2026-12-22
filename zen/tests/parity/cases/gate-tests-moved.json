@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/tests/a.rs b/tests/a.rs\n--- a/tests/a.rs\n+++ b/tests/a.rs\n@@ -1,1 +1,0 @@\n-#[test]\ndiff --git a/tests/b.rs b/tests/b.rs\nnew file mode 100644\n--- /dev/null\n+++ b/tests/b.rs\n@@ -1,0 +1,1 @@\n+#[test]\n",
+    "exit": 0
+   }
+  ]
+ }
+}

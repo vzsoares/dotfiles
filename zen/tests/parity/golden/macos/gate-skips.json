@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "src/a.test.ts:10 skip-focus\nsrc/a.test.ts:11 skip-focus\nsrc/a.test.ts:12 skip-focus\nsrc/a.test.ts:13 skip-focus\nsrc/a.test.ts:14 skip-focus\nsrc/a.test.ts:15 skip-focus\nsrc/a.test.ts:16 skip-focus\nsrc/a.test.ts:17 skip-focus\nsrc/a.test.ts:18 skip-focus\nsrc/a.test.ts:19 skip-focus\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

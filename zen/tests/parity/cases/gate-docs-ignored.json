@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/docs/a.md b/docs/a.md\n--- a/docs/a.md\n+++ b/docs/a.md\n@@ -1,0 +1,2 @@\n+it.only(\n+service_role\ndiff --git a/X.TXT b/X.TXT\n--- a/X.TXT\n+++ b/X.TXT\n@@ -1,0 +1,1 @@\n+xit(\n",
+    "exit": 0
+   }
+  ]
+ }
+}

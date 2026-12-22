@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "s.py:2 empty-catch\ns.py:4 empty-catch\nsrc/c.ts:2 empty-catch\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

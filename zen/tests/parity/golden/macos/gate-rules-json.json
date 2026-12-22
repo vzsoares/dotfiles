@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "{\"clean\": false, \"hits\": [{\"file\": \"src/b.ts\", \"line\": 1, \"rule\": \"timeout-bump\", \"text\": \"testTimeout: 5000,\"}, {\"file\": \"src/b.ts\", \"line\": 2, \"rule\": \"timeout-bump\", \"text\": \"jest.setTimeout(100)\"}, {\"file\": \"src/b.ts\", \"line\": 3, \"rule\": \"timeout-bump\", \"text\": \"run --timeout 5\"}, {\"file\": \"src/b.ts\", \"line\": 5, \"rule\": \"auth-bypass\", \"text\": \"const k = SERVICE_ROLE_KEY\"}, {\"file\": \"src/b.ts\", \"line\": 6, \"rule\": \"auth-bypass\", \"text\": \"bypassRLS: true\"}, {\"file\": \"src/b.ts\", \"line\": 7, \"rule\": \"auth-bypass\", \"text\": \"set row_security=OFF;\"}, {\"file\": \"src/b.ts\", \"line\": 8, \"rule\": \"auth-bypass\", \"text\": \"await systemCtx()\"}, {\"file\": \"src/b.ts\", \"line\": 9, \"rule\": \"auth-bypass\", \"text\": \"const c = supabaseAdminClient()\"}, {\"file\": \"src/b.ts\", \"line\": 10, \"rule\": \"auth-bypass\", \"text\": \"getAdminDb()\"}, {\"file\": \"src/b.ts\", \"line\": 11, \"rule\": \"empty-catch\", \"text\": \"try {} catch {}\"}, {\"file\": \"src/b.ts\", \"line\": 12, \"rule\": \"empty-catch\", \"text\": \"} catch (e) { }\"}, {\"file\": \"src/b.ts\", \"line\": 13, \"rule\": \"empty-catch\", \"text\": \"except Exception: pass\"}, {\"file\": \"src/b.ts\", \"line\": 14, \"rule\": \"empty-catch\", \"text\": \"except BaseException as e:  pass\"}, {\"file\": \"src/b.ts\", \"line\": 17, \"rule\": \"skip-focus\", \"text\": \"Shortcut: also .only( here\"}, {\"file\": \"src/b.ts\", \"line\": 18, \"rule\": \"auth-bypass\", \"text\": \"caf\\u00e9 service_role\"}], \"followups\": [{\"file\": \"src/b.ts\", \"line\": 16, \"rule\": \"shortcut\", \"text\": \"// shortcut: one page only, paginate later\"}, {\"file\": \"src/b.ts\", \"line\": 17, \"rule\": \"shortcut\", \"text\": \"Shortcut: also .only( here\"}]}\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

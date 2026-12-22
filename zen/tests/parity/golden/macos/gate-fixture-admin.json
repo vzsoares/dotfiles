@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "conftest.py:2 auth-bypass\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

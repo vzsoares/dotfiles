@@ -1,0 +1,17 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/src/deep/a.ts b/src/deep/a.ts\n--- a/src/deep/a.ts\n+++ b/src/deep/a.ts\n@@ -1,0 +1,3 @@\n+.only(\n+service_role\n+shortcut: x\ndiff --git a/gen/z.py b/gen/z.py\n--- a/gen/z.py\n+++ b/gen/z.py\n@@ -1,0 +1,2 @@\n+service_role\n+shortcut: y\ndiff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1,0 +1,1 @@\n+service_role\ndiff --git a/src/d.py b/src/d.py\n--- a/src/d.py\n+++ b/src/d.py\n@@ -1,0 +1,1 @@\n+service_role\ndiff --git a/src/xy.go b/src/xy.go\n--- a/src/xy.go\n+++ b/src/xy.go\n@@ -1,0 +1,2 @@\n+service_role\n+it.only(\ndiff --git a/src/ay.go b/src/ay.go\n--- a/src/ay.go\n+++ b/src/ay.go\n@@ -1,0 +1,1 @@\n+service_role\ndiff --git a/[bad b/[bad\n--- a/[bad\n+++ b/[bad\n@@ -1,0 +1,1 @@\n+service_role\n",
+    "exit": 0
+   }
+  ]
+ },
+ "files": {
+  "repo/.zen-gate-allow": "# why\nsrc/*.ts skip-focus # all depths\n\ngen/*\nsrc/[ab].py\nsrc/[!a-c]?.go auth-bypass\n[bad\n"
+ }
+}

@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "tests/test_a.py:0 test-deleted\ntests/test_a.py:0 tests-removed\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

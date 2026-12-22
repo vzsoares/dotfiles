@@ -1,0 +1,9 @@
+{
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Usage: zen-gate [OPTIONS]\nTry 'zen-gate --help' for help.\n╭─ Error ──────────────────────────────────────────────────────────────────────╮\n│ No such option: --wat                                                        │\n╰──────────────────────────────────────────────────────────────────────────────╯\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

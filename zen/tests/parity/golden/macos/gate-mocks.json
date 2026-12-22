@@ -1,0 +1,11 @@
+{
+  "exit": 1,
+  "stdout": "src/user/repo.test.ts:1 mock-changed\nsrc/user/repo.test.ts:2 mock-changed\nsrc/user/repo.test.ts:3 mock-changed\nsrc/user/repo.test.ts:3 mock-changed\nsrc/user/repo.test.ts:6 mock-changed\n",
+  "stderr": "",
+  "files": {},
+  "calls": [
+    "git [diff] [--unified=0] [--no-color] [--no-ext-diff] [dev...HEAD]"
+  ],
+  "http": [],
+  "db": null
+}

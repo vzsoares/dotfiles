@@ -1,0 +1,14 @@
+{
+ "tool": "zen-gate",
+ "args": [],
+ "cwd": "repo",
+ "stubs": {
+  "git": [
+   {
+    "match": "diff",
+    "stdout": "diff --git a/src/a.test.ts b/src/a.test.ts\n--- a/src/a.test.ts\n+++ b/src/a.test.ts\n@@ -1,0 +10,12 @@\n+it.only('x', f)\n+describe.skip('y')\n+  .skip (z)\n+xit('a')\n+xdescribe (b)\n+@pytest.mark.skip(reason='r')\n+t.Skip(\"why\")\n+t.Skipf(\"%d\", 1)\n+#[ignore]\n+items.skip(1)\n+const skipped = 1\n+exit(1)\n",
+    "exit": 0
+   }
+  ]
+ }
+}
