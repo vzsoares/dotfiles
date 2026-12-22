@@ -319,6 +319,9 @@ func RemoveStored(owner string, paths []string) {
 			filepath.Base(filepath.Dir(dir)) != "attach" {
 			continue
 		}
+		if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
+			continue
+		}
 		if st, err := os.Lstat(p); err != nil || !st.Mode().IsRegular() {
 			continue
 		}

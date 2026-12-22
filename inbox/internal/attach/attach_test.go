@@ -224,6 +224,17 @@ func TestRemoveStoredOnlyTouchesTheOwnersFolder(t *testing.T) {
 	if _, err := os.Stat(mine); !os.IsNotExist(err) {
 		t.Error("own file stays")
 	}
+	real := write(t, filepath.Join(base, "real", "r.png"), 1)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(real), filepath.Join(root, "n8")); err != nil {
+		t.Fatal(err)
+	}
+	RemoveStored("n8", []string{filepath.Join(root, "n8", "r.png")})
+	if _, err := os.Stat(real); err != nil {
+		t.Error("a symlinked owner folder was followed")
+	}
 	for _, bad := range []string{"", "..", "draft", "n", "d1"} {
 		RemoveStored(bad, []string{filepath.Join(root, "draft", "x")})
 	}

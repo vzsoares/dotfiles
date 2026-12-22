@@ -259,7 +259,10 @@ func (ib *Inbox) Attach(id, caller string, force bool, paths []string) ([]Attach
 
 func (ib *Inbox) mayAttach(id, owner, caller string, force bool) error {
 	if owner[0] == 'd' {
-		_, err := ib.openOwned(owner[1:], caller, force)
+		d, err := ib.openOwned(owner[1:], caller, force)
+		if err == nil && d.Prod != nil {
+			return errf(1, "%s is a prod-action ask; withdraw and re-ask", owner[1:])
+		}
 		return err
 	}
 	n, _ := strconv.ParseInt(owner[1:], 10, 64)
