@@ -278,3 +278,36 @@ func TestDraftsAndPrune(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestSecondPasteIntoADraftCountsWhatItHolds(t *testing.T) {
+	d := t.TempDir()
+	draft, err := NewDraft(filepath.Join(d, "attach"), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first []string
+	for i := 0; i < MaxCount-1; i++ {
+		first = append(first, write(t, filepath.Join(d, "s", string(rune('a'+i))+".bin"), 1))
+	}
+	fs, err := Resolve(first, nil, Usage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Copy(draft, fs); err != nil {
+		t.Fatal(err)
+	}
+	have, err := Used(draft)
+	if err != nil || have.Count != MaxCount-1 || have.Bytes != MaxCount-1 {
+		t.Fatalf("%+v %v", have, err)
+	}
+	two := []string{write(t, filepath.Join(d, "t", "x.bin"), 1), write(t, filepath.Join(d, "t", "y.bin"), 1)}
+	if _, err := Resolve(two, nil, have); reason(t, err) != TooMany {
+		t.Fatalf("12th ok, 13th refused: %v", err)
+	}
+	if _, err := Resolve(two[:1], nil, have); err != nil {
+		t.Fatal(err)
+	}
+	if u, err := Used(filepath.Join(d, "none")); err != nil || u != (Usage{}) {
+		t.Fatalf("%+v %v", u, err)
+	}
+}

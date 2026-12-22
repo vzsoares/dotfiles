@@ -381,3 +381,25 @@ func PruneDrafts(root string, now time.Time) (int, error) {
 	}
 	return removed, nil
 }
+
+// Used is what dir already holds (regular files only, non-recursive), for a
+// folder with no table behind it such as a paste draft. A missing dir is empty.
+func Used(dir string) (Usage, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return Usage{}, nil
+	}
+	if err != nil {
+		return Usage{}, err
+	}
+	var u Usage
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		u.Count++
+		u.Bytes += info.Size()
+	}
+	return u, nil
+}
