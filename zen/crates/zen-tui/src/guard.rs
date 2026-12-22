@@ -13,8 +13,14 @@ const BINARIES: &[&str] = &["claude", "claude-code", "codex"];
 const RUNTIMES: &[&str] = &["node", "bun", "deno"];
 const MAX_DEPTH: usize = 256;
 
-/// Reads a pid's parent pid and full command line.
-type Parent<'a> = &'a dyn Fn(i64) -> Result<(i64, String), String>;
+/// Reads a pid's parent pid, executable (`ps comm`) and full command line.
+type Parent<'a> = &'a dyn Fn(i64) -> Result<Proc, String>;
+
+struct Proc {
+    ppid: i64,
+    comm: String,
+    args: String,
+}
 
 /// Whether this watcher is the user's: a plain terminal, else a cockpit that
 /// agent-manager verifies (`via_cockpit`); `reason` is why not.
@@ -84,31 +90,61 @@ fn check(
         if pid <= 1 {
             return Ok(());
         }
-        let (ppid, args) =
-            parent(pid).map_err(|e| format!("process tree unreadable at pid {pid}: {e}"))?;
-        if let Some(a) = agent_in(&args) {
+        let p = parent(pid).map_err(|e| format!("process tree unreadable at pid {pid}: {e}"))?;
+        if let Some(a) = agent_in(&p.comm, &p.args) {
             return Err(format!("inside {a} (pid {pid})"));
         }
-        pid = ppid;
+        pid = p.ppid;
     }
     Err(format!("process tree deeper than {MAX_DEPTH}"))
 }
 
-/// The agent named by a command line's executable, or by any argument of a
-/// runtime. shortcut: an executable path with a space is split there and
-/// missed, read `ps -o comm=` too if such an install shows up.
-fn agent_in(args: &str) -> Option<&'static str> {
-    let mut fields = args.split_whitespace();
-    let exe = fields.next()?;
-    let exe = exe.strip_prefix('-').unwrap_or(exe);
-    if let Some(a) = agent_path(exe) {
+/// The agent named by a process's executable (`comm`, which may contain
+/// spaces) or first argument, or by any argument of a runtime.
+fn agent_in(comm: &str, args: &str) -> Option<&'static str> {
+    let comm = comm.trim();
+    let comm = comm.strip_prefix('-').unwrap_or(comm);
+    let (first, rest) = split_exe(comm, args);
+    let first = first.strip_prefix('-').unwrap_or(first);
+    if let Some(a) = [comm, first]
+        .into_iter()
+        .filter(|e| !e.is_empty())
+        .find_map(agent_path)
+    {
         return Some(a);
     }
-    let base = exe.rsplit('/').next().unwrap_or(exe);
-    if !RUNTIMES.contains(&base) {
+    let is_runtime = |e: &str| RUNTIMES.contains(&e.rsplit('/').next().unwrap_or(e));
+    if !is_runtime(comm) && !is_runtime(first) {
         return None;
     }
-    fields.find_map(agent_path)
+    rest.split_whitespace().find_map(agent_path)
+}
+
+/// Splits a command line into its executable and the arguments after it.
+/// ps prints `comm` as the path (macOS) or the bare name (Linux), so a path
+/// with spaces is found by `comm` itself or by `/<comm> `.
+fn split_exe<'a>(comm: &str, args: &'a str) -> (&'a str, &'a str) {
+    let args = args.trim();
+    let fallback = || args.split_once(char::is_whitespace).unwrap_or((args, ""));
+    if comm.is_empty() {
+        return fallback();
+    }
+    let bare = args.strip_prefix('-').unwrap_or(args);
+    if let Some(rest) = bare.strip_prefix(comm)
+        && (rest.is_empty() || rest.starts_with(char::is_whitespace))
+    {
+        return (&bare[..comm.len()], rest);
+    }
+    let needle = format!("/{comm}");
+    let mut from = 0;
+    while let Some(i) = args[from..].find(&needle) {
+        let end = from + i + needle.len();
+        if end == args.len() || args[end..].starts_with(char::is_whitespace) {
+            return (&args[..end], &args[end..]);
+        }
+        from = end;
+    }
+    fallback()
 }
 
 /// An executable called claude or codex, the native install
@@ -128,37 +164,61 @@ fn agent_path(path: &str) -> Option<&'static str> {
     })
 }
 
-/// One process with flags macOS and Linux ps share.
-fn ps(pid: i64) -> Result<(i64, String), String> {
+/// Output of `ps -o <fields> -p <pid>` with flags macOS and Linux share.
+fn ps_field(pid: i64, fields: &str) -> Result<String, String> {
     let out = Command::new("ps")
-        .args(["-o", "ppid=,args=", "-p", &pid.to_string()])
+        .args(["-o", fields, "-p", &pid.to_string()])
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(out.status.to_string());
     }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let (ppid, args) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+/// comm and args come from separate calls so spaces in the executable path
+/// survive.
+fn ps(pid: i64) -> Result<Proc, String> {
+    let head = ps_field(pid, "ppid=,comm=")?;
+    let (ppid, comm) = head.split_once(' ').unwrap_or((&head, ""));
     let ppid = ppid
         .parse()
-        .map_err(|e| format!("ps output {text:?}: {e}"))?;
-    Ok((ppid, args.trim().to_owned()))
+        .map_err(|e| format!("ps output {head:?}: {e}"))?;
+    Ok(Proc {
+        ppid,
+        comm: comm.trim().to_owned(),
+        args: ps_field(pid, "args=")?,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn tree(args: &'static str) -> impl Fn(i64) -> Result<(i64, String), String> {
+    fn proc(ppid: i64, comm: &str, args: &str) -> Result<Proc, String> {
+        Ok(Proc {
+            ppid,
+            comm: comm.into(),
+            args: args.into(),
+        })
+    }
+
+    fn tree(comm: &'static str, args: &'static str) -> impl Fn(i64) -> Result<Proc, String> {
         move |pid| match pid {
-            30 => Ok((20, "-zsh".into())),
-            20 => Ok((1, args.into())),
+            30 => proc(20, "-zsh", "-zsh"),
+            20 => proc(1, comm, args),
             _ => Err("gone".into()),
         }
     }
 
+    /// An ancestor whose comm is the first word of its args.
     fn verdict(args: &'static str) -> Result<(), String> {
-        check(&|_| false, &tree(args), 30, None)
+        let comm = args.split_whitespace().next().unwrap_or("");
+        check(&|_| false, &tree(comm, args), 30, None)
+    }
+
+    fn verdict_comm(comm: &'static str, args: &'static str) -> Result<(), String> {
+        check(&|_| false, &tree(comm, args), 30, None)
     }
 
     #[test]
@@ -184,17 +244,50 @@ mod tests {
     }
 
     #[test]
+    fn an_executable_path_with_spaces_is_still_read() {
+        for (comm, args) in [
+            ("/some directory/codex", "/some directory/codex --resume"),
+            ("/Users/x/My Apps/claude", "/Users/x/My Apps/claude --yolo"),
+            (
+                "/a b/claude/versions/2.0.1",
+                "/a b/claude/versions/2.0.1 -p x",
+            ),
+            ("codex", "/some directory/codex --resume"),
+            ("-/some directory/codex", "-/some directory/codex"),
+            ("/my dir/node", "/my dir/node /x/@openai/codex/bin/codex.js"),
+            ("node", "/my dir/node /x/@anthropic-ai/claude-code/cli.js"),
+        ] {
+            assert!(verdict_comm(comm, args).is_err(), "{comm} | {args}");
+        }
+        for (comm, args) in [
+            ("/some directory/vim", "/some directory/vim notes.txt"),
+            ("/claude dir/tools/run", "/claude dir/tools/run claude.txt"),
+            ("/my dir/node", "/my dir/node server.js claude.txt"),
+            ("node", "/my dir/node server.js"),
+            (
+                "/some directory/codex-notes/x",
+                "/some directory/codex-notes/x",
+            ),
+        ] {
+            assert_eq!(verdict_comm(comm, args), Ok(()), "{comm} | {args}");
+        }
+    }
+
+    #[test]
     fn env_markers_and_unreadable_trees_refuse() {
         let marker = |k: &str| k == MARKER;
         assert_eq!(
-            check(&marker, &tree("tmux"), 30, None),
+            check(&marker, &tree("tmux", "tmux"), 30, None),
             Err(format!("{MARKER} is set"))
         );
-        assert_eq!(check(&marker, &tree("tmux"), 30, Some(MARKER)), Ok(()));
+        assert_eq!(
+            check(&marker, &tree("tmux", "tmux"), 30, Some(MARKER)),
+            Ok(())
+        );
         let claude = |k: &str| k == "CLAUDECODE";
-        assert!(check(&claude, &tree("tmux"), 30, Some(MARKER)).is_err());
-        assert!(check(&|_| false, &tree("tmux"), 99, None).is_err());
-        assert!(check(&|_| false, &|p| Ok((p, "sh".into())), 30, None).is_err());
+        assert!(check(&claude, &tree("tmux", "tmux"), 30, Some(MARKER)).is_err());
+        assert!(check(&|_| false, &tree("tmux", "tmux"), 99, None).is_err());
+        assert!(check(&|_| false, &|p| proc(p, "sh", "sh"), 30, None).is_err());
     }
 
     #[test]

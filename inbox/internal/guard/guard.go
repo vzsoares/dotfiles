@@ -26,8 +26,8 @@ var runtimes = []string{"node", "bun", "deno"}
 // maxDepth stops a walk that never reaches pid 1.
 const maxDepth = 256
 
-// Parent returns pid's parent pid and its full command line.
-type Parent func(pid int) (ppid int, args string, err error)
+// Parent returns pid's parent pid, executable (ps comm) and full command line.
+type Parent func(pid int) (ppid int, comm, args string, err error)
 
 // Check refuses when an agent env var is set or an ancestor of pid is an
 // agent; it fails closed, so an unreadable process tree refuses too.
@@ -45,11 +45,11 @@ func walk(parent Parent, pid int) (bool, string) {
 		if pid <= 1 {
 			return true, ""
 		}
-		ppid, args, err := parent(pid)
+		ppid, comm, args, err := parent(pid)
 		if err != nil {
 			return false, fmt.Sprintf("process tree unreadable at pid %d: %v", pid, err)
 		}
-		if a := agentIn(args); a != "" {
+		if a := agentIn(comm, args); a != "" {
 			return false, fmt.Sprintf("inside %s (pid %d)", a, pid)
 		}
 		pid = ppid
@@ -57,28 +57,61 @@ func walk(parent Parent, pid int) (bool, string) {
 	return false, "process tree deeper than " + strconv.Itoa(maxDepth)
 }
 
-// agentIn returns the agent named by a command line's executable path, or
-// by any argument of a runtime (node --require x cli.js, bun run cli.js).
-// Limit: an executable path containing spaces is split at the space and
-// missed; read /proc or use ps -o comm= as well if that install shows up.
-func agentIn(args string) string {
-	fields := strings.Fields(args)
-	if len(fields) == 0 {
+// agentIn returns the agent named by a process's executable (comm, which may
+// contain spaces) or first argument, or by any argument of a runtime
+// (node --require x cli.js, bun run cli.js).
+func agentIn(comm, args string) string {
+	comm = strings.TrimPrefix(strings.TrimSpace(comm), "-")
+	first, rest := splitExe(comm, args)
+	first = strings.TrimPrefix(first, "-")
+	for _, e := range []string{comm, first} {
+		if e == "" {
+			continue
+		}
+		if a := agentSegment(e); a != "" {
+			return a
+		}
+	}
+	if !slices.Contains(runtimes, filepath.Base(comm)) && !slices.Contains(runtimes, filepath.Base(first)) {
 		return ""
 	}
-	exe := strings.TrimPrefix(fields[0], "-")
-	if a := agentSegment(exe); a != "" {
-		return a
-	}
-	if !slices.Contains(runtimes, filepath.Base(exe)) {
-		return ""
-	}
-	for _, f := range fields[1:] {
+	for _, f := range strings.Fields(rest) {
 		if a := agentSegment(f); a != "" {
 			return a
 		}
 	}
 	return ""
+}
+
+// splitExe splits a command line into its executable and the arguments after
+// it. ps prints comm as the path (macOS) or the bare name (Linux), so a path
+// with spaces is found by comm itself or by "/<comm>".
+func splitExe(comm, args string) (exe, rest string) {
+	args = strings.TrimSpace(args)
+	fallback := func() (string, string) {
+		first, rest, _ := strings.Cut(args, " ")
+		return first, rest
+	}
+	if comm == "" {
+		return fallback()
+	}
+	bare := strings.TrimPrefix(args, "-")
+	if r, ok := strings.CutPrefix(bare, comm); ok && (r == "" || r[0] == ' ' || r[0] == '\t') {
+		return bare[:len(comm)], r
+	}
+	needle := "/" + comm
+	for from := 0; ; {
+		i := strings.Index(args[from:], needle)
+		if i < 0 {
+			break
+		}
+		end := from + i + len(needle)
+		if end == len(args) || args[end] == ' ' || args[end] == '\t' {
+			return args[:end], args[end:]
+		}
+		from = end
+	}
+	return fallback()
 }
 
 // agentSegment names the agent a path points at: an executable called
@@ -108,18 +141,32 @@ func Current() (bool, string) {
 	return Check(os.Getenv, ps, os.Getppid())
 }
 
-// ps reads one process (ppid, full command line) with flags shared by macOS and Linux ps.
-func ps(pid int) (int, string, error) {
-	out, err := exec.Command("ps", "-o", "ppid=,args=", "-p", strconv.Itoa(pid)).Output()
+// psField runs ps for one field list with flags shared by macOS and Linux.
+func psField(pid int, fields string) (string, error) {
+	out, err := exec.Command("ps", "-o", fields, "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
-		return 0, "", err
+		return "", err
 	}
-	ppidText, args, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
+	return strings.TrimSpace(string(out)), nil
+}
+
+// ps reads one process; comm and args come from separate calls so spaces in
+// the executable path survive.
+func ps(pid int) (int, string, string, error) {
+	head, err := psField(pid, "ppid=,comm=")
+	if err != nil {
+		return 0, "", "", err
+	}
+	ppidText, comm, _ := strings.Cut(head, " ")
 	ppid, err := strconv.Atoi(ppidText)
 	if err != nil {
-		return 0, "", fmt.Errorf("ps output %q: %w", out, err)
+		return 0, "", "", fmt.Errorf("ps output %q: %w", head, err)
 	}
-	return ppid, strings.TrimSpace(args), nil
+	args, err := psField(pid, "args=")
+	if err != nil {
+		return 0, "", "", err
+	}
+	return ppid, strings.TrimSpace(comm), args, nil
 }
 
 // YoloCockpit only exempts a verified cockpit's session marker.
