@@ -9,7 +9,8 @@
       "allowlist": {
         "claude-haiku-5-5": ["low", "medium", "high"],
         "claude-sonnet-5-5": ["low", "medium", "high"],
-        "claude-opus-5-5": ["low", "medium", "high"]
+        "claude-opus-5-5": ["low", "medium", "high"],
+        "claude-opus-5-6": ["low", "medium", "high"]
       },
       "tiers": {
         "routine": {"model": "claude-haiku-5-5", "effort": "low"},

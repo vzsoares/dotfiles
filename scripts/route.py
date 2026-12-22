@@ -86,13 +86,24 @@ def available(route: dict[str, str], models: dict[str, set[str]]) -> bool:
     return route["effort"] in models.get(route["model"], set())
 
 
-def route_args(tier: str, requested: str | None = None) -> list[str]:
+def route_args(
+    tier: str, requested: str | None = None, models: list[str] | None = None
+) -> list[str]:
     name, entry = provider(requested)
     if shutil.which(name) is None:
         raise MissingCli(
             f"{name}: CLI not found on PATH; install it or pass --provider <other>"
         )
     route = entry["tiers"][ALIASES.get(tier, tier)]
+    if models:
+        if len(models) > 1:
+            raise RouteError("--model given more than once")
+        if entry.get("availability") != "allowlist":
+            raise RouteError(f"--model is not supported on provider {name}")
+        # The allowlist is the gate: only ids listed there can be pinned.
+        if models[0] not in entry["allowlist"]:
+            raise RouteError(f"{name}: {models[0]} is not in the allowlist")
+        route = {"model": models[0], "effort": route["effort"]}
     if not available(route, catalog(name, entry)):
         raise RouteError(
             f"{name}: {route['model']} / {route['effort']} unavailable "
@@ -120,6 +131,7 @@ def spawn(tier: str, args: list[str]) -> int:
     flags = (
         *valued,
         "--provider",
+        "--model",
         "--worktree",
         "--no-worktree",
         "--worktree=false",
@@ -128,18 +140,21 @@ def spawn(tier: str, args: list[str]) -> int:
     values: dict[str, list[str]] = {flag: [] for flag in valued}
     passthrough: list[str] = []
     requested = None
+    models: list[str] = []
     index = 0
     while index < len(args):
         flag = args[index]
         if flag in ("--worktree", "--no-worktree", "--worktree=false", "--json"):
             passthrough.append("--worktree=false" if flag == "--no-worktree" else flag)
             index += 1
-        elif flag in (*valued, "--provider") and index + 1 < len(args):
+        elif flag in (*valued, "--provider", "--model") and index + 1 < len(args):
             value = args[index + 1]
             if value in flags:
                 raise RouteError(f"missing value for {flag}")
             if flag == "--provider":
                 requested = value
+            elif flag == "--model":
+                models.append(value)
             else:
                 values[flag].append(value)
                 passthrough += [flag, value]
@@ -156,7 +171,7 @@ def spawn(tier: str, args: list[str]) -> int:
         passthrough.append("--worktree=false")
     name, entry = provider(requested)
     check_roles(name, entry, values)
-    launch = route_args(tier, name)
+    launch = route_args(tier, name, models)
     manager = shutil.which("agent-manager")
     nanduti = shutil.which("nanduti")
     if not manager or not nanduti or not os.path.samefile(manager, nanduti):
@@ -303,6 +318,7 @@ def main() -> int:
         sub.add_argument("tier", choices=(*TIERS, *ALIASES))
         if name == "resolve":
             sub.add_argument("--provider")
+            sub.add_argument("--model", action="append")
         else:
             sub.add_argument("args", nargs=argparse.REMAINDER)
     commands.add_parser("review")
@@ -311,7 +327,7 @@ def main() -> int:
         if args.command == "review":
             return review(date.today(), Path.home() / ".cache/zen/routing")
         if args.command == "resolve":
-            print(" ".join(route_args(args.tier, args.provider)))
+            print(" ".join(route_args(args.tier, args.provider, args.model)))
             return 0
         return spawn(args.tier, args.args)
     except MissingCli as error:

@@ -19,6 +19,16 @@ route blocks; there is no automatic substitute or paid availability probe.
 launching anything. A missing provider CLI exits 3; unavailable models or efforts
 and other routing errors exit 2.
 
+`--model <id>` (on `spawn` and `resolve`) pins one session to another allowlisted
+model of the same provider and keeps the tier's effort, so `complex` plus
+`claude-opus-5-6` is `claude-opus-5-6` at high. It is refused on providers that are not
+allowlist-based (Codex), for ids outside the allowlist, when repeated, and without
+a value. It never changes a tier or the default, so the weekly review is unchanged.
+Using it needs the user's approval each time a model above the current complex tier is
+involved (one session per approval). Opus 5.6 (`claude-opus-5-6`, see
+<https://platform.claude.com/docs/en/models/opus-5-6/overview>) is allowlisted from
+2026-12-22 on the user's answer to ask 329.7.
+
 Read-only roles (`explorer`, `reviewer`) are enforced by the role env profile
 (`role-<name>`, applied by the Claude shim). They must pass `--env role-<name>`, and a
 provider with `enforces_roles: false` (Codex) refuses them, whether named by `--env`
