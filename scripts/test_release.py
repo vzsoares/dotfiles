@@ -624,6 +624,12 @@ LOCK_CASES = {
         '{"version":"1","packages":[{"":{"version":"keep"}}]}',
         '{"version":"2","packages":[{"":{"version":"keep"}}]}',
     ),
+    "escaped-key": (
+        '{"ver\\u0073ion":"1","packages":{"":{"version":"1"}}}',
+        '{"version":"2","packages":{"":{"version":"2"}}}'.replace(
+            '"version":"2","packages"', '"ver\\u0073ion":"2","packages"'
+        ),
+    ),
     "non-string": (
         '{"version":1,"packages":{"":{"version":null},"d":{"version":"keep"}}}',
         '{"version":1,"packages":{"":{"version":null},"d":{"version":"keep"}}}',
