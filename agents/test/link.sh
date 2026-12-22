@@ -165,29 +165,30 @@ bak="$(find "$HOME/.pi/agent/extensions" -maxdepth 1 -name 'vim-mode.bak.*')"
 [ -n "$bak" ] && [ "$(cat "$bak/index.ts")" = mine ] &&
   [ "$(readlink "$HOME/.pi/agent/extensions/vim-mode")" = "$REPO/agents/pi/extensions/vim-mode" ]
 check "an existing vim-mode directory is backed up, then linked" $?
-[ "$(readlink "$HOME/.pi/agent/extensions/copilot-auto-router")" = "$REPO/agents/pi/extensions/copilot-auto-router" ]
-check "the copilot-auto-router extension is linked" $?
-
 newhome
 mkdir -p "$HOME/.pi/agent/extensions"
-ln -s "$REPO/agents/pi/extensions/auto-router" "$HOME/.pi/agent/extensions/auto-router"
+ln -s "$REPO/agents/pi/extensions/copilot-auto-router" "$HOME/.pi/agent/extensions/copilot-auto-router"
 out="$(run --dry-run pi)"
-grep -q "would remove stale $HOME/.pi/agent/extensions/auto-router" <<<"$out" &&
-  grep -q "would link $HOME/.pi/agent/extensions/copilot-auto-router" <<<"$out" &&
-  [ -L "$HOME/.pi/agent/extensions/auto-router" ]
-check "dry run reports the stale link removal and the new link" $?
+grep -q "would remove stale $HOME/.pi/agent/extensions/copilot-auto-router" <<<"$out" &&
+  [ -L "$HOME/.pi/agent/extensions/copilot-auto-router" ]
+check "dry run reports the stale link removal" $?
 out="$(run pi)"
-[ ! -e "$HOME/.pi/agent/extensions/auto-router" ] && [ ! -L "$HOME/.pi/agent/extensions/auto-router" ] &&
-  [ "$(readlink "$HOME/.pi/agent/extensions/copilot-auto-router")" = "$REPO/agents/pi/extensions/copilot-auto-router" ]
-check "the stale auto-router link is removed and the new one exists" $?
+[ ! -e "$HOME/.pi/agent/extensions/copilot-auto-router" ] && [ ! -L "$HOME/.pi/agent/extensions/copilot-auto-router" ]
+check "the stale copilot-auto-router link is removed" $?
 
 newhome
 mkdir -p "$HOME/.pi/agent/extensions"
-ln -s /elsewhere "$HOME/.pi/agent/extensions/auto-router"
+ln -s /elsewhere "$HOME/.pi/agent/extensions/copilot-auto-router"
 out="$(run pi)"
-[ "$(readlink "$HOME/.pi/agent/extensions/auto-router")" = /elsewhere ] &&
-  grep -q "left $HOME/.pi/agent/extensions/auto-router alone" <<<"$out"
-check "a foreign auto-router entry is untouched and reported" $?
+[ "$(readlink "$HOME/.pi/agent/extensions/copilot-auto-router")" = /elsewhere ] &&
+  grep -q "left $HOME/.pi/agent/extensions/copilot-auto-router alone" <<<"$out"
+check "a foreign copilot-auto-router entry is untouched and reported" $?
+
+newhome
+out="$(run pi)"
+[ "$(readlink "$HOME/.pi/agent/extensions/vim-mode")" = "$REPO/agents/pi/extensions/vim-mode" ] &&
+  [ ! -e "$HOME/.pi/agent/extensions/copilot-auto-router" ] && [ ! -L "$HOME/.pi/agent/extensions/copilot-auto-router" ]
+check "a fresh run links vim-mode and no copilot-auto-router" $?
 
 # 4. dry run
 newhome
@@ -204,8 +205,7 @@ grep -q "would move $HOME/.codex/AGENTS.md to $HOME/.codex/AGENTS.md.bak\." <<<"
   grep -q "would link $HOME/.gemini/config/AGENTS.md -> $src" <<<"$out" &&
   grep -q 'would add codex mcp qmd' <<<"$out" &&
   grep -q 'would add agy mcp pw' <<<"$out" &&
-  grep -q "would link $HOME/.pi/agent/extensions/vim-mode -> $REPO/agents/pi/extensions/vim-mode" <<<"$out" &&
-  grep -q "would link $HOME/.pi/agent/extensions/copilot-auto-router -> $REPO/agents/pi/extensions/copilot-auto-router" <<<"$out"
+  grep -q "would link $HOME/.pi/agent/extensions/vim-mode -> $REPO/agents/pi/extensions/vim-mode" <<<"$out"
 check "dry run prints every planned change with its backup path" $?
 [ ! -e "$HOME/.pi" ]
 check "dry run creates no pi extension dir" $?

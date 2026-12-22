@@ -11,4 +11,3 @@ agents/pi/extensions/vim-mode/node_modules
 .claude/skills/clawd-status/bin/.clawd.*
 zen/target/
 inbox/bin/
-agents/pi/extensions/copilot-auto-router/node_modules
