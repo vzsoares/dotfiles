@@ -1,0 +1,67 @@
+{
+  "calls": [
+    [
+      "gum",
+      "--version"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "created_at": 0,
+      "schema": 1,
+      "tools": {
+        "gh": {
+          "enabled": false,
+          "path": "",
+          "version": ""
+        },
+        "git": {
+          "enabled": true,
+          "path": "/usr/bin/git",
+          "version": "git version X"
+        },
+        "git-cliff": {
+          "enabled": false,
+          "path": "",
+          "version": ""
+        },
+        "gitleaks": {
+          "enabled": false,
+          "path": "",
+          "version": ""
+        },
+        "gum": {
+          "enabled": true,
+          "path": "$TMP/bin/gum",
+          "version": "gum 1"
+        },
+        "lefthook": {
+          "enabled": false,
+          "path": "",
+          "version": ""
+        },
+        "pre-commit": {
+          "enabled": false,
+          "path": "",
+          "version": ""
+        },
+        "semantic-release": {
+          "enabled": false,
+          "path": "",
+          "version": ""
+        }
+      }
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "zen-release setup\n  ✓ git                git version X\n  ✓ gum                gum 1\n  ✗ gitleaks           not found\n  ✗ gh                 not found\n  ✗ git-cliff          not found\n  ✗ semantic-release   not found\n  ✗ pre-commit         not found\n  ✗ lefthook           not found\n\nSaved config to $TMP/zen-release/config.json\n\nOptional tools missing (their phases will be skipped). To enable:\n  gitleaks: mise use -g gitleaks   (or: go install github.com/gitleaks/gitleaks/v8@latest)\n  gh: https://cli.github.com/   (then: gh auth login)\n  git-cliff: uv tool install git-cliff   (or: cargo install git-cliff)\n  semantic-release: go install github.com/go-semantic-release/semantic-release/v2@latest\n  pre-commit: uv tool install pre-commit\n  lefthook: mise use -g lefthook   (or: go install github.com/evilmartians/lefthook@latest)\n\nRe-run `setup` after installing to heal the config.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

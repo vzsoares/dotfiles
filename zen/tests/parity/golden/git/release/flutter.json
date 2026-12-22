@@ -1,0 +1,35 @@
+{
+  "calls": [
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev",
+      "--follow-tags"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "app/pubspec.yaml": "version: 1.2.4-dev.1+43 # store\n",
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v1.2.4-dev.1 -> v1.2.4-dev.1\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "chore: bump version to 1.2.4-dev.1",
+  "local": "a741f66e0f5f430a2656a7368fd83312af2d83ef refs/heads/dev\na741f66e0f5f430a2656a7368fd83312af2d83ef refs/remotes/origin/dev\nd590a33f010986c3465fd994d999e76fe3466850 refs/tags/v1.2.4-dev.1",
+  "out": "Dev Release\nBranch: dev\nCurrent version: 1.2.3-dev.2\nReleasing v1.2.4-dev.1\nUpdated: app/pubspec.yaml\nTagged v1.2.4-dev.1 on dev\n[--yes] Push dev and tags to origin?\nPushed dev\nDev release v1.2.4-dev.1 complete\n",
+  "remote": "a741f66e0f5f430a2656a7368fd83312af2d83ef commit\trefs/heads/dev\nd590a33f010986c3465fd994d999e76fe3466850 tag\trefs/tags/v1.2.4-dev.1",
+  "status": "",
+  "worker": false
+}

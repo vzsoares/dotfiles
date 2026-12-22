@@ -1,0 +1,12 @@
+{
+  "calls": [],
+  "code": 1,
+  "err": "",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Commit\nNothing to commit. Working tree clean.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

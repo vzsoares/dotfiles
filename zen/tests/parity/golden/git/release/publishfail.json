@@ -1,0 +1,58 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "dev",
+      "--sha",
+      "0510a7bc3d0041d6461ea301466064fcde2a2e14"
+    ],
+    [
+      "npm",
+      "view",
+      "fixture@1.2.4",
+      "version"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "npm publish...",
+      "--",
+      "npm",
+      "publish"
+    ],
+    [
+      "npm",
+      "publish"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "CHANGELOG.md": "## v1.2.4\n\n### Features\n- base\n\n### Chores\n- bump version to 1.2.4\n",
+    "package-lock.json": "{\"version\": \"1.2.4\",\"packages\":{\"\":{\"version\": \"1.2.4\"},\"dep\":{\"version\": \"3.0.0\"}}}\n",
+    "package.json": "{\"name\":\"fixture\",\"version\": \"1.2.4\",\"private\": false}\n",
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v1.2.4 -> v1.2.4\nrefused\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "docs: changelog for v1.2.4",
+  "local": "e79708514f429f3f113cd502fec837dd02d88a51 refs/heads/dev\ne79708514f429f3f113cd502fec837dd02d88a51 refs/remotes/origin/dev\nbe0ce4592072a1d86b425a4a755c82239e9e7720 refs/tags/v1.2.4",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nReleasing dev (no merge)\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 1.2.3\nReleasing v1.2.4\nUpdated: package.json, package-lock.json\nTagged v1.2.4 on dev\n[--yes] Push dev and tags to origin?\nPushing dev (pre-push hook output follows)...\nPushed dev\n[--yes] npm publish?\ngithub_release disabled for this repo — skipping.\nRelease v1.2.4 complete\n",
+  "remote": "e79708514f429f3f113cd502fec837dd02d88a51 commit\trefs/heads/dev\nbe0ce4592072a1d86b425a4a755c82239e9e7720 tag\trefs/tags/v1.2.4",
+  "status": "",
+  "worker": false
+}

@@ -1,0 +1,86 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "archive",
+      "sid",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "kill",
+      "sid",
+      "--json"
+    ]
+  ],
+  "code": 1,
+  "err": "zen-merge: work is not merged into dev; left in place\n  fix it, then rerun zen-merge to resume\n",
+  "files": {
+    "worker.json": {
+      "base": "dev",
+      "board": "",
+      "branch": "work",
+      "followups": [],
+      "main": "$TMP/repo",
+      "part": "",
+      "phases": {
+        "archive": "done",
+        "branch": "failed",
+        "clean": "done",
+        "gate": "done",
+        "merge": "done",
+        "release": "done",
+        "resolve": "done",
+        "stop": "done",
+        "worktree": "done"
+      },
+      "proposal": "",
+      "release": true,
+      "session": "worker",
+      "session_id": "sid",
+      "shas": [
+        "bc3c22d"
+      ],
+      "stopped": "killed",
+      "tag": "(untagged)",
+      "task_id": "42",
+      "worker_live": true,
+      "worktree": "$TMP/worker"
+    }
+  },
+  "head": "feat: feature\n\nTask: #MB-42-P2",
+  "local": "bc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/dev\n2130eba9444c0c0c722378fe78be335301d2382f refs/heads/upstream\nd1fd383bf6102d8fbda38a454b0c90a1af90f343 refs/heads/work",
+  "out": {
+    "error": "work is not merged into dev; left in place",
+    "exit": 1,
+    "ok": false,
+    "session": "worker"
+  },
+  "remote": "",
+  "status": "",
+  "worker": false
+}

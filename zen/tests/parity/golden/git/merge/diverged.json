@@ -1,0 +1,50 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ]
+  ],
+  "code": 3,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\nzen-merge: work is not a fast-forward of dev\n",
+  "files": {
+    "worker.json": {
+      "base": "dev",
+      "board": "",
+      "branch": "work",
+      "followups": [],
+      "main": "$TMP/repo",
+      "part": "",
+      "phases": {
+        "clean": "done",
+        "gate": "done",
+        "merge": "failed",
+        "resolve": "done"
+      },
+      "proposal": "",
+      "release": true,
+      "session": "worker",
+      "session_id": "sid",
+      "shas": [
+        "bc3c22d"
+      ],
+      "stopped": "",
+      "tag": "",
+      "task_id": "42",
+      "worker_live": true,
+      "worktree": "$TMP/worker"
+    }
+  },
+  "head": "feat: base",
+  "local": "fdb214108ccbf09798ec577cf538807827eaad13 refs/heads/dev\nbc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/work",
+  "out": {
+    "error": "work is not a fast-forward of dev",
+    "exit": 3,
+    "ok": false,
+    "session": "worker"
+  },
+  "remote": "",
+  "status": "",
+  "worker": true
+}

@@ -1,0 +1,48 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ]
+  ],
+  "code": 4,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\nzen-merge: worker worktree $TMP/worker has uncommitted changes\n",
+  "files": {
+    "worker.json": {
+      "base": "dev",
+      "board": "",
+      "branch": "work",
+      "followups": [],
+      "main": "$TMP/repo",
+      "part": "",
+      "phases": {
+        "clean": "failed",
+        "resolve": "done"
+      },
+      "proposal": "",
+      "release": true,
+      "session": "worker",
+      "session_id": "sid",
+      "shas": [
+        "bc3c22d"
+      ],
+      "stopped": "",
+      "tag": "",
+      "task_id": "42",
+      "worker_live": true,
+      "worktree": "$TMP/worker"
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\nbc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/work",
+  "out": {
+    "error": "worker worktree $TMP/worker has uncommitted changes",
+    "exit": 4,
+    "ok": false,
+    "session": "worker"
+  },
+  "remote": "",
+  "status": "",
+  "worker": true
+}

@@ -1,0 +1,61 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "archive",
+      "sid",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "kill",
+      "sid",
+      "--json"
+    ],
+    [
+      "zen-board",
+      "done",
+      "42",
+      "--note",
+      "(untagged) · bc3c22d"
+    ]
+  ],
+  "code": 0,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\n",
+  "files": {},
+  "head": "feat: feature\n\nTask: #MB-42-P2",
+  "local": "bc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/dev\n2130eba9444c0c0c722378fe78be335301d2382f refs/heads/upstream",
+  "out": {
+    "base": "dev",
+    "board": "done",
+    "branch": "work",
+    "cleanup": "ok",
+    "ok": true,
+    "phase": "",
+    "proposal": "",
+    "session": "worker",
+    "stopped": "killed",
+    "tag": "(untagged)",
+    "task_id": "42"
+  },
+  "remote": "",
+  "status": "",
+  "worker": false
+}

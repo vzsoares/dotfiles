@@ -1,0 +1,49 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ]
+  ],
+  "code": 2,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\na.test.ts:1 skip-focus\nzen-merge: zen-gate: 1 hit(s)\n",
+  "files": {
+    "worker.json": {
+      "base": "dev",
+      "board": "",
+      "branch": "work",
+      "followups": [],
+      "main": "$TMP/repo",
+      "part": "",
+      "phases": {
+        "clean": "done",
+        "gate": "failed",
+        "resolve": "done"
+      },
+      "proposal": "",
+      "release": true,
+      "session": "worker",
+      "session_id": "sid",
+      "shas": [
+        "b895c5b"
+      ],
+      "stopped": "",
+      "tag": "",
+      "task_id": "42",
+      "worker_live": true,
+      "worktree": "$TMP/worker"
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\nb895c5bd5b106a6a4080cf2677cd050e186b0b57 refs/heads/work",
+  "out": {
+    "error": "zen-gate: 1 hit(s)",
+    "exit": 2,
+    "ok": false,
+    "session": "worker"
+  },
+  "remote": "",
+  "status": "",
+  "worker": true
+}

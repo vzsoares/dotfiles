@@ -1,0 +1,15 @@
+{
+  "calls": [],
+  "code": 1,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Error: gum is required (it drives the UI). Install it first:\n  mise use -g gum   (or: go install github.com/charmbracelet/gum@latest)\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

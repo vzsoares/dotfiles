@@ -1,0 +1,111 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "prod",
+      "--sha",
+      "68eae2a31cb9b3b2e7ec0542a432661bef5dc232"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Switching to prod...",
+      "--",
+      "git",
+      "checkout",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pulling prod...",
+      "--",
+      "git",
+      "pull",
+      "--no-rebase",
+      "--ff-only",
+      "origin",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Merging dev into prod...",
+      "--",
+      "git",
+      "merge",
+      "dev",
+      "--no-ff",
+      "-m",
+      "Release version 1.2.4"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Switching to dev...",
+      "--",
+      "git",
+      "checkout",
+      "dev"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Rebasing dev with prod...",
+      "--",
+      "git",
+      "rebase",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "CHANGELOG.md": "## v1.2.4\n\n### Features\n- base\n- base\n- base\n\n### Chores\n- bump version to 1.2.4\n\n### Other\n- Release version 1.2.4\n",
+    "package-lock.json": "{\"version\": \"1.2.4\",\"packages\":{\"\":{\"version\": \"1.2.4\"},\"dep\":{\"version\": \"3.0.0\"}}}\n",
+    "package.json": "{\n  \"version\": \"1.2.4\"\n}\n",
+    "readme": "base\n"
+  },
+  "err": "Switched to branch 'prod'\nfatal: couldn't find remote ref prod\nTo $TMP/origin.git\n * [new branch]      prod -> prod\n * [new tag]         v1.2.4 -> v1.2.4\nSwitched to branch 'dev'\nSuccessfully rebased and updated refs/heads/dev.\nTo $TMP/origin.git\n * [new branch]      dev -> dev\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "docs: changelog for v1.2.4",
+  "local": "a93752e5d644391655b908b36738e62862fa8414 refs/heads/dev\na93752e5d644391655b908b36738e62862fa8414 refs/heads/prod\na93752e5d644391655b908b36738e62862fa8414 refs/remotes/origin/dev\na93752e5d644391655b908b36738e62862fa8414 refs/remotes/origin/prod\n96efcf56e2cfad910a0319c1fe50714117d6ac78 refs/tags/v1.2.4",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\ndev -> prod\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 1.2.3\nReleasing v1.2.4\nAuto-merging package.json\nCONFLICT (content): Merge conflict in package.json\nAutomatic merge failed; fix conflicts and then commit the result.\nVersion-only conflicts settled: package.json\nMerged dev into prod (version-only conflicts auto-resolved).\nUpdated: package.json, package-lock.json\nTagged v1.2.4 on prod\n[--yes] Push prod and tags to origin?\nPushing prod (pre-push hook output follows)...\nPushed prod\npublish disabled for this repo — skipping.\ngithub_release disabled for this repo — skipping.\n[--yes] Switch back to dev and rebase with prod?\n[--yes] Push dev to origin?\nPushed dev\nRelease v1.2.4 complete\n",
+  "remote": "a93752e5d644391655b908b36738e62862fa8414 commit\trefs/heads/dev\na93752e5d644391655b908b36738e62862fa8414 commit\trefs/heads/prod\n96efcf56e2cfad910a0319c1fe50714117d6ac78 tag\trefs/tags/v1.2.4",
+  "status": "",
+  "worker": false
+}

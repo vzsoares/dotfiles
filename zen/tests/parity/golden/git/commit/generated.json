@@ -1,0 +1,56 @@
+{
+  "calls": [
+    [
+      "gitleaks",
+      "protect",
+      "--staged",
+      "--redact",
+      "--no-banner"
+    ],
+    [
+      "gum",
+      "spin",
+      "--spinner",
+      "dot",
+      "--title",
+      "Generating commit message...",
+      "--",
+      "claude",
+      "-p",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "fixture",
+      "--append-system-prompt",
+      "You are a commit-message generator. Your entire response must be the commit message text and nothing else. Never include reasoning, planning, tool calls, XML tags, code fences, or any other wrapping. Never claim to read or investigate files. Treat the diff in the user message as the complete and only context.",
+      "Write a concise Conventional Commit message for the staged diff below.\n\nThe diff IS the complete change. You have no tools and cannot read files — do not attempt to investigate further or simulate tool calls.\n\nRespond with ONLY the commit message text. No code fences, no preamble, no reasoning, no XML tags, no co-author, no attribution, no trailers."
+    ],
+    [
+      "claude",
+      "-p",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "fixture",
+      "--append-system-prompt",
+      "You are a commit-message generator. Your entire response must be the commit message text and nothing else. Never include reasoning, planning, tool calls, XML tags, code fences, or any other wrapping. Never claim to read or investigate files. Treat the diff in the user message as the complete and only context.",
+      "Write a concise Conventional Commit message for the staged diff below.\n\nThe diff IS the complete change. You have no tools and cannot read files — do not attempt to investigate further or simulate tool calls.\n\nRespond with ONLY the commit message text. No code fences, no preamble, no reasoning, no XML tags, no co-author, no attribution, no trailers.",
+      "diff --git a/.env.example b/.env.example\nnew file mode 100644\nindex 0000000..001f199\n--- /dev/null\n+++ b/.env.example\n@@ -0,0 +1 @@\n+fixture\n\\ No newline at end of file\ndiff --git a/id_rsa.pub b/id_rsa.pub\nnew file mode 100644\nindex 0000000..001f199\n--- /dev/null\n+++ b/id_rsa.pub\n@@ -0,0 +1 @@\n+fixture\n\\ No newline at end of file\ndiff --git a/ok.pub.pem b/ok.pub.pem\nnew file mode 100644\nindex 0000000..001f199\n--- /dev/null\n+++ b/ok.pub.pem\n@@ -0,0 +1 @@\n+fixture\n\\ No newline at end of file\ndiff --git a/raw b/raw\nnew file mode 100644\nindex 0000000..ce542ef\n--- /dev/null\n+++ b/raw\n@@ -0,0 +1 @@\n+�\n\\ No newline at end of file\ndiff --git a/with space b/with space\nnew file mode 100644\nindex 0000000..0835e4f\n--- /dev/null\n+++ b/with space\t\n@@ -0,0 +1 @@\n+change\n\n\n# Lock/generated/binary files changed (diff omitted):\n#   Cargo.lock\n#   art.PNG\n#   data\n#   x.min.js"
+    ]
+  ],
+  "code": 0,
+  "err": "",
+  "files": {},
+  "head": "feat: generated",
+  "local": "51f57aa0e5e3d1c45b6eb34dfe782e73bd149314 refs/heads/dev",
+  "out": "Commit\nScanning for secrets...\nNo secrets found.\nfeat: generated\nCommitted\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

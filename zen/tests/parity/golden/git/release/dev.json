@@ -1,0 +1,34 @@
+{
+  "calls": [
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev",
+      "--follow-tags"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v0.0.1-dev.1 -> v0.0.1-dev.1\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\n2130eba9444c0c0c722378fe78be335301d2382f refs/remotes/origin/dev\nbd4cd32578d5e522350be284f6a99a0e1cbc9ece refs/tags/v0.0.1-dev.1",
+  "out": "Dev Release\nBranch: dev\nCurrent version: 0.0.0\nReleasing v0.0.1-dev.1\nNo version files found to update.\nTagged v0.0.1-dev.1 on dev\n[--yes] Push dev and tags to origin?\nPushed dev\nDev release v0.0.1-dev.1 complete\n",
+  "remote": "2130eba9444c0c0c722378fe78be335301d2382f commit\trefs/heads/dev\nbd4cd32578d5e522350be284f6a99a0e1cbc9ece tag\trefs/tags/v0.0.1-dev.1",
+  "status": "",
+  "worker": false
+}

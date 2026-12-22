@@ -1,0 +1,54 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "archive",
+      "sid",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "kill",
+      "sid",
+      "--json"
+    ]
+  ],
+  "code": 0,
+  "err": "",
+  "files": {},
+  "head": "feat: feature",
+  "local": "45022d685dddc29298dc6fcd3fefcdc46eb31866 refs/heads/dev",
+  "out": {
+    "base": "dev",
+    "board": "skipped",
+    "branch": "work",
+    "cleanup": "ok",
+    "ok": true,
+    "phase": "",
+    "proposal": "",
+    "session": "worker",
+    "stopped": "killed",
+    "tag": "(untagged)",
+    "task_id": ""
+  },
+  "remote": "",
+  "status": "",
+  "worker": false
+}

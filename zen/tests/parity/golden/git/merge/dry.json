@@ -1,0 +1,30 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ]
+  ],
+  "code": 0,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\n[dry-run] (cd $TMP/repo && git merge --ff-only work)\n[dry-run] (cd $TMP/repo && zen-release --dev --yes --bump patch)\n[dry-run] agent-manager archive sid --json\n[dry-run] agent-manager kill sid --json\n[dry-run] (cd $TMP/repo && git worktree remove $TMP/worker)\n[dry-run] (cd $TMP/repo && git branch -d work)\n[dry-run] (cd $TMP/repo && zen-board done 42 --note '(dry-run) · bc3c22d')\n",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\nbc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/work",
+  "out": {
+    "base": "dev",
+    "board": "(dry-run)",
+    "branch": "work",
+    "cleanup": "dry-run",
+    "ok": true,
+    "phase": "",
+    "proposal": "",
+    "session": "worker",
+    "stopped": "(dry-run)",
+    "tag": "(dry-run)",
+    "task_id": "42"
+  },
+  "remote": "",
+  "status": "",
+  "worker": true
+}

@@ -1,0 +1,20 @@
+{
+  "calls": [
+    [
+      "gitleaks",
+      "protect",
+      "--staged",
+      "--redact",
+      "--no-banner"
+    ]
+  ],
+  "code": 0,
+  "err": "",
+  "files": {},
+  "head": "-ay",
+  "local": "7e65932f2c9da231be0d1c3e020ec2e6ceaa47b5 refs/heads/dev",
+  "out": "Commit\nScanning for secrets...\nNo secrets found.\nCommitted\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

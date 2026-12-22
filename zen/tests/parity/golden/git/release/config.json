@@ -1,0 +1,15 @@
+{
+  "calls": [],
+  "code": 1,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "No zen-release config found. Run `zen-release setup` first.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

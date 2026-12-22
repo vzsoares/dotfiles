@@ -1,0 +1,20 @@
+{
+  "calls": [
+    [
+      "gitleaks",
+      "protect",
+      "--staged",
+      "--redact",
+      "--no-banner"
+    ]
+  ],
+  "code": 1,
+  "err": "",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Commit\nScanning for secrets...\nGuardrail: possible secret / sensitive content\nAborting. Re-run with --force to override, or unstage the flagged files.\n  • .env.gpg — encrypted name but plaintext contents\n",
+  "remote": "",
+  "status": "A  .env.gpg\nA  \"with space\"",
+  "worker": false
+}

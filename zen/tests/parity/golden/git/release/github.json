@@ -1,0 +1,60 @@
+{
+  "calls": [
+    [
+      "gh",
+      "auth",
+      "status"
+    ],
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "dev",
+      "--sha",
+      "2130eba9444c0c0c722378fe78be335301d2382f"
+    ],
+    [
+      "gh",
+      "release",
+      "view",
+      "v0.0.1"
+    ],
+    [
+      "gh",
+      "release",
+      "create",
+      "v0.0.1",
+      "--title",
+      "v0.0.1",
+      "--notes",
+      "## v0.0.1\n\n### Features\n- base"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "CHANGELOG.md": "## v0.0.1\n\n### Features\n- base\n",
+    "readme": "base\n"
+  },
+  "err": "To $TMP/github.com.git\n * [new branch]      dev -> dev\n * [new tag]         v0.0.1 -> v0.0.1\n",
+  "files": {
+    "config.json": {
+      "tools": {
+        "gh": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "head": "docs: changelog for v0.0.1",
+  "local": "99f6d359df83efb499e65cebc38bed41ac62dc56 refs/heads/dev\n99f6d359df83efb499e65cebc38bed41ac62dc56 refs/remotes/origin/dev\nc8978cbcebfea85feefacaba84fc6ea8b85b8473 refs/tags/v0.0.1",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nReleasing dev (no merge)\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 0.0.0\nReleasing v0.0.1\nNo version files found to update.\nTagged v0.0.1 on dev\n[--yes] Push dev and tags to origin?\nPushing dev (pre-push hook output follows)...\nPushed dev\npublish disabled for this repo — skipping.\n[--yes] Create GitHub release v0.0.1?\nCreating GitHub release v0.0.1...\nCreated GitHub release v0.0.1\nRelease v0.0.1 complete\nrelease: https://example.invalid/fixture\n",
+  "remote": "99f6d359df83efb499e65cebc38bed41ac62dc56 commit\trefs/heads/dev\nc8978cbcebfea85feefacaba84fc6ea8b85b8473 tag\trefs/tags/v0.0.1",
+  "status": "",
+  "worker": false
+}

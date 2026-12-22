@@ -1,0 +1,91 @@
+{
+  "calls": [
+    [
+      "gum",
+      "--version"
+    ],
+    [
+      "gitleaks",
+      "version"
+    ],
+    [
+      "gh",
+      "--version"
+    ],
+    [
+      "git-cliff",
+      "--version"
+    ],
+    [
+      "semantic-release",
+      "--version"
+    ],
+    [
+      "pre-commit",
+      "--version"
+    ],
+    [
+      "lefthook",
+      "version"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "created_at": 0,
+      "schema": 1,
+      "tools": {
+        "gh": {
+          "enabled": true,
+          "path": "$TMP/bin/gh",
+          "version": ""
+        },
+        "git": {
+          "enabled": true,
+          "path": "/usr/bin/git",
+          "version": "git version X"
+        },
+        "git-cliff": {
+          "enabled": true,
+          "path": "$TMP/bin/git-cliff",
+          "version": ""
+        },
+        "gitleaks": {
+          "enabled": true,
+          "path": "$TMP/bin/gitleaks",
+          "version": ""
+        },
+        "gum": {
+          "enabled": true,
+          "path": "$TMP/bin/gum",
+          "version": "gum 1"
+        },
+        "lefthook": {
+          "enabled": true,
+          "path": "$TMP/bin/lefthook",
+          "version": ""
+        },
+        "pre-commit": {
+          "enabled": true,
+          "path": "$TMP/bin/pre-commit",
+          "version": ""
+        },
+        "semantic-release": {
+          "enabled": true,
+          "path": "$TMP/bin/semantic-release",
+          "version": ""
+        }
+      }
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "zen-release setup\n  ✓ git                git version X\n  ✓ gum                gum 1\n  ✓ gitleaks           \n  ✓ gh                 \n  ✓ git-cliff          \n  ✓ semantic-release   \n  ✓ pre-commit         \n  ✓ lefthook           \n\nSaved config to $TMP/zen-release/config.json\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

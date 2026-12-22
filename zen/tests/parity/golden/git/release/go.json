@@ -1,0 +1,35 @@
+{
+  "calls": [
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev",
+      "--follow-tags"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "go.mod": "module fixture\n",
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v0.0.1-dev.1 -> v0.0.1-dev.1\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "928aa9d63778a8fb5ed9511404053cdcc7c4fd0c refs/heads/dev\n928aa9d63778a8fb5ed9511404053cdcc7c4fd0c refs/remotes/origin/dev\n5dfea7b5549ab395a67fe2ba97d768a180364cfe refs/tags/v0.0.1-dev.1",
+  "out": "Dev Release\nBranch: dev\nCurrent version: 0.0.0\nReleasing v0.0.1-dev.1\nNo version files found to update.\nTagged v0.0.1-dev.1 on dev\n[--yes] Push dev and tags to origin?\nPushed dev\nDev release v0.0.1-dev.1 complete\n",
+  "remote": "928aa9d63778a8fb5ed9511404053cdcc7c4fd0c commit\trefs/heads/dev\n5dfea7b5549ab395a67fe2ba97d768a180364cfe tag\trefs/tags/v0.0.1-dev.1",
+  "status": "",
+  "worker": false
+}

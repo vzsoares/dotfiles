@@ -1,0 +1,20 @@
+{
+  "calls": [],
+  "code": 1,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nBranch(es) don't exist: absent. Re-run with --reconfigure.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

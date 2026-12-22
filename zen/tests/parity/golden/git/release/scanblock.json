@@ -1,0 +1,82 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "dev",
+      "--sha",
+      "2130eba9444c0c0c722378fe78be335301d2382f"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Scanning for secrets...",
+      "--",
+      "gitleaks",
+      "detect",
+      "--log-opts=HEAD",
+      "--redact",
+      "--no-banner"
+    ],
+    [
+      "gitleaks",
+      "detect",
+      "--log-opts=HEAD",
+      "--redact",
+      "--no-banner"
+    ]
+  ],
+  "code": 1,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "tools": {
+        "gitleaks": {
+          "enabled": true
+        }
+      }
+    },
+    "release-state.json": {
+      "approval_id": "test",
+      "approval_sha": "2130eba9444c0c0c722378fe78be335301d2382f",
+      "branches": [
+        "dev"
+      ],
+      "changelog": "",
+      "dev": false,
+      "github_release_url": "",
+      "hook_manager": "none",
+      "is_github": false,
+      "no_merge": true,
+      "phases": {
+        "secret_scan": "failed"
+      },
+      "project_type": "generic",
+      "publishable": false,
+      "published": "",
+      "schema": 1,
+      "source_branch": "",
+      "target_branch": "dev",
+      "updated_at": 0,
+      "version": ""
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nReleasing dev (no merge)\nApproval test: approved\nhooks disabled for this repo — skipping.\ngitleaks found potential secrets.\nSecrets detected — aborting (headless).\nPhase 'secret_scan' failed. Fix the issue, then run:\n  zen-release --resume\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

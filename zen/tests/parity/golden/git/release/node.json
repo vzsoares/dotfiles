@@ -1,0 +1,36 @@
+{
+  "calls": [
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev",
+      "--follow-tags"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "package-lock.json": "{\"version\": \"1.2.4-dev.1\",\"packages\":{\"\":{\"version\": \"1.2.4-dev.1\"},\"dep\":{\"version\": \"3.0.0\"}}}\n",
+    "package.json": "{\"name\":\"fixture\",\"version\": \"1.2.4-dev.1\",\"private\": true}\n",
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v1.2.4-dev.1 -> v1.2.4-dev.1\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "chore: bump version to 1.2.4-dev.1",
+  "local": "3f64a426360763ee00374570e0dc683fa7a1faa5 refs/heads/dev\n3f64a426360763ee00374570e0dc683fa7a1faa5 refs/remotes/origin/dev\n7df0fc48e3f5588947f4ea85e85f7612d328c7aa refs/tags/v1.2.4-dev.1",
+  "out": "Dev Release\nBranch: dev\nCurrent version: 1.2.3\nReleasing v1.2.4-dev.1\nUpdated: package.json, package-lock.json\nTagged v1.2.4-dev.1 on dev\n[--yes] Push dev and tags to origin?\nPushed dev\nDev release v1.2.4-dev.1 complete\n",
+  "remote": "3f64a426360763ee00374570e0dc683fa7a1faa5 commit\trefs/heads/dev\n7df0fc48e3f5588947f4ea85e85f7612d328c7aa tag\trefs/tags/v1.2.4-dev.1",
+  "status": "",
+  "worker": false
+}

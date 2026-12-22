@@ -1,0 +1,80 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "archive",
+      "sid",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "kill",
+      "sid",
+      "--json"
+    ],
+    [
+      "zen-board",
+      "done",
+      "42",
+      "--note",
+      "(untagged) · 6bbdc0b"
+    ],
+    [
+      "zen-board",
+      "project",
+      "42",
+      "--json"
+    ],
+    [
+      "zen-board",
+      "add",
+      "Shortcuts left by #42: 1",
+      "--project",
+      "fixture",
+      "--leftover",
+      "--related",
+      "42",
+      "--why",
+      "a.ts:1 // shortcut: 50, increase at 51",
+      "--json"
+    ]
+  ],
+  "code": 0,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\na.ts:1 shortcut (follow-up)\n",
+  "files": {},
+  "head": "feat: feature\n\nTask: #MB-42-P2",
+  "local": "6bbdc0bf6eaa075f26eafdd3b818f458efa2162a refs/heads/dev",
+  "out": {
+    "base": "dev",
+    "board": "done",
+    "branch": "work",
+    "cleanup": "ok",
+    "ok": true,
+    "phase": "",
+    "proposal": "p4",
+    "session": "worker",
+    "stopped": "killed",
+    "tag": "(untagged)",
+    "task_id": "42"
+  },
+  "remote": "",
+  "status": "",
+  "worker": false
+}

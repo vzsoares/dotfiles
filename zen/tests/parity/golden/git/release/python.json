@@ -1,0 +1,36 @@
+{
+  "calls": [
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev",
+      "--follow-tags"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "pyproject.toml": "[project]\nversion  = \"1.2.4-dev.1\" # keep\n[tool.dep]\nversion = \"9\"\n",
+    "readme": "base\n",
+    "src/config.py": "VERSION: str = \"1.2.4-dev.1\"\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v1.2.4-dev.1 -> v1.2.4-dev.1\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "chore: bump version to 1.2.4-dev.1",
+  "local": "3fa4804b3b5d260ab5a12f796c0bae58cebfd184 refs/heads/dev\n3fa4804b3b5d260ab5a12f796c0bae58cebfd184 refs/remotes/origin/dev\nb583b07ffa8a9edfdbde3fc1deacdcca937110ae refs/tags/v1.2.4-dev.1",
+  "out": "Dev Release\nBranch: dev\nCurrent version: 1.2.3\nReleasing v1.2.4-dev.1\nUpdated: pyproject.toml, src/config.py\nTagged v1.2.4-dev.1 on dev\n[--yes] Push dev and tags to origin?\nPushed dev\nDev release v1.2.4-dev.1 complete\n",
+  "remote": "3fa4804b3b5d260ab5a12f796c0bae58cebfd184 commit\trefs/heads/dev\nb583b07ffa8a9edfdbde3fc1deacdcca937110ae tag\trefs/tags/v1.2.4-dev.1",
+  "status": "",
+  "worker": false
+}

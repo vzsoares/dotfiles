@@ -1,0 +1,29 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ]
+  ],
+  "code": 6,
+  "err": "zen-merge: refusing to land on protected branch 'dev'\n",
+  "files": {
+    "zen-release.json": {
+      "branches": {
+        "target": "dev"
+      }
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\nbc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/work",
+  "out": {
+    "error": "refusing to land on protected branch 'dev'",
+    "exit": 6,
+    "ok": false,
+    "session": "worker"
+  },
+  "remote": "",
+  "status": "",
+  "worker": true
+}

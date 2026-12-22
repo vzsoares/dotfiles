@@ -1,0 +1,20 @@
+{
+  "calls": [],
+  "code": 3,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nReleasing dev (no merge)\nA full release of repo dev needs an approved prod-action ask. File it, then rerun with --approval <id>:\n  zen-inbox ask <task> --prod release --repo repo --branch dev --sha 2130eba9444c0c0c722378fe78be335301d2382f\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

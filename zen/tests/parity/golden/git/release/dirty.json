@@ -1,0 +1,21 @@
+{
+  "calls": [],
+  "code": 1,
+  "contents": {
+    "junk": "?",
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Working directory is not clean. Commit or stash changes first.\n",
+  "remote": "",
+  "status": "?? junk",
+  "worker": false
+}

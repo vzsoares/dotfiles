@@ -1,0 +1,150 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "prod",
+      "--sha",
+      "53ea826c5f78b9fae63e20be6161c9e81c3527e9"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Switching to dev...",
+      "--",
+      "git",
+      "checkout",
+      "dev"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pulling dev...",
+      "--",
+      "git",
+      "pull",
+      "--no-rebase",
+      "--ff-only",
+      "origin",
+      "dev"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Merging feature into dev...",
+      "--",
+      "git",
+      "merge",
+      "feature",
+      "--no-ff",
+      "-m",
+      "Merge feature into dev for release 1.2.4"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Switching to prod...",
+      "--",
+      "git",
+      "checkout",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pulling prod...",
+      "--",
+      "git",
+      "pull",
+      "--no-rebase",
+      "--ff-only",
+      "origin",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Merging dev into prod...",
+      "--",
+      "git",
+      "merge",
+      "dev",
+      "--no-ff",
+      "-m",
+      "Release version 1.2.4"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Switching to dev...",
+      "--",
+      "git",
+      "checkout",
+      "dev"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Rebasing dev with prod...",
+      "--",
+      "git",
+      "rebase",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pushing dev...",
+      "--",
+      "git",
+      "push",
+      "origin",
+      "dev"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "CHANGELOG.md": "## v1.2.4\n\n### Features\n- base\n\n### Chores\n- bump version to 1.2.4\n",
+    "package-lock.json": "{\"version\": \"1.2.4\",\"packages\":{\"\":{\"version\": \"1.2.4\"},\"dep\":{\"version\": \"3.0.0\"}}}\n",
+    "package.json": "{\"name\":\"fixture\",\"version\": \"1.2.4\",\"private\": true}\n",
+    "readme": "base\n"
+  },
+  "err": "Switched to branch 'dev'\nfatal: couldn't find remote ref dev\nSwitched to branch 'prod'\nfatal: couldn't find remote ref prod\nTo $TMP/origin.git\n * [new branch]      prod -> prod\n * [new tag]         v1.2.4 -> v1.2.4\nSwitched to branch 'dev'\nSuccessfully rebased and updated refs/heads/dev.\nTo $TMP/origin.git\n * [new branch]      dev -> dev\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "docs: changelog for v1.2.4",
+  "local": "37a8ecdd1b207fa6f3afe34877c2f02a6f83f508 refs/heads/dev\n53ea826c5f78b9fae63e20be6161c9e81c3527e9 refs/heads/feature\n37a8ecdd1b207fa6f3afe34877c2f02a6f83f508 refs/heads/prod\n37a8ecdd1b207fa6f3afe34877c2f02a6f83f508 refs/remotes/origin/dev\n37a8ecdd1b207fa6f3afe34877c2f02a6f83f508 refs/remotes/origin/prod\n8c13827b8142e4f17151a819f21af5046bea0f08 refs/tags/v1.2.4",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nfeature -> dev -> prod\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 1.2.3\nReleasing v1.2.4\nAlready up to date.\nAlready up to date.\nUpdated: package.json, package-lock.json\nTagged v1.2.4 on prod\n[--yes] Push prod and tags to origin?\nPushing prod (pre-push hook output follows)...\nPushed prod\npublish disabled for this repo — skipping.\ngithub_release disabled for this repo — skipping.\n[--yes] Switch back to dev and rebase with prod?\n[--yes] Push dev to origin?\nPushed dev\nRelease v1.2.4 complete\n",
+  "remote": "37a8ecdd1b207fa6f3afe34877c2f02a6f83f508 commit\trefs/heads/dev\n37a8ecdd1b207fa6f3afe34877c2f02a6f83f508 commit\trefs/heads/prod\n8c13827b8142e4f17151a819f21af5046bea0f08 tag\trefs/tags/v1.2.4",
+  "status": "",
+  "worker": false
+}

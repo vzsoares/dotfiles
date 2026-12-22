@@ -1,0 +1,23 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ]
+  ],
+  "code": 1,
+  "err": "zen-merge: unknown session 'unknown'\n  fix it, then rerun zen-merge to resume\n",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\nbc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/work",
+  "out": {
+    "error": "unknown session 'unknown'",
+    "exit": 1,
+    "ok": false,
+    "session": "unknown"
+  },
+  "remote": "",
+  "status": "",
+  "worker": true
+}

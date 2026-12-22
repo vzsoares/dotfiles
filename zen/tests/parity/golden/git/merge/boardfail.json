@@ -1,0 +1,87 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "archive",
+      "sid",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "kill",
+      "sid",
+      "--json"
+    ],
+    [
+      "zen-board",
+      "done",
+      "42",
+      "--note",
+      "(untagged) · bc3c22d"
+    ]
+  ],
+  "code": 7,
+  "err": "zen-merge: task 42-P2 has a phase suffix but no --phase; closing the task\nzen-merge: zen-board done failed:\nrefused\n  rerun zen-merge to retry the board step, or mark it Done via MCP\n",
+  "files": {
+    "worker.json": {
+      "base": "dev",
+      "board": "",
+      "branch": "work",
+      "followups": [],
+      "main": "$TMP/repo",
+      "part": "",
+      "phases": {
+        "archive": "done",
+        "board": "failed",
+        "branch": "done",
+        "clean": "done",
+        "gate": "done",
+        "merge": "done",
+        "release": "done",
+        "resolve": "done",
+        "stop": "done",
+        "worktree": "done"
+      },
+      "proposal": "",
+      "release": true,
+      "session": "worker",
+      "session_id": "sid",
+      "shas": [
+        "bc3c22d"
+      ],
+      "stopped": "killed",
+      "tag": "(untagged)",
+      "task_id": "42",
+      "worker_live": true,
+      "worktree": "$TMP/worker"
+    }
+  },
+  "head": "feat: feature\n\nTask: #MB-42-P2",
+  "local": "bc3c22db6b0d75a95f91dae9dc54895235bfcce7 refs/heads/dev",
+  "out": {
+    "error": "zen-board done failed:\nrefused",
+    "exit": 7,
+    "ok": false,
+    "session": "worker"
+  },
+  "remote": "",
+  "status": "",
+  "worker": false
+}

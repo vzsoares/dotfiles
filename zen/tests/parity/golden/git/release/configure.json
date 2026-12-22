@@ -1,0 +1,85 @@
+{
+  "calls": [
+    [
+      "gum",
+      "input",
+      "--header",
+      "Source branch to merge FROM (empty = no merge)",
+      "--placeholder",
+      "e.g. develop"
+    ],
+    [
+      "gum",
+      "input",
+      "--header",
+      "Target branch to release ON",
+      "--placeholder",
+      "e.g. master"
+    ],
+    [
+      "gum",
+      "choose",
+      "--no-limit",
+      "--header",
+      "Enable which phases for this repo? (space toggles, enter saves)",
+      "--selected",
+      "changelog",
+      "hooks",
+      "secret_scan",
+      "changelog",
+      "publish",
+      "github_release"
+    ],
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "dev",
+      "--sha",
+      "2130eba9444c0c0c722378fe78be335301d2382f"
+    ],
+    [
+      "gum",
+      "confirm",
+      "--default=true",
+      "Push dev and tags to origin?"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v0.1.0 -> v0.1.0\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    },
+    "zen-release.json": {
+      "branches": {
+        "source": "",
+        "target": ""
+      },
+      "phases": {
+        "changelog": false,
+        "github_release": false,
+        "hooks": false,
+        "publish": false,
+        "secret_scan": false
+      },
+      "schema": 1
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\n2130eba9444c0c0c722378fe78be335301d2382f refs/remotes/origin/dev\n3ef394b154885c3f9017e07559ddd4d586c72c12 refs/tags/v0.1.0",
+  "out": "Release\nFirst run — configure this repo\nSaved repo config to .git/zen-release.json\nReleasing dev (no merge)\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 0.0.0\nReleasing v0.1.0\nNo version files found to update.\nchangelog disabled for this repo — skipping.\nTagged v0.1.0 on dev\nPushing dev (pre-push hook output follows)...\nPushed dev\npublish disabled for this repo — skipping.\ngithub_release disabled for this repo — skipping.\nRelease v0.1.0 complete\n",
+  "remote": "2130eba9444c0c0c722378fe78be335301d2382f commit\trefs/heads/dev\n3ef394b154885c3f9017e07559ddd4d586c72c12 tag\trefs/tags/v0.1.0",
+  "status": "",
+  "worker": false
+}

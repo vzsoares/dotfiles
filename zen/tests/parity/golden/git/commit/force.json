@@ -1,0 +1,20 @@
+{
+  "calls": [
+    [
+      "gitleaks",
+      "protect",
+      "--staged",
+      "--redact",
+      "--no-banner"
+    ]
+  ],
+  "code": 0,
+  "err": "",
+  "files": {},
+  "head": "test: override",
+  "local": "eaf7b4feb8861e0c17bd1e49e702e520ab8dde34 refs/heads/dev",
+  "out": "Commit\nScanning for secrets...\nGuardrail: possible secret / sensitive content\nOverride accepted (--force) — proceeding.\nCommitted\n  • .env — env file\n  • auth.json — looks like a credentials file\n  • id_rsa — private SSH key\n  • private.pem — sensitive crypto extension\n  • .npmrc — contains _authToken\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

@@ -1,0 +1,38 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "dev",
+      "--sha",
+      "53ea826c5f78b9fae63e20be6161c9e81c3527e9"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "CHANGELOG.md": "## v1.2.4\n\n### Features\n- base\n\n### Chores\n- bump version to 1.2.4\n",
+    "package-lock.json": "{\"version\": \"1.2.4\",\"packages\":{\"\":{\"version\": \"1.2.4\"},\"dep\":{\"version\": \"3.0.0\"}}}\n",
+    "package.json": "{\"name\":\"fixture\",\"version\": \"1.2.4\",\"private\": true}\n",
+    "readme": "base\n"
+  },
+  "err": "To $TMP/origin.git\n * [new branch]      dev -> dev\n * [new tag]         v1.2.4 -> v1.2.4\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "chore: bump version to 1.2.4",
+  "local": "28af2c856010f08932c80061299aa5b8e5c4dec7 refs/heads/dev\n28af2c856010f08932c80061299aa5b8e5c4dec7 refs/remotes/origin/dev\n8a72880c2f63cc4cf3ce4a5630d903cea73f0e6c refs/tags/v1.2.4",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\nReleasing dev (no merge)\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 1.2.3\nReleasing v1.2.4\nUpdated: package.json, package-lock.json\nAmended changelog into the version-bump commit.\nTagged v1.2.4 on dev\n[--yes] Push dev and tags to origin?\nPushing dev (pre-push hook output follows)...\nPushed dev\npublish disabled for this repo — skipping.\ngithub_release disabled for this repo — skipping.\nRelease v1.2.4 complete\n",
+  "remote": "28af2c856010f08932c80061299aa5b8e5c4dec7 commit\trefs/heads/dev\n8a72880c2f63cc4cf3ce4a5630d903cea73f0e6c tag\trefs/tags/v1.2.4",
+  "status": "",
+  "worker": false
+}

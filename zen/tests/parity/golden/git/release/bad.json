@@ -1,0 +1,21 @@
+{
+  "calls": [],
+  "code": 1,
+  "contents": {
+    "package.json": "{\"version\":\"oops\"}",
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "943c516f6d3deaa05f3030979925d52a3ee39765 refs/heads/dev",
+  "out": "Dev Release\nBranch: dev\nCould not parse version 'oops'. Expected X.Y.Z or X.Y.Z-dev.N.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

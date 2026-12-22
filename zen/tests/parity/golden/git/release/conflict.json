@@ -1,0 +1,99 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "use",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "prod",
+      "--sha",
+      "8fd4ba30177412d5d0e31d88a82320c87fa826ec"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Switching to prod...",
+      "--",
+      "git",
+      "checkout",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Pulling prod...",
+      "--",
+      "git",
+      "pull",
+      "--no-rebase",
+      "--ff-only",
+      "origin",
+      "prod"
+    ],
+    [
+      "gum",
+      "spin",
+      "--show-error",
+      "--title",
+      "Merging dev into prod...",
+      "--",
+      "git",
+      "merge",
+      "dev",
+      "--no-ff",
+      "-m",
+      "Release version 0.0.1"
+    ]
+  ],
+  "code": 1,
+  "contents": {
+    "readme": "<<<<<<< HEAD\n2\n=======\n3\n>>>>>>> dev\n"
+  },
+  "err": "Switched to branch 'prod'\nfatal: couldn't find remote ref prod\n",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    },
+    "release-state.json": {
+      "approval_id": "test",
+      "approval_sha": "8fd4ba30177412d5d0e31d88a82320c87fa826ec",
+      "branches": [
+        "dev",
+        "prod"
+      ],
+      "changelog": "",
+      "dev": false,
+      "github_release_url": "",
+      "hook_manager": "none",
+      "is_github": false,
+      "no_merge": false,
+      "phases": {
+        "merge": "failed"
+      },
+      "project_type": "generic",
+      "publishable": false,
+      "published": "",
+      "schema": 1,
+      "source_branch": "dev",
+      "target_branch": "prod",
+      "updated_at": 0,
+      "version": "0.0.1"
+    }
+  },
+  "head": "feat: base",
+  "local": "8fd4ba30177412d5d0e31d88a82320c87fa826ec refs/heads/dev\n6a7e690092ec734df6fb09e12ee9f02da5f9f3a4 refs/heads/prod",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\ndev -> prod\nApproval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 0.0.0\nReleasing v0.0.1\nAuto-merging readme\nCONFLICT (content): Merge conflict in readme\nAutomatic merge failed; fix conflicts and then commit the result.\nMerge failed. Unresolved: readme\nResolve and `git add` them, then re-run with --resume.\nPhase 'merge' failed. Fix the issue, then run:\n  zen-release --resume\n",
+  "remote": "",
+  "status": "UU readme",
+  "worker": false
+}

@@ -1,0 +1,61 @@
+{
+  "calls": [
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "zen-release",
+      "--dev",
+      "--yes",
+      "--bump",
+      "patch"
+    ],
+    [
+      "agent-manager",
+      "sessions",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "archive",
+      "sid",
+      "--json"
+    ],
+    [
+      "agent-manager",
+      "kill",
+      "sid",
+      "--json"
+    ],
+    [
+      "zen-board",
+      "done",
+      "42",
+      "--note",
+      "(untagged) · 2ddbe1d"
+    ]
+  ],
+  "code": 0,
+  "err": "",
+  "files": {},
+  "head": "feat: feature\n\nTask: #MB-42-P2",
+  "local": "2ddbe1d2adf0cfcf7f8667439d24a5aff8c0bdd6 refs/heads/dev",
+  "out": {
+    "base": "dev",
+    "board": "done",
+    "branch": "work",
+    "cleanup": "ok",
+    "ok": true,
+    "phase": "",
+    "proposal": "",
+    "session": "worker",
+    "stopped": "killed",
+    "tag": "(untagged)",
+    "task_id": "42"
+  },
+  "remote": "",
+  "status": "",
+  "worker": false
+}

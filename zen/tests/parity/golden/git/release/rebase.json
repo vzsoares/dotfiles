@@ -1,0 +1,20 @@
+{
+  "calls": [],
+  "code": 1,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Dev Release\nBranch: dev\nCurrent version: 0.0.0\nReleasing v0.0.1-dev.1\nA git rebase is in progress in this repo.\n  Finish it (git rebase --continue) or drop it (git rebase --abort),\n  then re-run with --resume.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

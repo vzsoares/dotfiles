@@ -1,0 +1,49 @@
+{
+  "calls": [
+    [
+      "gum",
+      "--version"
+    ],
+    [
+      "gitleaks",
+      "version"
+    ],
+    [
+      "gh",
+      "--version"
+    ],
+    [
+      "git-cliff",
+      "--version"
+    ],
+    [
+      "semantic-release",
+      "--version"
+    ],
+    [
+      "pre-commit",
+      "--version"
+    ],
+    [
+      "lefthook",
+      "version"
+    ]
+  ],
+  "code": 1,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "zen-release setup\n  ✓ git                git version X\n  ✗ gum                not found (required)\n  ✓ gitleaks           \n  ✓ gh                 \n  ✓ git-cliff          \n  ✓ semantic-release   \n  ✓ pre-commit         \n  ✓ lefthook           \n\nSetup failed — required tools are missing. No config was saved:\n  gum: mise use -g gum   (or: go install github.com/charmbracelet/gum@latest)\n\nInstall them and re-run `setup`.\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}

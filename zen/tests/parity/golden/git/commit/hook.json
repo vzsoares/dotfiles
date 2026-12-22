@@ -1,0 +1,20 @@
+{
+  "calls": [
+    [
+      "gitleaks",
+      "protect",
+      "--staged",
+      "--redact",
+      "--no-banner"
+    ]
+  ],
+  "code": 1,
+  "err": "rejected\n",
+  "files": {},
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev",
+  "out": "Commit\nScanning for secrets...\nNo secrets found.\ngit commit failed — nothing was committed.\n",
+  "remote": "",
+  "status": "A  \"with space\"",
+  "worker": false
+}

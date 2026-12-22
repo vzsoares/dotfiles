@@ -1,0 +1,35 @@
+{
+  "calls": [
+    [
+      "zen-inbox",
+      "approval",
+      "check",
+      "test",
+      "--action",
+      "release",
+      "--repo",
+      "repo",
+      "--branch",
+      "prod",
+      "--sha",
+      "2130eba9444c0c0c722378fe78be335301d2382f"
+    ]
+  ],
+  "code": 0,
+  "contents": {
+    "readme": "base\n"
+  },
+  "err": "",
+  "files": {
+    "config.json": {
+      "schema": 1,
+      "tools": {}
+    }
+  },
+  "head": "feat: base",
+  "local": "2130eba9444c0c0c722378fe78be335301d2382f refs/heads/dev\n2130eba9444c0c0c722378fe78be335301d2382f refs/heads/prod",
+  "out": "Release\nNo repo config — using detection defaults (run interactively once to save).\ndev -> prod\n[dry-run] approval test: approved\nhooks disabled for this repo — skipping.\nsecret_scan disabled for this repo — skipping.\nCurrent version: 0.0.0\nReleasing v0.0.1\n[dry-run] git checkout prod\n[dry-run] git pull --no-rebase --ff-only origin prod\n[dry-run] git merge dev --no-ff -m Release version 0.0.1\nNo version files found to update.\n[dry-run] would write CHANGELOG.md section:\n[dry-run] git tag -a v0.0.1\n[--yes] Push prod and tags to origin?\nPushing prod (pre-push hook output follows)...\n[dry-run] git push origin prod --follow-tags\nPushed prod\npublish disabled for this repo — skipping.\ngithub_release disabled for this repo — skipping.\n[--yes] Switch back to dev and rebase with prod?\n[dry-run] git checkout dev\n[dry-run] git rebase prod\n[--yes] Push dev to origin?\n[dry-run] git push origin dev\nPushed dev\nRelease v0.0.1 complete\n## v0.0.1\n\n### Features\n- base\n",
+  "remote": "",
+  "status": "",
+  "worker": false
+}
