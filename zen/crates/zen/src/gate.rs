@@ -131,7 +131,7 @@ fn parse_diff(text: &str) -> Vec<FileDiff> {
             } else if raw.starts_with("new file mode") {
                 cur.status = 'A';
             } else if let Some(path) = raw.strip_prefix("+++ b/") {
-                cur.path = path.trim_end_matches('\t').into();
+                cur.path = path.strip_suffix('\t').unwrap_or(path).into();
             } else if let Some(path) = raw.strip_prefix("rename to ") {
                 cur.path = path.into();
             }

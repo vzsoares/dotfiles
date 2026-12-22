@@ -340,6 +340,13 @@ def test_other_basename_is_still_deleted(repo: Path) -> None:
     assert rules == [("src/auth.test.ts", "test-deleted")]
 
 
+def test_pure_rename_without_hunks_is_not_deleted(repo: Path) -> None:
+    (repo / "lib").mkdir()
+    _git("mv", "src/auth.test.ts", "lib/auth.test.ts", cwd=repo)
+    _git("commit", "-q", "-m", "mv", cwd=repo)
+    assert gate.run_gate(repo, "dev").clean
+
+
 def test_moved_test_keeps_banned_lines(repo: Path) -> None:
     _git("rm", "-q", "src/auth.test.ts", cwd=repo)
     _commit(

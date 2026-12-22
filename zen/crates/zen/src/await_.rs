@@ -302,7 +302,6 @@ fn reread_session(session_id: &str, gap: f64) -> Reread {
     Reread::Unknown
 }
 
-/// False only when the manager shows the session dead or gone.
 /// True when the tail of the pane shows a working status line.
 fn pane_busy(pane: &str) -> bool {
     let lines: Vec<&str> = pane.lines().filter(|l| !l.trim().is_empty()).collect();
@@ -330,6 +329,7 @@ fn codex_busy(s: &Session) -> bool {
     }
 }
 
+/// False only when the manager shows the session dead or gone.
 fn session_alive(session_id: &str, gap: f64) -> bool {
     match reread_session(session_id, gap) {
         Reread::Found(s) => is_live(&s),

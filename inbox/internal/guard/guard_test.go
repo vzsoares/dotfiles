@@ -107,6 +107,7 @@ func TestExecutablePathWithSpaces(t *testing.T) {
 		{"app dir", "/Users/x/My Apps/claude", "/Users/x/My Apps/claude --yolo", "claude"},
 		{"versioned", "/a b/claude/versions/2.0.1", "/a b/claude/versions/2.0.1 -p x", "claude"},
 		{"linux bare comm", "codex", "/some directory/codex --resume", "codex"},
+		{"linux version comm", "2.0.1", "/a b/claude/versions/2.0.1 -p", "claude"},
 		{"login prefix", "-/some directory/codex", "-/some directory/codex", "codex"},
 		{"runtime npm", "/my dir/node", "/my dir/node /x/@openai/codex/bin/codex.js", "codex"},
 		{"linux runtime", "node", "/my dir/node /x/@anthropic-ai/claude-code/cli.js", "claude-code"},

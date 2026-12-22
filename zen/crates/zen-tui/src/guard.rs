@@ -253,6 +253,7 @@ mod tests {
                 "/a b/claude/versions/2.0.1 -p x",
             ),
             ("codex", "/some directory/codex --resume"),
+            ("2.0.1", "/a b/claude/versions/2.0.1 -p"),
             ("-/some directory/codex", "-/some directory/codex"),
             ("/my dir/node", "/my dir/node /x/@openai/codex/bin/codex.js"),
             ("node", "/my dir/node /x/@anthropic-ai/claude-code/cli.js"),
