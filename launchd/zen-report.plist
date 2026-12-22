@@ -16,7 +16,7 @@
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>@HOME@/.local/bin:/opt/homebrew/bin:@HOME@/.local/share/mise/shims:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <string>@HOME@/.local/bin:@HOME@/.cargo/bin:/opt/homebrew/bin:@HOME@/.local/share/mise/shims:/usr/bin:/bin:/usr/sbin:/sbin</string>
     </dict>
     <key>StandardOutPath</key>
     <string>@HOME@/.cache/zen/report/launchd.log</string>

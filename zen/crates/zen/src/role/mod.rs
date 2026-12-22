@@ -115,13 +115,17 @@ fn manager_json(manager: &str, args: &[&str]) -> Result<Value> {
     })
 }
 
-/// The shim dir once, in front; relative entries mean nothing in a stored profile.
+/// The shim dir once, in front; relative entries and rm-guard dirs are dropped.
 fn profile_path(shim: &str, path: &str) -> String {
+    let guard = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".claude/rm-guard"));
     std::iter::once(shim)
-        .chain(
-            path.split(':')
-                .filter(|p| p.starts_with('/') && p.trim_end_matches('/') != shim),
-        )
+        .chain(path.split(':').filter(|p| {
+            p.starts_with('/')
+                && p.trim_end_matches('/') != shim
+                && guard
+                    .as_deref()
+                    .is_none_or(|g| std::path::Path::new(p).parent() != Some(g))
+        }))
         .collect::<Vec<_>>()
         .join(":")
 }

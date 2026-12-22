@@ -715,11 +715,14 @@ def _manager_json(manager: str, *args: str) -> object:
 
 
 def profile_path(shim: str, path: str) -> str:
-    """The shim dir once, in front; relative entries mean nothing in a stored profile."""
+    """The shim dir once, in front; relative entries and rm-guard dirs are dropped."""
+    guard = Path.home() / ".claude" / "rm-guard"
     rest = [
         part
         for part in path.split(":")
-        if part.startswith("/") and part.rstrip("/") != shim
+        if part.startswith("/")
+        and part.rstrip("/") != shim
+        and Path(part).parent != guard
     ]
     return ":".join([shim, *rest])
 

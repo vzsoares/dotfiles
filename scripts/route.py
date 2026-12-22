@@ -173,11 +173,18 @@ def spawn(tier: str, args: list[str]) -> int:
     check_roles(name, entry, values)
     launch = route_args(tier, name, models)
     manager = shutil.which("agent-manager")
-    nanduti = shutil.which("nanduti")
-    if not manager or not nanduti or not os.path.samefile(manager, nanduti):
+    if not manager or not is_nanduti(manager):
         raise RouteError("agent-manager must resolve to Nanduti")
     os.execv(manager, [manager, "spawn", *passthrough, *launch])
     return 1
+
+
+def is_nanduti(manager: str) -> bool:
+    """Nanduti off PATH (launchd) is still found in ~/.cargo/bin."""
+    candidates = [shutil.which("nanduti"), Path.home() / ".cargo" / "bin" / "nanduti"]
+    return any(
+        c and os.path.exists(c) and os.path.samefile(manager, c) for c in candidates
+    )
 
 
 def telemetry(*args: str) -> dict:

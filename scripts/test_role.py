@@ -740,5 +740,14 @@ def test_chief_header_and_start_command(tracked: None) -> None:
         assert f"`role-{name}`" in skill
 
 
+def test_profile_path_drops_rm_guard_dirs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    guard = tmp_path / ".claude" / "rm-guard"
+    path = f"/bin:{guard}/abc:/usr/bin:{guard}/def/:{guard}:/shim"
+    assert role.profile_path("/shim", path) == f"/shim:/bin:/usr/bin:{guard}"
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

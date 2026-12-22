@@ -459,3 +459,36 @@ def test_spawn_model_with_read_only_role(launch_env, tier):
         {"routine": "low", "normal": "medium"}[tier],
     ]
     assert lines.count("--model") == 1
+
+
+def test_nanduti_off_path_found_in_cargo_bin(launch_env, tmp_path):
+    home = tmp_path / "home"
+    cargo = home / ".cargo" / "bin"
+    cargo.mkdir(parents=True)
+    real = cargo / "nanduti"
+    real.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    real.chmod(0o755)
+    local = tmp_path / "local"
+    local.mkdir()
+    (local / "agent-manager").symlink_to(real)
+    (local / "claude").symlink_to("/usr/bin/true")
+    env = {**launch_env, "HOME": str(home), "PATH": f"{local}:/usr/bin:/bin"}
+    result = spawn(env, "routine", "--name", "x")
+    assert result.returncode == 0, result.stderr
+
+
+def test_other_manager_refused_even_with_cargo_nanduti(launch_env, tmp_path):
+    home = tmp_path / "home"
+    cargo = home / ".cargo" / "bin"
+    cargo.mkdir(parents=True)
+    (cargo / "nanduti").write_text("#!/bin/sh\n")
+    (cargo / "nanduti").chmod(0o755)
+    other = tmp_path / "brew"
+    other.mkdir()
+    (other / "agent-manager").write_text("#!/bin/sh\n")
+    (other / "agent-manager").chmod(0o755)
+    (other / "claude").symlink_to("/usr/bin/true")
+    env = {**launch_env, "HOME": str(home), "PATH": f"{other}:/usr/bin:/bin"}
+    result = spawn(env, "routine", "--name", "x")
+    assert result.returncode != 0
+    assert "agent-manager must resolve to Nanduti" in result.stderr

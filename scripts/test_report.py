@@ -1005,5 +1005,15 @@ def test_missing_cli_falls_back_to_chief(spawn_env: dict[str, str]) -> None:
     assert "claude: CLI not found on PATH" in log_text(spawn_env)
 
 
+def test_launchd_path_has_cargo_bin(tmp_path: Path) -> None:
+    link = Path(__file__).resolve().parent.parent / "launchd" / "link"
+    env = {**os.environ, "HOME": str(tmp_path)}
+    subprocess.run(
+        ["bash", str(link), "--render-only", str(tmp_path)], env=env, check=True
+    )
+    plist = (tmp_path / "local.zen.report.plist").read_text()
+    assert f"{tmp_path}/.cargo/bin" in plist
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q", *sys.argv[1:]]))
