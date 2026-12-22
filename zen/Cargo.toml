@@ -8,6 +8,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+zen-git = { path = "crates/zen-git" }
 zen-core = { path = "crates/zen-core" }
 zen-notion = { path = "crates/zen-notion" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
