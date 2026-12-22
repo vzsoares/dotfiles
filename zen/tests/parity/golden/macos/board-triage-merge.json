@@ -1,0 +1,32 @@
+{
+  "exit": 0,
+  "stdout": "p1 merged into p5: Fix thing\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [],
+  "http": [],
+  "db": {
+    "sqlite_sequence": [
+      "[\"task_proposals\",5]"
+    ],
+    "task_proposals": [
+      "[1,\"Fix thing\",\"Personal\",\"3\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"merged\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"2026-12-21T12:00:00+00:00\",\"triage\",\"same\"]",
+      "[2,\"Other\",\"App\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",1,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[3,\"Gone\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"dropped\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[4,\"Waiting\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"d4\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\"]",
+      "[5,\"Sibling\",\"Personal\",\"\",\"because · Fix thing\",\"\",\"\",0,0,\"\",\"\",0,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]"
+    ],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

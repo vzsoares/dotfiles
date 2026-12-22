@@ -1,0 +1,67 @@
+{
+ "tool": "zen-board",
+ "args": [
+  "proposals",
+  "apply"
+ ],
+ "env": {
+  "ZEN_BOARD_NOW": "2026-12-21T12:00:00+00:00",
+  "TZ": "UTC",
+  "NOTION_TOKEN": "test-token"
+ },
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+  "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+ },
+ "http": [
+  {
+   "method": "POST",
+   "path": "/v1/data_sources/ds-0001/query",
+   "status": 200,
+   "body": "{\"results\": [{\"id\": \"00000000000000000000000000000003\", \"url\": \"https://notion.so/t-00000000000000000000000000000003\", \"created_time\": \"2026-11-01T10:00:00.000Z\", \"last_edited_time\": \"2026-12-01T10:00:00.000Z\", \"properties\": {\"Write a task\": {\"title\": [{\"plain_text\": \"Task\"}]}, \"ID\": {\"unique_id\": {\"number\": 3}}, \"Status\": {\"select\": {\"name\": \"\\ud83e\\uddf1 To Do\"}}, \"\\u2622\\ufe0f Projeto\": {\"relation\": [{\"id\": \"11111111111111111111111111111111\"}]}, \"Tags\": {\"multi_select\": []}, \"Priority\": {\"select\": null}, \"Due Date\": {\"date\": null}, \"Related Tasks\": {\"relation\": [], \"has_more\": false}}}], \"has_more\": false, \"next_cursor\": null}"
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pages",
+   "status": 500,
+   "body": "{\"message\": \"down\"}"
+  }
+ ],
+ "db": [
+  "CREATE TABLE task_proposals (id INTEGER PRIMARY KEY AUTOINCREMENT,\n title TEXT NOT NULL, project TEXT NOT NULL, origin TEXT NOT NULL DEFAULT '',\n why TEXT NOT NULL DEFAULT '', asked TEXT NOT NULL DEFAULT '',\n priority TEXT NOT NULL DEFAULT '', human_only INTEGER NOT NULL DEFAULT 0,\n human_approval INTEGER NOT NULL DEFAULT 0, session_id TEXT NOT NULL DEFAULT '',\n role TEXT NOT NULL DEFAULT '', leftover INTEGER NOT NULL DEFAULT 0,\n status TEXT NOT NULL, choices TEXT NOT NULL DEFAULT '',\n fold_into TEXT NOT NULL DEFAULT '', decision_id TEXT NOT NULL DEFAULT '',\n task_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,\n asked_at TEXT NOT NULL DEFAULT '', settled_at TEXT NOT NULL DEFAULT '',\n settled_by TEXT NOT NULL DEFAULT '', settled_why TEXT NOT NULL DEFAULT '');",
+  "INSERT INTO task_proposals (id, title, project, status, created_at, why, decision_id, choices, fold_into, origin, priority, human_only, asked_at) VALUES (1, 'Make me', 'Personal', 'asked', '2026-12-20T10:00:00+00:00', 'because', 'd1', 'mfd', '3', '3', 'Low', 1, '2026-12-20T10:00:00+00:00');"
+ ],
+ "stubs": {
+  "zen-inbox": [
+   {
+    "match": "show d1",
+    "stdout": "{\"status\": \"answered\", \"answer_kind\": \"pick\", \"answer_option\": \"a\", \"note\": \"yes\"}"
+   },
+   {
+    "match": "show d2",
+    "stdout": "{\"status\": \"answered\", \"answer_kind\": \"pick\", \"answer_option\": \"b\"}"
+   },
+   {
+    "match": "show d3",
+    "stdout": "{\"status\": \"answered\", \"answer_kind\": \"pick\", \"answer_option\": \"b\"}"
+   },
+   {
+    "match": "show d4",
+    "stdout": "{\"status\": \"answered\", \"answer_kind\": \"text\", \"answer_text\": \"maybe later\"}"
+   },
+   {
+    "match": "show d5",
+    "stdout": "{\"status\": \"open\"}"
+   },
+   {
+    "match": "show d6",
+    "exit": 1,
+    "stdout": ""
+   },
+   {
+    "match": "withdraw",
+    "stdout": ""
+   }
+  ]
+ }
+}

@@ -1,0 +1,36 @@
+{
+  "exit": 0,
+  "stdout": "{\"changes\": [\"p5 expired: Still open\"], \"asked\": [\"p1 asked: proposals.1\"], \"waiting\": 0, \"failed\": false}\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [
+    "zen-inbox [show] [d5] [--json]",
+    "zen-inbox [show] [d5] [--json]",
+    "zen-inbox [withdraw] [d5] [--force]",
+    "zen-inbox [ask] [proposals] [-q] [Fix thing] [-o] [Make it a task] [-o] [Fold into #3 as a checklist line] [-o] [Drop it] [--rec] [b] [--context] [Personal · from #3 · by worker: because] [--title] [New task proposals] [--brief] [1 to pick, 0 more wait] [--json]"
+  ],
+  "http": [
+    "POST /v1/data_sources/ds-0001/query {\"filter\": {\"or\": [{\"property\": \"Status\", \"select\": {\"equals\": \"In Progress\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"\\ud83e\\uddf1 To Do\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"Blocked\"}}, {\"property\": \"Status\", \"select\": {\"is_empty\": true}}]}, \"page_size\": 100}"
+  ],
+  "db": {
+    "sqlite_sequence": [
+      "[\"task_proposals\",5]"
+    ],
+    "task_proposals": [
+      "[1,\"Fix thing\",\"Personal\",\"3\",\"because\",\"\",\"\",0,0,\"\",\"worker\",0,\"asked\",\"mfd\",\"3\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[5,\"Still open\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"expired\",\"md\",\"\",\"d5\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-01T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\"]"
+    ],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

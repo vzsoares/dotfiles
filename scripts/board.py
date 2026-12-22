@@ -138,7 +138,30 @@ EXIT_API = 1
 EXIT_USAGE = 2
 EXIT_CONFIG = 3
 
-API = "https://api.notion.com/v1"
+
+def api_base() -> str:
+    """ZEN_NOTION_API overrides the host, loopback only: the token goes with it."""
+    base = os.environ.get("ZEN_NOTION_API", "")
+    if base.startswith(("http://127.0.0.1:", "http://localhost:")):
+        return base + "/v1"
+    return "https://api.notion.com/v1"
+
+
+API = api_base()
+
+
+def now() -> datetime:
+    """ZEN_BOARD_NOW (RFC 3339) pins the clock, for tests."""
+    pinned = os.environ.get("ZEN_BOARD_NOW", "")
+    return datetime.fromisoformat(pinned) if pinned else datetime.now(UTC)
+
+
+def today() -> date:
+    if os.environ.get("ZEN_BOARD_NOW"):
+        return now().astimezone().date()
+    return date.today()
+
+
 NOTION_VERSION = "2025-09-03"
 RETRIES = 2
 
@@ -585,7 +608,7 @@ def dated_paragraph(note: str) -> Json:
     rich_text = [
         {
             "type": "text",
-            "text": {"content": f"{date.today().isoformat()}:"},
+            "text": {"content": f"{today().isoformat()}:"},
             "annotations": {"bold": True},
         },
         {"type": "text", "text": {"content": f" {note}"}},
@@ -615,7 +638,7 @@ def append_todo(client: Notion, page_id: str, item: str) -> None:
 def conclude(client: Notion, cfg: Config, page_id: str, status: str) -> Task:
     props: Json = {
         STATUS: {"select": {"name": status}},
-        CONCLUSION: {"date": {"start": date.today().isoformat()}},
+        CONCLUSION: {"date": {"start": today().isoformat()}},
     }
     return set_status(client, cfg, page_id, props)
 
@@ -689,7 +712,7 @@ def checklist_item(
     task = parse_task(client.request("GET", f"/pages/{page_id}"), cfg)
     items = open_items(children(client, page_id))
     days = [d for d in (day_of(text(b.get("created_time"))) for b in items) if d]
-    oldest = (date.today() - min(days)).days if days else None
+    oldest = (today() - min(days)).days if days else None
     return Checklist(task.id, len(items), oldest, checked)
 
 
@@ -720,15 +743,15 @@ def stale_tasks(client: Notion, cfg: Config, days: int) -> list[tuple[Task, str,
     status_filter: Json = {
         "or": [{"property": STATUS, "select": {"equals": s}} for s in STALE_STATUSES]
     }
-    today = date.today()
+    day = today()
     out: list[tuple[Task, str, int]] = []
     for task in (parse_task(p, cfg) for p in query(client, cfg, status_filter)):
-        created = day_of(task.created) or today
+        created = day_of(task.created) or day
         # A note can't predate the page, so a young page can't be stale.
-        if (today - created).days < days:
+        if (day - created).days < days:
             continue
         note = newest_note(children(client, task.page_id))
-        age = (today - (note or created)).days
+        age = (day - (note or created)).days
         if age >= days:
             out.append((task, note.isoformat() if note else "", age))
     return sorted(out, key=lambda t: -t[2])
@@ -850,13 +873,13 @@ CREATE TABLE IF NOT EXISTS task_proposals (
 
 def stamp(moment: datetime | None = None) -> str:
     """UTC ISO as zen-inbox's Stamp, so stored times compare as text."""
-    at = moment or datetime.now(UTC)
+    at = moment or now()
     return at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
 
 def local_midnight() -> datetime:
-    today = date.today()
-    return datetime(today.year, today.month, today.day).astimezone()
+    day = today()
+    return datetime(day.year, day.month, day.day).astimezone()
 
 
 def db_path() -> Path:
@@ -1291,7 +1314,7 @@ def apply_answers(
 
 
 def expire_old(db: sqlite3.Connection) -> list[str]:
-    cutoff = stamp(datetime.now(UTC) - timedelta(days=EXPIRY_DAYS))
+    cutoff = stamp(now() - timedelta(days=EXPIRY_DAYS))
     lines: list[str] = []
     for proposal in select(db, "asked"):
         if proposal.asked_at > cutoff:
@@ -1555,7 +1578,7 @@ def board_counts(client: Notion, cfg: Config, tasks: list[Task]) -> Counts:
         row(task.project).opened += 1
     concluded: Json = {
         "property": CONCLUSION,
-        "date": {"equals": date.today().isoformat()},
+        "date": {"equals": today().isoformat()},
     }
     closed = [
         t

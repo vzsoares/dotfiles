@@ -1,0 +1,24 @@
+{
+ "tool": "zen-board",
+ "args": [
+  "next",
+  "--json"
+ ],
+ "env": {
+  "ZEN_BOARD_NOW": "2026-12-21T12:00:00+00:00",
+  "TZ": "UTC",
+  "NOTION_TOKEN": "test-token"
+ },
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+  "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+ },
+ "http": [
+  {
+   "method": "POST",
+   "path": "/v1/data_sources/ds-0001/query",
+   "status": 200,
+   "body": "{\"results\": [{\"id\": \"00000000000000000000000000000005\", \"url\": \"https://notion.so/t-00000000000000000000000000000005\", \"created_time\": \"2026-11-01T10:00:00.000Z\", \"last_edited_time\": \"2026-12-01T10:00:00.000Z\", \"properties\": {\"Write a task\": {\"title\": [{\"plain_text\": \"Task\"}]}, \"ID\": {\"unique_id\": {\"number\": 5}}, \"Status\": {\"select\": {\"name\": \"Blocked\"}}, \"\\u2622\\ufe0f Projeto\": {\"relation\": [{\"id\": \"11111111111111111111111111111111\"}]}, \"Tags\": {\"multi_select\": []}, \"Priority\": {\"select\": null}, \"Due Date\": {\"date\": null}, \"Related Tasks\": {\"relation\": [], \"has_more\": false}}}], \"has_more\": false, \"next_cursor\": null}"
+  }
+ ]
+}

@@ -644,7 +644,7 @@ impl Drop for TempDir {
 }
 
 /// A local stand-in for the Notion API: canned `{method, path, status, body}`
-/// routes; every request is recorded as `METHOD PATH BODY`.
+/// routes (first match wins); every request is recorded as `METHOD PATH BODY`.
 struct FakeHttp {
     addr: std::net::SocketAddr,
     stop: Arc<AtomicBool>,
@@ -659,13 +659,14 @@ impl FakeHttp {
         let stop = Arc::new(AtomicBool::new(false));
         let seen = Arc::new(Mutex::new(Vec::new()));
         let (stop2, seen2) = (stop.clone(), seen.clone());
+        let used = Mutex::new(Vec::new());
         let handle = thread::spawn(move || {
             for stream in listener.incoming() {
                 if stop2.load(Ordering::SeqCst) {
                     break;
                 }
                 if let Ok(s) = stream {
-                    serve(s, &routes, &seen2);
+                    serve(s, &routes, &seen2, &used);
                 }
             }
         });
@@ -685,7 +686,7 @@ impl FakeHttp {
     }
 }
 
-fn serve(stream: TcpStream, routes: &[Value], seen: &Mutex<Vec<Value>>) {
+fn serve(stream: TcpStream, routes: &[Value], seen: &Mutex<Vec<Value>>, used: &Mutex<Vec<usize>>) {
     let mut reader = BufReader::new(&stream);
     let mut line = String::new();
     if reader.read_line(&mut line).unwrap_or(0) == 0 {
@@ -714,10 +715,20 @@ fn serve(stream: TcpStream, routes: &[Value], seen: &Mutex<Vec<Value>>) {
             format!("{method} {path} {body}").trim_end().to_string(),
         ));
     }
-    let route = routes
-        .iter()
-        .find(|r| str_of(r, "method") == method && str_of(r, "path") == path);
-    let (status, reply) = match route {
+    // `match` narrows a route to bodies containing it; `once` retires it after use.
+    let index = routes.iter().enumerate().position(|(i, r)| {
+        str_of(r, "method") == method
+            && str_of(r, "path") == path
+            && body.contains(&str_of(r, "match"))
+            && !used.lock().is_ok_and(|u| u.contains(&i))
+    });
+    if let Some(i) = index
+        && routes[i]["once"] == true
+        && let Ok(mut u) = used.lock()
+    {
+        u.push(i);
+    }
+    let (status, reply) = match index.map(|i| &routes[i]) {
         Some(r) => (
             r.get("status").and_then(Value::as_u64).unwrap_or(200),
             str_of(r, "body"),

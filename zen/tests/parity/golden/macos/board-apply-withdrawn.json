@@ -1,0 +1,32 @@
+{
+  "exit": 0,
+  "stdout": "p1 back to open: its ask is gone\np6 back to open: its ask is gone\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [
+    "zen-inbox [show] [d1] [--json]",
+    "zen-inbox [show] [d6] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "sqlite_sequence": [
+      "[\"task_proposals\",6]"
+    ],
+    "task_proposals": [
+      "[1,\"Make me\",\"Personal\",\"3\",\"because\",\"\",\"Low\",1,0,\"\",\"\",0,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[6,\"Gone\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]"
+    ],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

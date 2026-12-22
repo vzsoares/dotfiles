@@ -1,0 +1,16 @@
+{
+ "tool": "zen-board",
+ "args": [
+  "check"
+ ],
+ "env": {
+  "ZEN_BOARD_NOW": "2026-12-21T12:00:00+00:00",
+  "TZ": "UTC",
+  "NOTION_TOKEN": "test-token"
+ },
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+  "home/vault/config/zen-flow.json": "{}"
+ },
+ "http": []
+}

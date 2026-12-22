@@ -3,6 +3,7 @@
 
 mod await_;
 mod bell;
+mod board;
 mod config;
 mod hash;
 mod quota;
@@ -19,6 +20,7 @@ type Run = fn(Vec<OsString>) -> i32;
 const TOOLS: &[(&str, Run)] = &[
     ("await", await_::run),
     ("bell", bell::run),
+    ("board", board::run),
     ("config", config::run),
     ("hash", hash::run),
     ("inbox", inbox),

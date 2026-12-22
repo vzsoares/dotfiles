@@ -11,6 +11,7 @@ struct Py {
     indent: Option<usize>,
     level: usize,
     has_value: bool,
+    ascii: bool,
 }
 
 impl Py {
@@ -86,7 +87,7 @@ impl Formatter for Py {
     ) -> io::Result<()> {
         let mut plain = 0;
         for (i, c) in fragment.char_indices() {
-            if (c as u32) < 0x7f {
+            if !self.ascii || (c as u32) < 0x7f {
                 continue;
             }
             w.write_all(&fragment.as_bytes()[plain..i])?;
@@ -103,11 +104,21 @@ impl Formatter for Py {
 /// `json.dumps(value)` (`indent` None) or `json.dumps(value, indent=n)`:
 /// ASCII-only output, `", "` and `": "` separators.
 pub fn dumps(value: &Value, indent: Option<usize>) -> String {
+    serialize(value, indent, true)
+}
+
+/// `json.dumps(value, ensure_ascii=False, indent=indent)`.
+pub fn dumps_utf8(value: &Value, indent: Option<usize>) -> String {
+    serialize(value, indent, false)
+}
+
+fn serialize(value: &Value, indent: Option<usize>, ascii: bool) -> String {
     let mut out = Vec::new();
     let fmt = Py {
         indent,
         level: 0,
         has_value: false,
+        ascii,
     };
     let mut ser = Serializer::with_formatter(&mut out, fmt);
     if value.serialize(&mut ser).is_err() {

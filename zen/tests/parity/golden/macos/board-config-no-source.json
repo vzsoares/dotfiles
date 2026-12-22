@@ -1,0 +1,12 @@
+{
+  "exit": 3,
+  "stdout": "",
+  "stderr": "zen-board: no board.tasks_data_source in $TMP/home/vault/config/zen-flow.json\n",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{}"
+  },
+  "calls": [],
+  "http": [],
+  "db": null
+}

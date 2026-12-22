@@ -33,6 +33,7 @@ LINKS=(
     "zen-rotate:zen:scripts/rotate.py"
     "zen-inbox:inbox/zen-inbox"
     "zen-cockpit:scripts/cockpit.sh"
+    # Ported into zen (`zen board`), not switched: "zen-board:zen:scripts/board.py"
     "zen-board:scripts/board.py"
     "zen-pgp:scripts/pgp.py"
     "zen-hash:zen:scripts/hash.sh"

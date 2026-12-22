@@ -1,0 +1,14 @@
+[package]
+name = "zen-notion"
+description = "Notion REST client and the zen-flow board's task model"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+zen-core.workspace = true
+serde_json.workspace = true
+ureq = "3"
+
+[lints]
+workspace = true

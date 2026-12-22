@@ -1,0 +1,31 @@
+{
+  "exit": 0,
+  "stdout": "[{\"id\": 1, \"title\": \"Fix thing\", \"project\": \"Personal\", \"origin\": \"3\", \"why\": \"because\", \"priority\": \"\", \"human_only\": false, \"human_approval\": false, \"role\": \"\", \"leftover\": false, \"status\": \"open\", \"choices\": \"\", \"fold_into\": \"\", \"decision_id\": \"\", \"task_id\": \"\", \"created_at\": \"2026-12-20T10:00:00+00:00\", \"asked_at\": \"\", \"settled_by\": \"\", \"settled_why\": \"\"}, {\"id\": 2, \"title\": \"Other\", \"project\": \"App\", \"origin\": \"\", \"why\": \"because\", \"priority\": \"\", \"human_only\": false, \"human_approval\": false, \"role\": \"\", \"leftover\": true, \"status\": \"open\", \"choices\": \"\", \"fold_into\": \"\", \"decision_id\": \"\", \"task_id\": \"\", \"created_at\": \"2026-12-20T10:00:00+00:00\", \"asked_at\": \"\", \"settled_by\": \"\", \"settled_why\": \"\"}, {\"id\": 3, \"title\": \"Gone\", \"project\": \"Personal\", \"origin\": \"\", \"why\": \"because\", \"priority\": \"\", \"human_only\": false, \"human_approval\": false, \"role\": \"\", \"leftover\": false, \"status\": \"dropped\", \"choices\": \"\", \"fold_into\": \"\", \"decision_id\": \"\", \"task_id\": \"\", \"created_at\": \"2026-12-20T10:00:00+00:00\", \"asked_at\": \"\", \"settled_by\": \"\", \"settled_why\": \"\"}, {\"id\": 4, \"title\": \"Waiting\", \"project\": \"Personal\", \"origin\": \"\", \"why\": \"because\", \"priority\": \"\", \"human_only\": false, \"human_approval\": false, \"role\": \"\", \"leftover\": false, \"status\": \"asked\", \"choices\": \"md\", \"fold_into\": \"\", \"decision_id\": \"d4\", \"task_id\": \"\", \"created_at\": \"2026-12-20T10:00:00+00:00\", \"asked_at\": \"2026-12-20T10:00:00+00:00\", \"settled_by\": \"\", \"settled_why\": \"\"}]\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [],
+  "http": [],
+  "db": {
+    "sqlite_sequence": [
+      "[\"task_proposals\",4]"
+    ],
+    "task_proposals": [
+      "[1,\"Fix thing\",\"Personal\",\"3\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[2,\"Other\",\"App\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",1,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[3,\"Gone\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"dropped\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[4,\"Waiting\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"d4\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\"]"
+    ],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

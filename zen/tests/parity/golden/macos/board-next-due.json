@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "stdout": "{\"task\": {\"id\": 15, \"title\": \"Task\", \"status\": \"🧱 To Do\", \"project\": \"Personal\", \"tags\": [], \"priority\": null, \"related\": [], \"due\": \"2026-12-24\", \"last_edited\": \"2026-12-01T10:00:00.000Z\", \"url\": \"https://notion.so/t-0000000000000000000000000000000f\"}, \"reason\": \"nearest due date (2026-12-24)\", \"rule\": \"due\"}\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [],
+  "http": [
+    "POST /v1/data_sources/ds-0001/query {\"filter\": {\"or\": [{\"property\": \"Status\", \"select\": {\"equals\": \"In Progress\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"\\ud83e\\uddf1 To Do\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"Blocked\"}}, {\"property\": \"Status\", \"select\": {\"is_empty\": true}}]}, \"page_size\": 100}"
+  ],
+  "db": null
+}

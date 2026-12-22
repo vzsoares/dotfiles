@@ -1,0 +1,9 @@
+{
+  "exit": 3,
+  "stdout": "",
+  "stderr": "zen-board: cannot read $TMP/home/.claude/second-brain.json: [Errno 2] No such file or directory: '$TMP/home/.claude/second-brain.json'\n",
+  "files": {},
+  "calls": [],
+  "http": [],
+  "db": null
+}

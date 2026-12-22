@@ -1,0 +1,38 @@
+{
+  "exit": 0,
+  "stdout": "p2 folded into #50: Left\np9 dropped: Orphan left\np1 asked: proposals.1\np8 asked: proposals.1\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [
+    "zen-inbox [ask] [proposals] [-q] [Fix thing] [-o] [Make it a task] [-o] [Fold into #3 as a checklist line] [-o] [Drop it] [--rec] [b] [--context] [Personal · from #3 · by worker: because] [--title] [New task proposals] [--brief] [2 to pick, 0 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [Lonely] [-o] [Make it a task] [-o] [Drop it] [--context] [Work · by session: because] [--title] [New task proposals] [--brief] [2 to pick, 0 more wait] [--json]"
+  ],
+  "http": [
+    "POST /v1/data_sources/ds-0001/query {\"filter\": {\"or\": [{\"property\": \"Status\", \"select\": {\"equals\": \"In Progress\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"\\ud83e\\uddf1 To Do\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"Blocked\"}}, {\"property\": \"Status\", \"select\": {\"is_empty\": true}}]}, \"page_size\": 100}",
+    "POST /v1/data_sources/ds-0001/query {\"filter\": {\"property\": \"ID\", \"unique_id\": {\"equals\": 50}}, \"page_size\": 100}",
+    "PATCH /v1/blocks/00000000000000000000000000000032/children {\"children\": [{\"object\": \"block\", \"type\": \"to_do\", \"to_do\": {\"rich_text\": [{\"type\": \"text\", \"text\": {\"content\": \"Left: because\"}}], \"checked\": false}}]}"
+  ],
+  "db": {
+    "sqlite_sequence": [
+      "[\"task_proposals\",9]"
+    ],
+    "task_proposals": [
+      "[1,\"Fix thing\",\"Personal\",\"3\",\"because\",\"\",\"\",0,0,\"\",\"worker\",0,\"asked\",\"mfd\",\"3\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[2,\"Left\",\"App\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",1,\"folded\",\"\",\"\",\"\",\"50\",\"2026-12-20T10:00:00+00:00\",\"\",\"2026-12-21T12:00:00+00:00\",\"triage\",\"merge leftover\"]",
+      "[8,\"Lonely\",\"Work\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[9,\"Orphan left\",\"Work\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",1,\"dropped\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"2026-12-21T12:00:00+00:00\",\"triage\",\"merge leftover\"]"
+    ],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

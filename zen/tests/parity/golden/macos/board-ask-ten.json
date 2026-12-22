@@ -1,0 +1,52 @@
+{
+  "exit": 0,
+  "stdout": "p1 asked: proposals.1\np2 asked: proposals.1\np3 asked: proposals.1\np4 asked: proposals.1\np5 asked: proposals.1\np6 asked: proposals.1\np7 asked: proposals.1\np8 asked: proposals.1\np9 asked: proposals.1\np10 asked: proposals.1\n",
+  "stderr": "",
+  "files": {
+    "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+    "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+  },
+  "calls": [
+    "zen-inbox [ask] [proposals] [-q] [T1] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T2] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T3] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T4] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T5] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T6] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T7] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T8] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T9] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]",
+    "zen-inbox [ask] [proposals] [-q] [T10] [-o] [Make it a task] [-o] [Drop it] [--context] [Personal · by session: because] [--title] [New task proposals] [--brief] [10 to pick, 2 more wait] [--json]"
+  ],
+  "http": [
+    "POST /v1/data_sources/ds-0001/query {\"filter\": {\"or\": [{\"property\": \"Status\", \"select\": {\"equals\": \"In Progress\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"\\ud83e\\uddf1 To Do\"}}, {\"property\": \"Status\", \"select\": {\"equals\": \"Blocked\"}}, {\"property\": \"Status\", \"select\": {\"is_empty\": true}}]}, \"page_size\": 100}"
+  ],
+  "db": {
+    "sqlite_sequence": [
+      "[\"task_proposals\",12]"
+    ],
+    "task_proposals": [
+      "[1,\"T1\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[10,\"T10\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[11,\"T11\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[12,\"T12\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"open\",\"\",\"\",\"\",\"\",\"2026-12-20T10:00:00+00:00\",\"\",\"\",\"\",\"\"]",
+      "[2,\"T2\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[3,\"T3\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[4,\"T4\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[5,\"T5\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[6,\"T6\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[7,\"T7\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[8,\"T8\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]",
+      "[9,\"T9\",\"Personal\",\"\",\"because\",\"\",\"\",0,0,\"\",\"\",0,\"asked\",\"md\",\"\",\"proposals.1\",\"\",\"2026-12-20T10:00:00+00:00\",\"2026-12-21T12:00:00+00:00\",\"\",\"\",\"\"]"
+    ],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

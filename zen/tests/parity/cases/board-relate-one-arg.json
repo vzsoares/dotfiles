@@ -1,0 +1,20 @@
+{
+ "tool": "zen-board",
+ "args": [
+  "relate",
+  "3"
+ ],
+ "env": {
+  "ZEN_BOARD_NOW": "2026-12-21T12:00:00+00:00",
+  "TZ": "UTC",
+  "NOTION_TOKEN": "test-token"
+ },
+ "files": {
+  "home/.claude/second-brain.json": "{\"vault\": \"$TMP/home/vault\"}",
+  "home/vault/config/zen-flow.json": "{\"board\": {\"tasks_data_source\": \"collection://ds-0001\"}, \"projects\": [{\"name\": \"Personal\", \"page_id\": \"11111111111111111111111111111111\"}, {\"name\": \"Work\", \"page_id\": \"22222222222222222222222222222222\", \"tag\": \"wk\"}, {\"name\": \"App\", \"page_id\": \"44444444444444444444444444444444\"}], \"agent_groups\": {\"dot\": \"Personal\", \"core\": \"App\", \"empty\": \"\"}, \"next_order\": [\"core\", \"Work\"]}"
+ },
+ "http": [],
+ "compare": {
+  "stderr": "nonempty"
+ }
+}
