@@ -1547,3 +1547,34 @@ fn a_chat_chief_has_is_not_offered_again() {
     d.key("c");
     d.hides("┃ hello");
 }
+
+/// A refused send_session from hours ago is found by the first scan, one that
+/// has just happened by the next, and one logged late within the hour.
+#[test]
+fn scans_look_back_a_day_first_then_a_few_minutes() {
+    if !pinned("scans_look_back_a_day_first_then_a_few_minutes") {
+        return;
+    }
+    let mut d = Drv::open("scan-back", "");
+    let refused = |d: &mut Drv, id: i64, ts: &str| {
+        d.sql(&format!(
+            "INSERT INTO tool_calls (id, am_session, ts, tool, mcp_server, ok, error) \
+             VALUES ({id}, 's1', '{ts}', 'mcp__agent-manager__send_session', 'agent-manager', 0, 'too long')"
+        ));
+    };
+    d.sql(
+        "CREATE TABLE tool_calls (id INTEGER PRIMARY KEY, am_session TEXT, ts TEXT, tool TEXT, \
+         mcp_server TEXT, ok INTEGER, error TEXT)",
+    );
+    refused(&mut d, 1, "2026-12-01T03:00:00.000Z");
+    let found = |d: &Drv| d.db(|ib| zen_inbox::delivery::list(ib, true)).len();
+    d.app.dl_full_at = None;
+    d.pass(60);
+    assert_eq!(found(&d), 1);
+    refused(&mut d, 2, "2026-12-01T11:59:00.000Z");
+    refused(&mut d, 3, "2026-12-01T04:00:00.000Z");
+    d.pass(60);
+    assert_eq!(found(&d), 2);
+    d.pass(3600);
+    assert_eq!(found(&d), 3);
+}

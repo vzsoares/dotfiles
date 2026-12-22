@@ -219,7 +219,7 @@ fn record(
         params![kind,id,sender,m.session_id,name,if false_drop{""}else{&m.body},reason,stamp_of(m.sent),stamp(),state,resolution,closed])?;
     Ok(())
 }
-fn log_telemetry(ib: &Inbox, sessions: &HashMap<String, Session>) -> Result<()> {
+fn log_telemetry(ib: &Inbox, sessions: &HashMap<String, Session>, back: Duration) -> Result<()> {
     if ib.conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tool_calls'",
         [],
@@ -229,9 +229,7 @@ fn log_telemetry(ib: &Inbox, sessions: &HashMap<String, Session>) -> Result<()> 
         return Ok(());
     }
     let mut stmt=ib.conn.prepare("SELECT CAST(id AS TEXT),am_session,ts,error FROM tool_calls WHERE ok=0 AND tool LIKE '%send_session' AND mcp_server LIKE '%agent-manager%' AND ts>=?")?;
-    let since = (now() - Duration::days(1))
-        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-        .to_string();
+    let since = (now() - back).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
     let failed = stmt
         .query_map([since], |r| {
             Ok((
@@ -311,6 +309,12 @@ impl ScanReport {
 /// Copies agent-manager's delivery problems into delivery_log before its rows
 /// age out, logs refused send_session calls and prunes old closed entries.
 pub fn scan(ib: &Inbox) -> Result<ScanReport> {
+    scan_back(ib, Duration::days(1))
+}
+
+/// The same, over the tool calls of the last `back` only: a day of them is
+/// thousands of rows, too many to read every minute.
+pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
     let read = State::open().and_then(|st| {
         Ok((
             st.rows(None).map_err(|e| e.to_string())?,
@@ -343,7 +347,7 @@ pub fn scan(ib: &Inbox) -> Result<ScanReport> {
         for (m, v) in &plan {
             record(ib, m, &sessions, v)?;
         }
-        log_telemetry(ib, &sessions)?;
+        log_telemetry(ib, &sessions, back)?;
         ib.exec(
             "DELETE FROM delivery_log WHERE state!='open' AND closed_at!='' AND closed_at<?",
             [stamp_of(now() - Duration::days(30))],

@@ -47,6 +47,7 @@ const FLASH: i64 = 6;
 const COLLECT_EVERY: i64 = 30;
 const PASS_EVERY: i64 = 15;
 const SCAN_EVERY: i64 = 60;
+const FULL_SCAN_EVERY: i64 = 60 * 60;
 const CHIEF_POLL_EVERY: i64 = 2;
 /// The sessions poll while agent-manager's event stream is not up, and the
 /// safety reread while it is.
@@ -150,7 +151,10 @@ impl Ctx {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if slot.is_none() {
-            *slot = Some(self.inbox()?);
+            let ib = self.inbox()?;
+            // Another process's write empties the cache anyway.
+            ib.exec("PRAGMA cache_size = -256", [])?;
+            *slot = Some(ib);
         }
         match slot.as_ref() {
             Some(ib) => f(ib),
@@ -494,6 +498,7 @@ pub(crate) struct App {
     dl_why: String,
     dl_scanning: bool,
     dl_at: Option<Now>,
+    dl_full_at: Option<Now>,
     agents: Agents,
 }
 
@@ -633,6 +638,7 @@ impl App {
             dl_why: String::new(),
             dl_scanning: false,
             dl_at: None,
+            dl_full_at: None,
             agents: Agents::default(),
         }
     }

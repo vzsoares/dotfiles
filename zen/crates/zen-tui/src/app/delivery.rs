@@ -1,10 +1,11 @@
 //! The Delivery screen: agent-manager's lost, held and refused messages.
 
+use chrono::Duration;
 use zen_inbox::delivery::{self, Entry, ScanReport};
 use zen_inbox::store::age;
 
 use super::list::{Group, ListRow, Target};
-use super::{App, Msg, Screen, Snap};
+use super::{App, FULL_SCAN_EVERY, Msg, Screen, Snap, since};
 use crate::line::{BANNER, FAIL, L, PLAIN, clip, lines, wrap_rest};
 use crate::view::{Now, plural};
 
@@ -20,9 +21,20 @@ impl App {
     /// ~12 h row window.
     pub(super) fn scan_delivery(&mut self) {
         self.dl_scanning = true;
-        self.dl_at = Some(self.now());
-        self.cmd(|c| {
-            let rep = c.inbox().and_then(|ib| delivery::scan(&ib));
+        let now = self.now();
+        self.dl_at = Some(now);
+        // A day now and then, for calls that were logged late.
+        let full = since(self.dl_full_at, now) >= FULL_SCAN_EVERY;
+        if full {
+            self.dl_full_at = Some(now);
+        }
+        let back = if full {
+            Duration::days(1)
+        } else {
+            Duration::minutes(15)
+        };
+        self.cmd(move |c| {
+            let rep = c.inbox().and_then(|ib| delivery::scan_back(&ib, back));
             Some(Msg::Scanned(rep.map_err(|e| e.msg)))
         });
     }
@@ -31,6 +43,9 @@ impl App {
     /// than flashing it every minute.
     pub(super) fn on_scanned(&mut self, r: Result<ScanReport, String>) {
         self.dl_scanning = false;
+        if r.is_err() {
+            self.dl_full_at = None;
+        }
         self.dl_why = match r {
             Err(e) => e,
             Ok(rep) if rep.unavailable.is_empty() => String::new(),
