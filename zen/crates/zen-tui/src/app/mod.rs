@@ -1279,6 +1279,10 @@ impl App {
             }
             return;
         }
+        if name == "esc" && self.help_open() {
+            self.show_help = false;
+            return;
+        }
         if self.jump_ends(&name) {
             return;
         }
@@ -1296,6 +1300,15 @@ impl App {
             "?" => self.show_help = !self.show_help,
             k => self.key_screen(k),
         }
+    }
+
+    /// Whether the ? help is on screen: the flag outlives screens without help.
+    fn help_open(&self) -> bool {
+        if !self.show_help {
+            return false;
+        }
+        let f = self.frame();
+        f.help && !layout::help_lines(f.s.unwrap_or(self.scr), self.w).is_empty()
     }
 
     fn key_screen(&mut self, k: &str) {

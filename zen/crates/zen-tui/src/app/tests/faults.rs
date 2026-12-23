@@ -84,3 +84,25 @@ fn the_review_warns_before_an_answer_is_held() {
     d.shows("Review: Send records these answers.");
     d.hides("Send holds");
 }
+
+#[test]
+fn esc_closes_the_help_and_nothing_else() {
+    if !pinned("faults::esc_closes_the_help_and_nothing_else") {
+        return;
+    }
+    for seed in ["rich", ""] {
+        let mut d = Drv::open(&format!("help-{seed}"), seed);
+        d.keys(&["?", "esc"]);
+        assert!(!d.app.quit && !d.app.quitting, "esc quit with the help open");
+        d.hides("Failed deliveries, one thread");
+        d.keys(&["esc"]);
+        assert!(d.app.quit);
+    }
+    // Away from the list it closes the help before it goes back.
+    let mut d = Drv::open("help-walk", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "?", "esc"]);
+    assert_eq!(d.app.scr, Screen::Walk);
+    d.keys(&["esc"]);
+    assert_eq!(d.app.scr, Screen::Jump);
+}
