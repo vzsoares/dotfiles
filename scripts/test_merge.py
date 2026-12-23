@@ -16,8 +16,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shlex
+import shutil
+import signal
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -171,6 +176,13 @@ def _make(
     monkeypatch.setattr(merge, "run_board_note", fake.note)
     monkeypatch.setattr(merge, "run_board_project", fake.project)
     monkeypatch.setattr(merge, "run_board_propose", fake.propose)
+    # Runs the command with no lock; the `live` tests use the real zen-lock.
+    unlocked = tmp_path / "zen-lock"
+    unlocked.write_text(
+        '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n'
+    )
+    unlocked.chmod(0o755)
+    monkeypatch.setattr(merge, "LOCK", unlocked)
     monkeypatch.setattr(merge, "DRY_RUN", False)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("AGENT_MANAGER_SESSION_ID", "orch")
@@ -1138,6 +1150,709 @@ def test_failed_archive_stops(setup: Setup, refusal: str, tries: int) -> None:
     assert exc.value.code == merge.EXIT_ERROR and refusal in str(exc.value)
     assert [c[0] for c in setup.fake.calls].count("archive") == tries
     assert setup.worktree.exists()
+
+
+# --------------------------------------------------------------------------- #
+# Rebase                                                                        #
+# --------------------------------------------------------------------------- #
+
+
+def _head(repo: Path, ref: str = "HEAD") -> str:
+    return _git("rev-parse", ref, cwd=repo).strip()
+
+
+def _refused(setup: Setup, code: int, *args: str) -> str:
+    """Run the CLI, expect `code` and nothing landed; returns stderr."""
+    head = _git("rev-parse", "HEAD", cwd=setup.main)
+    res = CliRunner().invoke(merge.app, ["task", *args])
+    assert res.exit_code == code, res.output
+    _assert_nothing_landed(setup, head)
+    return res.stderr
+
+
+def test_moved_base_is_rebased_and_lands(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    base = _head(setup.main)
+    state = merge.land("task", "dev")
+    assert (setup.main / "b.txt").exists() and (setup.main / "z.txt").exists()
+    assert _head(setup.main, "HEAD~1") == base
+    assert _head(setup.main) != old
+    assert state.shas == [_sha(setup.main, "HEAD")]
+    assert _git("log", "--merges", "--format=%h", cwd=setup.main) == ""
+
+
+def test_current_branch_is_not_rewritten(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    merge.land("task", "dev")
+    assert _head(setup.main) == old
+
+
+def test_conflict_leaves_the_branch_where_it_was(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.main, "b.txt", "other\n")
+    err = _refused(setup, merge.EXIT_NOT_FF)
+    assert "b.txt" in err and f"am/task is at {old[:9]}" in err
+    assert _head(setup.main, "am/task") == old
+    assert _git("branch", "--show-current", cwd=setup.worktree).strip() == "am/task"
+    assert _git("status", "--porcelain", cwd=setup.worktree) == ""
+
+
+@pytest.mark.parametrize("status", ["working", "waiting", "starting", ""])
+def test_no_rebase_under_a_session_that_is_not_at_rest(
+    setup: Setup, status: str
+) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    setup.fake.sessions[0]["status"] = status
+    assert "wait for its turn to end" in _refused(setup, merge.EXIT_NOT_FF)
+    assert _head(setup.main, "am/task") == old
+
+
+def test_no_rebase_when_the_worker_state_is_unknown(setup: Setup) -> None:
+    _stop_not_ff(setup)
+    setup.fake.sessions = []
+    _refused(setup, merge.EXIT_ERROR)
+
+
+def test_no_rebase_of_a_pushed_branch(setup: Setup, tmp_path: Path) -> None:
+    remote = tmp_path / "remote.git"
+    _git("init", "-q", "--bare", str(remote), cwd=tmp_path)
+    _git("remote", "add", "origin", str(remote), cwd=setup.main)
+    _git("push", "-q", "origin", "am/task", cwd=setup.main)
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    assert "is on a remote (origin/am/task)" in _refused(setup, merge.EXIT_NOT_FF)
+    assert _head(setup.main, "am/task") == old
+
+
+def test_no_rebase_of_merge_commits(setup: Setup) -> None:
+    _commit(setup.main, "z.txt", "z\n")
+    _git("merge", "-q", "--no-edit", "dev", cwd=setup.worktree)
+    old = _head(setup.worktree)
+    _commit(setup.main, "y.txt", "y\n")
+    assert "has merge commits" in _refused(setup, merge.EXIT_NOT_FF)
+    assert _head(setup.main, "am/task") == old
+
+
+def test_dirty_worktree_is_not_rebased(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    (setup.worktree / "new.txt").write_text("not committed\n")
+    _refused(setup, merge.EXIT_DIRTY)
+    assert _head(setup.main, "am/task") == old
+    assert (setup.worktree / "new.txt").exists()
+
+
+def test_worktree_on_another_branch_is_refused(setup: Setup) -> None:
+    _git("checkout", "-q", "--detach", cwd=setup.worktree)
+    assert "is on no branch, not am/task" in _refused(setup, merge.EXIT_DIRTY)
+
+
+def test_failure_after_a_rebase_says_where_the_branch_is(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.worktree, "c.test.ts", "it.only('x', () => {})\n")
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    err = _refused(setup, merge.EXIT_GATE)
+    new = _head(setup.main, "am/task")
+    assert new != old
+    assert f"am/task was rebased: now {new}, before {old}" in err
+
+
+def _start_rebase(setup: Setup) -> str:
+    """A rebase stopped halfway in the worktree; returns the branch's tip."""
+    old = _head(setup.worktree)
+    _commit(setup.main, "b.txt", "other\n")
+    done = subprocess.run(
+        ["git", "rebase", "dev"], cwd=setup.worktree, capture_output=True, check=False
+    )
+    assert done.returncode != 0
+    return old
+
+
+def test_rebase_left_by_a_killed_landing_is_aborted(setup: Setup) -> None:
+    old = _start_rebase(setup)
+    merge.save_state(merge.State(session="task", rebase_from=old))
+    err = _refused(setup, merge.EXIT_NOT_FF)  # it conflicts again, cleanly
+    assert f"am/task is at {old[:9]}" in err
+    assert merge.rebase_dir(str(setup.worktree)) is None
+
+
+def test_rebase_of_the_worker_is_left_alone(setup: Setup) -> None:
+    _start_rebase(setup)
+    assert "zen-merge did not start" in _refused(setup, merge.EXIT_DIRTY)
+    assert merge.rebase_dir(str(setup.worktree)) is not None
+
+
+def test_dry_run_only_prints_the_rebase(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    res = CliRunner().invoke(merge.app, ["task", "--dry-run"])
+    assert res.exit_code == 0, res.output
+    assert "rebase --no-fork-point" in res.stderr
+    assert _head(setup.main, "am/task") == old
+
+
+def test_first_use_survives_the_landing_rebase(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _screen_change(setup)
+    _record(setup, tmp_path, monkeypatch)
+    _commit(setup.main, "z.txt", "z\n")
+    assert merge.land("task", "dev").first_use == "pass by t2"
+
+
+def test_first_use_is_void_when_the_rebase_changes_the_screen(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Base made half of the same edit, so the rebased diff is another one."""
+    page = "<p>one</p>\n" + "<hr/>\n" * 9
+    _commit(setup.main, "page.tsx", page)
+    _git("rebase", "-q", "dev", cwd=setup.worktree)
+    _screen_change(setup, page.replace("one", "two") + "<i>end</i>\n")
+    _record(setup, tmp_path, monkeypatch)
+    _commit(setup.main, "page.tsx", page.replace("one", "two"))
+    assert "first use stale" in _refused(setup, merge.EXIT_FIRST_USE)
+
+
+# --------------------------------------------------------------------------- #
+# Checks                                                                        #
+# --------------------------------------------------------------------------- #
+
+
+def _configure(setup: Setup, tmp_path: Path, **entry: str) -> Path:
+    """A vault whose zen-merge.json holds `entry` for the repo."""
+    config = tmp_path / "vault" / "config" / "zen-merge.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(json.dumps({"repos": {str(setup.main): {"new": 1, **entry}}}))
+    brain = tmp_path / "home" / ".claude" / "second-brain.json"
+    brain.parent.mkdir(parents=True, exist_ok=True)
+    brain.write_text(json.dumps({"vault": str(tmp_path / "vault")}))
+    return config
+
+
+def _runs(tmp_path: Path) -> list[str]:
+    path = tmp_path / "runs.log"
+    return path.read_text().splitlines() if path.exists() else []
+
+
+def _recipe(tmp_path: Path, then: str = "true") -> str:
+    """Logs the commit it runs on, then runs `then` with $n = the run's number."""
+    log = tmp_path / "runs.log"
+    return f'git rev-parse HEAD >> "{log}"; n=$(grep -c . "{log}"); {then}'
+
+
+def test_configured_checks_run_on_the_commit_that_lands(
+    setup: Setup, tmp_path: Path
+) -> None:
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, 'test "<base>" = dev'))
+    _commit(setup.main, "z.txt", "z\n")
+    state = merge.land("task", "dev")
+    assert _runs(tmp_path) == [_head(setup.main)]
+    assert " · checks: ok · " in merge.summary_line(state)
+
+
+def test_justfile_recipe_wins_over_the_config(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = _stub_just(tmp_path, monkeypatch)
+    _commit(setup.worktree, "justfile", "merge-gate:\n    true\n")
+    _configure(setup, tmp_path, checks=_recipe(tmp_path))
+    merge.land("task", "dev")
+    assert log.read_text().splitlines()[-1].endswith(" merge-gate")
+    assert _runs(tmp_path) == []
+
+
+def test_config_is_used_when_the_justfile_has_no_recipe(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub_just(tmp_path, monkeypatch, show_code=1)
+    _commit(setup.worktree, "justfile", "check:\n    true\n")
+    _configure(setup, tmp_path, checks=_recipe(tmp_path))
+    merge.land("task", "dev")
+    assert len(_runs(tmp_path)) == 1
+
+
+def test_broken_justfile_is_not_read_as_no_recipe(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub_just(tmp_path, monkeypatch, code=1, show_code=1)
+    _commit(setup.worktree, "justfile", ")(\n")
+    assert "cannot read the justfile" in _refused(setup, merge.EXIT_ERROR)
+
+
+def test_red_then_green_lands_as_flaky(setup: Setup, tmp_path: Path) -> None:
+    recipe = _recipe(tmp_path, 'echo "run $n"; test $n = 2')
+    _configure(setup, tmp_path, checks=recipe)
+    state = merge.land("task", "dev")
+    first = merge.state_file("task", "checks.first.log")
+    assert state.checks == f"flaky: first run failed ({first})"
+    assert first.read_text() == "run 1\n"
+    assert merge.state_file("task", "checks.log").read_text() == "run 2\n"
+    assert (setup.main / "b.txt").exists()
+
+
+def test_red_twice_is_exit_8_with_the_last_40_lines(
+    setup: Setup, tmp_path: Path
+) -> None:
+    recipe = _recipe(tmp_path, 'for i in $(seq 50); do echo "line $i"; done; exit 3')
+    _configure(setup, tmp_path, checks=recipe)
+    err = _refused(setup, merge.EXIT_CHECKS)
+    assert "(exit 3)" in err
+    assert "line 11\n" in err and "line 50\n" in err and "line 10\n" not in err
+    assert len(_runs(tmp_path)) == 2
+
+
+@pytest.mark.parametrize(
+    ("then", "why"),
+    [
+        ("touch made.txt", "has uncommitted changes"),
+        ("git commit -q --allow-empty -m fix", "moved during the checks"),
+        ("git checkout -q --detach", "is on no branch"),
+    ],
+)
+def test_checks_that_change_the_worktree_stop(
+    setup: Setup, tmp_path: Path, then: str, why: str
+) -> None:
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, then))
+    assert why in _refused(setup, merge.EXIT_DIRTY)
+
+
+def _move_base(setup: Setup, times: int) -> str:
+    move = (
+        f'cd "{setup.main}" && echo $n > "m$n" && git add -A && git commit -q -m "m$n"'
+    )
+    return f"if [ $n -le {times} ]; then ({move}); fi"
+
+
+def test_base_that_moves_once_is_checked_again(setup: Setup, tmp_path: Path) -> None:
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, _move_base(setup, 1)))
+    merge.land("task", "dev")
+    runs = _runs(tmp_path)
+    assert len(runs) == 2 and runs[0] != runs[1] == _head(setup.main)
+    assert (setup.main / "m1").exists() and (setup.main / "b.txt").exists()
+
+
+def test_base_that_keeps_moving_is_exit_3(setup: Setup, tmp_path: Path) -> None:
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, _move_base(setup, 9)))
+    res = CliRunner().invoke(merge.app, ["task"])
+    assert res.exit_code == merge.EXIT_NOT_FF
+    assert "dev moved again" in res.stderr
+    assert len(_runs(tmp_path)) == 2
+    assert not (setup.main / "b.txt").exists() and setup.worktree.exists()
+
+
+def test_main_checkout_switched_during_the_checks_is_not_merged_into(
+    setup: Setup, tmp_path: Path
+) -> None:
+    then = f'git -C "{setup.main}" checkout -q -b other'
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, then))
+    assert "main checkout is on 'other'" in _refused(setup, merge.EXIT_DIRTY)
+
+
+@pytest.mark.parametrize(
+    "entry", [{"checks": ""}, {"checks": ["just", "check"]}, {"lock": 3}]
+)
+def test_bad_checks_config_stops(
+    setup: Setup, tmp_path: Path, entry: dict[str, object]
+) -> None:
+    config = _configure(setup, tmp_path)
+    config.write_text(json.dumps({"repos": {str(setup.main): entry}}))
+    assert "want a non-empty text" in _refused(setup, merge.EXIT_ERROR)
+
+
+def test_a_rerun_checks_again(setup: Setup, tmp_path: Path) -> None:
+    """A green result is not reused, not even for the same commit."""
+    _configure(setup, tmp_path, checks=_recipe(tmp_path))
+    _git("checkout", "-q", "-b", "other", cwd=setup.main)
+    _git("checkout", "-q", "dev", cwd=setup.main)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(merge, "check_main", _stop_at_merge(2))
+        assert _code() == merge.EXIT_DIRTY
+    merge.land("task", "dev")
+    assert len(_runs(tmp_path)) == 2
+
+
+def _stop_at_merge(call: int) -> Callable[[object], None]:
+    """check_main stand-in that stops its n-th call: clean is 1, merge is 2."""
+    seen = [0]
+
+    def check(state: object) -> None:
+        seen[0] += 1
+        if seen[0] == call:
+            raise merge.Stop(merge.EXIT_DIRTY, "switched")
+
+    return check
+
+
+# --------------------------------------------------------------------------- #
+# Stopped halfway                                                               #
+# --------------------------------------------------------------------------- #
+
+
+class Killed(BaseException):
+    """The process dies here: nothing after it runs, nothing is saved."""
+
+
+def test_killed_right_after_the_merge_keeps_its_verdicts(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configure(setup, tmp_path, checks=_recipe(tmp_path))
+    _add_markers(setup.worktree, "a")
+    sha = _sha(setup.worktree, "HEAD")
+    real = merge.mutate
+
+    def merge_then_die(*args: object, **kwargs: object) -> object:
+        result = real(*args, **kwargs)
+        if "--ff-only" in str(args):
+            raise Killed
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(merge, "mutate", merge_then_die)
+        with pytest.raises(Killed):
+            merge.land("task", "dev")
+    state = merge.land("task", "dev")
+    assert (state.checks, state.first_use) == ("ok", "not needed")
+    assert len(_runs(tmp_path)) == 1
+    assert sha in setup.fake.boards[0][1]
+    assert len(setup.fake.proposals) == 1
+
+
+@pytest.mark.parametrize(("pushed", "releases"), [(True, 1), (False, 2)])
+def test_killed_after_the_release_does_not_release_twice(
+    setup: Setup,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pushed: bool,
+    releases: int,
+) -> None:
+    """A tag that was not pushed is an unfinished release: that one runs again."""
+    remote = tmp_path / "remote.git"
+    _git("init", "-q", "--bare", str(remote), cwd=tmp_path)
+    _git("remote", "add", "origin", str(remote), cwd=setup.main)
+    _git("push", "-q", "origin", "dev", cwd=setup.main)
+
+    def release_then_die(main: str) -> None:
+        setup.fake.release(main)
+        if pushed:
+            _git("push", "-q", "origin", "dev", cwd=setup.main)
+        raise Killed
+
+    with monkeypatch.context() as patch:
+        patch.setattr(merge, "run_release", release_then_die)
+        with pytest.raises(Killed):
+            merge.land("task", "dev")
+    state = merge.land("task", "dev")
+    assert setup.fake.releases == releases
+    assert state.tag == f"v0.0.{releases}-dev.0"
+    assert len(setup.fake.boards) == 1
+
+
+# --------------------------------------------------------------------------- #
+# Background: a real process against a copy of scripts/ with fake tools         #
+# --------------------------------------------------------------------------- #
+
+FAKE_TOOL = """#!{python}
+import json, os, sys
+from pathlib import Path
+home = Path(os.environ["HOME"])
+args = sys.argv[1:]
+with open(home / "calls.log", "a") as log:
+    seen = sorted(k for k in os.environ if k.startswith(("AGENT_MANAGER_", "CLAUDE", "TMUX")))
+    print(json.dumps([Path(sys.argv[0]).name, args, seen]), file=log)
+if args[0] == "sessions":
+    print((home / "sessions.json").read_text())
+elif args[0] == "send":
+    print(json.dumps({{"message_id": 7}}))
+else:
+    print("{{}}")
+"""
+
+
+@dataclass
+class Live:
+    """Runs zen-merge as its own process."""
+
+    setup: Setup
+    home: Path
+    script: Path
+    env: dict[str, str]
+
+    def argv(self, *args: str) -> list[str]:
+        return [sys.executable, str(self.script), *args]
+
+    def run(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            self.argv(*args), env=self.env, capture_output=True, text=True, check=False
+        )
+
+    def calls(self, kind: str) -> list[list[str]]:
+        path = self.home / "calls.log"
+        rows = [json.loads(x) for x in path.read_text().splitlines()]
+        return [args for _, args, _ in rows if args[0] == kind]
+
+    def sent(self) -> list[tuple[str, str]]:
+        return [(args[1], args[2]) for args in self.calls("send")]
+
+    def status(self) -> list[dict[str, object]]:
+        rows: list[dict[str, object]] = json.loads(
+            self.run("--status", "--json").stdout
+        )
+        return rows
+
+    def wait_for(self, result: str, session: str = "task") -> dict[str, object]:
+        """Wait for the landing and its messages."""
+        for _ in range(300):
+            row = next((r for r in self.status() if r["session"] == session), None)
+            if row is not None and row["status"] == result:
+                lock = self.home.parent / "state/zen-merge/runs" / f"{session}.json"
+                if result == "running" or not merge.is_running(lock):
+                    return row
+            time.sleep(0.1)
+        raise AssertionError(f"no {result!r}: {self.status()}")
+
+
+@pytest.fixture
+def live(setup: Setup, tmp_path: Path) -> Live:
+    scripts = tmp_path / "scripts"
+    (scripts / "lib").mkdir(parents=True)
+    for name in ("merge.py", "first_use.py", "gate.py", "lock.sh", "lib/sessions.py"):
+        shutil.copy(merge.HERE / name, scripts / name)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for path in (
+        bin_dir / "agent-manager",
+        bin_dir / "zen-release",
+        scripts / "board.py",
+    ):
+        path.write_text(FAKE_TOOL.format(python=sys.executable))
+        path.chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    chief = {"id": "c1", "name": "chief", "status": "idle"}
+    (home / "sessions.json").write_text(json.dumps([*setup.fake.sessions, chief]))
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "ZEN_LOCK_POLL": "0.1",
+        "CLAUDECODE": "1",
+        "TMUX": "/x,1,0",
+        "TMUX_PANE": "%1",
+    }
+    return Live(setup, home, scripts / "merge.py", env)
+
+
+def test_background_green_tells_chief_only(live: Live, tmp_path: Path) -> None:
+    extra = tmp_path / "left.md"
+    extra.write_text("Human Only: look at it\n")
+    began = time.monotonic()
+    res = live.run("task", "--background", "--leftovers", str(extra))
+    assert res.returncode == 0, res.stderr
+    assert time.monotonic() - began < 5  # it does not wait for the landing
+    assert "task.log" in res.stdout
+    row = live.wait_for("landed")
+    ((to, text),) = live.sent()
+    assert to == "c1"
+    assert text.startswith("#568 · ") and text.endswith("\nHuman Only: look at it")
+    assert row["result"] == text.split("\n")[0]
+    assert (live.setup.main / "b.txt").exists() and not live.setup.worktree.exists()
+    rows = [json.loads(x) for x in (live.home / "calls.log").read_text().splitlines()]
+    assert all(seen == [] for _, _, seen in rows)
+    assert all(args[-2:] == ["--from", "zen-merge"] for args in live.calls("send"))
+
+
+def test_background_wake_tells_the_caller_too(live: Live) -> None:
+    live.run("task", "--background", "--wake")
+    live.wait_for("landed")
+    assert [to for to, _ in live.sent()] == ["c1", "orch"]
+
+
+def test_background_green_without_a_chief_tells_the_caller(live: Live) -> None:
+    (live.home / "sessions.json").write_text(json.dumps(live.setup.fake.sessions))
+    live.run("task", "--background")
+    row = live.wait_for("landed")
+    ((to, text),) = live.sent()
+    assert to == "orch" and "chief not told" in text and "#568 · " in text
+    assert "chief not told" in str(row["unsent"])
+
+
+def test_background_red_tells_the_caller_once_and_a_rerun_lands(
+    live: Live, tmp_path: Path
+) -> None:
+    _configure(
+        live.setup, tmp_path, checks=_recipe(tmp_path, "echo broken; test $n -gt 2")
+    )
+    extra = tmp_path / "left.md"
+    extra.write_text("Human Only: look at it\n")
+    head = _head(live.setup.main)
+    live.run("task", "--background", "--leftovers", str(extra))
+    live.wait_for("exit 8")
+    ((to, text),) = live.sent()
+    assert to == "orch"
+    assert "did NOT land: exit 8" in text and "\nbroken\n" in text
+    assert "Next: send the failing lines" in text
+    assert "Rerun: zen-merge task --base dev --background" in text
+    assert _head(live.setup.main) == head and live.setup.worktree.exists()
+
+    extra.unlink()
+    live.run("task", "--background")
+    live.wait_for("landed")
+    assert live.sent()[-1][0] == "c1"
+    assert live.sent()[-1][1].endswith("Human Only: look at it")
+
+
+def test_background_crash_is_reported(live: Live) -> None:
+    (live.script.parent / "gate.py").write_text("def run_gate(*a):\n    1 / 0\n")
+    live.run("task", "--background")
+    live.wait_for("exit 1")
+    ((to, text),) = live.sent()
+    assert to == "orch" and "did NOT land: exit 1\ncrashed: " in text
+
+
+def test_stopping_the_background_copy_is_reported(live: Live, tmp_path: Path) -> None:
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, "sleep 60"))
+    live.run("task", "--background")
+    _wait_until(lambda: len(_runs(tmp_path)) == 1)
+    os.kill(int(str(live.wait_for("running")["pid"])), signal.SIGTERM)
+    live.wait_for("exit 1")
+    ((_, text),) = live.sent()
+    assert "stopped by SIGTERM" in text
+
+
+def _wait_until(ready: Callable[[], bool]) -> None:
+    for _ in range(300):
+        if ready():
+            return
+        time.sleep(0.1)
+    raise AssertionError("never happened")
+
+
+def test_background_outlives_the_callers_process_group(
+    live: Live, tmp_path: Path
+) -> None:
+    go = tmp_path / "go"
+    wait = f'while [ ! -e "{go}" ]; do sleep 0.1; done'
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, wait))
+    # A shell that stays alive after zen-merge returned, as an agent's turn does.
+    shell = subprocess.Popen(
+        ["sh", "-c", f"{shlex.join(live.argv('task', '--background'))}; sleep 60"],
+        env=live.env,
+        stdout=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    _wait_until(lambda: len(_runs(tmp_path)) == 1)
+    pid = int(str(live.wait_for("running")["pid"]))
+    assert os.getpgid(pid) != shell.pid and os.getsid(pid) != shell.pid
+    os.killpg(shell.pid, signal.SIGHUP)
+    os.killpg(shell.pid, signal.SIGKILL)
+    shell.wait()
+    go.touch()
+    live.wait_for("landed")
+    assert (live.setup.main / "b.txt").exists()
+
+
+def test_a_killed_landing_shows_interrupted_and_resumes(
+    live: Live, tmp_path: Path
+) -> None:
+    go = tmp_path / "go"
+    then = f'while [ ! -e "{go}" ]; do sleep 0.1; done'
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, then))
+    live.run("task", "--background", "--phase", "1/2")
+    _wait_until(lambda: len(_runs(tmp_path)) == 1)
+    again = live.run("task")
+    assert again.returncode == 1 and "already landing" in again.stderr
+    os.kill(int(str(live.wait_for("running")["pid"])), signal.SIGKILL)
+    row = live.wait_for("interrupted")
+    assert row["command"] == "zen-merge task --base dev --phase 1/2 --background"
+    text = live.run("--status").stdout
+    assert "interrupted" in text and "at checks" in text and "resume: zen-merge" in text
+    assert live.sent() == [] and not (live.setup.main / "b.txt").exists()
+
+    go.touch()
+    live.run("task", "--background")
+    live.wait_for("landed")
+    assert len(_runs(tmp_path)) == 2
+    assert [args[0] for args in live.calls("note")] == ["note"]  # still phase 1/2
+
+
+def test_landings_in_one_repo_queue(live: Live, tmp_path: Path) -> None:
+    other = tmp_path / "wt2"
+    main = live.setup.main
+    _git("worktree", "add", "-q", "-b", "am/two", str(other), cwd=main)
+    _commit(other, "two.txt", "2\n", "feat: two\n\nTask: 569")
+    rows = json.loads((live.home / "sessions.json").read_text())
+    rows.append({**rows[0], "id": "s2", "name": "two", "directory": str(other)})
+    rows[-1]["branch"] = "am/two"
+    (live.home / "sessions.json").write_text(json.dumps(rows))
+    spans = tmp_path / "spans.log"
+    recipe = f'echo start >> "{spans}"; sleep 0.5; echo end >> "{spans}"'
+    _configure(live.setup, tmp_path, checks=recipe)
+    live.run("task", "--background")
+    live.run("two", "--background")
+    live.wait_for("landed")
+    live.wait_for("landed", "two")
+    # Never two at once, and no wasted run: the second starts from the new base.
+    assert spans.read_text().split() == ["start", "end", "start", "end"]
+    assert (main / "b.txt").exists() and (main / "two.txt").exists()
+    assert _git("log", "--format=%s", cwd=main).split("\n")[2] == "init"
+
+
+@pytest.mark.parametrize(("held", "code"), [(False, 0), (True, 1)])
+def test_checks_run_under_the_configured_lock(
+    live: Live, tmp_path: Path, held: bool, code: int
+) -> None:
+    lock = live.home / ".cache" / "zen" / "heavy.lock"
+    recipe = _recipe(tmp_path, f'test -d "{lock}"; r=$?; seq 100; exit $r')
+    _configure(live.setup, tmp_path, checks=recipe, lock="heavy")
+    if held:
+        lock.mkdir(parents=True)
+        short = live.script.parent / "lock.sh"
+        short.write_text(
+            short.read_text().replace("DEFAULT_WAIT=1800", "DEFAULT_WAIT=1")
+        )
+    res = live.run("task")
+    assert res.returncode == code, res.stderr
+    if held:
+        assert "zen-lock heavy timed out; the checks did not run" in res.stderr
+        assert _runs(tmp_path) == [] and not (live.setup.main / "b.txt").exists()
+    else:
+        full = tmp_path / "state" / "zen-merge" / "task.checks.log"
+        assert full.read_text().split() == [str(i) for i in range(1, 101)]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [[], ["task", "--wake"], ["task", "--leftovers", "x"]]
+    + [["task", "--background", "--dry-run"]],
+)
+def test_flags_that_make_no_sense_together(setup: Setup, args: list[str]) -> None:
+    assert CliRunner().invoke(merge.app, args).exit_code == 2
+    assert setup.fake.calls == []
+
+
+def test_missing_leftovers_file_starts_nothing(setup: Setup) -> None:
+    res = CliRunner().invoke(merge.app, ["task", "--background", "--leftovers", "/no"])
+    assert res.exit_code == 1 and "/no" in res.stderr
+    assert merge.recent_runs() == []
+
+
+def test_status_drops_old_landings(setup: Setup) -> None:
+    CliRunner().invoke(merge.app, ["task"])
+    ((status, run),) = merge.recent_runs()
+    assert (status, run.exit) == ("landed", 0)
+    run.ended = "2026-01-01T00:00:00+00:00"
+    merge.save_run(run)
+    assert merge.recent_runs() == []
+    assert "no landings" in CliRunner().invoke(merge.app, ["--status"]).stdout
+
+
+def test_long_messages_keep_both_ends() -> None:
+    text = merge.clip("reason" + "x" * 9000 + "last line", Path("/full"))
+    assert len(text) < merge.MESSAGE_LIMIT + 50
+    assert text.startswith("reason") and text.endswith("last line")
+    assert "/full" in text
 
 
 def test_presets_never_tell_an_agent_to_create_a_task() -> None:
