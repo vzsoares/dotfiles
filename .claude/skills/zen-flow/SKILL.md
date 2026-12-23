@@ -82,13 +82,21 @@ The relation is two-way, so one write links both pages.
   `--body` with neither flag is refused (exit 2).
 - `Human Approval` — a step an agent can run from this machine with credentials it
   already has, once the user approves: pushes, remote branch deletes, edits to
-  `.claude/settings.json` or permissions, tool installs, `gh` repo settings, prod
-  releases, deploys and migrations, copying or archiving data, scripts run against
+  `.claude/settings.json` or permissions, `gh` repo settings, prod releases, deploys
+  and migrations, copying data off this Mac or archiving it, scripts run against
   prod, CMS edits an API or script can write. It goes to the inbox as an approval ask
   (see Agent roles), not as a Done/Later request; a prod script or migration is
   `zen-inbox ask <task> --prod run --repo <repo> --cmd "<exact command>"`.
   If the user answers "I'll do it myself" or "Later", append the step and the ask's
   commands to the Human Only checklist.
+- Local steps (no tag, no ask):
+  A step on this Mac that can be undone (a link script, installing a rebuilt tool, a
+  migration or seed on a local database) runs without an ask; before a step that touches
+  a database, take a fresh copy of it. List each step in the finish note. Not covered:
+  prod, pushes, secrets, permissions, settings, `--force` on a link script, deleting
+  data, anything outside this Mac or that cannot be undone.
+  A worker lists its own under `Local steps` in WORKER_DONE, with exact commands; the
+  orchestrator runs them after the merge.
 - `Has Data` — the task page carries data/notes worth reading before starting.
 
 ### Checklist tasks
@@ -600,11 +608,17 @@ orchestrator:
   with a line in the Done note, and classifies each leftover step: Human Only (device,
   secrets, messages to people, outside logins, purchases, irreversible destruction)
   goes to chief for the checklist; Human Approval (an agent can run it from this
-  machine once approved: pushes, settings edits, installs, deploys, prod scripts)
+  machine once approved: pushes, settings edits, deploys, prod scripts)
   becomes an ask on the origin task stating the exact commands:
   `zen-inbox ask <task> -q "<what the agent will run>. Approve?" -o "Approve: an agent
   runs it" -o "I'll do it myself" -o "Later" --rec a` (`--prod …` for prod actions,
   which only the user answers)
+- runs a worker's `Local steps` after the merge, with no ask:
+  A step on this Mac that can be undone (a link script, installing a rebuilt tool, a
+  migration or seed on a local database) runs without an ask; before a step that touches
+  a database, take a fresh copy of it. List each step in the finish note. Not covered:
+  prod, pushes, secrets, permissions, settings, `--force` on a link script, deleting
+  data, anything outside this Mac or that cannot be undone.
 - leaves cleanup to `zen-merge`: archive the session, `git worktree remove <path>`,
   `git branch -d <branch>` (`-D` once `git merge-base --is-ancestor <branch> dev`
   confirms it); then sends chief one line

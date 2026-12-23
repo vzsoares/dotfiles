@@ -245,3 +245,7 @@ Pages updated: architecture/zen-rust-rest.md
 ## [2026-12-22] docs | agents attach pictures by default (#1399)
 The chief, orchestrator, spec-writer and worker presets and the zen-flow skill now say when to attach a picture to a note or ask, that screenshots are real captures without personal data, who attaches a worker's captures from `~/.cache/zen/proof/<task>/`, and how to treat an `[Attached: <path>]` line. Guidance only; presets take effect after import.
 Pages updated: architecture/decision-inbox.md
+
+## [2026-12-22] docs | local reversible steps run without an ask (#1408)
+Link scripts, installs of rebuilt tools and local database migrations or seeds no longer need an ask (a database is copied first). Workers list them under `Local steps`; the orchestrator runs them after the merge. Installs left the Human Approval lists. Presets take effect after import.
+Pages updated: architecture/agent-roles.md, architecture/harness-routing.md

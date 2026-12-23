@@ -1,7 +1,7 @@
 ---
 title: Agent Roles — zen-role
 category: architecture
-updated: 2026-11-24
+updated: 2026-12-22
 related: [overview, decision-inbox, agent-telemetry]
 ---
 
@@ -191,6 +191,20 @@ Compare tokens before and after with `zen-telemetry report --by-model`
 | Explore on Haiku | delete `.claude/agents/Explore.md` |
 | explorer role | chief's step 12 back to `role-worker`; remove the `explorer` entry from `roles.json` and the preset from `config.json`. `zen-role build` reports the stale `role-explorer` profile and never removes it: delete it in agent-manager |
 | both | `git revert` the commit, then rerun `agent-manager/link` |
+
+## Local steps
+
+A step on this Mac that can be undone (a link script, installing a rebuilt tool, a
+migration or seed on a local database) runs without an ask; before a step that touches a
+database, take a fresh copy of it. List each step in the finish note. Not covered: prod,
+pushes, secrets, permissions, settings, `--force` on a link script, deleting data,
+anything outside this Mac or that cannot be undone.
+
+The chief, orchestrator and worker-rules presets and the zen-flow skill carry this rule
+word for word. A worker lists such steps under `Local steps` with exact commands; the
+orchestrator runs them after the merge. Human Approval keeps pushes, remote branch
+deletes, settings and permission edits, `gh` settings, prod steps, archiving data and
+prod scripts.
 
 ## Reviewer role
 

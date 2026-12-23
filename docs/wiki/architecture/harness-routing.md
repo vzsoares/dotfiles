@@ -115,8 +115,9 @@ an allowlist), document tiers and costs, decide whether it can enforce role prof
 have the user approve the change, and extend the tests. Native agent delegation stays
 disabled.
 
-After the branch is landed, importing presets and linking binaries requires
-approval. From the main dotfiles checkout run:
+After the branch is landed, importing presets and linking binaries runs without an
+ask ([[agent-roles]] → Local steps); `nanduti settings set` changes a setting and
+needs approval. From the main dotfiles checkout run:
 
 ```sh
 ./link-bin
