@@ -24,6 +24,7 @@ esac
 "#;
 const CHIEF: &str = r#"#!/bin/sh
 printf 'chief\n' >>"$STUB/sends"
+printf '%s\n' "$*" >>"$STUB/chiefs"
 sleep 0.2
 [ -f "$STUB/refuse" ] && { cat "$STUB/refuse" >&2; exit 1; }
 echo '{"id":"q-1"}'
@@ -725,4 +726,227 @@ fn an_approval_stays_listed_for_twelve_hours_exactly() {
     call.extend(used);
     s.run("s1", &call);
     assert_eq!(at(NOW), "");
+}
+
+#[test]
+fn asks_and_notes_filed_at_once_get_consecutive_ids() {
+    let s = Sandbox::new("ids");
+    s.run("s1", &["list"]);
+    let sorted = |outs: Vec<Output>| {
+        assert_eq!(codes(&outs), [0; 6]);
+        let mut ids: Vec<String> = outs
+            .iter()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    };
+    let asks: Vec<_> = (0..6)
+        .map(|_| ("s1".into(), args(&["ask", "9", "-q", "Q?"])))
+        .collect();
+    assert_eq!(
+        sorted(s.race(&asks)),
+        ["9.1", "9.2", "9.3", "9.4", "9.5", "9.6"]
+    );
+    let notes: Vec<_> = (0..6)
+        .map(|_| ("c1".into(), args(&["note", "--title", "n"])))
+        .collect();
+    assert_eq!(sorted(s.race(&notes)), ["n1", "n2", "n3", "n4", "n5", "n6"]);
+}
+
+#[test]
+fn deletes_at_once_hide_a_row_once() {
+    let s = Sandbox::new("delete-race");
+    let id = s.ask("7");
+    s.run("s1", &["answer", &id, "a"]);
+    let runs: Vec<_> = (0..6)
+        .map(|_| (String::new(), args(&["delete", &id])))
+        .collect();
+    let mut got = codes(&s.race(&runs));
+    got.sort_unstable();
+    assert_eq!(got, [0, 1, 1, 1, 1, 1]);
+}
+
+#[test]
+fn a_delete_racing_the_flush_never_loses_the_answer() {
+    for round in 0..6 {
+        let s = Sandbox::new(&format!("delete-flush-{round}"));
+        let (first, second) = (s.ask("7"), s.ask("7"));
+        s.run("u", &["answer", &first, "a"]);
+        let mut runs = [
+            (String::new(), args(&["answer", &second, "a"])),
+            (String::new(), args(&["delete", &first])),
+        ];
+        if round % 2 == 1 {
+            runs.reverse();
+        }
+        let mut outs = s.race(&runs);
+        if round % 2 == 1 {
+            outs.reverse();
+        }
+        assert!(outs[0].status.success());
+        let body = s.lines("bodies").join("\n");
+        assert!(body.contains(&first) && body.contains(&second), "{body}");
+        assert_eq!(s.lines("sends").len(), 1);
+        let row = s.rows(&format!(
+            "SELECT delivery || ' ' || (deleted_at != '') FROM decisions WHERE id = '{first}'"
+        ));
+        match outs[1].status.code() {
+            Some(0) => assert_eq!(row, ["sent 1"]),
+            Some(1) => assert_eq!(row, ["sent 0"]),
+            code => panic!("delete exited {code:?}"),
+        }
+    }
+}
+
+#[test]
+fn only_a_delivered_user_turn_counts_as_received() {
+    let s = Sandbox::new("turns");
+    let long = format!("synthetic {}", "lorem ".repeat(60));
+    let bodies = [
+        "echoed by a tool",
+        "no marker here",
+        "from an earlier turn",
+        "say \"hi\" to\nthe \\ team\twith tabs",
+        &format!("{long}tail B"),
+        "only in a stale file",
+        "in a retired file",
+    ];
+    let messages: Vec<(i64, &str, &str)> = (1..)
+        .zip(bodies)
+        .map(|(id, body)| (id, "A", body))
+        .collect();
+    state(&s, &[("A", "wa", "aa", 0)], &messages);
+    Connection::open(s.path("state.db"))
+        .expect("state db")
+        .execute("UPDATE sessions SET retired_agent_session_id = 'old'", [])
+        .expect("retire");
+    let dir = s.path("projects/-w-repo");
+    fs::create_dir_all(&dir).expect("projects");
+    let turn = |at: &str, content: serde_json::Value| {
+        serde_json::json!({"type": "user", "timestamp": at, "message": {"content": content}})
+            .to_string()
+    };
+    let delivered = |body: &str| format!("[agent-manager] Message from w:\n\n{body}");
+    let now = "2026-11-10T11:55:00+00:00";
+    let lines = [
+        turn(
+            now,
+            serde_json::json!([{"type": "tool_result", "content": delivered(bodies[0])}]),
+        ),
+        turn(now, bodies[1].into()),
+        turn("2026-11-10T09:00:00+00:00", delivered(bodies[2]).into()),
+        turn(now, delivered("say \"hi\" to the \\ team with tabs").into()),
+        turn(now, delivered(&format!("{long}tail A")).into()),
+    ];
+    fs::write(dir.join("aa.jsonl"), lines.join("\n")).expect("transcript");
+    for (name, body) in [("stale", bodies[5]), ("old", bodies[6])] {
+        let path = dir.join(format!("{name}.jsonl"));
+        fs::write(&path, turn(now, delivered(body).into())).expect("transcript");
+        let file = fs::File::options().write(true).open(&path).expect("open");
+        file.set_modified(std::time::UNIX_EPOCH).expect("age");
+    }
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows("SELECT source_id || ' ' || kind FROM delivery_log ORDER BY source_id"),
+        [
+            "1 lost",
+            "2 lost",
+            "3 lost",
+            "4 false_drop",
+            "5 false_drop",
+            "6 lost",
+            "7 false_drop"
+        ]
+    );
+}
+
+#[test]
+fn state_db_follows_the_manager_on_path() {
+    let s = Sandbox::new("state-path");
+    let support = if cfg!(target_os = "macos") {
+        "home/Library/Application Support"
+    } else {
+        "home/.config"
+    };
+    let looked_for = |nanduti_home: &str| {
+        let mut c = s.command("s1", NOW, &["delivery", "scan"]);
+        c.env_remove("ZEN_AM_STATE_DB")
+            .env("NANDUTI_HOME", nanduti_home);
+        let out = c.output().expect("run zen-inbox");
+        String::from_utf8_lossy(&out.stderr).into_owned() + &String::from_utf8_lossy(&out.stdout)
+    };
+    let under = |dir: &str| format!("{}/{dir}/state.db", s.path(support).display());
+    let plain = looked_for("");
+    assert!(plain.contains(&under("agent-manager")), "{plain}");
+    fs::rename(s.path("bin/agent-manager"), s.path("bin/nanduti")).expect("rename");
+    symlink(s.path("bin/nanduti"), s.path("bin/agent-manager")).expect("alias");
+    let aliased = looked_for("");
+    assert!(aliased.contains(&under("nanduti")), "{aliased}");
+    let moved = looked_for("/n/home");
+    assert!(moved.contains("/n/home/state.db"), "{moved}");
+}
+
+/// A chat row as the panel leaves it, `ago` seconds before `NOW`.
+fn chat_row(s: &Sandbox, text: &str, status: &str, error: &str, ago: i64) {
+    let at = format!("datetime('2026-11-10 12:00:00', '-{ago} seconds')");
+    let at = format!("replace({at}, ' ', 'T') || '+00:00'");
+    s.sql(&format!(
+        "INSERT INTO chats (task, text, sent_at, status, error, claimed_at) \
+         VALUES ('', '{text}', {at}, '{status}', '{error}', {at})"
+    ));
+}
+
+fn chiefs(s: &Sandbox) -> String {
+    s.lines("chiefs").join("\n")
+}
+
+#[test]
+fn a_chat_claim_is_taken_over_only_after_a_minute() {
+    let s = Sandbox::new("stale-chat");
+    s.run("s1", &["list"]);
+    chat_row(&s, "lost", "sending", "", 60);
+    s.run("", &["retry", "--waiting"]);
+    assert!(s.lines("chiefs").is_empty());
+    s.sql("DELETE FROM chats");
+    chat_row(&s, "lost", "sending", "", 61);
+    s.run("", &["retry", "--waiting"]);
+    assert!(chiefs(&s).ends_with("lost"), "{}", chiefs(&s));
+}
+
+#[test]
+fn a_chat_says_how_late_it_is_from_ten_minutes() {
+    for (ago, error, want) in [
+        (599, "no live session named chief", "-- ping"),
+        (
+            600,
+            "no live session named chief",
+            "-- (written 10m ago, queued while chief was down) ping",
+        ),
+        (10_800, "queued behind c9", "-- (written 3h ago) ping"),
+    ] {
+        let s = Sandbox::new(&format!("late-{ago}"));
+        s.run("s1", &["list"]);
+        chat_row(&s, "ping", "waiting", error, ago);
+        s.run("", &["retry", "--waiting"]);
+        assert!(chiefs(&s).ends_with(want), "{}", chiefs(&s));
+    }
+}
+
+#[test]
+fn a_stored_project_is_asked_again_after_a_day() {
+    let s = Sandbox::new("project-ttl");
+    s.ask("41");
+    s.sql(
+        "INSERT INTO task_projects (task, project, checked_at) \
+         VALUES ('41', 'Alpha', '2026-11-10T12:00:00+00:00')",
+    );
+    // No board on PATH: every task asked for again counts as failed.
+    let asked = |now| {
+        let out = s.run_at("s1", now, &["projects"]);
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    };
+    assert_eq!(asked("2026-11-11T11:59:00Z"), "resolved 0, failed 0");
+    assert_eq!(asked("2026-11-11T12:01:00Z"), "resolved 0, failed 1");
+    assert_eq!(s.rows("SELECT project FROM task_projects"), ["Alpha"]);
 }

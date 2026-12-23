@@ -670,4 +670,89 @@ mod tests {
         md.number(&mut ls, &mut blocks);
         assert_eq!(blocks, ["x"]);
     }
+
+    fn painted(md: &Md, width: usize, text: &str) -> (Vec<L>, Vec<String>) {
+        let key = Key {
+            width,
+            ..Key::new("t", 0, "t")
+        };
+        let mut ls: Vec<L> = md.paint(key, text).into_iter().map(|l| l.line).collect();
+        let mut blocks = Vec::new();
+        md.number(&mut ls, &mut blocks);
+        (ls, blocks)
+    }
+
+    #[test]
+    fn inline_code_loses_its_backticks_and_alone_takes_the_colour() {
+        let (ls, _) = painted(&Md::default(), 40, "run `go vet` now");
+        assert_eq!(text_of(&ls[0]), "run go vet now");
+        let styled: Vec<(&str, Style)> = ls[0]
+            .spans
+            .iter()
+            .map(|s| (s.content.as_ref(), s.style))
+            .collect();
+        assert_eq!(styled, [("run ", PLAIN), ("go vet", CODE), (" now", PLAIN)]);
+    }
+
+    #[test]
+    fn code_blocks_copy_the_source_and_carry_no_border() {
+        let md = Md::default();
+        let text = "```sh\n  sed -i 's/a/b/' f \\\n\t--flag \\\n```\n\ntext\n\n~~~\nsecond\n~~~\n\n    indented\n\n> ```\n> quoted\n> ```";
+        let (ls, blocks) = painted(&md, 60, text);
+        assert_eq!(
+            blocks,
+            [
+                "  sed -i 's/a/b/' f \\\n\t--flag \\",
+                "second",
+                "indented",
+                "quoted"
+            ]
+        );
+        let shown: Vec<String> = ls.iter().map(text_of).collect();
+        assert_eq!(shown.iter().filter(|l| l.ends_with("copy")).count(), 4);
+        assert!(
+            !shown
+                .iter()
+                .any(|l| l.starts_with("│ │") || l.contains('╭'))
+        );
+    }
+
+    #[test]
+    fn a_long_code_line_breaks_only_at_the_pane_edge() {
+        let cmd = "aws s3 sync ./dist s3://example-bucket/app --delete --exclude '*.map' --cache-control max-age=31536000,immutable";
+        let (ls, blocks) = painted(&Md::default(), 60, &fence(cmd));
+        assert_eq!(blocks, [cmd]);
+        let code: Vec<String> = ls.iter().skip(1).map(text_of).collect();
+        assert!(code.iter().all(|l| cells(l) <= 60), "{code:?}");
+        let joined: String = code.iter().map(|l| l.trim()).collect();
+        assert_eq!(joined.replace(' ', ""), cmd.replace(' ', ""));
+        assert!(code[..code.len() - 1].iter().all(|l| cells(l) >= 58));
+    }
+
+    #[test]
+    fn a_fence_outruns_the_backticks_inside() {
+        for code in ["plain", "a `b` c", "x ``` y", "```` four"] {
+            let (_, blocks) = painted(&Md::default(), 40, &fence(code));
+            assert_eq!(blocks, [code]);
+        }
+    }
+
+    #[test]
+    fn a_long_token_wraps_without_losing_a_letter() {
+        let text = format!("see {} end", "x".repeat(120));
+        for w in [20, 38, 90] {
+            let (ls, _) = painted(&Md::default(), w, &text);
+            assert!(ls.iter().all(|l| l.width() <= w), "{w}");
+            let all: String = ls.iter().map(text_of).collect();
+            assert_eq!(all.matches('x').count(), 120, "{w}");
+        }
+    }
+
+    #[test]
+    fn a_new_text_under_the_same_key_is_rendered_again() {
+        let md = Md::default();
+        assert_eq!(text_of(&painted(&md, 30, "\n\none\n\n").0[0]), "one");
+        assert_eq!(painted(&md, 30, "one\ntwo").0.len(), 2);
+        assert_eq!(text_of(&painted(&md, 30, "changed").0[0]), "changed");
+    }
 }
