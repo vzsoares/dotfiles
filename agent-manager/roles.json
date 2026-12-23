@@ -21,6 +21,7 @@
   },
   "orchestrator": {
     "saved": "orchestrator",
+    "chrome": false,
     "model": "opus",
     "effort": "high",
     "autocompact": 300000,
@@ -37,6 +38,7 @@
   },
   "spec-writer": {
     "saved": "spec-writer",
+    "chrome": false,
     "model": "opus",
     "effort": "high",
     "settings": {
@@ -53,6 +55,7 @@
   },
   "worker": {
     "saved": "worker-rules",
+    "chrome": false,
     "model": "opus",
     "effort": "medium",
     "settings": {
@@ -77,7 +80,7 @@
         ]
       }
     },
-    "skills": { "only": ["zen-flow", "anthropic-skills:chrome-browser"] },
+    "skills": { "only": ["zen-flow"] },
     "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "designer": {
@@ -99,6 +102,7 @@
   },
   "explorer": {
     "saved": "explorer",
+    "chrome": false,
     "model": "haiku",
     "settings": {
       "statusLine": {
@@ -127,6 +131,7 @@
   },
   "reviewer": {
     "saved": "reviewer",
+    "chrome": false,
     "model": "sonnet",
     "settings": {
       "statusLine": {

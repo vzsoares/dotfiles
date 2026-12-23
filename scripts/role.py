@@ -25,8 +25,8 @@
 #
 #  DESCRIPTION
 #      agent-manager/roles.json declares each agent role: model, effort,
-#      compaction window, a settings overlay, skills, denied tools and an
-#      appended instructions file. `"isolate": true` loads only what the role
+#      compaction window, a settings overlay, skills, denied tools, an
+#      appended instructions file and `"chrome": false` (no Claude in Chrome). `"isolate": true` loads only what the role
 #      names instead of laying it over the global config.
 #
 #        list   the role names
@@ -77,6 +77,7 @@ KEYS = {
     "append",
     "isolate",
     "instructions",
+    "chrome",
 }
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 MIN_WINDOW = 100_000
@@ -103,6 +104,7 @@ class Role:
     append: str | None = None
     isolate: bool = False
     keep: list[str] = field(default_factory=list)
+    chrome: bool | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -230,6 +232,10 @@ def parse_role(name: str, raw: object) -> Role:
         if not isinstance(raw["isolate"], bool):
             raise RoleError(f"{name}.isolate: must be true or false")
         role.isolate = raw["isolate"]
+    if "chrome" in raw:
+        if not isinstance(raw["chrome"], bool):
+            raise RoleError(f"{name}.chrome: must be true or false")
+        role.chrome = raw["chrome"]
     if role.isolate:
         if role.only is None:
             raise RoleError(f"{name}.isolate: requires skills.only")
@@ -459,6 +465,9 @@ def role_flags(role: Role, args: list[str], run: str) -> list[str]:
         flags += ["--effort", role.effort]
     if role.autocompact is not None and not has_flag(args, "--autocompact"):
         flags += ["--autocompact", str(role.autocompact)]
+    chosen = has_flag(args, "--chrome") or has_flag(args, "--no-chrome")
+    if role.chrome is False and not chosen:
+        flags.append("--no-chrome")
     if role.deny:
         flags += ["--disallowedTools", ",".join(role.deny)]
     if role.isolate:

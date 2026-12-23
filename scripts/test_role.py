@@ -195,6 +195,8 @@ REJECTED = [
         },
         "r.instructions.keep: 'Gone' is no section of",
     ),
+    ({"saved": "chief", "chrome": "no"}, "r.chrome: must be true or false"),
+    ({"saved": "chief", "chrome": 0}, "r.chrome: must be true or false"),
     ("opus", "r: must be an object"),
 ]
 
@@ -351,6 +353,26 @@ def test_list(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     write_roles(repo, {"b": {"saved": "chief"}, "a": {"saved": "chief"}})
     assert role.main(["list"]) == 0
     assert capsys.readouterr().out.split() == ["b", "a"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "args", "added"),
+    [
+        ({"chrome": False}, [], True),
+        ({}, [], False),
+        ({"chrome": True}, [], False),
+        ({"chrome": False}, ["--chrome"], False),
+        ({"chrome": False}, ["--no-chrome"], False),
+    ],
+)
+def test_chrome_flag(raw: dict[str, bool], args: list[str], added: bool) -> None:
+    parsed = role.parse_role("r", {"saved": "chief", **raw})
+    assert ("--no-chrome" in role.role_flags(parsed, args, "R")) is added
+
+
+def test_tracked_file_chrome_only_for_chief_and_designer(tracked: None) -> None:
+    keeps = [r.name for r in role.load_roles() if r.chrome is not False]
+    assert keeps == ["chief", "designer"]
 
 
 # --------------------------------------------------------------------------- #
@@ -584,7 +606,7 @@ DAY_ONE = {
         "medium",
         None,
         "default",
-        ["zen-flow", "anthropic-skills:chrome-browser"],
+        ["zen-flow"],
     ),
     "designer": (
         "designer",
@@ -657,6 +679,7 @@ def test_tracked_worker_resolves(tracked: None) -> None:
         "opus",
         "--effort",
         "medium",
+        "--no-chrome",
         "--disallowedTools",
         CREATE_PAGES,
         "--settings",
@@ -664,6 +687,7 @@ def test_tracked_worker_resolves(tracked: None) -> None:
     ]
     off = role.skill_overrides(worker, role.disk_skills())
     assert set(off) == {
+        "anthropic-skills:chrome-browser",
         "anthropic-skills:pdf",
         "anthropic-skills:zen-flow",
         "bruno",

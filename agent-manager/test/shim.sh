@@ -38,6 +38,7 @@ write_roles() {
   cat >"$ROLES" <<'JSON'
 {
   "plain": {"saved": "worker-rules", "model": "opus", "effort": "medium"},
+  "quiet": {"saved": "worker-rules", "chrome": false},
   "full": {
     "saved": "worker-rules",
     "model": "fable",
@@ -204,6 +205,15 @@ check "launch: no source restriction" \
 shim --resume 5a151f40 --mcp-config "$MCP" --settings "$LAUNCHER"
 same_argv "resume: model and effort added when absent" \
   --model opus --effort medium --settings "$MERGED" --resume 5a151f40 --mcp-config "$MCP"
+
+# --- chrome: false ----------------------------------------------------------------
+export ZEN_ROLE=quiet
+shim "$PROMPT" --settings "$LAUNCHER"
+same_argv "chrome false: --no-chrome added" --no-chrome --settings "$MERGED" "$PROMPT"
+shim --resume 5a151f40 --settings "$LAUNCHER"
+same_argv "chrome false: added on resume" --no-chrome --settings "$MERGED" --resume 5a151f40
+shim --chrome "$PROMPT" --settings "$LAUNCHER"
+same_argv "chrome false: a launch --chrome wins" --settings "$MERGED" --chrome "$PROMPT"
 
 # --- overlay launch: every field -------------------------------------------------
 export ZEN_ROLE=full

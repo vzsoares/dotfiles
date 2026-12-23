@@ -1,7 +1,7 @@
 ---
 title: Agent Roles — zen-role
 category: architecture
-updated: 2026-12-22
+updated: 2026-12-23
 related: [overview, decision-inbox, agent-telemetry]
 ---
 
@@ -43,6 +43,7 @@ All optional except `saved`.
 | `skills.only` | the user skills (`zen-flow`) and synced skills (`anthropic-skills:<name>`) the role keeps; every other one on disk goes off |
 | `skills.off` | literal skill names to turn off, any namespace |
 | `tools.deny` | built-in or MCP tool names to disallow |
+| `chrome` | `false` launches with `--no-chrome` (no Claude in Chrome), unless the launch passes `--chrome` or `--no-chrome`; every role but chief and designer sets it |
 | `append` | a file under `agent-manager/roles/` appended to the system prompt |
 | `isolate` | `true` turns on isolate mode; needs `skills.only` and `instructions` |
 | `instructions.keep` | the top-level section titles of the global `CLAUDE.md` an isolated role keeps |
@@ -74,7 +75,8 @@ What the shim does on a role launch, first start and `--resume` alike:
    both survives), and agent-manager's value wins a scalar conflict. The CLI keeps
    only the last `--settings`, so exactly one is passed on.
 3. Adds `--model` and `--effort` when the launch has none, `--autocompact`,
-   `--disallowedTools` and `--append-system-prompt-file` when the role sets them.
+   `--disallowedTools`, `--no-chrome` and `--append-system-prompt-file` when the role
+   sets them.
 4. Passes every other argument through unchanged.
 
 The window is set three ways so the role wins over the global file: the
@@ -170,7 +172,7 @@ presets that `roles.json` names, so an extra preset needs no entry there.
 A first use (#1408) is one pass through a changed screen by a session that did not write
 it. After its review round the worker spawns `zen-route spawn normal --saved first-use
 --env role-worker --no-worktree --directory <worktree>`: no role of its own, because
-role-worker already has the browser skill. The session never edits code; it records what
+role-worker already has the headless Playwright MCP. The session never edits code; it records what
 it saw with `zen-first-use record` and archives itself.
 
 - The caller is `$AGENT_MANAGER_SESSION_ID` and is refused when it is the author. This
@@ -263,6 +265,6 @@ bash agent-manager/test/shim.sh
 `HOME`. The settings overlay was also checked once against the real CLI: the
 `system/init` event of a headless `--output-format stream-json --verbose` run with the
 worker role's overlay lists the `default` style, no figma plugin, and of the user and
-synced skills only `zen-flow` and `anthropic-skills:chrome-browser`. The compaction
+synced skills only the ones the role then kept. The compaction
 window cannot be observed that way; it shows only when a session first compacts.
 Isolate mode was checked the same way with a throwaway role.

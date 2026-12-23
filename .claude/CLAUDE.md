@@ -24,6 +24,9 @@
 - Always run lint, format, type check, and tests before delivering a change
 - Fix any issues found before presenting the result
 - Use the Playwright MCP to visually test frontend changes in the browser before delivering
+- Never open a visible browser window: no `open <url|html>`, `--headed`, `--ui`,
+  `show-report` or `--open`; pass `--no-open` to `remotion studio` and `zen-view`.
+  Claude in Chrome only when the task needs my logged-in Chrome, after telling me
 - Avoid type coercions (`as`) and the `any` type — use proper typing instead
 
 # Terminal commands I will paste (zsh)
