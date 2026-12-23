@@ -383,7 +383,8 @@ impl App {
         };
         let menu = question_menu(d, self.locked(d));
         let at = menu.iter().position(|it| it.value == want);
-        self.cursor = at.unwrap_or_else(|| unpicked_row(&menu));
+        self.unmarked = at.is_none() && unpicked(&menu);
+        self.cursor = at.unwrap_or(0);
     }
 
     /// Shows the next or previous open question; the review counts as past
@@ -754,6 +755,7 @@ impl App {
         };
         let locked = self.locked(&d);
         let choice = match k {
+            "enter" if self.unmarked => return,
             "enter" => question_menu(&d, locked)
                 .get(self.cursor)
                 .map_or_else(String::new, |it| it.value.clone()),
@@ -1094,10 +1096,11 @@ fn pick(letter: &str, rev: i64) -> Draft {
     }
 }
 
-/// Where the cursor starts on a question that names no row: one with no
-/// recommendation. Change it here.
-fn unpicked_row(_menu: &[Item]) -> usize {
-    0
+/// Whether a question that names no row, one with no recommendation, starts
+/// with nothing marked: Enter must not answer it.
+fn unpicked(menu: &[Item]) -> bool {
+    let answers = |it: &Item| !matches!(&*it.value, "free" | "skip" | "talk" | "full" | "back");
+    menu.first().is_some_and(answers)
 }
 
 /// Whether an answer is too long for its message, which then ends in a pointer

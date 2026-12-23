@@ -212,12 +212,15 @@ pub(super) fn menu_rows(items: usize, body: usize, room: usize) -> usize {
 
 /// `n` rows of items around the cursor; a cut menu says where it is.
 pub(super) fn menu(items: &[Item], cursor: usize, n: usize, width: usize) -> Vec<L> {
-    let start = (cursor + 1).saturating_sub(n);
+    // A cursor past the last item marks none.
+    let at = (cursor < items.len()).then_some(cursor);
+    let start = at.map_or(0, |c| (c + 1).saturating_sub(n));
     let mut out = Vec::new();
     for (i, it) in items.iter().enumerate().skip(start).take(n) {
         let mut label = it.label.clone();
         if i == start && n < items.len() {
-            label += &format!("  ({}/{})", cursor + 1, items.len());
+            let at = at.map_or_else(|| "-".into(), |c| (c + 1).to_string());
+            label += &format!("  ({at}/{})", items.len());
         }
         let (lead, st) = if i == cursor {
             ("› ", CURSOR)

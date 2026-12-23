@@ -452,6 +452,8 @@ pub(crate) struct App {
     blocks: Vec<String>,
     yank: bool,
     copied: String,
+    /// The question on screen has no row marked: an arrow or a letter picks.
+    unmarked: bool,
     /// The --agent-runs ask whose block was just copied, and its rev: the
     /// next key answers "Did you run it?".
     ran_ask: Option<(String, i64)>,
@@ -638,6 +640,7 @@ impl App {
             blocks: Vec::new(),
             yank: false,
             copied: String::new(),
+            unmarked: false,
             ran_ask: None,
             sid: String::new(),
             sname: String::new(),
@@ -1339,6 +1342,9 @@ impl App {
         }
         let last = self.menu_len().saturating_sub(1);
         match name.as_str() {
+            "up" | "k" | "down" | "j" if self.scr == Screen::Walk && self.unmarked => {
+                self.unmarked = false;
+            }
             "up" | "k" if self.wraps() && self.cursor == 0 => self.cursor = last,
             "down" | "j" if self.wraps() && self.cursor >= last => self.cursor = 0,
             "up" | "k" => self.cursor = self.cursor.saturating_sub(1),
@@ -1490,6 +1496,7 @@ impl App {
             return false;
         }
         self.cursor = if bottom { n - 1 } else { 0 };
+        self.unmarked = false;
         self.scroll = 0;
         true
     }

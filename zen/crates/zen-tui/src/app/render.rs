@@ -624,6 +624,9 @@ impl App {
             return format!("prod approvals only from the cockpit terminal ({why})");
         }
         let mut parts = Vec::new();
+        if self.unmarked {
+            parts.push("nothing marked: ↑↓ or a letter picks".into());
+        }
         let (_, text) = self.draft_text(d);
         if !text.is_empty() {
             parts.push(format!("draft: {text}"));
@@ -658,7 +661,14 @@ impl App {
             s: Some(s),
             top: f.top,
             body: f.body,
-            menu: menu(&options, self.cursor, f.menu, self.w),
+            menu: {
+                let at = if self.unmarked {
+                    usize::MAX
+                } else {
+                    self.cursor
+                };
+                menu(&options, at, f.menu, self.w)
+            },
             cur: None,
             help: f.help,
         }

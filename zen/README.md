@@ -173,6 +173,8 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   ctrl+c ask once while something typed is unsent.
 - **Review all and help.** `o` there opens only the marked question's pictures.
   `?` on a question too tall for the pane scrolls to the help.
+- **No recommendation.** No option is marked and Enter does nothing until an
+  arrow or a letter picks (the Go panel starts on the first option).
 - **After a copied command.** Any key but `y` only closes "Did you run it?"
   (the Go panel also lets it act on the question, so enter answers it).
 - **After a send.** While the session has an open ask, a skipped one included,

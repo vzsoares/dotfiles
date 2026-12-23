@@ -38,7 +38,7 @@ fn enter_records_the_recommended_option_wherever_it_is() {
         return;
     }
     let abc: &[&str] = &["a", "b", "c"];
-    for (rec, want) in [("a", "a"), ("b", "b"), ("c", "c"), ("", "a")] {
+    for (rec, want) in [("a", "a"), ("b", "b"), ("c", "c")] {
         let mut d = asks(
             &format!("rec-{rec}"),
             &[("7.1", abc, rec), ("7.2", abc, rec)],
@@ -59,6 +59,41 @@ fn enter_records_the_recommended_option_wherever_it_is() {
             assert_eq!(picked, Some(want), "rec {rec:?}, {id}\n{}", d.view());
         }
     }
+}
+
+#[test]
+fn without_a_recommendation_nothing_is_marked_until_a_key_picks() {
+    if !pinned("faults::without_a_recommendation_nothing_is_marked_until_a_key_picks") {
+        return;
+    }
+    let abc: &[&str] = &["a", "b", "c"];
+    let mut d = asks("no-rec", &[("7.1", abc, ""), ("7.2", abc, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    let say = "nothing marked: ↑↓ or a letter picks";
+    d.shows(say);
+    d.hides("› ");
+    d.key("enter");
+    assert_eq!(
+        d.app.p.as_ref().map(|p| &*p.cur),
+        Some("7.1"),
+        "{}",
+        d.view()
+    );
+    assert!(d.db(|ib| ib.drafts()).is_empty(), "{}", d.view());
+    // Either arrow marks the first option.
+    d.key("up");
+    d.shows("› a");
+    d.hides(say);
+    d.keys(&["down", "enter"]);
+    d.hides("› ");
+    d.key("c");
+    let got = d.db(|ib| ib.drafts());
+    let picked = |id| got.get(id).map(|x| &*x.option);
+    assert_eq!((picked("7.1"), picked("7.2")), (Some("b"), Some("c")));
+    // A drafted question is marked on its draft again.
+    d.key("left");
+    d.shows("› c");
 }
 
 #[test]
