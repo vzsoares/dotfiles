@@ -108,6 +108,13 @@ def test_once(repo):
     assert row(e) == after and e.remote_sha("master") == tip
 
 
+@pytest.mark.parametrize("inbox_binary", ["go"], indirect=True)
+def test_rust_consumes_an_ask_go_filed(repo):
+    repo.no_fake("zen-inbox")
+    (repo.bin / "zen-inbox").symlink_to(ZEN)
+    test_once(repo)
+
+
 @pytest.mark.parametrize(
     "reason",
     ["empty", "unknown", "sha", "branch", "repo", "action", "hold", "pending", "stale"],
