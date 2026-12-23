@@ -166,6 +166,7 @@ HERE = Path(__file__).resolve().parent
 BOARD = HERE / "board.py"
 LOCK = HERE / "lock.sh"
 REPO_LOCK_WAIT = 4 * 3600
+CHECKS_LOCK_WAIT = 2 * 3600
 AT_REST = ("idle", "finished", "errored")
 TAIL_LINES = 40
 MESSAGE_LIMIT = 7000
@@ -208,6 +209,8 @@ class State:
     rebase_from: str = ""
     was: str = ""
     release_from: str = ""
+    # Process group of the checks in flight, 0 when none.
+    checks_group: int = 0
     phases: dict[str, str] = field(default_factory=dict)
 
     def done(self, phase: str) -> bool:
@@ -562,6 +565,20 @@ def rebase_dir(worktree: str) -> Path | None:
     return None
 
 
+def check_at_rest(state: State, why: str) -> None:
+    """Stop unless the worker's session is known not to be in a turn."""
+    sessions = _sessions.list_sessions()
+    if not sessions:
+        raise Stop(EXIT_ERROR, "agent-manager sessions failed; is the worker at rest?")
+    row = next((s for s in sessions if s.get("id") == state.session_id), None)
+    if row is not None and _sessions.is_live(row) and row.get("status") not in AT_REST:
+        raise Stop(
+            EXIT_NOT_FF,
+            f"{why} but session {state.session_id} is {row.get('status')};"
+            " wait for its turn to end",
+        )
+
+
 def abort_own_rebase(state: State) -> None:
     """Undo a rebase that a killed landing left behind; refuse anyone else's."""
     found = rebase_dir(state.worktree)
@@ -583,9 +600,28 @@ def abort_own_rebase(state: State) -> None:
         )
 
 
+def check_no_orphan(state: State) -> None:
+    """Checks that outlived a killed landing would share the worktree with ours."""
+    if not state.checks_group:
+        return
+    try:
+        os.killpg(state.checks_group, 0)
+    except (ProcessLookupError, PermissionError):
+        state.checks_group = 0
+        return
+    raise Stop(
+        EXIT_ERROR,
+        "the checks of a killed landing still run; wait for them or stop them:"
+        f" kill -- -{state.checks_group}",
+    )
+
+
 def phase_clean(state: State) -> None:
     if not Path(state.worktree).is_dir():
         raise Stop(EXIT_ERROR, f"no worktree at {state.worktree}; already landed?")
+    check_no_orphan(state)
+    if rebase_dir(state.worktree) is not None:
+        check_at_rest(state, f"{state.worktree} has an unfinished rebase")
     abort_own_rebase(state)
     check_worktree(state)
     check_main(state)
@@ -593,16 +629,7 @@ def phase_clean(state: State) -> None:
 
 def refuse_rebase(state: State) -> None:
     """Stop unless nobody else can be holding the commits a rebase rewrites."""
-    sessions = _sessions.list_sessions()
-    if not sessions:
-        raise Stop(EXIT_ERROR, "agent-manager sessions failed; is the worker at rest?")
-    row = next((s for s in sessions if s.get("id") == state.session_id), None)
-    if row is not None and _sessions.is_live(row) and row.get("status") not in AT_REST:
-        raise Stop(
-            EXIT_NOT_FF,
-            f"{state.branch} needs a rebase but session {state.session_id} is"
-            f" {row.get('status')}; wait for its turn to end",
-        )
+    check_at_rest(state, f"{state.branch} needs a rebase")
     # shortcut: a branch pushed by URL leaves no tracking ref, ask the remote if that happens
     pushed = git_out(
         state.main,
@@ -635,7 +662,9 @@ def phase_rebase(state: State) -> None:
     old, onto = state.tip, git_out(state.main, "rev-parse", state.base)
     # User config must not move other branches or rewrite more than asked.
     cmd = ["git", "-c", "rebase.updateRefs=false", "-c", "rebase.autoSquash=false"]
-    cmd += ["-c", "rebase.autoStash=false", "rebase", "--no-fork-point", onto]
+    cmd += ["-c", "rebase.autoStash=false", "rebase", "--no-fork-point"]
+    # Without it git silently drops a commit that base once took and reverted.
+    cmd += ["--reapply-cherry-picks", onto]
     state.rebase_from = old
     save_state(state)
     result = mutate(state.worktree, cmd)
@@ -666,6 +695,12 @@ def phase_rebase(state: State) -> None:
     check_worktree(state)
     if not is_ancestor(state.main, onto, state.branch):
         raise Stop(EXIT_NOT_FF, f"{state.branch} is still not on top of {state.base}")
+    if state.tip == onto:
+        raise Stop(
+            EXIT_NOT_FF,
+            f"nothing is left to land: {state.base} already has every change of"
+            f" {state.branch}; a rerun closes it as already merged",
+        )
 
 
 def check_first_use(state: State) -> str:
@@ -761,7 +796,7 @@ def find_recipe(state: State, configured: str) -> list[str]:
     return ["sh", "-c", configured.replace("<base>", shlex.quote(state.base))]
 
 
-def run_recipe(worktree: str, recipe: list[str], lock: str, log: Path) -> int:
+def run_recipe(state: State, recipe: list[str], lock: str, log: Path) -> int:
     """Exit code, with the whole output in `log`; stops when `lock` never came."""
     log.parent.mkdir(parents=True, exist_ok=True)
     log.unlink(missing_ok=True)
@@ -769,19 +804,22 @@ def run_recipe(worktree: str, recipe: list[str], lock: str, log: Path) -> int:
     # no log means the recipe never started.
     cmd = ["sh", "-c", 'exec >"$1" 2>&1; shift; exec "$@"', "sh", str(log), *recipe]
     if lock:
-        cmd = [str(LOCK), lock, "--", *cmd]
+        cmd = [str(LOCK), lock, "--wait", str(CHECKS_LOCK_WAIT), "--", *cmd]
     process = subprocess.Popen(
         cmd,
-        cwd=worktree,
+        cwd=state.worktree,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         start_new_session=True,
     )
+    state.checks_group = process.pid
+    save_state(state)
     try:
         code = process.wait()
     except BaseException:
         os.killpg(process.pid, signal.SIGTERM)
         raise
+    state.checks_group = 0
     if lock and not log.exists():
         why = "timed out" if code == LOCK_TIMEOUT else f"failed (exit {code})"
         raise Stop(EXIT_ERROR, f"zen-lock {lock} {why}; the checks did not run")
@@ -817,11 +855,11 @@ def phase_checks(state: State) -> None:
     flaky = state.checks if state.checks.startswith("flaky") else ""
     state.checks = flaky or ("ok" if recipe else "none")
     log = state_file(state.session, "checks.log")
-    if recipe and run_recipe(state.worktree, recipe, lock, log) != 0:
+    if recipe and run_recipe(state, recipe, lock, log) != 0:
         first = state_file(state.session, "checks.first.log")
         log.replace(first)
         print(f"zen-merge: checks red, running them again: {first}", file=sys.stderr)
-        code = run_recipe(state.worktree, recipe, lock, log)
+        code = run_recipe(state, recipe, lock, log)
         if code != 0:
             raise Stop(
                 EXIT_CHECKS,
@@ -875,6 +913,8 @@ def released_tag(state: State) -> str:
     tags = git_out(
         state.main, "tag", "--points-at", "HEAD", "--sort=-v:refname"
     ).split()
+    if tags and not git_out(state.main, "remote"):
+        return tags[0]
     # zen-release pushes last, so an unpushed tag is a release cut short.
     pushed = git_out(
         state.main,
@@ -882,9 +922,7 @@ def released_tag(state: State) -> str:
         "--format=%(objectname)",
         f"refs/remotes/*/{state.base}",
     ).split()
-    if not tags or (pushed and head not in pushed):
-        return ""
-    return tags[0]
+    return tags[0] if tags and head in pushed else ""
 
 
 def phase_release(state: State) -> None:
@@ -1508,12 +1546,13 @@ def run_detached(run: Run, land_it: Callable[[], Outcome]) -> None:
         outcome = land_it()
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         print(outcome.text, flush=True)
+        run.unsent = "stopped before its message; it may not have been sent"
         finish(run, outcome)
         code = outcome.code
         run.unsent = notify(run, outcome)
+        save_run(run)
         if run.unsent:
             print(f"zen-merge: {run.unsent}", file=sys.stderr)
-            save_run(run)
     except BaseException:
         logger.exception("the background copy crashed")
         raise

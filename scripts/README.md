@@ -153,12 +153,12 @@ zen-sweep                                       # 0 clean · 1 findings; never c
   When the base moved it first runs `git rebase <base>` in the worktree. It refuses that
   (exit 3) unless the session is idle, finished or errored, when a remote-tracking ref has
   the branch, and when the branch has merge commits; a conflict is aborted and the branch
-  stays put. A later failure prints where the rebased branch is now and was before.
+  stays put. A branch with nothing left to land also stops there. A later failure prints where the rebased branch is now and was before.
   After the gate it runs the repo's checks: `just merge-gate`, else `checks` from
   `config/zen-merge.json` in the vault, else none (`checks: none` in the summary):
   `{"repos": {"~/code/x": {"checks": "make check BASE=<base>", "lock": "heavy"}}}`.
   `<base>` becomes the base branch; `lock` runs either recipe under `zen-lock <lock>`, and
-  a lock that times out is exit 1, not a red run. A red run is run once more: green lands
+  a lock that does not come in 2 h is exit 1, not a red run. A red run is run once more: green lands
   as `flaky: first run failed`, red is exit 8 with the last 40 lines. Output:
   `~/.local/state/zen-merge/<session>.checks.log` (`.checks.first.log` for the red one).
   The worktree must be clean and on the same commit afterwards (else 4), and exactly that

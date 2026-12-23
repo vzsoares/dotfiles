@@ -151,7 +151,8 @@ exit codes are in `scripts/README.md`; the choices behind them:
 - **A rebase never loses work.** It needs a session at rest, no remote-tracking ref and no
   merge commits (a rebase drops their conflict resolutions). A landing killed during its
   rebase is recognised by git's `orig-head` and aborted by the next run; any other
-  unfinished rebase is refused.
+  unfinished rebase is refused. It runs with `--reapply-cherry-picks`: by default git
+  silently drops a commit that the base once took, even when the base reverted it.
 - **Nothing lands or releases twice.** One process per session (`flock` on
   `runs/<session>.lock`), one landing per repo (`zen-lock merge-<repo>`, held by a child
   that ends when the landing's pipe closes, so a `kill -9` frees it). A rerun after a kill

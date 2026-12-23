@@ -1284,6 +1284,38 @@ def test_rebase_of_the_worker_is_left_alone(setup: Setup) -> None:
     assert merge.rebase_dir(str(setup.worktree)) is not None
 
 
+def test_rebase_left_by_a_killed_landing_waits_for_a_working_session(
+    setup: Setup,
+) -> None:
+    """The worker may have started a rebase from the same tip in the meantime."""
+    old = _start_rebase(setup)
+    merge.save_state(merge.State(session="task", rebase_from=old))
+    setup.fake.sessions[0]["status"] = "working"
+    assert "wait for its turn to end" in _refused(setup, merge.EXIT_NOT_FF)
+    assert merge.rebase_dir(str(setup.worktree)) is not None
+
+
+def _pick_and_revert(setup: Setup, revert: bool) -> None:
+    _git("cherry-pick", "am/task", cwd=setup.main)
+    if revert:
+        _git("revert", "--no-edit", "HEAD", cwd=setup.main)
+
+
+def test_commit_that_base_took_and_reverted_still_lands(setup: Setup) -> None:
+    _commit(setup.main, "z.txt", "z\n")
+    _pick_and_revert(setup, revert=True)
+    merge.land("task", "dev")
+    assert (setup.main / "b.txt").exists()
+
+
+def test_rebase_that_leaves_nothing_stops(setup: Setup) -> None:
+    old = _head(setup.worktree)
+    _commit(setup.main, "z.txt", "z\n")
+    _pick_and_revert(setup, revert=False)
+    err = _refused(setup, merge.EXIT_NOT_FF)
+    assert "nothing is left to land" in err and f"before {old}" in err
+
+
 def test_dry_run_only_prints_the_rebase(setup: Setup) -> None:
     old = _head(setup.worktree)
     _commit(setup.main, "z.txt", "z\n")
@@ -1562,6 +1594,50 @@ def test_killed_after_the_release_does_not_release_twice(
     assert len(setup.fake.boards) == 1
 
 
+def test_unpushed_tag_of_a_never_pushed_base_is_not_a_release(
+    setup: Setup, tmp_path: Path
+) -> None:
+    _git("tag", "v0.0.9-dev.0", cwd=setup.main)
+    state = merge.State(
+        session="task", main=str(setup.main), base="dev", release_from="x"
+    )
+    assert merge.released_tag(state) == "v0.0.9-dev.0"  # no remote: nothing to push
+    _git("remote", "add", "origin", str(tmp_path / "remote.git"), cwd=setup.main)
+    assert merge.released_tag(state) == ""
+
+
+def test_checks_left_by_a_killed_landing_are_not_run_alongside(setup: Setup) -> None:
+    orphan = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        merge.save_state(merge.State(session="task", checks_group=orphan.pid))
+        err = _refused(setup, merge.EXIT_ERROR)
+        assert f"kill -- -{orphan.pid}" in err
+    finally:
+        orphan.kill()
+        orphan.wait()
+    merge.land("task", "dev")
+    assert (setup.main / "b.txt").exists()
+
+
+def test_landing_that_died_before_its_message_says_so(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def die(*args: object) -> str:
+        raise Killed
+
+    def leave(code: int) -> None:
+        raise SystemExit(code)
+
+    monkeypatch.setattr(merge, "notify", die)
+    monkeypatch.setattr(merge.os, "_exit", leave)
+    monkeypatch.setattr(merge.signal, "signal", lambda *args: None)
+    run = merge.Run(session="task", started=merge.now())
+    with pytest.raises(SystemExit):
+        merge.run_detached(run, lambda: merge.Outcome(merge.EXIT_GATE, "2 hits"))
+    ((status, saved),) = merge.recent_runs()
+    assert status == "exit 2" and "may not have been sent" in saved.unsent
+
+
 # --------------------------------------------------------------------------- #
 # Background: a real process against a copy of scripts/ with fake tools         #
 # --------------------------------------------------------------------------- #
@@ -1661,10 +1737,13 @@ def live(setup: Setup, tmp_path: Path) -> Live:
 def test_background_green_tells_chief_only(live: Live, tmp_path: Path) -> None:
     extra = tmp_path / "left.md"
     extra.write_text("Human Only: look at it\n")
-    began = time.monotonic()
+    go = tmp_path / "go"
+    wait = f'while [ ! -e "{go}" ]; do sleep 0.1; done'
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, wait))
     res = live.run("task", "--background", "--leftovers", str(extra))
     assert res.returncode == 0, res.stderr
-    assert time.monotonic() - began < 5  # it does not wait for the landing
+    assert live.row("task")["status"] == "running"  # it did not wait for the landing
+    go.touch()
     assert "task.log" in res.stdout
     row = live.wait_for("landed")
     ((to, text),) = live.sent()
@@ -1735,6 +1814,14 @@ def test_stopping_the_background_copy_is_reported(live: Live, tmp_path: Path) ->
     assert "stopped by SIGTERM" in text
 
 
+def _group_alive(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
+
+
 def _wait_until(ready: Callable[[], bool]) -> None:
     for _ in range(300):
         if ready():
@@ -1784,7 +1871,11 @@ def test_a_killed_landing_shows_interrupted_and_resumes(
     assert "interrupted" in text and "at checks" in text and "resume: zen-merge" in text
     assert live.sent() == [] and not (live.setup.main / "b.txt").exists()
 
+    again = live.run("task")
+    assert again.returncode == 1 and "killed landing still run" in again.stderr
+    group = int(again.stderr.split("kill -- -")[1].split()[0])
     go.touch()
+    _wait_until(lambda: not _group_alive(group))
     live.run("task", "--background")
     live.wait_for("landed")
     assert len(_runs(tmp_path)) == 2
@@ -1822,9 +1913,11 @@ def test_checks_run_under_the_configured_lock(
     _configure(live.setup, tmp_path, checks=recipe, lock="heavy")
     if held:
         lock.mkdir(parents=True)
-        short = live.script.parent / "lock.sh"
+        short = live.script
         short.write_text(
-            short.read_text().replace("DEFAULT_WAIT=1800", "DEFAULT_WAIT=1")
+            short.read_text().replace(
+                "CHECKS_LOCK_WAIT = 2 * 3600", "CHECKS_LOCK_WAIT = 1"
+            )
         )
     res = live.run("task")
     assert res.returncode == code, res.stderr
