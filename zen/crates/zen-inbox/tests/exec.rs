@@ -18,7 +18,7 @@ sessions)
   if [ "$n" -gt 1 ] && [ -f "$STUB/later.json" ]; then cat "$STUB/later.json"
   else cat "$STUB/sessions.json"; fi ;;
 options) cat "$STUB/options.json" ;;
-switch) cat "$STUB/switch.json" ;;
+switch) [ -f "$STUB/slow" ] && exec sleep 40; cat "$STUB/switch.json" ;;
 message-status)
   case "$*" in *--from*)
     [ -f "$STUB/refuse_from" ] && { echo "a sender name is for a caller with no session" >&2; exit 1; } ;;
@@ -406,5 +406,19 @@ fn a_popup_is_drawn_on_a_terminal_client() {
         assert!(drawn.ends_with("attach -t am_ab12|"), "{drawn}");
         put("popup_fails", "");
         assert_eq!(Exec::default().popup("ab12"), Err("no space".into()));
+    });
+}
+
+/// Takes the whole 30 s send timeout.
+#[test]
+fn a_restart_that_hangs_times_out() {
+    stubbed("a_restart_that_hangs_times_out", &[], || {
+        put("slow", "");
+        let set = Setting {
+            kind: "yolo",
+            value: "true".into(),
+        };
+        let got = Exec::default().configure("s1", "c1", &set);
+        assert_eq!(got, Err("agent-manager switch timed out".into()));
     });
 }

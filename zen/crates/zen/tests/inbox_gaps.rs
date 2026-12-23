@@ -19,6 +19,7 @@ send)
   sleep 0.2
   [ -f "$STUB/refuse" ] && { cat "$STUB/refuse"; exit 1; }
   echo '{"message_id":"m-1"}' ;;
+limits) cat "$STUB/limits" 2>/dev/null || exit 1 ;;
 *) exit 1 ;;
 esac
 "#;
@@ -949,4 +950,31 @@ fn a_stored_project_is_asked_again_after_a_day() {
     assert_eq!(asked("2026-11-11T11:59:00Z"), "resolved 0, failed 0");
     assert_eq!(asked("2026-11-11T12:01:00Z"), "resolved 0, failed 1");
     assert_eq!(s.rows("SELECT project FROM task_projects"), ["Alpha"]);
+}
+
+#[test]
+fn a_long_reply_redirected_to_chief_is_cut_inside_the_limit() {
+    let s = Sandbox::new("long-reply");
+    s.run("s1", &["list"]);
+    fs::write(s.path("limits"), r#"{"max_message_bytes":1000}"#).expect("limits");
+    fs::write(
+        s.path("sessions.json"),
+        r#"[{"id":"s1","name":"spec-s1","running":true,"archived":true},
+        {"id":"c1","name":"chief","status":"idle","running":true}]"#,
+    )
+    .expect("sessions");
+    let reply = "é".repeat(800);
+    s.sql(&format!(
+        "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, reply, replied_at, delivery) \
+           VALUES (1, '7', 's1', 'spec-s1', 'Done', '', '{T1}', '{reply}', '{T1}', 'failed'); \
+         INSERT INTO note_replies (note_id, text, replied_at) VALUES (1, '{reply}', '{T1}');"
+    ));
+    s.run("w1", &["retry", "s1", "--to-chief"]);
+    // The stub logs one line per argument line.
+    let sent = s.lines("bodies").join("\n");
+    assert!(
+        sent.starts_with("[zen-inbox] This reply was meant for"),
+        "{sent}"
+    );
+    assert!(sent.len() < 1000 && sent.ends_with('é'), "{}", sent.len());
 }

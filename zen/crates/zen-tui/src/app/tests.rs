@@ -15,6 +15,7 @@ use super::*;
 use crate::line::text_of;
 
 mod faults;
+mod gaps;
 mod pictures;
 mod ported;
 mod round;
@@ -68,8 +69,11 @@ pub(crate) struct World {
     pushes: Vec<String>,
     popups: usize,
     no_popup: bool,
+    popup_fails: bool,
     send_error: String,
     chief_down: bool,
+    /// `chief` fails with this while chief is up.
+    chief_refuses: String,
     /// `agent-manager sessions` fails.
     unreadable: bool,
     chief_status: String,
@@ -110,6 +114,9 @@ impl Client for Fake {
         if w.chief_down {
             return (String::new(), "no live session named chief".into(), true);
         }
+        if !w.chief_refuses.is_empty() {
+            return (String::new(), w.chief_refuses.clone(), false);
+        }
         w.chiefs.push(message.into());
         ("42".into(), String::new(), false)
     }
@@ -133,6 +140,9 @@ impl Client for Fake {
     }
     fn popup(&self, _: &str) -> std::result::Result<(), String> {
         self.w().popups += 1;
+        if self.w().popup_fails {
+            return Err("popup exited 1".into());
+        }
         Ok(())
     }
     fn notify(&self, title: &str, body: &str) {
@@ -203,7 +213,11 @@ impl Drv {
     fn new(name: &str, seed: &str, w: usize, h: usize, access: &Access) -> Drv {
         // Unpinned, the delivery scan would read the live state.db.
         let state = std::env::var("ZEN_AM_STATE_DB").unwrap_or_default();
-        assert_eq!(state, "/nonexistent/state.db", "call pinned() first");
+        assert!(
+            state == "/nonexistent/state.db"
+                || state.starts_with(&*std::env::temp_dir().to_string_lossy()),
+            "call pinned() first"
+        );
         let dir = std::env::temp_dir().join(format!("zen-tui-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(std::fs::create_dir_all(&dir).is_ok());

@@ -336,4 +336,27 @@ mod tests {
         let late = text_of(&sample(42.0, 0).line(later + chrono::Duration::seconds(1), 80));
         assert!(late.contains("week 63% · 15m old"), "{late}");
     }
+
+    #[test]
+    fn a_missing_or_broken_quota_file_falls_back_to_the_claude_one() {
+        let dir = std::env::temp_dir().join(format!("zen-quota-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let (main, claude) = (dir.join("quota.json"), dir.join("claude-quota.json"));
+        assert!(read(&main, &claude).0.is_none());
+        std::fs::write(&claude, r#"{"five_hour":{"used_percentage":7}}"#).expect("claude");
+        let ids = || -> Vec<String> {
+            read(&main, &claude)
+                .0
+                .into_iter()
+                .flatten()
+                .map(|p| p.id)
+                .collect()
+        };
+        assert_eq!(ids(), ["claude"]);
+        std::fs::write(&main, "{not json").expect("main");
+        assert_eq!(ids(), ["claude"]);
+        std::fs::write(&main, r#"{"providers":[{"id":"codex"}]}"#).expect("main");
+        assert_eq!(ids(), ["codex"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
