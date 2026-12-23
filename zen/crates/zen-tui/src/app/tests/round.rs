@@ -1,0 +1,191 @@
+//! One session asking over several tasks: what a round holds, and what
+//! leaving it keeps.
+
+use super::*;
+
+const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// Session s1 with prod asks 10.1 and 20.2 and plain ones 20.1 and 30.1;
+/// two notes give tasks 10 and 20 a thread header.
+fn one_session(name: &str, access: &Access) -> Drv {
+    let mut d = Drv::new(name, "", 92, 29, access);
+    for (id, task, seq, prod) in [
+        ("10.1", "10", 1, true),
+        ("20.1", "20", 1, false),
+        ("20.2", "20", 2, true),
+        ("30.1", "30", 1, false),
+    ] {
+        let at = format!("2026-12-01T11:{task}:0{seq}+00:00");
+        d.sql(&format!(
+            "INSERT INTO decisions (id, task, seq, session_id, session_name, question, rec, \
+             created_at, updated_at) VALUES ('{id}', '{task}', {seq}, 's1', 'spec-s1', \
+             'Question {id}?', 'a', '{at}', '{at}')"
+        ));
+        let (a, b) = if prod {
+            ("Approve", "Hold")
+        } else {
+            ("Yes", "No")
+        };
+        d.sql(&format!(
+            "INSERT INTO decision_options (decision_id, letter, text) \
+             VALUES ('{id}', 'a', '{a}'), ('{id}', 'b', '{b}')"
+        ));
+        if prod {
+            d.sql(&format!(
+                "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd) \
+                 VALUES ('{id}', 'release', 'demo', 'prod', '{SHA}', '')"
+            ));
+        }
+    }
+    for task in ["10", "20", "20"] {
+        d.sql(&format!(
+            "INSERT INTO notes (task, session_id, session_name, title, body, created_at) \
+             VALUES ('{task}', 's1', 'spec-s1', 'Note', 'text', '2026-12-01T10:00:00+00:00')"
+        ));
+    }
+    d
+}
+
+fn open_ids(d: &Drv) -> Vec<String> {
+    let mut ids: Vec<String> = d
+        .db(|ib| ib.session_open("s1"))
+        .into_iter()
+        .map(|x| x.id)
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+/// The whole session's round, from its row in the Inbox list.
+fn full_round(d: &mut Drv) {
+    d.app.inbox_open = true;
+    d.focus_on("spec-s1 · #");
+    d.keys(&["enter", "enter"]);
+}
+
+fn leave(d: &mut Drv) {
+    d.keys(&["esc", "esc"]);
+    d.app.inbox_open = false;
+}
+
+#[test]
+fn a_confirmed_pick_stays_picked_after_leaving_the_round() {
+    if !pinned("round::a_confirmed_pick_stays_picked_after_leaving_the_round") {
+        return;
+    }
+    let mut d = one_session("round-kept", &user());
+    full_round(&mut d);
+    d.keys(&["a", "y"]);
+    d.shows("20.1 Question 20.1?");
+    d.shows("1 picked, not sent yet");
+    d.keys(&["esc"]);
+    d.shows("● 10.1 Question 10.1? → a: Approve");
+    d.keys(&["esc"]);
+    d.shows("10.1 Approve is picked, not sent: kept only while this panel runs");
+    assert!(d.db(Inbox::drafts).is_empty());
+    // Opening it again goes on past the pick instead of asking it again.
+    d.app.inbox_open = false;
+    full_round(&mut d);
+    d.shows("20.1 Question 20.1?");
+    d.keys(&["left"]);
+    d.shows("picked: a: Approve");
+    d.keys(&["right", "a", "a", "y", "a"]);
+    d.shows("Review: Send records");
+    d.shows("10.1 Question 10.1?");
+    d.shows("4 picked, not sent yet");
+    assert_eq!(open_ids(&d).len(), 4);
+    // A restart asks the approvals again and keeps the other drafts.
+    d.app = App::new(&d.ctx, &user(), d.dir.join("state.json"));
+    d.app.start(92, 29);
+    d.settle();
+    full_round(&mut d);
+    d.shows("10.1 Question 10.1?");
+    d.hides("picked: a: Approve");
+    d.shows("2 picked, not sent yet");
+}
+
+#[test]
+fn a_thread_round_holds_and_sends_only_that_threads_asks() {
+    if !pinned("round::a_thread_round_holds_and_sends_only_that_threads_asks") {
+        return;
+    }
+    let mut d = one_session("round-thread", &user());
+    // Picks and drafts on other tasks, made in the whole round.
+    full_round(&mut d);
+    d.keys(&["right", "a", "right", "right", "a", "y"]);
+    d.keys(&["right", "right", "right", "a"]);
+    leave(&mut d);
+    // `a` on the list's thread header: only task 10, straight to its ask.
+    d.focus_on("#10 ");
+    d.keys(&["a"]);
+    d.shows("10.1 Question 10.1?");
+    d.keys(&["esc"]);
+    d.hides("20.1");
+    d.hides("30.1");
+    d.keys(&["enter", "a", "y"]);
+    d.shows("Review: Send records");
+    d.hides("20.1");
+    d.hides("30.1");
+    d.keys(&["enter"]);
+    assert_eq!(d.ask("10.1").answer_option, "a");
+    assert_eq!(open_ids(&d), ["20.1", "20.2", "30.1"]);
+    let drafts = d.db(Inbox::drafts);
+    let mut kept: Vec<&str> = drafts.keys().map(String::as_str).collect();
+    kept.sort_unstable();
+    assert_eq!(kept, ["20.1", "30.1"]);
+    // Task 20's thread, both ways: enter on an ask, then `a`.
+    // Enter needs the mark moved past the two notes.
+    for keys in [&["tab", "tab", "enter"][..], &["a"]] {
+        d.focus_on("#20 ");
+        d.key("o");
+        d.keys(keys);
+        // Both are picked already: `a` opens the review, enter the marked ask.
+        if keys.last() == Some(&"enter") {
+            d.shows("draft: a: Yes");
+            d.key("right");
+            d.shows("picked: a: Approve");
+            d.key("right");
+        }
+        d.shows("Review: Send records. 2 picked, not sent yet");
+        d.shows("Question 20.2? → a: Approve");
+        d.hides("30.1");
+        d.keys(&["esc", "esc"]);
+    }
+    // The session's other asks are still picked in the whole round.
+    full_round(&mut d);
+    d.shows("Review: Send records");
+    d.shows("3 picked, not sent yet");
+}
+
+#[test]
+fn a_kept_pick_drops_when_amended_closed_or_refused() {
+    if !pinned("round::a_kept_pick_drops_when_amended_closed_or_refused") {
+        return;
+    }
+    let mut d = one_session("round-drop", &cockpit());
+    full_round(&mut d);
+    d.keys(&["a", "y", "right", "a", "y"]);
+    leave(&mut d);
+    // Amended while the round is not on screen.
+    d.sql("UPDATE decisions SET rev = 2 WHERE id = '10.1'");
+    full_round(&mut d);
+    d.shows("10.1 Question 10.1?");
+    d.hides("picked: a: Approve");
+    d.keys(&["a", "y"]);
+    leave(&mut d);
+    // Closed elsewhere.
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '20.2'");
+    assert!(!d.app.picks.contains_key("20.2"));
+    assert!(d.app.picks.contains_key("10.1"));
+    // The check refused at Send, after the round was left and reopened.
+    full_round(&mut d);
+    d.keys(&["a", "a"]);
+    d.shows("Review: Send records");
+    d.fake.w().verdict = Some((Cockpit::Refused, "not the cockpit".into()));
+    d.keys(&["enter"]);
+    assert!(d.app.picks.is_empty());
+    assert_eq!(d.ask("10.1").status, "open");
+    leave(&mut d);
+    full_round(&mut d);
+    d.shows("prod approvals only from the cockpit terminal");
+}

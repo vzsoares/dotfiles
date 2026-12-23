@@ -860,7 +860,7 @@ impl App {
             "M" if unread(&self.snap.notes) > 0 => self.mark_all_read(),
             "a" => {
                 if let Some(Target::Session(sid)) = row {
-                    self.answer_session(&sid);
+                    self.answer_session(&sid, None);
                 }
             }
             "f" => {
@@ -903,7 +903,7 @@ impl App {
             "o" if header => self.open_thread(&t.task),
             "a" if header => {
                 if let Some(r) = t.rows.first() {
-                    self.answer_session(&r.session_id);
+                    self.answer_session(&r.session_id, Some(t.task.clone()));
                 }
             }
             "m" if header => {
@@ -915,11 +915,11 @@ impl App {
         true
     }
 
-    /// Starts the walk of a session's asks.
-    fn answer_session(&mut self, sid: &str) {
+    /// Starts the walk of a session's asks, only those of `task` when given.
+    fn answer_session(&mut self, sid: &str, task: Option<String>) {
         self.enter_session(sid);
         if self.scr == Screen::Session {
-            self.start_pass();
+            self.start_pass(task);
             self.reload();
         }
     }

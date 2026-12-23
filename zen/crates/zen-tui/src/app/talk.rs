@@ -53,7 +53,7 @@ fn message(picked: &[Decision]) -> String {
 impl App {
     /// Opens the pick of decisions to talk about.
     pub(super) fn start_talk(&mut self, from: Screen) {
-        if self.session_open().is_empty() {
+        if self.round_open().is_empty() {
             self.show_list("nothing open");
             return;
         }
@@ -80,7 +80,7 @@ impl App {
     pub(super) fn key_talk_who(&mut self, k: &str) {
         match k {
             "space" => {
-                let id = self.session_open().get(self.cursor).map(|d| d.id.clone());
+                let id = self.round_open().get(self.cursor).map(|d| d.id.clone());
                 self.toggle_mark(id);
             }
             "enter" => self.talk(),
@@ -108,7 +108,7 @@ impl App {
     /// Checks the popup can open, tells the agent about the marked decisions
     /// (all when none is), then opens the popup on its pane.
     fn talk(&mut self) {
-        let open = self.session_open();
+        let open = self.round_open();
         let picked = match self.chosen(&open) {
             p if p.is_empty() => open,
             p => p,
@@ -116,16 +116,20 @@ impl App {
         let text = message(&picked);
         self.busy = format!("Talking to {}…", self.sname);
         let (sid, w) = (self.sid.clone(), self.watch());
+        let task = self.p.as_ref().and_then(|p| p.task.clone());
         self.cmd(move |c| {
             let mut told = String::new();
             let shown = c.client.can_popup(&sid).and_then(|()| {
                 told = c.client.send(&sid, &text).2;
                 c.client.popup(&sid)
             });
-            let open = match &shown {
+            let mut open = match &shown {
                 Ok(()) => c.read(|ib| ib.session_open(&sid)).unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
+            if let Some(task) = &task {
+                open.retain(|d| d.task == *task);
+            }
             Some(Msg::Talked(Talked {
                 error: shown.err().unwrap_or_default(),
                 told,
@@ -226,7 +230,7 @@ impl App {
             .collect::<Vec<_>>()
             .join("; ");
         if self.talk_from == Screen::All {
-            let n = self.session_open().len();
+            let n = self.round_open().len();
             if n > 0 {
                 self.scr = Screen::All;
                 self.p = None;

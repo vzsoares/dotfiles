@@ -37,11 +37,13 @@ pub(super) fn items(menu: &[(&str, &str)]) -> Vec<Item> {
     menu.iter().map(|(l, v)| item(*l, *v)).collect()
 }
 
-/// One walk through a session's questions, in ID order.
+/// One round through a session's questions, in ID order.
 #[derive(Debug, Default)]
 pub(super) struct Pass {
     /// Tells this walk from a later one when a command answers late.
     pub n: u64,
+    /// The thread the round was opened from; None holds all of the session's.
+    pub task: Option<String>,
     pub order: Vec<String>,
     pub cur: String,
     pub staged: HashMap<String, Draft>,
@@ -72,7 +74,7 @@ impl Pass {
         let mut parts = vec![format!("{how}: {kept}")];
         parts.extend(
             lost.iter()
-                .map(|l| format!("{l} is not kept: pick it again")),
+                .map(|l| format!("{l} is picked, not sent: kept only while this panel runs")),
         );
         parts.extend(self.notes.iter().cloned());
         parts.join("; ")
@@ -193,7 +195,7 @@ impl App {
     /// Follows the walk: a question closed elsewhere leaves it, an amended
     /// one loses its staged answer, a new one joins its end.
     pub(super) fn live_pass(&mut self) {
-        let open = self.session_open();
+        let open = self.round_open();
         let Some(mut p) = self.p.take() else {
             return;
         };
@@ -239,23 +241,37 @@ impl App {
         }
     }
 
+    /// The open asks of the round on screen: the session's, or its thread's.
+    pub(super) fn round_open(&self) -> Vec<Decision> {
+        let mut open = self.session_open();
+        if let Some(task) = self.p.as_ref().and_then(|p| p.task.as_ref()) {
+            open.retain(|d| d.task == *task);
+        }
+        open
+    }
+
     /// Resumes from the session's drafts at the first question without one.
     /// Decisions an earlier pass showed that closed since stay in the order,
     /// gone, so the list shows them dimmed.
-    pub(super) fn start_pass(&mut self) {
+    pub(super) fn start_pass(&mut self, task: Option<String>) {
         self.passes += 1;
         let mut p = Pass {
             n: self.passes,
+            task,
             ..Pass::default()
         };
         for d in self.session_open() {
-            if let Some(s) = self.drafts.get(&d.id).filter(|s| s.rev == d.rev) {
+            if p.task.as_ref().is_some_and(|t| d.task != *t) {
+                continue;
+            }
+            let kept = self.picks.get(&d.id).or_else(|| self.drafts.get(&d.id));
+            if let Some(s) = kept.filter(|s| s.rev == d.rev) {
                 p.staged.insert(d.id.clone(), s.clone());
             }
             p.order.push(d.id);
         }
         for id in self.visited.get(&self.sid).into_iter().flatten() {
-            if !p.order.contains(id) {
+            if p.task.as_ref().is_none_or(|t| of_task(id, t)) && !p.order.contains(id) {
                 p.order.push(id.clone());
                 p.gone.insert(id.clone());
             }
@@ -270,9 +286,13 @@ impl App {
     /// this panel recorded itself.
     fn remember(&mut self) {
         if let Some(p) = &self.p {
+            let seen = self.visited.entry(self.sid.clone()).or_default();
+            match &p.task {
+                Some(task) => seen.retain(|id| !of_task(id, task)),
+                None => seen.clear(),
+            }
             let ids = p.order.iter().filter(|id| !p.recorded.contains(id));
-            self.visited
-                .insert(self.sid.clone(), ids.cloned().collect());
+            seen.extend(ids.cloned());
         }
     }
 
@@ -282,7 +302,8 @@ impl App {
         if let Some(s) = self.p.as_ref().and_then(|p| p.staged.get(&d.id)) {
             return Some((s, false));
         }
-        self.drafts.get(&d.id).map(|s| (s, s.rev != d.rev))
+        let kept = self.picks.get(&d.id).or_else(|| self.drafts.get(&d.id));
+        kept.map(|s| (s, s.rev != d.rev))
     }
 
     /// The marker and text of a draft for the lists.
@@ -305,7 +326,15 @@ impl App {
 
     /// How many of a session's open decisions have a current drafted answer.
     pub(super) fn progress(&self, sid: &str) -> (usize, usize) {
-        let open = self.snap.open.iter().filter(|d| d.session_id == sid);
+        self.drafted(self.snap.open.iter().filter(|d| d.session_id == sid))
+    }
+
+    /// [`Self::progress`] of the round on screen.
+    pub(super) fn round_progress(&self) -> (usize, usize) {
+        self.drafted(self.round_open().iter())
+    }
+
+    fn drafted<'a>(&self, open: impl Iterator<Item = &'a Decision>) -> (usize, usize) {
         open.fold((0, 0), |(k, n), d| {
             let current = self
                 .draft(d)
@@ -480,7 +509,7 @@ impl App {
     }
 
     /// Mirrors a staged answer as a draft and queues its write. A confirmed
-    /// pick is kept only in the walk, so a restart asks it again.
+    /// pick is never written, only held in memory, so a restart asks it again.
     fn save_draft(&mut self, id: String, s: Draft) {
         let confirmed = s.kind == "pick"
             && self
@@ -488,8 +517,10 @@ impl App {
                 .is_some_and(|d| d.needs_confirm(&s.option));
         if confirmed {
             self.drafts.remove(&id);
+            self.picks.insert(id.clone(), s);
             self.queue_draft(DraftOp::Delete(id));
         } else {
+            self.picks.remove(&id);
             self.drafts.insert(id.clone(), s.clone());
             self.queue_draft(DraftOp::Save(id, s));
         }
@@ -539,8 +570,16 @@ impl App {
         self.write_drafts();
     }
 
-    /// Forgets the staged picks that rested on the cockpit check.
+    /// Forgets the confirmed picks whose ask was amended or closed.
+    pub(super) fn drop_stale_picks(&mut self) {
+        let open = &self.snap.open;
+        self.picks
+            .retain(|id, s| open.iter().any(|d| d.id == *id && d.rev == s.rev));
+    }
+
+    /// Forgets the staged and kept picks that rested on the cockpit check.
     pub(super) fn unstage_confirmed(&mut self) {
+        self.picks.clear();
         let Some(mut p) = self.p.take() else {
             return;
         };
@@ -629,6 +668,7 @@ impl App {
         p.staged.retain(|_, s| s.kind == "skip");
         for id in m.recorded.into_iter().chain(m.closed) {
             p.staged.remove(&id);
+            self.picks.remove(&id);
             p.gone.insert(id.clone());
             p.recorded.push(id);
         }
@@ -637,6 +677,13 @@ impl App {
         if !m.amended.is_empty() {
             for id in &m.amended {
                 p.staged.remove(id);
+                self.picks.remove(id);
+            }
+            // A refused pick is still confirmed.
+            for id in &p.order {
+                if let Some(s) = self.picks.get(id) {
+                    p.staged.insert(id.clone(), s.clone());
+                }
             }
             p.notes
                 .push(format!("{} amended; shown again", m.amended.join(", ")));
@@ -650,14 +697,18 @@ impl App {
         let mut flash = vec![m.flash];
         flash.append(&mut p.notes);
         // An answer the db refused stays as a draft, to be sent again.
-        let mut ops = vec![DraftOp::Clear(self.sid.clone())];
-        if !unsent.is_empty() {
-            ops.clear();
+        // A thread's round leaves the session's other drafts.
+        let task = p.task.take();
+        let all = unsent.is_empty() && task.is_none();
+        let mut ops = Vec::new();
+        if all {
+            ops.push(DraftOp::Clear(self.sid.clone()));
         }
         for id in std::mem::take(&mut p.order) {
             if !unsent.contains(&id) {
                 self.drafts.remove(&id);
-                if !unsent.is_empty() {
+                self.picks.remove(&id);
+                if !all {
                     ops.push(DraftOp::Delete(id));
                 }
             }
@@ -666,8 +717,12 @@ impl App {
         let flash = flash.join("; ");
         self.leave_pass(flash.clone());
         self.flash.ok = ok;
-        let open = self.snap.open.iter().any(|d| d.session_id == sid);
-        if open && self.scr == Screen::List {
+        let open = self
+            .snap
+            .open
+            .iter()
+            .any(|d| d.session_id == sid && task.as_ref().is_none_or(|t| d.task == *t));
+        if open && task.is_none() && self.scr == Screen::List {
             // Skipped or unsent, it is still waiting: stay with the session.
             self.enter_session(&sid);
             self.copied = flash;
@@ -740,7 +795,7 @@ impl App {
         };
         match choice {
             "answer" => {
-                self.start_pass();
+                self.start_pass(None);
                 // Decisions closed since an earlier pass are not in the snapshot yet.
                 self.reload();
             }
@@ -993,13 +1048,13 @@ impl App {
     }
 
     fn stop_pass(&mut self, how: &str) {
-        let lost = self.unkept();
+        let lost = self.confirmed_picks();
         let flash = self.p.as_ref().map(|p| p.stopped(how, &self.drafts, &lost));
         self.leave_pass(flash.unwrap_or_default());
     }
 
-    /// The confirmed picks of the walk, which leaving it drops.
-    fn unkept(&self) -> Vec<String> {
+    /// The round's confirmed picks, named for leaving it unsent.
+    fn confirmed_picks(&self) -> Vec<String> {
         let Some(p) = &self.p else {
             return Vec::new();
         };
@@ -1074,7 +1129,7 @@ impl App {
         match k {
             "enter" => {
                 if let Some(d) = self.session_open().get(self.cursor) {
-                    self.start_pass();
+                    self.start_pass(None);
                     if self.walkable(&d.id) {
                         self.show(&d.id);
                     }
@@ -1090,7 +1145,7 @@ impl App {
         }
     }
 
-    /// Walks a session's open asks from its thread, at `id` when given.
+    /// Walks a session's open asks of the open thread, at `id` when given.
     pub(super) fn walk_from_thread(&mut self, sid: &str, id: Option<&str>) {
         self.leave_thread();
         self.thread.focus_ask(sid, id);
@@ -1099,7 +1154,7 @@ impl App {
             return;
         }
         self.pass_from = Screen::Thread;
-        self.start_pass();
+        self.start_pass(Some(self.thread.task.clone()));
         if let Some(id) = id.filter(|id| self.walkable(id)) {
             self.show(id);
         }
@@ -1114,6 +1169,11 @@ fn pick(letter: &str, rev: i64) -> Draft {
         rev,
         ..Draft::default()
     }
+}
+
+/// Whether ask `id` (`<task>.<n>`) belongs to `task`.
+fn of_task(id: &str, task: &str) -> bool {
+    id.rsplit_once('.').is_some_and(|(t, _)| t == task)
 }
 
 /// Whether a question that names no row, one with no recommendation, starts

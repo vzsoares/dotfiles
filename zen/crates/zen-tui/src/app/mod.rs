@@ -468,6 +468,8 @@ pub(crate) struct App {
     p: Option<Pass>,
     passes: u64,
     drafts: HashMap<String, Draft>,
+    /// Picks confirmed with y and not sent: in memory only, never written.
+    picks: HashMap<String, Draft>,
     /// Counts local draft changes, so an older read cannot undo one.
     draft_gen: u64,
     draft_ops: Vec<pass::DraftOp>,
@@ -650,6 +652,7 @@ impl App {
             p: None,
             passes: 0,
             drafts: HashMap::new(),
+            picks: HashMap::new(),
             draft_gen: 0,
             draft_ops: Vec::new(),
             saving: false,
@@ -851,6 +854,7 @@ impl App {
                 let had = self.inbox_count() != (0, 0);
                 self.snap = *s;
                 self.loaded = true;
+                self.drop_stale_picks();
                 if had {
                     self.close_empty_inbox();
                 }
@@ -1471,7 +1475,8 @@ impl App {
                 .map_or(0, |d| layout::question_menu(d, self.locked(d)).len()),
             Screen::Review => pass::REVIEW_MENU.len(),
             Screen::Jump => self.jump_items().len(),
-            Screen::All | Screen::TalkWho => self.session_open().len(),
+            Screen::All => self.session_open().len(),
+            Screen::TalkWho => self.round_open().len(),
             Screen::TalkPick => self.talk_open.len(),
             Screen::Delivery => self.delivery_shown().len(),
             _ => 0,

@@ -1,20 +1,50 @@
+=== 9 y
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mReview: Send records. 1 picked, not sent yet                                                [0m
+[0m                                                                                            [0m
+[0m929.1 manual  Turn on the key in the console? → a: Done                                     [0m
+[0;1;38;5;5m› Send[0m                                                                                      [0m
+[0m  Send with note                                                                            [0m
+[0m  Change one                                                                                [0m
+[0m  Cancel                                                                                    [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                 [0m
 === 10 esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
-[0;38;5;3m» cancelled: nothing recorded; 929.1 Done is not kept: pick it again[0m                        [0m
+[0;38;5;3m» cancelled: nothing recorded; 929.1 Done is picked, not sent: kept only while this panel[0m   [0m
+[0;38;5;3m  runs[0m                                                                                      [0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                                                [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 5[0m                                                                                 [0m
 [0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m                                    [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]                                        [0m
-[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]                                       [0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 1/1 drafted · 30m · [idle]                         [0m
 [0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate                 [0m
 [0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mNo task · 1 unread[0m                                                                          [0m
 [0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m                                                [0m
 [0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m                                                 [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

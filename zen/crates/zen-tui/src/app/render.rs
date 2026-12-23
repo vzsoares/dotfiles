@@ -277,7 +277,7 @@ impl App {
             Screen::All => self.view_all(),
             Screen::TalkWho => self.view_marks(
                 "Talk about which? (space marks, none means all)",
-                &self.session_open(),
+                &self.round_open(),
             ),
             Screen::TalkPick => self.view_marks(
                 "Which did the talk settle? (space marks, none leaves all open)",
@@ -343,13 +343,27 @@ impl App {
         self.toast(&self.copied, BANNER)
     }
 
+    /// [`Self::banner`], then how many of the round's answers are not sent.
+    fn round_banner(&self) -> Vec<L> {
+        let mut out = self.banner();
+        if let Some(text) = self.unsent_text() {
+            out.push(line(clip(&text, self.w), BANNER));
+        }
+        out
+    }
+
+    fn unsent_text(&self) -> Option<String> {
+        let n = self.p.as_ref().map_or(0, super::pass::Pass::answers);
+        (n > 0).then(|| format!("{n} picked, not sent yet"))
+    }
+
     /// The copy toast, else the walk's last event, on one row.
     fn banner(&self) -> Vec<L> {
         let last = self.p.as_ref().and_then(|p| p.notes.last());
+        let row = |n: &String| line(clip(&format!("» {n}"), self.w), BANNER);
         if !self.copied.is_empty() {
             return self.copied_lines();
         }
-        let row = |n: &String| line(clip(&format!("» {n}"), self.w), BANNER);
         last.map(row).into_iter().collect()
     }
 
@@ -616,6 +630,14 @@ impl App {
         l
     }
 
+    fn draft_label(&self, d: &Decision) -> &'static str {
+        if self.picks.contains_key(&d.id) {
+            "picked"
+        } else {
+            "draft"
+        }
+    }
+
     /// The line under the question: why a prod ask is locked, else its draft
     /// and why a manual ask's Done is refused here.
     fn notice(&self, d: &Decision) -> String {
@@ -629,7 +651,8 @@ impl App {
         }
         let (_, text) = self.draft_text(d);
         if !text.is_empty() {
-            parts.push(format!("draft: {text}"));
+            let mark = self.draft_label(d);
+            parts.push(format!("{mark}: {text}"));
         }
         if d.kind == KIND_MANUAL && !self.is_user() {
             parts.push(format!("Done only from the cockpit terminal ({why})"));
@@ -655,7 +678,7 @@ impl App {
                 0
             },
         };
-        let banner = [self.tag_lines(d), self.banner()].concat();
+        let banner = [self.tag_lines(d), self.round_banner()].concat();
         let f = fit_walk(d, &self.brief(d), &banner, &self.notice(d), &room, &self.md);
         Frame {
             s: Some(s),
@@ -692,7 +715,11 @@ impl App {
 
     fn view_review(&self) -> Frame {
         let entries = self.entries();
-        let mut full = vec![raw("Review: Send records these answers.")];
+        let head = match self.unsent_text() {
+            Some(text) => format!("Review: Send records. {text}"),
+            None => "Review: Send records these answers.".into(),
+        };
+        let mut full = lines(wrap_rest(&head, self.w, "", "  "), PLAIN);
         if self.has_typed_note() {
             let kept = "typed note not sent: Send with note sends it";
             full.extend(lines(wrap_rest(kept, self.w, "", "  "), BANNER));
@@ -759,7 +786,7 @@ impl App {
     /// those closed meanwhile, dimmed.
     fn view_jump(&self) -> Frame {
         let items = self.jump_items();
-        let (k, n) = self.progress(&self.sid);
+        let (k, n) = self.round_progress();
         let head = format!("{} · decisions · {k}/{n} drafted", self.sname);
         let mut body = menu(&items, self.cursor, items.len(), self.w);
         let closed = self.closed_items();
@@ -768,7 +795,7 @@ impl App {
             body.extend(lines(closed, FAINT));
         }
         Frame {
-            top: [vec![heading(clip(&head, self.w))], self.banner()].concat(),
+            top: [vec![heading(clip(&head, self.w))], self.round_banner()].concat(),
             body,
             cur: Some(self.cursor),
             help: true,
@@ -822,7 +849,7 @@ impl App {
             let (mark, text) = self.draft_text(d);
             if !text.is_empty() {
                 let k = crate::md::Key::new(d.id.clone(), d.rev, "draft");
-                let first = format!("{mark} draft: ");
+                let first = format!("{mark} {}: ", self.draft_label(d));
                 ls.extend(view::painted(&self.md, k, &text, w, &first, "  "));
             }
             if i == self.cursor {

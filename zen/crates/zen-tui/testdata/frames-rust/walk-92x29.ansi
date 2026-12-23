@@ -73,10 +73,9 @@
 [0mb) keep them in the db  ← rec                                                               [0m
 [0;2ma-d picks, f writes free text, s skips, t talks to the agent, v shows everything, y then a[0m  [0m
 [0;2mnumber copies that code block. ← or shift+tab goes back a question, → forward, esc or l[0m     [0m
-[0;2mlists them all. Answers are kept as drafts, even across leaving and restarts, and recorded[0m  [0m
-[0;2monly at Send. An Approve or Done you confirmed is not kept when you leave: pick it again.[0m   [0m
-[0;2mJ/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks[0m
-[0;2mwhether you ran it.[0m                                                                         [0m
+[0;2mlists them all. Answers are recorded only at Send and kept as drafts across restarts, a[0m     [0m
+[0;2mconfirmed Approve or Done only while this panel runs. J/K scroll the question. Approve on a[0m [0m
+[0;2mprod ask asks y/N first, and Done on a manual ask asks whether you ran it.[0m                  [0m
 [0m  a                                                                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                                                                  [0m
 [0m  Free text                                                                                 [0m
@@ -84,6 +83,7 @@
 [0m  Talk                                                                                      [0m
 [0m  View full                                                                                 [0m
 [0m  Back                                                                                      [0m
+[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
@@ -139,6 +139,36 @@
 [0m  View full                                                                                 [0m
 [0m  Back                                                                                      [0m
 [0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 9 a
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
+[0;38;5;3m1 picked, not sent yet[0m                                                                      [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.2  Which cache?                                                                         [0m
+[0ma) sqlite  ← rec                                                                            [0m
+[0mb) redis                                                                                    [0m
+[0mc) none                                                                                     [0m
+[0;1;38;5;5m› a  ← rec[0m                                                                                  [0m
+[0m  b                                                                                         [0m
+[0m  c                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -208,9 +238,39 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1mctrl+d[0m next[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m keep[0;2m · [0;1mctrl+v[0m paste                                       [0m
+=== 12 ctrl+d
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.g gate  Go ahead with the spec?                                                         [0m
+[0;1;38;5;5m› Free text[0m                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
 === 13 s
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
-[0mReview: Send records these answers.                                                         [0m
+[0mReview: Send records. 2 picked, not sent yet                                                [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; with a typed note it sends now and closes[0m  [0m
 [0;38;5;3m  570.g.[0m                                                                                    [0m
 [0m                                                                                            [0m
@@ -238,9 +298,70 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                 [0m
+=== 14 left
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.g gate  Go ahead with the spec?                                                         [0m
+[0mdraft: skipped                                                                              [0m
+[0m  Free text                                                                                 [0m
+[0;1;38;5;5m› Skip[0m                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 15 left
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.2  Which cache?                                                                         [0m
+[0mdraft: free text: maybe redis                                                               [0m
+[0ma) sqlite  ← rec                                                                            [0m
+[0mb) redis                                                                                    [0m
+[0mc) none                                                                                     [0m
+[0m  a  ← rec                                                                                  [0m
+[0m  b                                                                                         [0m
+[0m  c                                                                                         [0m
+[0;1;38;5;5m› Free text[0m                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
 === 16 esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1mspec-s1 · decisions · 2/3 drafted[0m                                                           [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
 [0m  ● 570.1  Where do briefs live? → a: a file per task, written next to the db and removed w…[0m
 [0;1;38;5;5m› ● 570.2  Which cache? → free text: maybe redis[0m                                            [0m
 [0m  – 570.g  Go ahead with the spec? → skipped                                                [0m
@@ -266,11 +387,70 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                                         [0m
+=== 17 enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.2  Which cache?                                                                         [0m
+[0mdraft: free text: maybe redis                                                               [0m
+[0ma) sqlite  ← rec                                                                            [0m
+[0mb) redis                                                                                    [0m
+[0mc) none                                                                                     [0m
+[0m  a  ← rec                                                                                  [0m
+[0m  b                                                                                         [0m
+[0m  c                                                                                         [0m
+[0;1;38;5;5m› Free text[0m                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 18 right
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.g gate  Go ahead with the spec?                                                         [0m
+[0mdraft: skipped                                                                              [0m
+[0m  Free text                                                                                 [0m
+[0;1;38;5;5m› Skip[0m                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
 === 19 right
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
-[0mReview: Send records these answers.                                                         [0m
+[0mReview: Send records. 2 picked, not sent yet                                                [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; with a typed note it sends now and closes[0m  [0m
 [0;38;5;3m  570.g.[0m                                                                                    [0m
 [0m                                                                                            [0m
@@ -301,6 +481,7 @@
 === 20 l
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1mspec-s1 · decisions · 2/3 drafted[0m                                                           [0m
+[0;38;5;3m2 picked, not sent yet[0m                                                                      [0m
 [0;1;38;5;5m› ● 570.1  Where do briefs live? → a: a file per task, written next to the db and removed w…[0m
 [0m  ● 570.2  Which cache? → free text: maybe redis                                            [0m
 [0m  – 570.g  Go ahead with the spec? → skipped                                                [0m
@@ -326,11 +507,10 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                                         [0m
 === 21 esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
-[0mReview: Send records these answers.                                                         [0m
+[0mReview: Send records. 2 picked, not sent yet                                                [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; with a typed note it sends now and closes[0m  [0m
 [0;38;5;3m  570.g.[0m                                                                                    [0m
 [0m                                                                                            [0m
@@ -420,7 +600,7 @@
 [0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back[0;2m · [0;1mctrl+v[0m paste                                       [0m
 === 24 esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
-[0mReview: Send records these answers.                                                         [0m
+[0mReview: Send records. 2 picked, not sent yet                                                [0m
 [0;38;5;3mtyped note not sent: Send with note sends it[0m                                                [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; with a typed note it sends now and closes[0m  [0m
 [0;38;5;3m  570.g.[0m                                                                                    [0m

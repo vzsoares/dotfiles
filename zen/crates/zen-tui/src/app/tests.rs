@@ -16,6 +16,7 @@ use crate::line::text_of;
 
 mod faults;
 mod pictures;
+mod round;
 mod unsent;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata");

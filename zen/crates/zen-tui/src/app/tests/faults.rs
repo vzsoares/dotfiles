@@ -120,7 +120,7 @@ fn the_review_warns_before_an_answer_is_held() {
     d.shows("Send holds 7.1 until 7.2 is answered; with a typed note it sends now and closes 7.2.");
     // Nothing to warn about once every question is answered.
     d.keys(&["left", "a"]);
-    d.shows("Review: Send records these answers.");
+    d.shows("Review: Send records. 2 picked, not sent yet");
     d.hides("Send holds");
 }
 
@@ -388,11 +388,11 @@ fn a_locked_done_says_why() {
 }
 
 #[test]
-fn leaving_says_a_confirmed_approval_is_not_kept() {
-    if !pinned("faults::leaving_says_a_confirmed_approval_is_not_kept") {
+fn leaving_says_a_confirmed_approval_is_picked_not_sent() {
+    if !pinned("faults::leaving_says_a_confirmed_approval_is_picked_not_sent") {
         return;
     }
-    let lost = "680.1 Approve is not kept: pick it again";
+    let lost = "680.1 Approve is picked, not sent: kept only while this panel runs";
     let mut d = Drv::open("approve-left", "rich");
     d.resize(44, 24);
     d.focus_on("#680 ");
@@ -405,8 +405,8 @@ fn leaving_says_a_confirmed_approval_is_not_kept() {
     d.keys(&["enter", "enter", "a", "y", "esc", "esc"]);
     d.shows(lost);
     d.focus_on("#680 ");
-    d.keys(&["enter", "enter", "?"]);
-    d.shows("An Approve or Done you confirmed is not kept when you leave");
+    d.keys(&["enter", "enter", "left", "?"]);
+    d.shows("a confirmed Approve or Done only while this panel runs");
 }
 
 #[test]
