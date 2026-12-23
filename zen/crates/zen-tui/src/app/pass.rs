@@ -352,7 +352,8 @@ impl App {
         self.scroll = 0;
     }
 
-    /// Puts a question on screen with the cursor on its staged answer.
+    /// Puts a question on screen with the cursor on its staged answer, else on
+    /// the recommended option.
     pub(super) fn show(&mut self, id: &str) {
         if let Some(p) = &mut self.p {
             p.cur = id.to_owned();
@@ -365,7 +366,7 @@ impl App {
             return;
         };
         let want = match self.draft(d) {
-            None => return,
+            None => &d.rec,
             Some((s, _)) if s.kind == "text" => "free",
             Some((s, _)) if s.kind == "skip" => "skip",
             Some((s, _)) => &s.option,
