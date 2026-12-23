@@ -543,6 +543,35 @@ is back (`zen-inbox retry --waiting` runs the same pass); `answer` then prints
   Enter` (agent-manager refuses `terminal send` to an un-nested terminal from inside a
   session). `resume-watch` must be un-nested so it outlives chief.
 
+#### Pictures
+
+Same rule as the chief, orchestrator, spec-writer and worker presets.
+
+- **Attach by default** when a picture exists or is cheap to make and shows what words do not:
+  - any screen change: `<what>-before.png` and `<what>-after.png`;
+  - a screen bug the user reported: that screen after the fix;
+  - a decision about flow, structure or order: one diagram, at most six boxes of about eight
+    words (a `mermaid` block in `--body`, or a `.mmd` file);
+  - a review finding on a screen: its screenshot, the spot named in the text;
+  - a visual choice for the user: one picture per option, named by its letter (`a.png`).
+- **Skip** pure status, pushes and text-only changes. Guidance only: the tool requires no
+  picture and refuses no item without one.
+- A screenshot is a real capture of the screen worked on; never generate or draw a screen that
+  was not captured. No secrets or personal data in a picture: use made-up or masked data.
+- The note or ask makes sense unopened: one sentence says what to look at.
+- Commands: `--attach <file|dir>` (repeatable) on `ask`, `note`, `amend`; later `zen-inbox
+  attach <id> <path>...` (refused on a filed `--prod` ask); `zen-inbox attachments <id>` lists.
+  `png jpg jpeg gif webp svg mmd`; 10 MiB a file, 12 files and 25 MiB an item. Files are
+  copied into `~/.cache/zen/attach/`.
+- The user presses `o` in the cockpit: `zen-view <id>` opens one offline page in the browser.
+- Who does what: a worker captures screen work before editing and after, leaves the files in
+  `~/.cache/zen/proof/<task>/` and names them in `WORKER_DONE`; whoever files the note or ask
+  (orchestrator, chief, or a worker filing its own) attaches them. The orchestrator passes their
+  paths to chief in its merge line.
+- A `[Attached: <path>]` line in a message is a file the user pasted: read it with the Read tool
+  when it matters; it may hold personal data, so never copy it into the board, a commit or a
+  public repo.
+
 #### Writing for the cockpit
 
 Note bodies, briefs, and an ask's question, context and options render as

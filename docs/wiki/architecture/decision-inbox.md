@@ -419,6 +419,22 @@ with their replies, and in the thread screen also its closed decisions and chats
   `delivered`/`dropped`/`answered`/`sent` into the row. The timeline shows a waiting one
   as `✉ you → chief · 5m · waiting for chief`.
 
+## Pictures (#1399)
+
+A note or ask can carry pictures: files copied in with `--attach` or `zen-inbox attach` into
+`~/.cache/zen/attach/<owner>/` (table `attachments`, schema v19), and `mermaid` fences in its
+body. The row shows `▣ n`; `o` in the panel runs `zen-view <id>`, which builds one offline HTML
+page. Commands, types and caps: `inbox/README.md`.
+
+- Agents attach by default when a picture is cheap and shows what words do not (screen changes,
+  flow decisions, visual choices); status, pushes and text-only changes get none. The full rule
+  is in the zen-flow skill (Decision inbox → Pictures) and the chief, orchestrator, spec-writer
+  and worker presets.
+- It is guidance only: the tool requires no picture and refuses no item without one.
+- Workers leave captures in `~/.cache/zen/proof/<task>/` and name them in `WORKER_DONE`; whoever
+  files the note or ask attaches them, or they stay in that folder.
+- A `--prod` ask takes pictures when filed; `attach` on it later is refused.
+
 ## Waiting (#933)
 
 A message whose target is down is kept as `waiting` and sent by zen-inbox itself once

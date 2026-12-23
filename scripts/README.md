@@ -196,6 +196,7 @@ zen-inbox note-grant <session id> [--task <id>] [--expires <dur>]  # chief or no
 zen-inbox notes [--all] [--json]                        # visible notes, newest first
 zen-inbox read <id>... | --all [--unread]               # mark notes read (n12 or 12)
 zen-inbox refile <id> <task|->                          # move a note into a task's thread; - clears
+zen-inbox attach <id> <path>... | attachments <id>      # pictures; also --attach on ask/note/amend
 zen-inbox watch                  # one row per session; outside agents, y/N Approve
 ```
 SQLite at `<vault>/config/zen-flow.db` (`ZEN_FLOW_DB` overrides). Answers are held
