@@ -90,12 +90,15 @@ pub(crate) enum Screen {
     Refile,
     Delivery,
     DeliveryEntry,
-    /// The last four are never the current screen: they name the footer of a
-    /// locked prod ask, an empty free-text box and a manual ask's confirm.
+    /// The rest are never the current screen: they name the footer of a locked
+    /// prod ask, an empty free-text box, a manual ask's confirm, a chief box
+    /// and the two confirms of an ask already picked.
     Locked,
     FreeBlank,
     ConfirmManual,
     ChiefKept,
+    ConfirmKept,
+    ConfirmManualKept,
 }
 
 /// Work off the UI thread; None has nothing to report.

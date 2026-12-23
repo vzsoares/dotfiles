@@ -206,3 +206,83 @@ fn a_thread_round_keeps_its_own_note_and_ends_on_its_thread() {
     d.sql("UPDATE decisions SET status = 'withdrawn' WHERE task = '20'");
     assert_eq!(d.app.scr, Screen::Thread, "{}", d.view());
 }
+
+/// Round of a manual ask and a prod one, both confirmed, back on the first
+/// one's confirm screen.
+fn confirm_again(name: &str, manual: bool) -> Drv {
+    let mut d = one_session(name, &user());
+    d.sql("UPDATE decisions SET kind = 'manual' WHERE id = '20.1'");
+    d.sql("UPDATE decision_options SET text = 'Done' WHERE decision_id = '20.1' AND letter = 'a'");
+    full_round(&mut d);
+    d.keys(&["a", "y", "a", "y"]);
+    // On 20.2: back to the ask wanted.
+    d.keys(if manual {
+        &["left", "a"]
+    } else {
+        &["left", "left", "a"]
+    });
+    d.shows("Already picked: n drops it, esc keeps it.");
+    d.shows("n drop pick");
+    d
+}
+
+#[test]
+fn n_on_a_confirm_of_a_picked_ask_drops_the_pick() {
+    if !pinned("round::n_on_a_confirm_of_a_picked_ask_drops_the_pick") {
+        return;
+    }
+    for (manual, id, said) in [(false, "10.1", "Approve"), (true, "20.1", "Done")] {
+        let mut d = confirm_again(&format!("round-n-{said}"), manual);
+        d.key("n");
+        assert_eq!(d.app.scr, Screen::Walk);
+        d.shows(&format!("{id} {said} dropped: no longer picked"));
+        d.hides("picked: a:");
+        assert!(!d.app.picks.contains_key(id));
+        let staged = d.app.p.as_ref().map(|p| p.staged.contains_key(id));
+        assert_eq!(staged, Some(false));
+    }
+}
+
+#[test]
+fn esc_on_a_confirm_of_a_picked_ask_keeps_the_pick() {
+    if !pinned("round::esc_on_a_confirm_of_a_picked_ask_keeps_the_pick") {
+        return;
+    }
+    for (manual, id, said) in [(false, "10.1", "Approve"), (true, "20.1", "Done")] {
+        let mut d = confirm_again(&format!("round-esc-{said}"), manual);
+        d.key("esc");
+        assert_eq!(d.app.scr, Screen::Walk);
+        d.shows(&format!("picked: a: {said}"));
+        assert!(d.app.picks.contains_key(id));
+    }
+}
+
+#[test]
+fn a_partly_refused_amended_send_keeps_the_refused_pick() {
+    if !pinned("round::a_partly_refused_amended_send_keeps_the_refused_pick") {
+        return;
+    }
+    let mut d = one_session("round-refused", &user());
+    full_round(&mut d);
+    d.keys(&["a", "y", "a", "a", "y", "a"]);
+    d.shows("Review: Send records");
+    // 20.1 is amended with no read in between, and the db refuses 10.1.
+    d.db(|ib| ib.exec("UPDATE decisions SET rev = 2 WHERE id = '20.1'", []));
+    d.db(|ib| {
+        ib.exec(
+            "CREATE TRIGGER refuse BEFORE UPDATE ON decisions WHEN old.id = '10.1' \
+             BEGIN SELECT RAISE(ABORT, 'db says no'); END",
+            [],
+        )
+    });
+    d.key("enter");
+    d.shows("20.1 amended; shown again");
+    assert_eq!(d.ask("10.1").status, "open");
+    assert_eq!(d.ask("20.2").answer_option, "a");
+    d.keys(&["a"]);
+    d.shows("Review: Send records. 2 picked, not sent yet");
+    d.shows("10.1 Question 10.1? → a: Approve");
+    d.db(|ib| ib.exec("DROP TRIGGER refuse", []));
+    d.keys(&["enter"]);
+    assert_eq!(d.ask("10.1").answer_option, "a");
+}

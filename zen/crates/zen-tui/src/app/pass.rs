@@ -873,8 +873,8 @@ impl App {
         }
     }
 
-    /// Stages the pick only on y; any other key goes back unstaged, but a
-    /// manual ask's step scrolls.
+    /// Stages the pick only on y; any other key goes back, and n also drops a
+    /// pick already confirmed. A manual ask's step scrolls instead.
     pub(super) fn key_confirm(&mut self, k: &str) {
         let Some(d) = self.walk_decision().cloned() else {
             self.scr = Screen::Walk;
@@ -892,6 +892,9 @@ impl App {
         }
         self.scr = Screen::Walk;
         // The walk may have moved on under the prompt.
+        if d.id == self.confirm_id && matches!(k, "n" | "N") {
+            self.drop_pick(&d);
+        }
         if k != "y" || d.id != self.confirm_id {
             return;
         }
@@ -902,6 +905,18 @@ impl App {
             rev: self.confirm_rev,
         };
         self.check_cockpit(self.cockpit && d.needs_confirm(&self.confirm), then);
+    }
+
+    /// Forgets the confirmed pick of the question on screen.
+    fn drop_pick(&mut self, d: &Decision) {
+        let Some(s) = self.picks.remove(&d.id) else {
+            return;
+        };
+        if let Some(p) = &mut self.p {
+            p.staged.remove(&d.id);
+        }
+        let label = d.option_text(&s.option);
+        self.copied = format!("{} {label} dropped: no longer picked", d.id);
     }
 
     /// Stages a confirmed pick unless the question on screen changed since y.

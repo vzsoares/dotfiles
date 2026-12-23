@@ -89,7 +89,7 @@ impl super::App {
         let s = f.s.unwrap_or(self.scr);
         let mut blocks = Vec::new();
         let (mut top, mut body, mut menu) = (f.top, f.body, f.menu);
-        if s == Screen::ConfirmManual {
+        if matches!(s, Screen::ConfirmManual | Screen::ConfirmManualKept) {
             // y confirms here, so a "[n] copy" label would invite a wrong y.
             crate::md::Md::unlabel(&mut body);
         }
@@ -471,6 +471,13 @@ fn footer_keys(s: Screen) -> &'static [Key] {
         ],
         Screen::Confirm => &[("y", "approve"), ("n/esc", "back")],
         Screen::ConfirmManual => &[("y", "I ran it"), ("n/esc", "back"), ("↑↓", "scroll")],
+        Screen::ConfirmKept => &[("y", "approve"), ("n", "drop pick"), ("esc", "keep")],
+        Screen::ConfirmManualKept => &[
+            ("y", "I ran it"),
+            ("n", "drop pick"),
+            ("esc", "keep"),
+            ("↑↓", "scroll"),
+        ],
         Screen::Note => &[
             ("↑↓", ""),
             ("enter", "read · back"),

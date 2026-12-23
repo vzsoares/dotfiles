@@ -180,10 +180,11 @@ differs:
   arrow or a letter picks (the Go panel starts on the first option).
 - **After a copied command.** Any key but `y` only closes "Did you run it?"
   (the Go panel also lets it act on the question, so enter answers it).
-- **Leaving after a confirmed Approve or Done.** It is not kept, and the leaving
-  line and `?` say so.
-- **After a send.** While the session has an open ask, a skipped one included,
-  the panel stays on the session. An answer too long for its message says the
+- **Leaving after a confirmed Approve or Done.** It stays picked, in memory
+  only, until the panel quits; `n` on its confirm drops it.
+- **After a send.** A thread's round ends on its thread (from the list's thread
+  header, on the list). A session's round stays on the session while it has an
+  open ask, a skipped one included. An answer too long for its message says the
   agent reads the rest with `zen-inbox show`, and the message names the id (the
   Go build writes `<id>`).
 - **Keys named.** A failed talk popup offers `c` only where `c` opens the chief
