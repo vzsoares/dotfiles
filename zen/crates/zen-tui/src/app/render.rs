@@ -262,7 +262,7 @@ impl App {
                     .walk_decision()
                     .map(|d| format!("{}  {}", d.id, plain(&d.question)));
                 let mut f = self.titled_box(&head.unwrap_or_default());
-                if self.ta.is_blank() {
+                if self.ta.is_blank() || self.leaving() {
                     f.s = Some(Screen::FreeBlank);
                 }
                 f

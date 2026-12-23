@@ -1425,8 +1425,13 @@ impl App {
         match self.scr {
             Screen::Free => self.esc_free(),
             Screen::Reply => self.close_reply(),
-            Screen::TalkNote => self.resolve(String::new()),
+            Screen::TalkNote => {
+                // No note: what was pasted for it goes now.
+                self.ti.reset();
+                self.resolve(String::new());
+            }
             Screen::ReviewNote => {
+                self.ti.set(self.p.as_ref().map_or("", |p| &p.note));
                 self.scr = Screen::Review;
                 self.cursor = 0;
             }

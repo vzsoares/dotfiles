@@ -178,6 +178,11 @@ impl App {
         self.paste.leave &= name == "esc";
     }
 
+    /// Whether the next esc leaves the free answer unsaved.
+    pub(super) fn leaving(&self) -> bool {
+        self.paste.leave
+    }
+
     /// Esc on a free answer saves it. One too long to save says so, and the
     /// next esc leaves without saving.
     pub(super) fn esc_free(&mut self) {

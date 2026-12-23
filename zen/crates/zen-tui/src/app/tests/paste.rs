@@ -354,6 +354,8 @@ fn over_the_limit_a_free_answer_with_files_stays_in_the_box() {
     d.keys(&["esc", "type:x", "esc"]);
     assert_eq!(d.app.scr, Screen::Free);
     d.shows("esc again leaves without saving");
+    d.shows("esc back");
+    d.hides("esc keep");
     d.key("esc");
     assert_eq!(d.app.scr, Screen::Walk);
     assert!(d.db(Inbox::drafts).is_empty());
@@ -758,4 +760,24 @@ fn the_review_note_footer_says_cancel_once_esc_would_drop_something() {
     d.shows("esc cancel");
     d.keys(&["esc", "n"]);
     d.shows("esc back");
+}
+
+#[test]
+fn a_cancelled_note_removes_what_was_pasted_for_it() {
+    if !pinned("paste::a_cancelled_note_removes_what_was_pasted_for_it") {
+        return;
+    }
+    for (name, open) in [
+        ("review", &["enter", "enter", "b", "a", "s", "n"][..]),
+        ("talk", &["enter", "t", "enter", "space", "enter"][..]),
+    ] {
+        let mut d = Drv::open(&format!("cancel-{name}"), "rich");
+        d.focus_on("#570 ");
+        d.keys(open);
+        let a = file(&d, "a.png", 5);
+        paste(&mut d, &a);
+        assert_eq!(copies(&d), ["a.png"], "{name}");
+        d.key("esc");
+        assert!(draft_dirs(&d).is_empty(), "{name}: {:?}", copies(&d));
+    }
 }
