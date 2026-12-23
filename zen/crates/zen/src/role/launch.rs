@@ -278,7 +278,10 @@ mod tests {
         for chosen in ["--chrome", "--no-chrome"] {
             assert!(!flags(off.clone(), &[chosen]).contains(&"--no-chrome".into()));
         }
-        for raw in [json!({"saved": "chief"}), json!({"saved": "chief", "chrome": true})] {
+        for raw in [
+            json!({"saved": "chief"}),
+            json!({"saved": "chief", "chrome": true}),
+        ] {
             assert!(!flags(raw, &[]).contains(&"--no-chrome".into()));
         }
     }
