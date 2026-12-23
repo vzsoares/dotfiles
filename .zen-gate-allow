@@ -35,6 +35,8 @@ zen/tests/parity/golden/git/merge/followup.json shortcut
 zen/crates/zen-tui/src/cleanup.rs skip-focus
 # #1409: the Go inbox and its frame recorder are deleted; zen/ covers them
 inbox/* tests-removed
+inbox/* test-deleted
 zen/crates/zen-tui/testdata/record_test.go tests-removed
+zen/crates/zen-tui/testdata/record_test.go test-deleted
 # #1409: the one case removed filed an ask with the Go inbox
 zen/tests/parity/gen/test_git_flow.py tests-removed
