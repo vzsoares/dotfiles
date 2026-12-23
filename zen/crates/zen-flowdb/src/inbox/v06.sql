@@ -1,0 +1,1 @@
+ALTER TABLE prod_actions ADD COLUMN cmd TEXT NOT NULL DEFAULT '';

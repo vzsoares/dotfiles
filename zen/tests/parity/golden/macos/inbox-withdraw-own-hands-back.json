@@ -8,6 +8,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],
@@ -37,7 +38,9 @@
     ],
     "send_log": [],
     "send_retry": [],
-    "sqlite_sequence": [],
+    "sqlite_sequence": [
+      "[\"note_replies\",0]"
+    ],
     "task_projects": [],
     "telemetry_entries": [],
     "telemetry_filed": [],

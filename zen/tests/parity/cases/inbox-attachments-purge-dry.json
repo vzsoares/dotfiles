@@ -1,0 +1,44 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "delete",
+    "--purge",
+    "n12",
+    "--dry-run"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "s1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', 'Ship it?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at) VALUES ('7.2', '7', 2, 0, 's1', 'spec-s1', 'Ship it?', 'withdrawn', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'a', 'Yes');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.2', 'b', 'No');",
+    "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at, rec) VALUES ('7.3', '7', 3, 0, 's1', 'spec-s1', 'release dotfiles master@0123456789ab?', 'open', '2026-11-10T11:00:00+00:00', '2026-11-10T11:00:00+00:00', 'a');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.3', 'a', 'Approve');",
+    "INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.3', 'b', 'Hold');",
+    "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd, used_at, used_by, pushed_sha, pushed_at, pushed_by) VALUES ('7.3', 'release', 'dotfiles', 'master', '0123456789abcdef0123456789abcdef01234567', '', '', '', '', '', '');",
+    "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at) VALUES (12, '', 'c1', 'chief', 'Heads up', '', '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO chats (id, task, text, sent_at, status) VALUES (1, '', 'hello chief', '2026-11-10T11:00:00+00:00', 'delivered');",
+    "INSERT INTO attachments (id, owner, kind, name, path, bytes, created_at) VALUES (1, 'n12', 'image', 'a.png', '$TMP/home/.cache/zen/attach/n12/a.png', 1, '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO attachments (id, owner, kind, name, path, bytes, created_at) VALUES (2, 'n12', 'image', 'gone.png', '$TMP/home/.cache/zen/attach/n12/gone.png', 1, '2026-11-10T11:00:00+00:00');",
+    "INSERT INTO attachments (id, owner, kind, name, path, bytes, created_at) VALUES (3, 'd7.2', 'diagram', 'm.mmd', '$TMP/home/.cache/zen/attach/d7.2/m.mmd', 1, '2026-11-10T11:00:00+00:00');"
+  ],
+  "files": {
+    "home/.cache/zen/attach/n12/a.png": "A",
+    "home/.cache/zen/attach/d7.2/m.mmd": "graph TD"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

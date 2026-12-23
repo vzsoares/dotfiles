@@ -1,7 +1,6 @@
 //! zen-flow.db: its path, a WAL connection with a busy timeout, and schema
-//! checks. While a Go writer of the file exists (zen-inbox, the Go
-//! zen-telemetry) the Rust side runs no DDL: it checks the tables it needs
-//! and the caller gives up when they are missing.
+//! checks. The inbox tables are zen-inbox's to create and migrate. The
+//! telemetry tables are the Go zen-telemetry's: the Rust side only checks them.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,8 +13,52 @@ use serde_json::Value;
 /// The Go zen-telemetry's DDL. Only tests seed databases with it.
 pub const TELEMETRY_SCHEMA: &str = include_str!("telemetry_schema.sql");
 
-/// zen-inbox's schema v18 as the Go binary leaves it. Only tests seed databases with it.
-pub const INBOX_SCHEMA: &str = include_str!("inbox_schema.sql");
+/// zen-inbox's schema, one step per `user_version`, the same SQL as the Go binary's.
+pub const INBOX_MIGRATIONS: &[&str] = &[
+    include_str!("inbox/v01.sql"),
+    include_str!("inbox/v02.sql"),
+    include_str!("inbox/v03.sql"),
+    include_str!("inbox/v04.sql"),
+    include_str!("inbox/v05.sql"),
+    include_str!("inbox/v06.sql"),
+    include_str!("inbox/v07.sql"),
+    include_str!("inbox/v08.sql"),
+    include_str!("inbox/v09.sql"),
+    include_str!("inbox/v10.sql"),
+    include_str!("inbox/v11.sql"),
+    include_str!("inbox/v12.sql"),
+    include_str!("inbox/v13.sql"),
+    include_str!("inbox/v14.sql"),
+    include_str!("inbox/v15.sql"),
+    include_str!("inbox/v16.sql"),
+    include_str!("inbox/v17.sql"),
+    include_str!("inbox/v18.sql"),
+    include_str!("inbox/v19.sql"),
+];
+
+/// A database at the current inbox schema, for tests to seed from.
+pub const INBOX_SCHEMA: &str = concat!(
+    include_str!("inbox/v01.sql"),
+    include_str!("inbox/v02.sql"),
+    include_str!("inbox/v03.sql"),
+    include_str!("inbox/v04.sql"),
+    include_str!("inbox/v05.sql"),
+    include_str!("inbox/v06.sql"),
+    include_str!("inbox/v07.sql"),
+    include_str!("inbox/v08.sql"),
+    include_str!("inbox/v09.sql"),
+    include_str!("inbox/v10.sql"),
+    include_str!("inbox/v11.sql"),
+    include_str!("inbox/v12.sql"),
+    include_str!("inbox/v13.sql"),
+    include_str!("inbox/v14.sql"),
+    include_str!("inbox/v15.sql"),
+    include_str!("inbox/v16.sql"),
+    include_str!("inbox/v17.sql"),
+    include_str!("inbox/v18.sql"),
+    include_str!("inbox/v19.sql"),
+    "PRAGMA user_version = 19;\n",
+);
 
 /// Every telemetry table and the columns the Rust zen-telemetry reads or writes.
 pub const TELEMETRY_TABLES: &[(&str, &[&str])] = &[
@@ -139,15 +182,23 @@ pub fn os_err(e: &std::io::Error) -> String {
 }
 
 /// Opens an existing database read-write with WAL and `busy_ms` of busy
-/// timeout. A missing file is an error: creating one would be DDL's job.
+/// timeout. A missing file is an error: creating one is the schema owner's job.
 pub fn open(path: &Path, busy_ms: u64) -> Result<Connection, String> {
     let dir = path.parent().unwrap_or(Path::new("."));
     if !dir.is_dir() {
         return Err(format!("db dir missing: {}", dir.display()));
     }
-    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX
-        | OpenFlags::SQLITE_OPEN_URI;
+    connect(path, busy_ms, OpenFlags::SQLITE_OPEN_READ_WRITE)
+}
+
+/// Like `open`, but creates a missing file. The folder must exist.
+pub fn open_or_create(path: &Path, busy_ms: u64) -> Result<Connection, String> {
+    let mode = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE;
+    connect(path, busy_ms, mode)
+}
+
+fn connect(path: &Path, busy_ms: u64, mode: OpenFlags) -> Result<Connection, String> {
+    let flags = mode | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
     let conn = Connection::open_with_flags(path, flags)
         .map_err(|e| format!("open {}: {e}", path.display()))?;
     conn.busy_timeout(Duration::from_millis(busy_ms))

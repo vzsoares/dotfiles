@@ -8,6 +8,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [
       "[1,\"7\",\"hello chief\",\"2026-11-08T12:00:00+00:00\",\"\",\"waiting\",\"no live session named chief\",\"\",\"\"]",
       "[2,\"\",\"hello chief\",\"2026-11-10T11:30:00+00:00\",\"\",\"waiting\",\"\",\"\",\"\"]"

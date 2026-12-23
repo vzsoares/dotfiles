@@ -1,0 +1,30 @@
+{
+  "tool": "zen-inbox",
+  "args": [
+    "note",
+    "--title",
+    "new"
+  ],
+  "env": {
+    "ZEN_INBOX_NOW": "2026-11-10T12:00:00Z",
+    "ZEN_INBOX_NO_SPAWN": "1",
+    "AGENT_MANAGER_SESSION_ID": "c1"
+  },
+  "schema": "inbox",
+  "db": [
+    "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, read_at) VALUES (12, '', 'c1', 'chief', 'Heads up', '', '2026-11-10T11:00:00+00:00', '2026-09-01T12:00:00+00:00');",
+    "INSERT INTO attachments (id, owner, kind, name, path, bytes, created_at) VALUES (1, 'n12', 'image', 'a.png', '$TMP/home/.cache/zen/attach/n12/a.png', 1, '2026-11-10T11:00:00+00:00');"
+  ],
+  "files": {
+    "home/.cache/zen/attach/n12/a.png": "A",
+    "home/.cache/zen/attach/d7.2/m.mmd": "graph TD"
+  },
+  "stubs": {
+    "agent-manager": [
+      {
+        "match": "sessions",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"spec-s1\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s2\", \"name\": \"\", \"status\": \"idle\", \"running\": true}, {\"id\": \"s3\", \"name\": null, \"status\": \"dead\", \"running\": false, \"archived\": true}, {\"id\": \"c1\", \"name\": \"chief\", \"status\": \"idle\", \"running\": true}, {\"id\": \"w1\", \"name\": \"worker-1\", \"status\": \"busy\", \"running\": true}]"
+      }
+    ]
+  }
+}

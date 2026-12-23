@@ -1,0 +1,45 @@
+{
+  "exit": 0,
+  "stdout": "n13\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/attach/d7.2/m.mmd": "graph TD"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "attachments": [],
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [
+      "[13,\"\",\"c1\",\"chief\",\"new\",\"\",\"2026-11-10T12:00:00+00:00\",\"\",\"\",\"\",\"none\",\"\",\"\",\"\",\"\"]"
+    ],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"attachments\",1]",
+      "[\"note_replies\",0]",
+      "[\"notes\",13]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

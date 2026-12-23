@@ -8,6 +8,7 @@
   "calls": [],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],
@@ -37,7 +38,9 @@
       "[\"s2\",\"spec-s2\",\"claude\",\"\",\"waiting\",0,\"\",\"\",\"\"]",
       "[\"s3\",\"codex-worker\",\"codex\",\"\",\"idle\",0,\"\",\"\",\"\"]"
     ],
-    "sqlite_sequence": [],
+    "sqlite_sequence": [
+      "[\"note_replies\",0]"
+    ],
     "task_projects": [],
     "telemetry_entries": [],
     "telemetry_filed": [],

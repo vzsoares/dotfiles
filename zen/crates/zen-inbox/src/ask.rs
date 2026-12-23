@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 use zen_flowdb::rusqlite::params;
 
 use super::approval::check_prod;
+use super::attach::{self, Usage};
 use super::store::{
     Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, LETTERS, ProdAction, Result, err, stamp,
 };
@@ -105,6 +106,8 @@ pub struct AskInput {
     pub prod: Option<ProdAction>,
     pub manual: bool,
     pub agent_runs: bool,
+    /// Files or folders to copy in with the ask.
+    pub attach: Vec<String>,
 }
 
 /// The question a prod-action ask shows.
@@ -174,9 +177,11 @@ impl Inbox {
         if kind.is_empty() && a.prod.is_none() && has_fence(&a.body) {
             return err(2, NEEDS_RUNNER);
         }
+        let files = attach::check(&a.attach, Usage::default())?;
         let now = stamp();
         let gate = i64::from(a.gate);
-        let id = self.immediate(|ib| {
+        let mut added = Vec::new();
+        let done = self.immediate(|ib| {
             let seq: i64 = ib.conn.query_row(
                 "SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ?1 AND gate = ?2), 0), \
                  COALESCE((SELECT seq FROM decision_seq WHERE task = ?1 AND gate = ?2), 0))",
@@ -217,13 +222,20 @@ impl Inbox {
                     params![id, p.action, p.repo, p.branch, p.sha, p.cmd],
                 )?;
             }
+            ib.store_attachments(&format!("d{id}"), &files, &mut added)?;
             if !a.title.is_empty() || !a.brief.is_empty() {
                 let some = |s: &String| (!s.is_empty()).then(|| s.clone());
                 ib.upsert_brief(&a.session_id, &a.task, some(&a.title), some(&a.brief))?;
             }
             Ok(id)
-        })?;
-        self.get(&id)
+        });
+        match done {
+            Ok(id) => self.get(&id),
+            Err(e) => {
+                attach::remove_copies(&added);
+                Err(e)
+            }
+        }
     }
 
     fn insert_options(&self, id: &str, options: &[String]) -> Result<()> {
@@ -318,6 +330,7 @@ impl Inbox {
             && a.rec.is_none()
             && a.context.is_none()
             && a.body.is_none()
+            && a.attach.is_empty()
         {
             return err(2, "nothing to amend");
         }
@@ -327,7 +340,8 @@ impl Inbox {
         if let Some(b) = &a.body {
             check_body(b)?;
         }
-        self.immediate(|ib| {
+        let mut added = Vec::new();
+        let done = self.immediate(|ib| {
             let d = ib.open_owned(id, caller, force)?;
             if d.prod.is_some() {
                 return err(
@@ -366,6 +380,8 @@ impl Inbox {
             if d.kind.is_empty() && a.body.is_some() && has_fence(&body) {
                 return err(2, NEEDS_RUNNER);
             }
+            let owner = format!("d{id}");
+            let files = attach::check(&a.attach, ib.attach_usage(&owner)?)?;
             ib.exec(
                 "UPDATE decisions SET question = ?1, body = ?2, context = ?3, rec = ?4, amended = 1, \
                  confirmed_at = ?5, updated_at = ?6, rev = rev + 1 WHERE id = ?7",
@@ -378,8 +394,12 @@ impl Inbox {
                 )?;
                 ib.insert_options(id, &texts)?;
             }
-            Ok(())
-        })?;
+            ib.store_attachments(&owner, &files, &mut added)
+        });
+        if let Err(e) = done {
+            attach::remove_copies(&added);
+            return Err(e);
+        }
         self.get(id)
     }
 }
@@ -392,6 +412,8 @@ pub struct AmendInput {
     pub rec: Option<String>,
     pub context: Option<String>,
     pub body: Option<String>,
+    /// Adds files or folders; nothing else about the ask changes.
+    pub attach: Vec<String>,
 }
 
 #[cfg(test)]

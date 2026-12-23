@@ -1,0 +1,9 @@
+ALTER TABLE decisions ADD COLUMN deleted_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE notes ADD COLUMN deleted_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE chats ADD COLUMN deleted_at TEXT NOT NULL DEFAULT '';
+CREATE TABLE decision_seq (
+    task TEXT NOT NULL,
+    gate INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    PRIMARY KEY (task, gate)
+);

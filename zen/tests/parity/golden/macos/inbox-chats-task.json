@@ -6,6 +6,7 @@
   "calls": [],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [
       "[1,\"\",\"first\",\"2026-11-08T12:00:00+00:00\",\"\",\"delivered\",\"\",\"\",\"\"]",
       "[2,\"7\",\"second line one\\nline two\",\"2026-11-10T11:00:00+00:00\",\"\",\"sending\",\"\",\"2026-11-10T11:00:00+00:00\",\"\"]",
@@ -26,7 +27,8 @@
     "send_log": [],
     "send_retry": [],
     "sqlite_sequence": [
-      "[\"chats\",5]"
+      "[\"chats\",5]",
+      "[\"note_replies\",0]"
     ],
     "task_projects": [],
     "telemetry_entries": [],

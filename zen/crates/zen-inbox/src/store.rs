@@ -1,6 +1,5 @@
 //! zen-flow.db for zen-inbox: path, connection, clock, decisions and their
-//! ID order. The Go zen-inbox still owns the schema, so this side runs no DDL
-//! and refuses a database it would have to create or migrate.
+//! ID order.
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -13,9 +12,9 @@ use serde_json::{Map, Value, json};
 use zen_flowdb::rusqlite::{self, Connection, OptionalExtension, Params, Row, params};
 
 use super::client::{Client, Exec};
+use super::schema;
 use super::text::{self, repr};
 
-pub const SCHEMA_VERSION: i64 = 18;
 pub const LETTERS: &str = "abcd";
 /// A 'sending' row older than this is a crashed send, not one in flight.
 pub const STALE_SECONDS: i64 = 60;
@@ -176,34 +175,24 @@ pub struct Inbox {
     /// Whether the user's own panel runs this: only it answers a prod ask,
     /// confirms a manual step or records that the user ran a command.
     pub user: Arc<AtomicBool>,
+    /// `$HOME`, which attachments are copied under.
+    pub home: PathBuf,
 }
 
 impl Inbox {
-    /// Opens an existing schema-v18 database with WAL and a 5 s busy timeout.
+    /// Opens the database with WAL and a 5 s busy timeout, creating or
+    /// migrating it first when needed.
     pub fn open(path: &Path) -> Result<Inbox> {
-        let fail = |why: String| Error {
+        let conn = schema::open(path).map_err(|why| Error {
             msg: format!("db unavailable: {}: {why}", path.display()),
             code: 4,
-        };
-        if !path.is_file() {
-            return Err(fail(
-                "no such database; run the Go zen-inbox once to create it".into(),
-            ));
-        }
-        let conn = zen_flowdb::open(path, 5000).map_err(fail)?;
-        let version: i64 = conn
-            .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .map_err(|e| fail(e.to_string()))?;
-        if version < SCHEMA_VERSION {
-            return Err(fail(format!(
-                "schema v{version} is older than v{SCHEMA_VERSION}; run the Go zen-inbox once to migrate it"
-            )));
-        }
+        })?;
         Ok(Inbox {
             conn,
             self_id: String::new(),
             am: Arc::new(Exec::default()),
             user: Arc::default(),
+            home: std::env::var_os("HOME").unwrap_or_default().into(),
         })
     }
 
@@ -585,28 +574,6 @@ mod tests {
                 "9.2", "009.3", "9.10", "9.g", "9.g2", "10.1", "x", "a.1", "b.1"
             ]
         );
-    }
-
-    /// No DDL: a missing or older database is refused, never created or migrated.
-    #[test]
-    fn open_refuses_missing_and_old() {
-        let dir = std::env::temp_dir().join(format!("zen-inbox-open-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join("zen-flow.db");
-        let _ = std::fs::remove_file(&path);
-        assert!(
-            Inbox::open(&path).is_err_and(|e| e.code == 4 && e.msg.contains("no such database"))
-        );
-        assert!(!path.exists());
-        let seeded = Connection::open(&path)
-            .and_then(|c| c.execute_batch(zen_flowdb::INBOX_SCHEMA).map(|()| c));
-        assert!(seeded.is_ok());
-        assert!(Inbox::open(&path).is_ok());
-        let downgraded =
-            Connection::open(&path).and_then(|c| c.execute_batch("PRAGMA user_version = 17"));
-        assert!(downgraded.is_ok());
-        assert!(Inbox::open(&path).is_err_and(|e| e.code == 4 && e.msg.contains("schema v17")));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

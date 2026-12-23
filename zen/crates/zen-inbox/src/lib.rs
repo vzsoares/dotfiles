@@ -6,12 +6,14 @@ pub mod am;
 mod approval;
 mod args;
 pub mod ask;
+pub mod attach;
 pub mod client;
 pub mod delivery;
 mod delivery_state;
 pub mod notes;
 pub mod panel;
 pub mod pass;
+pub mod schema;
 pub mod send;
 pub mod store;
 mod summary;
@@ -84,7 +86,17 @@ const COMMANDS: &[(&str, &str)] = &[
         "Hide notes, closed decisions and chats; --purge removes them.",
     ),
     ("chats", "Chats to chief the panel shows, newest first."),
+    ("attach", "Copy files or folders onto an ask or note."),
+    (
+        "attachments",
+        "List an ask's or note's attachments, in attach order.",
+    ),
 ];
+
+const ATTACH: Flag = array(s(
+    "attach",
+    "copy a file or folder in (png jpg jpeg gif webp svg mmd; 10 MiB each, 12 files, 25 MiB), repeatable",
+));
 
 const APPROVAL: &[(&str, &str)] = &[
     (
@@ -206,6 +218,8 @@ fn dispatch(argv: &[String]) -> Out {
         "refile" => cmd_refile(rest),
         "delete" => cmd_delete(rest),
         "chats" => cmd_chats(rest),
+        "attach" => cmd_attach(rest),
+        "attachments" => cmd_attachments(rest),
         // The binary starts the panel (crate zen-tui) before it gets here.
         "watch" => Err(usage_err("watch runs only as the first argument")),
         flag if flag.starts_with('-') => match args::parse(argv, &[]) {
@@ -226,6 +240,7 @@ enum Arity {
     Exact(usize),
     Max(usize),
     Range(usize, usize),
+    Min(usize),
     Any,
 }
 
@@ -254,6 +269,7 @@ fn parse(
         Arity::Range(lo, hi) if n < lo || n > hi => Some(format!(
             "accepts between {lo} and {hi} arg(s), received {n}"
         )),
+        Arity::Min(k) if n < k => Some(format!("requires at least {k} arg(s), only received {n}")),
         _ => None,
     };
     match bad {
@@ -381,6 +397,7 @@ const ASK_FLAGS: &[Flag] = &[
     s("branch", "with --prod: target branch"),
     s("sha", "with --prod: full 40-char commit sha"),
     s("cmd", "with --prod run: the exact command"),
+    ATTACH,
 ];
 
 /// Keeps `ask --prod` and the plain ask apart.
@@ -437,6 +454,7 @@ fn cmd_ask(argv: &[String]) -> Out {
         prod: None,
         manual: p.flag("manual"),
         agent_runs: p.flag("agent-runs"),
+        attach: p.array("attach"),
     };
     let d = if p.changed("prod") {
         let prod = ProdAction {
@@ -499,6 +517,7 @@ fn cmd_amend(argv: &[String]) -> Out {
             "new markdown body, or - to read stdin; empty clears it",
         ),
         b("force", "amend another session's"),
+        ATTACH,
     ];
     let Some(p) = parse("amend", about("amend"), argv, FLAGS, Arity::Exact(1))? else {
         return Ok(());
@@ -515,6 +534,7 @@ fn cmd_amend(argv: &[String]) -> Out {
         rec: p.opt("rec"),
         context: p.opt("context"),
         body,
+        attach: p.array("attach"),
     };
     let d = ib.amend(&p.args[0], &caller(), p.flag("force"), input)?;
     out(&format!("amended {}", d.id));
@@ -963,6 +983,7 @@ fn cmd_note(argv: &[String]) -> Out {
         s("title", "one line, at most 120 characters"),
         s("body", "markdown body, or - to read stdin"),
         s("session", "sending session id"),
+        ATTACH,
     ];
     let Some(p) = parse("note", about("note"), argv, FLAGS, Arity::Max(1))? else {
         return Ok(());
@@ -987,10 +1008,58 @@ fn cmd_note(argv: &[String]) -> Out {
         body,
         name: session_name(&session_id),
         session_id,
+        attach: p.array("attach"),
     };
     let n = ib.add_note(&input)?;
     resolve_later(&ib, &n.task);
     out(&n.label());
+    Ok(())
+}
+
+fn cmd_attach(argv: &[String]) -> Out {
+    const FLAGS: &[Flag] = &[b("force", "attach to another session's ask or note")];
+    let Some(p) = parse("attach", about("attach"), argv, FLAGS, Arity::Min(2))? else {
+        return Ok(());
+    };
+    let ib = open()?;
+    for a in ib.attach(&p.args[0], &caller(), p.flag("force"), &p.args[1..])? {
+        out(&format!(
+            "attached {} ({}, {} bytes)",
+            a.name, a.kind, a.bytes
+        ));
+    }
+    Ok(())
+}
+
+fn cmd_attachments(argv: &[String]) -> Out {
+    const FLAGS: &[Flag] = &[b("json", "print as JSON")];
+    let Some(p) = parse(
+        "attachments",
+        about("attachments"),
+        argv,
+        FLAGS,
+        Arity::Exact(1),
+    )?
+    else {
+        return Ok(());
+    };
+    let list = open()?.attachments(&p.args[0])?;
+    if p.flag("json") {
+        dumps(&Value::Array(
+            list.iter().map(attach::Attachment::json).collect(),
+        ));
+        return Ok(());
+    }
+    for a in list {
+        if a.missing() {
+            out(&format!("missing: {}", a.name));
+        } else {
+            out(&format!(
+                "{}  {}  {} bytes  {}",
+                a.name, a.kind, a.bytes, a.path
+            ));
+        }
+    }
     Ok(())
 }
 

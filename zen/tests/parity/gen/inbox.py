@@ -33,7 +33,7 @@ n = 0
 
 
 def case(name, args, db=(), env=None, stdin=None, stubs=None, stderr=None, stdout=None,
-         files=None, me="s1", seed=True):
+         files=None, me="s1", seed=True, setup=None):
     global n
     c = {"tool": "zen-inbox", "args": args}
     if stdin is not None:
@@ -48,6 +48,8 @@ def case(name, args, db=(), env=None, stdin=None, stubs=None, stderr=None, stdou
         c["db"] = list(db)
     if files:
         c["files"] = files
+    if setup:
+        c["setup"] = setup
     c["stubs"] = AM if stubs is None else stubs
     cmp = {}
     if stderr:
@@ -909,5 +911,72 @@ for cmd in ("scan","list","check","dismiss","resend"):
     case("delivery-help-"+cmd, ["delivery",cmd,"--help"], stubs={}, stdout="ignore")
 case("delivery-help", ["delivery","--help"], stubs={}, stdout="ignore")
 case("delivery-no-args", ["delivery"], stubs={}, stdout="ignore")
+
+# ---------------------------------------------------------------- attachments
+def ATT(id, owner, name, bytes=1, kind="image", path=None):
+    return [ins("attachments", id=id, owner=owner, kind=kind, name=name,
+                path=path or f"$TMP/home/.cache/zen/attach/{owner}/{name}", bytes=bytes, created_at=T0)]
+
+
+SRC = {"src/a.png": "A", "src/other/a.png": "A2", "src/dir/b.mmd": "graph TD", "src/dir/c.PNG": "C",
+       "src/dir/.png": "dot", "src/dir/notes.txt": "no", "src/dir/sub/deep.png": "no", "src/x.txt": "no"}
+ASKS = D("7.1") + D("7.2", status="withdrawn") + PROD("7.3") + NOTE(12) + CHAT(1)
+case("attach-ask", ask("7", "-q", "Q?", "--attach", "src/a.png", "--attach", "src/dir"), files=SRC)
+case("attach-ask-prod", ["ask", "7", "--prod", "release", *REL, "--attach", "src/a.png"], files=SRC)
+case("attach-note", ["note", "7", "--title", "done", "--attach", "src/dir", "--attach", "src/a.png",
+                     "--attach", "src/other/a.png"], files=SRC, me="c1")
+case("attach-amend", ["amend", "7.1", "--attach", "src/a.png"], db=ASKS, files=SRC)
+case("attach-add-ask", ["attach", "7.1", "src/a.png", "src/other/a.png"], db=ASKS, files=SRC)
+case("attach-add-note-number", ["attach", "12", "src/a.png"], db=ASKS, files=SRC, me="c1")
+case("attach-add-taken-name", ["attach", "n12", "src/a.png"], db=ASKS, me="c1",
+     files={**SRC, "home/.cache/zen/attach/n12/a.png": "old"})
+case("attach-add-force", ["attach", "n12", "src/a.png", "--force"], db=ASKS, files=SRC)
+case("attach-refuse-note-owner", ["attach", "n12", "src/a.png"], db=ASKS, files=SRC)
+case("attach-refuse-ask-owner", ["attach", "7.1", "src/a.png"], db=ASKS, files=SRC, me="w1")
+case("attach-refuse-closed", ["attach", "7.2", "src/a.png"], db=ASKS, files=SRC)
+case("attach-refuse-prod", ["attach", "7.3", "src/a.png"], db=ASKS, files=SRC)
+case("attach-refuse-prod-amend", ["amend", "7.3", "--attach", "src/a.png"], db=ASKS, files=SRC)
+case("attach-refuse-chat", ["attach", "c1", "src/a.png"], db=ASKS, files=SRC)
+case("attach-refuse-unknown", ["attach", "9.9", "src/a.png"], db=ASKS, files=SRC)
+case("attach-refuse-type", ask("7", "-q", "Q?", "--attach", "src/a.png", "--attach", "src/x.txt"), files=SRC)
+case("attach-refuse-missing", ["note", "--title", "t", "--attach", "src/gone.png"], me="c1")
+case("attach-refuse-empty-dir", ask("7", "-q", "Q?", "--attach", "src/empty"), setup="mkdir -p src/empty")
+case("attach-refuse-unreadable", ask("7", "-q", "Q?", "--attach", "src/a.png"), files=SRC,
+     setup="chmod 000 src/a.png")
+case("attach-refuse-too-big", ask("7", "-q", "Q?", "--attach", "src/big.png"),
+     setup="mkdir -p src && head -c 10485761 /dev/zero > src/big.png")
+case("attach-refuse-count", ["attach", "n12", "src/a.png"], files=SRC, me="c1",
+     db=ASKS + [r for i in range(1, 13) for r in ATT(i, "n12", f"{i}.png")])
+case("attach-refuse-total", ["amend", "7.1", "--attach", "src/a.png"], files=SRC,
+     db=ASKS + ATT(1, "d7.1", "big.png", bytes=25 * 1024 * 1024))
+case("attach-copy-fails", ask("7", "-q", "Q?", "--attach", "src/a.png"),
+     files={**SRC, "home/.cache/zen": "a file"})
+case("attach-add-no-path", ["attach", "7.1"], db=ASKS, stderr=SUSAGE)
+HELD_FILES = (ASKS + ATT(1, "n12", "a.png") + ATT(2, "n12", "gone.png")
+              + ATT(3, "d7.2", "m.mmd", kind="diagram"))
+ON_DISK = {"home/.cache/zen/attach/n12/a.png": "A", "home/.cache/zen/attach/d7.2/m.mmd": "graph TD"}
+case("attachments-list", ["attachments", "12"], db=HELD_FILES, files=ON_DISK)
+case("attachments-json", ["attachments", "n12", "--json"], db=HELD_FILES, files=ON_DISK)
+case("attachments-empty", ["attachments", "7.1", "--json"], db=HELD_FILES, files=ON_DISK)
+case("attachments-unknown", ["attachments", "n40"], db=HELD_FILES)
+case("attachments-purge", ["delete", "--purge", "n12", "7.2"], db=HELD_FILES,
+     files={**ON_DISK, "home/.cache/zen/attach/n12/unlisted.png": "stays"})
+case("attachments-hide-keeps", ["delete", "n12"], db=HELD_FILES, files=ON_DISK)
+case("attachments-purge-dry", ["delete", "--purge", "n12", "--dry-run"], db=HELD_FILES, files=ON_DISK)
+case("attachments-purge-linked-folder", ["delete", "--purge", "n12"], db=ASKS + ATT(1, "n12", "r.png"),
+     files={"home/real/r.png": "keep"},
+     setup="mkdir -p home/.cache/zen/attach && ln -s ../../../real home/.cache/zen/attach/n12")
+case("attachments-purge-outside", ["delete", "--purge", "n12"], files={"home/keep.png": "keep"},
+     db=ASKS + ATT(1, "n12", "keep.png", path="$TMP/home/keep.png"))
+case("attachments-note-prune", ["note", "--title", "new"], me="c1", files=ON_DISK,
+     db=NOTE(12, read_at=ANCIENT) + ATT(1, "n12", "a.png"))
+
+# ---------------------------------------------------------------- creating and migrating
+case("db-created", ["list"], seed=False, env={"ZEN_FLOW_DB": "$TMP/new/deep/zen-flow.db"})
+tele = json.loads((CASES / "inbox-projects-none.json").read_text())
+del tele["schema"]
+(CASES / "inbox-db-telemetry-only.json").write_text(
+    json.dumps({**tele, "args": ["ask", "7", "-q", "Q?"]}, indent=2) + "\n")
+n += 1
 
 print(n, "cases")

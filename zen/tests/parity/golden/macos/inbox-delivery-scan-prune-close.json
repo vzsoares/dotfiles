@@ -12,6 +12,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],
@@ -52,7 +53,8 @@
       "[\"s3\",\"codex-worker\",\"codex\",\"\",\"idle\",0,\"\",\"\",\"\"]"
     ],
     "sqlite_sequence": [
-      "[\"delivery_log\",15]"
+      "[\"delivery_log\",15]",
+      "[\"note_replies\",0]"
     ],
     "task_projects": [],
     "telemetry_entries": [],

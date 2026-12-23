@@ -9,6 +9,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [
       "[\"s1\",\"7\",\"Port\",\"\",\"2026-11-10T11:00:00+00:00\"]"
@@ -35,7 +36,8 @@
     "send_log": [],
     "send_retry": [],
     "sqlite_sequence": [
-      "[\"delivery_log\",1]"
+      "[\"delivery_log\",1]",
+      "[\"note_replies\",0]"
     ],
     "task_projects": [],
     "telemetry_entries": [],

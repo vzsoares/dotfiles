@@ -17,6 +17,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],

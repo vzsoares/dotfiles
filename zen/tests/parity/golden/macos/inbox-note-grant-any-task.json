@@ -8,6 +8,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],
@@ -28,6 +29,7 @@
     "send_retry": [],
     "sqlite_sequence": [
       "[\"note_grants\",3]",
+      "[\"note_replies\",0]",
       "[\"notes\",1]"
     ],
     "task_projects": [],

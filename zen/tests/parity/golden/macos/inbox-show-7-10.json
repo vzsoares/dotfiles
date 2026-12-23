@@ -6,6 +6,7 @@
   "calls": [],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [
       "[\"s1\",\"7\",\"Seven\",\"the brief\",\"2026-11-10T11:00:00+00:00\"]"
@@ -51,7 +52,9 @@
     "prod_actions": [],
     "send_log": [],
     "send_retry": [],
-    "sqlite_sequence": [],
+    "sqlite_sequence": [
+      "[\"note_replies\",0]"
+    ],
     "task_projects": [],
     "telemetry_entries": [],
     "telemetry_filed": [],

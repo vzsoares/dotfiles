@@ -14,6 +14,7 @@
   ],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],
@@ -48,7 +49,8 @@
     ],
     "send_retry": [],
     "sqlite_sequence": [
-      "[\"delivery_log\",1]"
+      "[\"delivery_log\",1]",
+      "[\"note_replies\",0]"
     ],
     "task_projects": [],
     "telemetry_entries": [],

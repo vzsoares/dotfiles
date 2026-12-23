@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use zen_flowdb::rusqlite::{self, OptionalExtension, Params, params};
 
 use super::ask::{BODY_MAX, check_task};
+use super::attach::{self, StoredPaths, Usage};
 use super::store::{
     Decision, Inbox, Result, digits, err, now, stale_cutoff, stamp, stamp_ago, stamp_of,
 };
@@ -122,6 +123,8 @@ pub struct NoteInput {
     pub body: String,
     pub session_id: String,
     pub name: String,
+    /// Files or folders to copy in with the note.
+    pub attach: Vec<String>,
 }
 
 fn check_note(n: &NoteInput) -> Result<()> {
@@ -250,7 +253,7 @@ pub struct DeleteResult {
     pub refused: bool,
 }
 
-enum Target {
+pub(crate) enum Target {
     Decision(String),
     Note(i64),
     Chat(i64),
@@ -275,7 +278,7 @@ impl Target {
 }
 
 /// Reads n12, c151, 580.1, 580.g or 580.g2; a bare number could be a task.
-fn parse_target(s: &str) -> Result<Target> {
+pub(crate) fn parse_target(s: &str) -> Result<Target> {
     let bad = || {
         err(
             2,
@@ -416,7 +419,10 @@ impl Inbox {
     /// 30 days ago (unless a reply awaits delivery) and spent grants.
     pub fn add_note(&self, n: &NoteInput) -> Result<Note> {
         check_note(n)?;
-        let id = self.immediate(|ib| {
+        let files = attach::check(&n.attach, Usage::default())?;
+        let mut added = Vec::new();
+        let mut pruned_paths = StoredPaths::new();
+        let done = self.immediate(|ib| {
             let grant = if n.name == NOTE_SENDER {
                 0
             } else {
@@ -424,8 +430,16 @@ impl Inbox {
             };
             let pruned = " FROM notes WHERE read_at != '' AND read_at < ?1 AND delivery NOT IN ('sending', 'failed', 'waiting')";
             let cutoff = stamp_ago(KEEP_FOR);
+            pruned_paths = ib.stored_paths(
+                &format!("owner IN (SELECT 'n' || id{pruned})"),
+                [&cutoff],
+            )?;
             ib.exec(
                 &format!("DELETE FROM note_replies WHERE note_id IN (SELECT id{pruned})"),
+                [&cutoff],
+            )?;
+            ib.exec(
+                &format!("DELETE FROM attachments WHERE owner IN (SELECT 'n' || id{pruned})"),
                 [&cutoff],
             )?;
             ib.exec(&format!("DELETE{pruned}"), [&cutoff])?;
@@ -445,8 +459,17 @@ impl Inbox {
                     params![id, grant],
                 )?;
             }
+            ib.store_attachments(&format!("n{id}"), &files, &mut added)?;
             Ok(id)
-        })?;
+        });
+        let id = match done {
+            Ok(id) => id,
+            Err(e) => {
+                attach::remove_copies(&added);
+                return Err(e);
+            }
+        };
+        attach::drop_stored(&pruned_paths);
         self.note(id)
     }
 
@@ -654,7 +677,8 @@ impl Inbox {
             return err(2, "give IDs or --task");
         }
         let mode = if purge { "purge" } else { "hide" };
-        self.immediate(|ib| {
+        let mut purged = StoredPaths::new();
+        let res = self.immediate(|ib| {
             let mut res = DeleteResult::default();
             let mut rows: Vec<Row> = Vec::new();
             let mut seen: Vec<String> = Vec::new();
@@ -696,12 +720,24 @@ impl Inbox {
             let at = stamp();
             for r in rows {
                 res.deleted.push((r.target.label(), r.target.kind(), mode));
-                if !dry_run {
-                    ib.remove(&r, purge, &at)?;
+                if dry_run {
+                    continue;
                 }
+                let owner = match &r.target {
+                    Target::Decision(id) => Some(format!("d{id}")),
+                    Target::Note(n) => Some(format!("n{n}")),
+                    Target::Chat(_) => None,
+                };
+                if let Some(owner) = owner.filter(|_| purge) {
+                    purged.extend(ib.stored_paths("owner = ?1", [&owner])?);
+                    ib.exec("DELETE FROM attachments WHERE owner = ?1", [&owner])?;
+                }
+                ib.remove(&r, purge, &at)?;
             }
             Ok(res)
-        })
+        })?;
+        attach::drop_stored(&purged);
+        Ok(res)
     }
 
     fn remove(&self, r: &Row, purge: bool, at: &str) -> Result<()> {

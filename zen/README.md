@@ -13,7 +13,7 @@ they replace.
 | `zen-notion` | Notion over blocking ureq + rustls (token from `NOTION_TOKEN` or `~/.zshrc.local`), the vault's board config and the task model |
 | `zen-core` | the Python tools' option grammar, paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
-| `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks; the telemetry and zen-inbox (v18) DDL is shipped for tests only, since the Go writers still own it |
+| `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks, and the inbox schema as one SQL file per version (`src/inbox/`), which zen-inbox runs and tests seed from; the telemetry DDL is shipped for tests only, since the Go writer still owns it |
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
 | `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
 
@@ -191,7 +191,7 @@ calls and the HTTP requests with `golden/<os>/<case>.json`; `compare.stdout`
 takes the same modes; `compare.dates` and `compare.stamps` mask dates and
 `HH:MM` log stamps. A case with `db`
 (SQL run on a fresh `home/zen-flow.db` with the telemetry schema, plus
-zen-inbox's with `"schema": "inbox"`) also
+zen-inbox's current schema with `"schema": "inbox"`) also
 compares every table's rows, the short hostname written as `$HOST`. A tool whose
 `LINKS` entry is not yet switched (`zen-telemetry`) is tested against the old
 path that entry names; zen-inbox's entry is a build launcher, so its old tool is
@@ -211,8 +211,11 @@ input does not match keys case-insensitively, and the hook writes no row for
 a payload with a duplicate key or invalid UTF-8 (Go keeps the last value and
 writes U+FFFD).
 `ZEN_TELEMETRY_NOW` (RFC 3339) pins the clock in both, for tests.
-`zen inbox` runs no DDL either: a missing `zen-flow.db` (Go creates it, and its
-parent dir) or one below schema v18 (Go migrates it) exits 4 `db unavailable`.
+`zen inbox` creates a missing `zen-flow.db` (and its folder) and migrates an
+older one, with the Go binary's SQL and folder lock; a newer one is left as is.
+Attachments follow `inbox/README.md` as the Go binary does, `ask --prod
+--attach` included (only `attach` and `amend` refuse a prod ask). Unlike the Go
+binary, its connections enforce foreign keys.
 Help and cobra usage-error text is its own (exit codes match); the background
 board lookup after an ask or note starts in its own process group, not a new
 session (no `unsafe` for setsid); a `--body -` that is not UTF-8 is stored

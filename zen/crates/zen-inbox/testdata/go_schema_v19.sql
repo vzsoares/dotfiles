@@ -1,4 +1,3 @@
--- zen-inbox's schema v18 as the Go binary leaves it (sqlite_master text). Tests only.
 CREATE TABLE decisions (
     id TEXT PRIMARY KEY,
     task TEXT NOT NULL,
@@ -71,6 +70,7 @@ CREATE TABLE notes (
     message_id TEXT NOT NULL DEFAULT '',
     delivery_error TEXT NOT NULL DEFAULT ''
 , claimed_at TEXT NOT NULL DEFAULT '', deleted_at TEXT NOT NULL DEFAULT '');
+CREATE TABLE sqlite_sequence(name,seq);
 CREATE TABLE note_replies (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     note_id INTEGER NOT NULL,
@@ -141,4 +141,13 @@ CREATE TABLE note_grants (
     note_id INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX note_grants_session ON note_grants (session_id, used_at);
-PRAGMA user_version = 18;
+CREATE TABLE attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    path TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX attachments_owner ON attachments (owner, id);

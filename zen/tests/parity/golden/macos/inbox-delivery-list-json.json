@@ -6,6 +6,7 @@
   "calls": [],
   "http": [],
   "db": {
+    "attachments": [],
     "chats": [],
     "decision_briefs": [],
     "decision_drafts": [],
@@ -24,7 +25,8 @@
     "send_log": [],
     "send_retry": [],
     "sqlite_sequence": [
-      "[\"delivery_log\",3]"
+      "[\"delivery_log\",3]",
+      "[\"note_replies\",0]"
     ],
     "task_projects": [],
     "telemetry_entries": [],

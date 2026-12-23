@@ -1,0 +1,57 @@
+{
+  "exit": 0,
+  "stdout": "purged n12\n",
+  "stderr": "",
+  "files": {
+    "home/keep.png": "keep"
+  },
+  "calls": [],
+  "http": [],
+  "db": {
+    "attachments": [],
+    "chats": [
+      "[1,\"\",\"hello chief\",\"2026-11-10T11:00:00+00:00\",\"\",\"delivered\",\"\",\"\",\"\"]"
+    ],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [
+      "[\"7.1\",\"a\",\"Yes\"]",
+      "[\"7.1\",\"b\",\"No\"]",
+      "[\"7.2\",\"a\",\"Yes\"]",
+      "[\"7.2\",\"b\",\"No\"]",
+      "[\"7.3\",\"a\",\"Approve\"]",
+      "[\"7.3\",\"b\",\"Hold\"]"
+    ],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"7.2\",\"7\",2,0,\"s1\",\"spec-s1\",\"Ship it?\",\"\",\"\",\"withdrawn\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]",
+      "[\"7.3\",\"7\",3,0,\"s1\",\"spec-s1\",\"release dotfiles master@0123456789ab?\",\"\",\"a\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [
+      "[\"7.3\",\"release\",\"dotfiles\",\"master\",\"0123456789abcdef0123456789abcdef01234567\",\"\",\"\",\"\",\"\",\"\",\"\"]"
+    ],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"attachments\",1]",
+      "[\"chats\",1]",
+      "[\"note_replies\",0]",
+      "[\"notes\",12]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

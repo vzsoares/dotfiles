@@ -1,0 +1,52 @@
+{
+  "exit": 0,
+  "stdout": "7.1\n",
+  "stderr": "",
+  "files": {
+    "home/.cache/zen/attach/d7.1/png": "dot",
+    "home/.cache/zen/attach/d7.1/b.mmd": "graph TD",
+    "home/.cache/zen/attach/d7.1/c.PNG": "C",
+    "home/.cache/zen/attach/d7.1/a.png": "A"
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
+  "http": [],
+  "db": {
+    "attachments": [
+      "[1,\"d7.1\",\"image\",\"a.png\",\"$TMP/home/.cache/zen/attach/d7.1/a.png\",1,\"2026-11-10T12:00:00+00:00\"]",
+      "[2,\"d7.1\",\"image\",\"png\",\"$TMP/home/.cache/zen/attach/d7.1/png\",3,\"2026-11-10T12:00:00+00:00\"]",
+      "[3,\"d7.1\",\"diagram\",\"b.mmd\",\"$TMP/home/.cache/zen/attach/d7.1/b.mmd\",8,\"2026-11-10T12:00:00+00:00\"]",
+      "[4,\"d7.1\",\"image\",\"c.PNG\",\"$TMP/home/.cache/zen/attach/d7.1/c.PNG\",1,\"2026-11-10T12:00:00+00:00\"]"
+    ],
+    "chats": [],
+    "decision_briefs": [],
+    "decision_drafts": [],
+    "decision_options": [],
+    "decision_seq": [],
+    "decisions": [
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"Q?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\"]"
+    ],
+    "delivery_log": [],
+    "note_grants": [],
+    "note_replies": [],
+    "notes": [],
+    "prod_actions": [],
+    "send_log": [],
+    "send_retry": [],
+    "sqlite_sequence": [
+      "[\"attachments\",4]",
+      "[\"note_replies\",0]"
+    ],
+    "task_projects": [],
+    "telemetry_entries": [],
+    "telemetry_filed": [],
+    "telemetry_meta": [
+      "[\"schema_version\",\"1\"]"
+    ],
+    "telemetry_weeks": [],
+    "tool_calls": [],
+    "tool_sessions": [],
+    "tool_usage": []
+  }
+}

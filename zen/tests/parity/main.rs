@@ -13,7 +13,7 @@
 //! table's rows in place of the database files. An unswitched LINKS entry
 //! (`"zen-telemetry:scripts/telemetry/bin/zen-telemetry"`) is the old tool
 //! itself; build it with `go build -o bin/zen-telemetry .` before recording.
-//! A case with `"schema": "inbox"` also seeds zen-inbox's schema v18. The Go
+//! A case with `"schema": "inbox"` also seeds zen-inbox's current schema. The Go
 //! zen-inbox's LINKS entry is its build launcher, so the old tool is the
 //! binary `cd inbox && go build -o bin/zen-inbox .` leaves; without it, cases
 //! check against their goldens only.

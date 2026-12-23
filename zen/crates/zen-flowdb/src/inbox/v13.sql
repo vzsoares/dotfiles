@@ -1,0 +1,1 @@
+ALTER TABLE chats ADD COLUMN claimed_at TEXT NOT NULL DEFAULT '';
