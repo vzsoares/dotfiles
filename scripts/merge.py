@@ -41,10 +41,13 @@
 #  PHASES (resumable; state in ~/.local/state/zen-merge/<session>.json)
 #      resolve   worktree + branch from `agent-manager sessions --json`
 #      clean     clean trees in the worker worktree and the main checkout
-#      gate      zen-gate and optional just merge-gate on the worker branch
+#      gate      first use (`zen-first-use check`; skipped once the branch is
+#                in base), then zen-gate and optional just merge-gate on the
+#                worker branch
 #      merge     `git merge --ff-only <branch>` in the main checkout
 #      release   `zen-release --dev --yes --bump patch`, capturing the tag
-#      archive   `agent-manager archive <session>`
+#      archive   `agent-manager archive <session>`, once more with --force when
+#                the refusal names it
 #      stop      `agent-manager kill <session>` so the archived worker's
 #                process exits; skipped when it is already dead or is the
 #                calling session itself; a failed kill only warns
@@ -67,6 +70,7 @@
 #
 #  EXIT CODES
 #      0 landed   2 gate hit   3 not fast-forward   4 dirty tree / wrong branch
+#      9 no valid first use of a changed screen
 #      5 release failed   6 refused (protected base, or no dev and the main
 #      checkout off main/master)   7 board step failed
 #      1 anything else (rerun resumes)
@@ -101,11 +105,13 @@ EXIT_DIRTY = 4
 EXIT_RELEASE = 5
 EXIT_REFUSED = 6
 EXIT_BOARD = 7
+EXIT_FIRST_USE = 9
 
 PROTECTED = ("prod",)
 SINGLE_BRANCH = ("main", "master")
 PUSH_PENDING = "push pending"
-BOARD = Path(__file__).resolve().parent / "board.py"
+HERE = Path(__file__).resolve().parent
+BOARD = HERE / "board.py"
 
 DRY_RUN = False
 
@@ -126,6 +132,7 @@ class State:
     base: str = ""
     release: bool = False
     task_id: str = ""
+    first_use: str = ""
     tag: str = ""
     part: str = ""
     shas: list[str] = field(default_factory=list)
@@ -205,30 +212,18 @@ def run_board_propose(
     )
 
 
-def load_gate() -> ModuleType:
-    path = Path(__file__).resolve().parent / "gate.py"
-    spec = importlib.util.spec_from_file_location("zen_gate", path)
+def load_script(name: str, path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise Stop(EXIT_ERROR, f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
     # @dataclass resolves its module through sys.modules.
-    sys.modules["zen_gate"] = module
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
 
-def load_sessions() -> ModuleType:
-    path = Path(__file__).resolve().parent / "lib" / "sessions.py"
-    spec = importlib.util.spec_from_file_location("zen_sessions", path)
-    if spec is None or spec.loader is None:
-        raise Stop(EXIT_ERROR, f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["zen_sessions"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-_sessions = load_sessions()
+_sessions = load_script("zen_sessions", HERE / "lib" / "sessions.py")
 
 
 def branch_exists(repo: str, name: str) -> bool:
@@ -430,8 +425,35 @@ def phase_clean(state: State) -> None:
         raise Stop(EXIT_DIRTY, f"main checkout is on {on!r}, not {state.base!r}")
 
 
+def check_first_use(state: State) -> str:
+    """The first-use verdict; stops unless it is valid or not needed."""
+    in_base = git(
+        state.main, "merge-base", "--is-ancestor", state.branch, state.base
+    ).returncode
+    if in_base == 0:
+        # The diff against base is empty here, which would read as "not needed".
+        return "not checked: already merged"
+    try:
+        first_use = load_script("zen_first_use", HERE / "first_use.py")
+        verdict = first_use.verify(
+            first_use.open_branch(
+                state.session_id, state.worktree, state.branch, state.base
+            )
+        )
+        ok, text = verdict.ok, str(verdict.first_use)
+        why = f"first use {text}: {verdict.reason}\n  fix: {verdict.fix}"
+    except Exception as exc:  # whatever breaks in the check, nothing lands
+        raise Stop(
+            EXIT_ERROR, f"first use check failed: {type(exc).__name__}: {exc}"
+        ) from exc
+    if not ok:
+        raise Stop(EXIT_FIRST_USE, why)
+    return text
+
+
 def phase_gate(state: State) -> None:
-    gate = load_gate()
+    state.first_use = check_first_use(state)
+    gate = load_script("zen_gate", HERE / "gate.py")
     try:
         report = gate.run_gate(Path(state.worktree), state.base)
     except gate.GateError as exc:
@@ -505,6 +527,20 @@ def phase_release(state: State) -> None:
     state.tag = tags[0] if tags else "(untagged)"
 
 
+def run_archive(session_id: str, *extra: str) -> tuple[int, str]:
+    """Exit code and both streams: the refusal text decides the retry."""
+    try:
+        result = subprocess.run(
+            ["agent-manager", "archive", session_id, "--json", *extra],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return 127, "agent-manager not found"
+    return result.returncode, result.stdout + result.stderr
+
+
 def phase_archive(state: State) -> None:
     if DRY_RUN:
         print(
@@ -518,9 +554,15 @@ def phase_archive(state: State) -> None:
     )
     # Probed before archiving: the row may report differently afterwards.
     state.worker_live = row is None or _sessions.is_live({**row, "archived": False})
-    code, _ = _sessions.agent_manager("archive", state.session_id, "--json")
+    code, output = run_archive(state.session_id)
+    if code != 0 and "--force" in output:
+        # The branch has landed, so a refusal must not stop the cleanup.
+        code, output = run_archive(state.session_id, "--force")
     if code != 0:
-        raise Stop(EXIT_ERROR, f"agent-manager archive {state.session_id} failed")
+        tail = "\n".join(output.strip().splitlines()[-3:])
+        raise Stop(
+            EXIT_ERROR, f"agent-manager archive {state.session_id} failed\n{tail}"
+        )
 
 
 def phase_stop(state: State) -> None:
@@ -635,6 +677,8 @@ def phase_board(state: State) -> None:
     parts = [state.tag, " ".join(state.shas)] if state.shas else [state.tag]
     if state.part:
         parts.insert(0, f"phase {state.part}")
+    if state.first_use:
+        parts.append(f"first use: {state.first_use}")
     note = " · ".join(parts)
     verb = "note" if is_partial(state) else "done"
     run = run_board_note if verb == "note" else run_board
@@ -749,13 +793,14 @@ def land(
 
 def summary_line(state: State) -> str:
     task = f"#{state.task_id}" if state.task_id else "-"
+    used = f" · first use: {state.first_use}" if state.first_use else ""
     if DRY_RUN:
-        return f"{task} · {state.tag} · dry-run, nothing changed"
+        return f"{task} · {state.tag} · dry-run, nothing changed{used}"
     board = {
         "skipped": " · board skipped",
         "noted": f" · board noted (phase {state.part})",
     }.get(state.board, "")
-    return f"{task} · {state.tag} · cleanup ok{board}"
+    return f"{task} · {state.tag} · cleanup ok{board}{used}"
 
 
 # --------------------------------------------------------------------------- #
@@ -781,7 +826,7 @@ def main(
     ),
     as_json: bool = typer.Option(False, "--json", help="JSON output."),
 ) -> None:
-    """Land a worker branch; exit 0 landed, 2 gate, 3 not ff, 4 dirty, 5 release, 6 refused, 7 board."""
+    """Land a worker branch; exit 0 landed, 2 gate, 3 not ff, 4 dirty, 5 release, 6 refused, 7 board, 9 first use."""
     global DRY_RUN
     DRY_RUN = dry_run
     try:
@@ -819,6 +864,7 @@ def main(
                     "branch": state.branch,
                     "cleanup": "dry-run" if dry_run else "ok",
                     "board": state.board,
+                    "first_use": state.first_use,
                     "proposal": state.proposal,
                     "stopped": state.stopped,
                     "phase": state.part,

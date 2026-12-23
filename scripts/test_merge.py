@@ -39,6 +39,10 @@ _real_board_note = merge.run_board_note
 # --------------------------------------------------------------------------- #
 
 
+UNUSED = " · first use: not needed"
+MERGED = " · first use: not checked: already merged"
+
+
 def _git(*args: str, cwd: Path) -> str:
     return subprocess.run(
         ["git", *args], cwd=cwd, capture_output=True, text=True, check=True
@@ -65,6 +69,9 @@ class Fake:
     # (task id, note) per zen-board note call
     notes: list[tuple[str, str]] = field(default_factory=list)
     kill_ok: bool = True
+    # What a plain `archive` prints when it refuses; "" = it succeeds.
+    archive_refusal: str = ""
+    forced_ok: bool = True
     propose_ok: bool = True
     # (title, project, task id, why) per proposal
     proposals: list[tuple[str, str, str, str]] = field(default_factory=list)
@@ -84,11 +91,15 @@ class Fake:
         self.calls.append(args)
         if args[0] == "sessions":
             return 0, json.dumps(self.sessions)
-        if args[0] == "archive":
-            return 0, "{}"
         if args[0] == "kill":
             return (0, "{}") if self.kill_ok else (1, "")
         return 1, ""
+
+    def archive(self, session_id: str, *extra: str) -> tuple[int, str]:
+        self.calls.append(("archive", session_id, "--json", *extra))
+        if self.archive_refusal and ("--force" not in extra or not self.forced_ok):
+            return 1, self.archive_refusal
+        return 0, "{}"
 
     def release(self, main: str) -> subprocess.CompletedProcess[str]:
         if merge.DRY_RUN:
@@ -152,6 +163,9 @@ def _make(
     )
     monkeypatch.setattr(merge._sessions, "agent_manager", fake.agent_manager)
     monkeypatch.setattr(merge, "run_release", fake.release)
+    monkeypatch.setattr(merge, "run_archive", fake.archive)
+    # No vault: the default screen globs, and no records outside tmp_path.
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setattr(merge, "run_board", fake.board)
     monkeypatch.setattr(merge, "run_board_note", fake.note)
     monkeypatch.setattr(merge, "run_board_project", fake.project)
@@ -186,9 +200,9 @@ def _code() -> int:
 def test_lands_releases_and_cleans_up(setup: Setup) -> None:
     sha = _sha(setup.worktree, "HEAD")
     state = merge.land("task", "dev")
-    assert setup.fake.boards == [("568", f"v0.0.1-dev.0 · {sha}", False)]
+    assert setup.fake.boards == [("568", f"v0.0.1-dev.0 · {sha}{UNUSED}", False)]
     assert state.board == "done"
-    assert merge.summary_line(state) == "#568 · v0.0.1-dev.0 · cleanup ok"
+    assert merge.summary_line(state) == f"#568 · v0.0.1-dev.0 · cleanup ok{UNUSED}"
     assert (setup.main / "b.txt").exists()
     assert not setup.worktree.exists()
     assert "am/task" not in _git("branch", "--list", cwd=setup.main)
@@ -546,7 +560,7 @@ def test_board_skipped_without_task_trailer(
     state = merge.land("task", "dev")
     assert (state.task_id, state.board) == ("", "skipped")
     assert s.fake.boards == []
-    assert merge.summary_line(state).endswith("cleanup ok · board skipped")
+    assert merge.summary_line(state).endswith(f"board skipped{UNUSED}")
 
 
 def test_board_failure_exits_7_then_resumes_only_board(setup: Setup) -> None:
@@ -572,7 +586,7 @@ def test_board_note_keeps_shas_after_manual_merge(setup: Setup) -> None:
     assert _code() == merge.EXIT_NOT_FF
     _git("merge", "-q", "--no-edit", "am/task", cwd=setup.main)
     merge.land("task", "dev")
-    assert setup.fake.boards[-1][1] == f"v0.0.1-dev.0 · {sha}"
+    assert setup.fake.boards[-1][1] == f"v0.0.1-dev.0 · {sha}{MERGED}"
 
 
 def test_run_board_dry_run_echoes(
@@ -596,7 +610,7 @@ def test_restart_after_manual_merge_recovers_task(setup: Setup) -> None:
     _git("merge", "-q", "--no-edit", "am/task", cwd=setup.main)
     state = merge.land("task", "dev", restart=True)
     assert state.task_id == "568"
-    assert setup.fake.boards == [("568", f"v0.0.1-dev.0 · {sha}", False)]
+    assert setup.fake.boards == [("568", f"v0.0.1-dev.0 · {sha}{MERGED}", False)]
 
 
 def test_manual_merge_without_prior_run(setup: Setup) -> None:
@@ -650,14 +664,14 @@ def test_phase_1_of_2_notes_and_leaves_task_open(setup: Setup) -> None:
     out = json.loads(res.stdout)
     assert (out["phase"], out["board"]) == ("1/2", "noted")
     assert setup.fake.boards == []
-    assert setup.fake.notes == [("568", f"phase 1/2 · v0.0.1-dev.0 · {sha}")]
+    assert setup.fake.notes == [("568", f"phase 1/2 · v0.0.1-dev.0 · {sha}{UNUSED}")]
 
 
 def test_phase_summary_ends_with_board_noted(setup: Setup) -> None:
     state = merge.land("task", "dev", phase="1/2")
     assert state.board == "noted"
     assert merge.summary_line(state).endswith(
-        "#568 · v0.0.1-dev.0 · cleanup ok · board noted (phase 1/2)"
+        f"#568 · v0.0.1-dev.0 · cleanup ok · board noted (phase 1/2){UNUSED}"
     )
 
 
@@ -875,7 +889,7 @@ def test_suffixed_trailer_non_final_phase_notes_bare_id(
     state = merge.land("task", "dev", phase="2/3")
     assert state.board == "noted"
     assert s.fake.boards == []
-    assert s.fake.notes == [("1168", f"phase 2/3 · v0.0.1-dev.0 · {sha}")]
+    assert s.fake.notes == [("1168", f"phase 2/3 · v0.0.1-dev.0 · {sha}{UNUSED}")]
     assert SUFFIX_WARNING not in capsys.readouterr().err
 
 
@@ -962,6 +976,170 @@ def test_resume_heals_saved_suffixed_task_id(
     assert state.task_id == "1168"
     assert [b[0] for b in s.fake.boards] == ["1168"]
     assert s.fake.releases == 1
+
+
+# --------------------------------------------------------------------------- #
+# First use                                                                     #
+# --------------------------------------------------------------------------- #
+
+_USED = {"result": "pass", "proof": "shot.png"}
+
+
+def _screen_change(setup: Setup, body: str = "<p>one</p>\n") -> None:
+    _commit(setup.worktree, "page.tsx", body, "feat: page\n\nTask: #568")
+
+
+def _record(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str = "pass"
+) -> None:
+    """A real record, stored by a second session through zen-first-use."""
+    first_use = merge.load_script("zen_first_use", merge.HERE / "first_use.py")
+    (tmp_path / "shot.png").write_bytes(b"png")
+    screen = {
+        "name": "Page",
+        "options": [{"name": "Open", **_USED}],
+        "empty": _USED,
+        "prefilled": _USED,
+        "closes": [{"name": "Escape", **_USED}],
+        "text": {**_USED, "result": text},
+    }
+    report = first_use.parse_report(
+        {"task": "568", "data": "real", "screens": [screen]}, tmp_path
+    )
+    branch = first_use.open_branch("s1", str(setup.worktree), "am/task", "dev")
+    with monkeypatch.context() as patch:
+        patch.setenv("AGENT_MANAGER_SESSION_ID", "t2")
+        first_use.store("t2", branch, report)
+
+
+def _assert_nothing_landed(setup: Setup, head: str) -> None:
+    assert _git("rev-parse", "HEAD", cwd=setup.main) == head
+    assert setup.worktree.exists()
+    assert setup.fake.releases == 0
+    assert setup.fake.boards == [] and setup.fake.notes == []
+    assert not any(c[0] in ("archive", "kill") for c in setup.fake.calls)
+
+
+@pytest.mark.parametrize("args", [[], ["--phase", "1/2"], ["--dry-run"]])
+def test_screen_branch_without_a_first_use_is_refused(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str]
+) -> None:
+    log = _stub_just(tmp_path, monkeypatch)
+    _screen_change(setup)
+    _commit(setup.worktree, "justfile", "merge-gate:\n    true\n")
+    head = _git("rev-parse", "HEAD", cwd=setup.main)
+    res = CliRunner().invoke(merge.app, ["task", "--json", *args])
+    assert res.exit_code == 9
+    out = json.loads(res.stdout)
+    assert (out["ok"], out["exit"]) == (False, 9)
+    assert "first use missing: page.tsx changed" in out["error"]
+    assert "--saved first-use" in res.stderr
+    assert not log.exists()
+    _assert_nothing_landed(setup, head)
+
+
+def test_first_use_comes_before_zen_gate(setup: Setup) -> None:
+    _screen_change(setup)
+    _commit(setup.worktree, "c.test.ts", "it.only('x', () => {})\n")
+    assert _code() == merge.EXIT_FIRST_USE
+
+
+@pytest.mark.parametrize("kind", ["stale", "failed"])
+def test_bad_first_use_is_refused(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    _screen_change(setup)
+    head = _git("rev-parse", "HEAD", cwd=setup.main)
+    _record(setup, tmp_path, monkeypatch, "fail" if kind == "failed" else "pass")
+    if kind == "stale":
+        _screen_change(setup, "<p>two</p>\n")
+    with pytest.raises(merge.Stop) as exc:
+        merge.land("task", "dev")
+    assert exc.value.code == merge.EXIT_FIRST_USE
+    assert f"first use {kind}: " in str(exc.value)
+    _assert_nothing_landed(setup, head)
+
+
+@pytest.mark.parametrize("rebased", [False, True])
+def test_valid_first_use_lands(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rebased: bool
+) -> None:
+    _screen_change(setup)
+    _record(setup, tmp_path, monkeypatch)
+    if rebased:
+        _commit(setup.main, "z.txt", "z\n")
+        _git("rebase", "-q", "dev", cwd=setup.worktree)
+    res = CliRunner().invoke(merge.app, ["task", "--json"])
+    assert res.exit_code == 0, res.output
+    assert json.loads(res.stdout)["first_use"] == "pass by t2"
+    assert (setup.main / "page.tsx").exists()
+    assert setup.fake.boards[0][1].endswith(" · first use: pass by t2")
+
+
+@pytest.mark.parametrize(
+    "broken", ["record", "record-keys", "config", "crash", "import"]
+)
+def test_broken_first_use_check_stops_before_the_merge(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, broken: str
+) -> None:
+    _screen_change(setup)
+    head = _git("rev-parse", "HEAD", cwd=setup.main)
+    record = tmp_path / "state" / "zen-first-use" / "s1.json"
+    record.parent.mkdir(parents=True)
+    if broken == "record":
+        record.mkdir()
+    elif broken == "record-keys":
+        record.write_text("[]")
+    elif broken == "config":
+        brain = tmp_path / "home" / ".claude" / "second-brain.json"
+        brain.parent.mkdir(parents=True)
+        brain.write_text("{")
+    else:
+        bad = tmp_path / "scripts"
+        bad.mkdir()
+        body = "def (" if broken == "import" else "def open_branch(*a):\n    1 / 0\n"
+        (bad / "first_use.py").write_text(body)
+        monkeypatch.setattr(merge, "HERE", bad)
+    res = CliRunner().invoke(merge.app, ["task"])
+    assert res.exit_code == merge.EXIT_ERROR, res.output
+    assert "first use check failed: " in res.stderr
+    _assert_nothing_landed(setup, head)
+    saved = merge.load_state("task")
+    assert saved is not None and saved.phases["gate"] == "failed"
+    assert "merge" not in saved.phases
+
+
+def test_hand_merged_screen_branch_is_reported_unchecked(setup: Setup) -> None:
+    _screen_change(setup)
+    _git("merge", "-q", "--ff-only", "am/task", cwd=setup.main)
+    state = merge.land("task", "dev")
+    assert state.first_use == "not checked: already merged"
+
+
+@pytest.mark.parametrize(
+    "refusal", ["session never reported; pass --force", '{"error": "use --force"}']
+)
+def test_archive_refusal_is_retried_with_force(setup: Setup, refusal: str) -> None:
+    setup.fake.archive_refusal = refusal
+    merge.land("task", "dev")
+    assert [c for c in setup.fake.calls if c[0] == "archive"] == [
+        ("archive", "s1", "--json"),
+        ("archive", "s1", "--json", "--force"),
+    ]
+    assert not setup.worktree.exists()
+
+
+@pytest.mark.parametrize(
+    ("refusal", "tries"), [("daemon not running", 1), ("still refused: --force", 2)]
+)
+def test_failed_archive_stops(setup: Setup, refusal: str, tries: int) -> None:
+    setup.fake.archive_refusal = refusal
+    setup.fake.forced_ok = False
+    with pytest.raises(merge.Stop) as exc:
+        merge.land("task", "dev")
+    assert exc.value.code == merge.EXIT_ERROR and refusal in str(exc.value)
+    assert [c[0] for c in setup.fake.calls].count("archive") == tries
+    assert setup.worktree.exists()
 
 
 def test_presets_never_tell_an_agent_to_create_a_task() -> None:

@@ -17,6 +17,9 @@ they replace.
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
 | `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
 
+`zen merge` is behind `scripts/merge.py`: no first-use check (exit 9), no `first_use`
+output and no `archive --force` retry. Port them before linking `zen-merge`.
+
 ## Install and rollback
 
 `./link-bin` builds `cargo build --release --locked`, copies the binary to

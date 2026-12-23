@@ -112,7 +112,7 @@ zen-gate [--base dev]                           # 0 clean · 1 hits (file:line r
 zen-first-use record <author> --file <json>     # 0 recorded · 2 refused (the author, a bad entry)
 zen-first-use check <author> [--base BRANCH]    # 0 valid or not needed · 9 missing, failed or stale
 zen-merge <session> [--base dev] [--phase N/M] [--task ID] [--dry-run]
-                                                # 0 landed · 2 gate · 3 not ff · 4 dirty · 5 release · 6 refused · 7 board
+                                                # 0 landed · 2 gate · 3 not ff · 4 dirty · 5 release · 6 refused · 7 board · 9 first use
 zen-sweep                                       # 0 clean · 1 findings; never changes anything
 ```
 
@@ -143,6 +143,12 @@ zen-sweep                                       # 0 clean · 1 findings; never c
   resume. A repo without `dev` whose main checkout is on `main` or `master` lands
   there and reports "push pending"; any other checkout exits 6. Only base `dev` is
   released. It refuses (exit 6) prod, and the zen-release target branch when the repo has `dev`.
+  Its gate phase runs the `zen-first-use check` rules before `zen-gate`: without a valid
+  first use of a changed screen it exits 9 and lands nothing, phase merges and dry runs
+  included; a check that breaks exits 1. The verdict (`pass by <session>`,
+  `not visible: <reason>`, `not needed`, or `not checked: already merged`) is in the
+  summary line, the board note and `--json` `first_use`.
+  A refused `archive` whose error names `--force` is retried once with it.
   Its last phase runs `zen-board done <task> --note "<tag> · <shas>"` from the
   branch's `Task:` trailer, or the base reflog's `merge <branch>:` range once merged
   by hand, or `--task` (skipped without an ID); exit 7 = that step failed.

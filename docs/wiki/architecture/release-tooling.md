@@ -129,6 +129,15 @@ approval for that one action, filed as a `zen-inbox ask`. `zen-sweep` reports
 global pre-push hook. That hook also re-scans zen-release's push with gitleaks
 (`git/secret-scan.sh`), on top of the `secret_scan` phase.
 
+## First-use gate (#1408)
+
+`zen-merge` refuses (exit 9) a branch that changes a screen and has no valid first use
+recorded by another session (`zen-first-use`, see [agent roles](agent-roles.md)). The check
+is first in its gate phase, so it stops before `zen-gate` and `just merge-gate`, and a
+rerun checks again until the branch has landed. Anything that breaks in the check exits 1
+with nothing merged. A branch already in the base reports `not checked: already merged`:
+a hand merge skips this gate.
+
 ## Prod approval gate (#680)
 
 A full release (no `--dev`) always tags and pushes its target, so zen-release fails
