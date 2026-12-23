@@ -30,7 +30,8 @@ older than a file under `zen/`, as drift.
 
 Rollback, all ported tools at once: `ZEN_RUST=0 ./link-bin` (relinks the old
 scripts; `ZEN_RUST=0 ./link-bin --check` is then clean). Undo it with a plain
-`./link-bin`. The old scripts stay until their 7-day soak ends.
+`./link-bin`. The old scripts stay until their 7-day soak ends; `inbox/` stays
+only until the checks of its switch pass.
 
 ## Built but not switched
 
@@ -136,7 +137,7 @@ keep the interactive tools on their helpers: `gum` for prompts, `gpg`,
 Switch and roll back one tool at a time like the git commands above: change its
 `LINKS` line to the `name:zen:<script>` form, run `./link-bin && ./link-bin
 --check`, and drop the `zen:` to go back. The scripts stay for the seven-day
-soak on both machines; deleting them, `scripts/telemetry`, `inbox/` and the
+soak on both machines; deleting them, `scripts/telemetry` and the
 Python/Go build steps of `link-bin` is a separate commit after it.
 
 ## The cockpit
