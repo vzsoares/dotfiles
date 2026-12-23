@@ -98,7 +98,12 @@ fn main() {
         .unwrap_or_default();
     cases.sort();
     if let Some((i, n)) = shard {
-        cases = cases.into_iter().skip(i).step_by(n).collect();
+        cases = cases
+            .into_iter()
+            .enumerate()
+            .filter(|(at, _)| at % n == i)
+            .map(|(_, path)| path)
+            .collect();
     }
     let mut failed = 0;
     let mut ran = 0;
