@@ -249,3 +249,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-12-22] docs | local reversible steps run without an ask (#1408)
 Link scripts, installs of rebuilt tools and local database migrations or seeds no longer need an ask (a database is copied first). Workers list them under `Local steps`; the orchestrator runs them after the merge. Installs left the Human Approval lists. Presets take effect after import.
 Pages updated: architecture/agent-roles.md, architecture/harness-routing.md
+
+## [2026-12-22] feat | first use of changed screens (#1408)
+A branch that changes a screen gets one pass by a session that did not write it (preset `first-use`). `zen-first-use record` stores its checks and proofs under a content id that survives a rebase, and `check` exits 9 when it is missing, failed or older than the code. Specs carry a `Real call:` line. Presets take effect after import; nothing refuses a merge yet.
+Pages updated: architecture/agent-roles.md

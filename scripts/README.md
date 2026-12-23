@@ -23,6 +23,7 @@ or the same session for merge after rollback.
 | `release.py` | `zen-release` | Resumable release orchestrator: version bump, tag, changelog, push, GitHub release. A full release needs `--approval <id>` (exit 3 without); `--dev` refuses prod/main/master and the saved target. |
 | `await.py` | `zen-await` | Waits on agent-manager sessions and classifies the last message (done, escalation, idle, dead). A turn ending with a Bash background run pending is not idle (up to `--bg-grace`, 45m). Ported to `zen/` (Rust); the script is the fallback until the soak ends. |
 | `gate.py` | `zen-gate` | Flags skipped tests, widened timeouts, auth bypasses and other fake greens in a branch diff. |
+| `first_use.py` | `zen-first-use` | Records that a session other than the author used a branch's changed screens (`record`), and says whether the branch needs that and has it (`check`: 0 or 9). Tests: `uv run scripts/test_first_use.py`. |
 | `merge.py` | `zen-merge` | Lands a worker branch: gate, ff-merge, dev release, session + worktree cleanup (first `just wt-db --drop` when the worktree's `.env` names a `core_wt_*` database; a failure only warns). Resumable; `MB-<id>` and `<id>-P<n>` task IDs are reduced to `<id>`; `--dry-run` prints `dry-run, nothing changed` and JSON `cleanup: dry-run`. |
 | `am_prune.py` | `zen-am-prune` | Deletes agent-manager session rows archived more than `--days` ago (default 3). Dry run by default: prints each row it would delete and each kept row with its reason (live or unarchived, named chief/orchestrator, inside the window, an open zen-inbox decision or pending answer/note reply, an open `delivery_log` entry, Claude sessions with tool calls but no telemetry meta, no archive time). `--apply` runs `zen-telemetry fill` first, re-reads `sessions --json` before each `agent-manager delete <id>` (never SQL; `state.db` is read only for `last_status_at`), skips a row that came back and stops at the first failed delete. Weekly via the `am-prune` zen-report job. Tests: `uv run scripts/test_am_prune.py`. |
 | `role.py` | `zen-role` | Per-role Claude Code config for agent-manager sessions, from `agent-manager/roles.json`: `list`, `show <name> [--json]` (mode, flags and settings overlay a role resolves to; a role with `isolate` loads only the global sections and skills it names), `check` (validates the file against the presets, the skill dirs and `agent-manager/roles/`), `build` (sets one env profile `role-<name>` per role: `ZEN_ROLE` and a `PATH` led by `agent-manager/shim`; idempotent, never removes a profile). `agent-manager/shim/claude` calls its `launch` for a session with `ZEN_ROLE` set. Tests: `uv run scripts/test_role.py`, `bash agent-manager/test/shim.sh`. |
@@ -99,7 +100,7 @@ saved config for one run. See `docs/wiki/architecture/release-tooling.md` for th
 full design, `BACKLOG.md` for future work. A first run pre-fills source `dev`,
 target `prod` when both branches exist (also headless with no saved config).
 
-### Agent orchestration (zen-await, zen-gate, zen-merge, zen-sweep)
+### Agent orchestration (zen-await, zen-gate, zen-first-use, zen-merge, zen-sweep)
 
 Repeated orchestrator work as scripts, so an agent only wakes on a non-zero exit.
 All take `--json`; the header of each script is the full reference.
@@ -108,6 +109,8 @@ All take `--json`; the header of each script is the full reference.
 zen-await <session>... [--timeout 4h] [--new]   # 0 done · 10 escalation · 11 idle · 20 dead · 124 timeout
 zen-await --summary <session>...                # classify each last message now; worst code wins
 zen-gate [--base dev]                           # 0 clean · 1 hits (file:line rule)
+zen-first-use record <author> --file <json>     # 0 recorded · 2 refused (the author, a bad entry)
+zen-first-use check <author> [--base BRANCH]    # 0 valid or not needed · 9 missing, failed or stale
 zen-merge <session> [--base dev] [--phase N/M] [--task ID] [--dry-run]
                                                 # 0 landed · 2 gate · 3 not ff · 4 dirty · 5 release · 6 refused · 7 board
 zen-sweep                                       # 0 clean · 1 findings; never changes anything
@@ -127,6 +130,15 @@ zen-sweep                                       # 0 clean · 1 findings; never c
   Re-run it after an agent-manager restart, which kills background runs.
 - **zen-gate** scans only added lines (docs skipped). `shortcut:` markers print as
   follow-ups, not failures. `.zen-gate-allow` takes `<path glob> [rule]` per line.
+- **zen-first-use** stores `~/.local/state/zen-first-use/<author>.json`: the tester, the
+  time, the commit, the checks with their proof files, and a content id (`git patch-id
+  --stable` of the branch's diff without docs and tests). A clean rebase keeps the id, a
+  code edit changes it; an edit of whitespace alone does not. Screens are changed `*.tsx
+  *.jsx *.vue *.svelte *.html *.css *.scss` files, tests excluded. `config/zen-merge.json`
+  in the vault adds or drops globs per repo (`*` also crosses `/`):
+  `{"repos": {"~/code/x": {"screens": ["ui/*.rs"], "not_screens": ["*.html"]}}}`. No file
+  means the defaults; a broken one is exit 1, never "not needed". The base is found as in
+  zen-merge. `--not-visible "<reason>"` replaces `--file` when nothing visible changed.
 - **zen-merge** keeps state in `~/.local/state/zen-merge/<session>.json`; rerun to
   resume. A repo without `dev` whose main checkout is on `main` or `master` lands
   there and reports "push pending"; any other checkout exits 6. Only base `dev` is

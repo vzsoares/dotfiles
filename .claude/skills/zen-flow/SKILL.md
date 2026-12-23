@@ -304,6 +304,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
 | explorer     | `explorer`     | `role-explorer`     | question-only digging; routine; project group; no worktree |
 | reviewer     | `reviewer`     | `role-reviewer`     | one diff review round per worker; normal; findings only; no worktree |
 | routine      | `routine`      | `role-worker`       | one per zen-report slot, `<job>-<MMDD>`; group `me`    |
+| first use    | `first-use`    | `role-worker`       | one per branch that changes a screen, spawned by its worker; normal; no worktree |
 
 - **chief** reads the board, gets the user's approval and spawns a spec-writer per task
   (on "execute #N" it spawns one and ends the turn); spec-writers hand `SPEC_READY`
@@ -340,7 +341,10 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   ends with nothing in chat.
 - **spec-writer** writes the spec into the task page body: goal, done-criteria, file
   scope, required tests, expected load, settled decisions, out of scope, Human Only
-  steps. Open decisions go to the inbox, one `zen-inbox ask` each; the answers arrive
+  steps. When the work uses an outside service it makes one real call first and writes
+  `Real call: <command> → <what came back>`, else `Real call: no outside service`; a
+  call that needs a key, money or a login is an ask. The orchestrator returns a spec
+  without the line to chief (`SPEC_RETURNED <id>`). Open decisions go to the inbox, one `zen-inbox ask` each; the answers arrive
   together in one message. Its only board write is that
   page body. Sends the orchestrator (the one live `orchestrator` in group chief; chief
   when none is live) `SPEC_READY <id> — <page url> — repo: <repo> — tier: <normal|complex>
@@ -364,7 +368,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   tasks and never creates a task: a review finding goes back to the worker or is
   dropped with a line, and other work is a proposal. It claims queue entries in claim order
   (Priority, then `next_order`, then queue order; Approva keeps 2 slots, see **next**).
-  Chief hears from it only the merge line, `QUEUE_EMPTY` and failures it cannot gate;
+  Chief hears from it only the merge line, `SPEC_RETURNED`, `QUEUE_EMPTY` and failures it cannot gate;
   FYI results (a one-shot's outcome, a task set In Progress or queued, a passed soak
   or check, a routine restart) go on the task page with `zen-board note`.
 - **routine** (`saved: routine`, `--env role-worker`, group `me`, named `<job>-<MMDD>`)
@@ -376,6 +380,8 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   trailer), never pushes or releases (a prod push it needs goes in its final
   message), reports escalations to the orchestrator, and ends with `WORKER_DONE <id>`,
   sent to the orchestrator with send_session. It runs the full suite at most twice.
+  When the branch changes a screen it spawns one first use after the review fixes, and
+  another after any later code change.
   Ending a turn with a background run pending is not idle: its notification wakes it.
   Its rules list the banned ways to get green (skipped tests, widened timeouts, mocked
   code under test, catch-all fallbacks, RLS/auth bypass) and the "Lessons from
@@ -384,6 +390,11 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   denied) answers one question-only investigation, research or support question chief
   hands off, replies with send_session, then `archive_self`. Digging that may change
   code or data stays a `role-worker` session. Native Explore is disabled for delegation.
+- **first use** (`saved: first-use`, `--env role-worker`, normal) uses each changed screen
+  as a new user: every option to its success state, empty lists, pre-filled values
+  untouched, every way to close it, internal names in the text. It never edits code. It
+  records what it saw with `zen-first-use record`, reports to the worker, then
+  `archive_self`. Once a day chief has an explorer compare one record with its picture.
 - **reviewer** (`saved: reviewer`, `environment role-reviewer`, normal, Edit/Write
   denied, same denials as explorer) reviews one worker branch diff for the worker's
   review round: findings only, then `archive_self`. Workers spawn it with
@@ -449,6 +460,10 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
   must be self-contained. `--key` re-arms instead of piling up.
 - `zen-gate [--base dev]` (worker, before `WORKER_DONE`): banned ways to get green
   in the branch diff; exceptions in `.zen-gate-allow`.
+- `zen-first-use record <author-session> --file <json>` (the first-use session, never the
+  author) stores a first use with its proofs; `--not-visible "<reason>"` when a screen file
+  changed but nothing visible did. `zen-first-use check <author-session>` (worker, before
+  `WORKER_DONE`): 0 valid or not needed, 9 missing, failed or the code changed since.
 - `zen-merge <session>` (orchestrator, on exit 0): gate, ff-merge, dev release
   (base `dev` only; a single-branch repo lands locally as `push pending`),
   archive, worktree and branch cleanup, one proposal for the gate's shortcut

@@ -165,6 +165,22 @@ The `routine` preset (#1258) has no role of its own: zen-report spawns it with
 `--env role-worker --saved routine`, the routine model and effort via `zen-route` (see [[harness-routing]]). `zen-role check` only checks the
 presets that `roles.json` names, so an extra preset needs no entry there.
 
+## First-use sessions use the worker role
+
+A first use (#1408) is one pass through a changed screen by a session that did not write
+it. After its review round the worker spawns `zen-route spawn normal --saved first-use
+--env role-worker --no-worktree --directory <worktree>`: no role of its own, because
+role-worker already has the browser skill. The session never edits code; it records what
+it saw with `zen-first-use record` and archives itself.
+
+- The caller is `$AGENT_MANAGER_SESSION_ID` and is refused when it is the author. This
+  stops habit, not a forger: the guard against made-up records is chief's daily look at
+  one proof picture.
+- The record follows the code, not the commit: its content id is a patch id of the diff
+  without docs and tests, so a clean rebase keeps it and a fix asks for a new first use.
+- It lives outside the repos, in `~/.local/state/zen-first-use/`. Which files count as
+  screens is per repo in the vault's `config/zen-merge.json` (see `scripts/README.md`).
+
 ## Explorer role and the Explore shadow
 
 Read-only exploration runs on Haiku (task #1009). Two pieces, neither moves a role that
