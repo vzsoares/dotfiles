@@ -279,7 +279,14 @@ impl App {
                 &self.talk_open,
             ),
             Screen::TalkNote => self.titled_box("note (optional)"),
-            Screen::ReviewNote => self.titled_box(&self.note_prompt()),
+            Screen::ReviewNote => {
+                let mut f = self.titled_box(&self.note_prompt());
+                // Esc drops an edit here: the chief footer says so.
+                if self.ti.value() != self.p.as_ref().map_or("", |p| &p.note) {
+                    f.s = Some(Screen::Chief);
+                }
+                f
+            }
             Screen::Note => self.view_note(),
             Screen::Reply => self.titled_box(&format!(
                 "reply to {}  {}",

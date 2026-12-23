@@ -1301,7 +1301,7 @@ impl App {
         }
         let w = self.w;
         if self.text_box().is_some() {
-            self.clear_paste_note();
+            self.box_key(&name);
         }
         if let Some(b) = self.text_box() {
             // pgup and pgdn have no use in a box that follows its cursor.
@@ -1422,12 +1422,8 @@ impl App {
 
     /// esc in a text box.
     fn cancel(&mut self) {
-        // Esc on a free answer saves it.
-        if self.scr == Screen::Free && !self.fits() {
-            return;
-        }
         match self.scr {
-            Screen::Free => self.save_free(false),
+            Screen::Free => self.esc_free(),
             Screen::Reply => self.close_reply(),
             Screen::TalkNote => self.resolve(String::new()),
             Screen::ReviewNote => {

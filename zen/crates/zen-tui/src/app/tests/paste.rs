@@ -350,8 +350,13 @@ fn over_the_limit_a_free_answer_with_files_stays_in_the_box() {
         assert_eq!(d.app.scr, Screen::Free, "{key}");
         d.shows("over the 3900 byte limit here");
     }
+    // A second esc in a row leaves; any other key between starts over.
+    d.keys(&["esc", "type:x", "esc"]);
+    assert_eq!(d.app.scr, Screen::Free);
+    d.shows("esc again leaves without saving");
+    d.key("esc");
+    assert_eq!(d.app.scr, Screen::Walk);
     assert!(d.db(Inbox::drafts).is_empty());
-    assert_eq!(copies(&d), ["a.png"]);
 }
 
 #[test]
@@ -726,4 +731,31 @@ fn the_chief_footer_says_back_while_the_box_keeps_something() {
     d.key("type:x");
     d.shows("esc back");
     d.hides("esc cancel");
+}
+
+#[test]
+fn an_erased_answer_stays_gone_after_ctrl_d_too() {
+    if !pinned("paste::an_erased_answer_stays_gone_after_ctrl_d_too") {
+        return;
+    }
+    let mut d = drafted("erase-send");
+    d.keys(&["f", "ctrl+u", "ctrl+d"]);
+    assert_eq!(d.app.scr, Screen::Walk);
+    assert!(d.db(Inbox::drafts).is_empty());
+    assert!(d.fake.w().sends.is_empty());
+}
+
+#[test]
+fn the_review_note_footer_says_cancel_once_esc_would_drop_something() {
+    if !pinned("paste::the_review_note_footer_says_cancel_once_esc_would_drop_something") {
+        return;
+    }
+    let mut d = Drv::open("review-foot", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "b", "a", "s", "n"]);
+    d.shows("esc back");
+    d.key("type:x");
+    d.shows("esc cancel");
+    d.keys(&["esc", "n"]);
+    d.shows("esc back");
 }

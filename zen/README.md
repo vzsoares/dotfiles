@@ -164,6 +164,10 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
 - **Chief footer.** With something in the box it reads `esc back`, because esc
   keeps it (the Go panel says `esc cancel`). The `type:any news?` frame of the
   three `thread-*` goldens is edited to match, so `record.sh` would undo it.
+- **Over the limit and review note.** A free answer too long to save leaves on a
+  second esc, unsaved. A review note with an edit reads `esc cancel`, because esc
+  drops it; the `type:ship it` frame of the three `walk-*` goldens and the
+  `type:go on` frame of `send-note-92x29` are edited.
 - **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
   panel, so do a `~/.cache/zen/proof/<task>/` folder where nothing changed for
   14 days, unless the board lists the task as open, and every copy past the

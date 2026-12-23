@@ -359,11 +359,22 @@ pub fn short_attached(text: &str) -> String {
         let name = copy.rsplit('/').next()?;
         Some(format!("[{}: {} · {size}]", word(name), short_name(name)))
     };
-    let lines: Vec<String> = text
-        .split('\n')
-        .map(|l| short(l).unwrap_or_else(|| l.to_owned()))
-        .collect();
-    lines.join("\n")
+    // A space around a chip keeps it apart where a preview drops the breaks.
+    let mut out = String::new();
+    let mut chip_before = None;
+    for line in text.split('\n') {
+        let chip = short(line);
+        if let Some(before) = chip_before {
+            out += if before || chip.is_some() {
+                " \n"
+            } else {
+                "\n"
+            };
+        }
+        chip_before = Some(chip.is_some());
+        out += chip.as_deref().unwrap_or(line);
+    }
+    out
 }
 
 fn word(name: &str) -> &'static str {

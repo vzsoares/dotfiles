@@ -466,8 +466,8 @@ fn only_a_draft_copy_as_written_becomes_a_chip() {
 #[test]
 fn a_preview_names_a_draft_copy_and_leaves_other_text() {
     assert_eq!(
-        short_attached("see\n[Attached: /h/.cache/zen/attach/draft/x-1/a.png (5 B)]"),
-        "see\n[Image: a.png · 5 B]"
+        short_attached("see\n[Attached: /h/.cache/zen/attach/draft/x-1/a.png (5 B)]\nok\nbye"),
+        "see \n[Image: a.png · 5 B] \nok\nbye"
     );
     let other = "[Attached: /tmp/a.png (5 B)]";
     assert_eq!(short_attached(other), other);

@@ -23,6 +23,8 @@ pub(super) struct Paste {
     read: Option<(u64, Cancel)>,
     seq: u64,
     note: String,
+    /// Esc was refused as over the limit: the next one leaves.
+    leave: bool,
     /// agent-manager's message cap, asked at start and after each refusal.
     limit: Option<usize>,
 }
@@ -170,9 +172,24 @@ impl App {
         }
     }
 
-    /// A key in a box clears the line.
-    pub(super) fn clear_paste_note(&mut self) {
+    /// A key in a box clears the line, and any but esc disarms the leave.
+    pub(super) fn box_key(&mut self, name: &str) {
         self.paste.note.clear();
+        self.paste.leave &= name == "esc";
+    }
+
+    /// Esc on a free answer saves it. One too long to save says so, and the
+    /// next esc leaves without saving.
+    pub(super) fn esc_free(&mut self) {
+        if std::mem::take(&mut self.paste.leave) {
+            self.scr = Screen::Walk;
+            self.hush();
+        } else if self.fits() {
+            self.save_free(false);
+        } else {
+            self.paste.leave = true;
+            self.paste.note += "; esc again leaves without saving";
+        }
     }
 
     /// The screen changed: no read lands on another one, and a box whose chips
@@ -180,6 +197,7 @@ impl App {
     pub(super) fn paste_moved(&mut self) {
         self.cancel_read();
         self.paste.note.clear();
+        self.paste.leave = false;
         for b in [&mut self.ta, &mut self.ti, &mut self.chief_ta] {
             b.leave();
         }

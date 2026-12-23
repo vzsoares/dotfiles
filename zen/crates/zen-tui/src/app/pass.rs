@@ -868,12 +868,12 @@ impl App {
 
     /// Leaves the free-text box: send stages the text and goes on, else it is
     /// kept as a draft, and an erased one drops the draft. Esc on an unedited
-    /// box, or send on a blank one, saves nothing. A question that changed
+    /// box saves nothing. A question that changed
     /// under the text keeps the box open until the next press.
     pub(super) fn save_free(&mut self, send: bool) {
         let d = self.walk_decision().map(|d| (d.id.clone(), d.rev));
         let edited = self.ta.value() != self.free_was;
-        if !send && edited && self.ta.is_blank() {
+        if edited && self.ta.is_blank() {
             self.drop_text_draft();
         }
         let Some((id, rev)) = d.filter(|_| !self.ta.is_blank() && (send || edited)) else {
