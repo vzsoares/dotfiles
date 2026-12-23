@@ -881,6 +881,7 @@ impl App {
             return;
         }
         self.hush();
+        self.ta.keep();
         let s = Draft {
             kind: "text".into(),
             text: self.ta.value(),

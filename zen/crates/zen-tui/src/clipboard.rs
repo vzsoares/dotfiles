@@ -1,54 +1,308 @@
-//! Reads an image off the system clipboard: a terminal paste carries only
-//! text, so the input asks for the image itself on its paste key.
+//! The system clipboard. A terminal paste carries only text, so ctrl+v and an
+//! empty paste ask the system for what it holds: an image, then files, then
+//! text.
 
-use std::ffi::OsStr;
-use std::fs;
 use std::io::{Read, Write};
-use std::process::{Command, Stdio};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use zen_am::run;
+use rustix::process::{Pid, Signal, kill_process_group};
+use serde_json::Value;
 
-const TIMEOUT: Duration = Duration::from_secs(5);
+use crate::input::file_url_path;
 
-/// writes the clipboard's PNG to the file named by its argument
-const OSASCRIPT: [&str; 7] = [
-    "on run argv",
-    "set png to (the clipboard as «class PNGf»)",
-    "set fh to open for access (POSIX file (item 1 of argv)) with write permission",
-    "set eof fh to 0",
-    "write png to fh",
-    "close access fh",
-    "end run",
-];
+pub const TIMEOUT: Duration = Duration::from_secs(5);
+/// The most a clipboard program may write.
+const MAX: usize = 16 << 20;
 
-/// The clipboard image as PNG bytes; None when it holds no image or no
-/// clipboard tool is installed. macOS: osascript; Linux: wl-paste under
-/// Wayland, else xclip.
-pub fn image() -> Option<Vec<u8>> {
-    if cfg!(target_os = "macos") {
-        return macos(OsStr::new("osascript"));
-    }
-    if std::env::var_os("WAYLAND_DISPLAY").is_some()
-        && let Some(png) =
-            stdout_of(Command::new("wl-paste").args(["--no-newline", "--type", "image/png"]))
-    {
-        return Some(png);
-    }
-    stdout_of(Command::new("xclip").args(["-selection", "clipboard", "-t", "image/png", "-o"]))
+/// What the clipboard held: a PNG written under the read's folder, file paths,
+/// or text. All empty means nothing usable.
+#[derive(Debug, Default, PartialEq)]
+pub struct Data {
+    pub image: Option<PathBuf>,
+    pub files: Vec<String>,
+    pub text: String,
 }
 
-/// The clipboard's text; None when it holds none or no tool is installed.
-pub fn text() -> Option<String> {
-    let raw = if cfg!(target_os = "macos") {
-        stdout_of(&mut Command::new("pbpaste"))
-    } else if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-        stdout_of(Command::new("wl-paste").arg("--no-newline"))
-    } else {
-        stdout_of(Command::new("xclip").args(["-selection", "clipboard", "-o"]))
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    Timeout,
+    Failed(String),
+}
+
+/// Ends a read from another thread: the program it runs is killed with its
+/// whole process group.
+#[derive(Clone, Debug, Default)]
+pub struct Cancel(Arc<Mutex<Running>>);
+
+#[derive(Debug, Default)]
+struct Running {
+    cancelled: bool,
+    group: Option<Pid>,
+}
+
+impl Cancel {
+    fn running(&self) -> MutexGuard<'_, Running> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn cancel(&self) {
+        let mut r = self.running();
+        r.cancelled = true;
+        if let Some(g) = r.group.take() {
+            let _ = kill_process_group(g, Signal::KILL);
+        }
+    }
+
+    pub fn cancelled(&self) -> bool {
+        self.running().cancelled
+    }
+}
+
+/// One read: its programs share the deadline and the cancel handle.
+pub struct Read1<'a> {
+    pub dir: &'a Path,
+    pub cancel: &'a Cancel,
+    pub until: Instant,
+}
+
+/// Reads the clipboard, writing any image under `dir`. macOS: one osascript;
+/// Linux: wl-paste under Wayland, else xclip.
+pub fn read(dir: &Path, cancel: &Cancel) -> Result<Data, Error> {
+    let r = Read1 {
+        dir,
+        cancel,
+        until: Instant::now() + TIMEOUT,
     };
-    raw.and_then(|b| String::from_utf8(b).ok())
+    if cfg!(target_os = "macos") {
+        return r.mac(Path::new("osascript"));
+    }
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    if wayland && on_path("wl-paste") {
+        return r.linux(&Tool::wl(Path::new("wl-paste")));
+    }
+    if on_path("xclip") {
+        return r.linux(&Tool::xclip(Path::new("xclip")));
+    }
+    Err(Error::Failed(
+        "no clipboard tool: install wl-clipboard or xclip".into(),
+    ))
+}
+
+fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+}
+
+/// Reads the general pasteboard in the order image, files, text and prints one
+/// JSON object. argv[0] is the PNG path.
+const PASTEBOARD_JS: &str = r"ObjC.import('AppKit');
+function run(argv) {
+  var pb = $.NSPasteboard.generalPasteboard;
+  var png = pb.dataForType($.NSPasteboardTypePNG);
+  if (png && png.length > 0) {
+    png.writeToFileAtomically($(argv[0]), true);
+    return JSON.stringify({image: true});
+  }
+  var opts = $({NSPasteboardURLReadingFileURLsOnlyKey: true});
+  var urls = pb.readObjectsForClassesOptions($([$.NSURL]), opts);
+  var files = [];
+  if (urls) {
+    for (var i = 0; i < urls.count; i++) { files.push(ObjC.unwrap(urls.objectAtIndex(i).path)); }
+  }
+  if (files.length > 0) { return JSON.stringify({files: files}); }
+  var s = pb.stringForType($.NSPasteboardTypeString);
+  return JSON.stringify({text: s ? ObjC.unwrap(s) : ''});
+}";
+
+/// A Linux clipboard program: how it lists the types and reads one.
+pub struct Tool<'a> {
+    bin: &'a Path,
+    list: &'static [&'static str],
+    get: (&'static [&'static str], &'static [&'static str]),
+}
+
+impl<'a> Tool<'a> {
+    pub fn wl(bin: &'a Path) -> Self {
+        Tool {
+            bin,
+            list: &["--list-types"],
+            get: (&["--no-newline", "--type"], &[]),
+        }
+    }
+
+    pub fn xclip(bin: &'a Path) -> Self {
+        Tool {
+            bin,
+            list: &["-selection", "clipboard", "-t", "TARGETS", "-o"],
+            get: (&["-selection", "clipboard", "-t"], &["-o"]),
+        }
+    }
+}
+
+impl Read1<'_> {
+    pub fn mac(&self, osascript: &Path) -> Result<Data, Error> {
+        let png = self.dir.join("clip.png");
+        let mut cmd = Command::new(osascript);
+        cmd.args(["-l", "JavaScript", "-e", PASTEBOARD_JS])
+            .arg(&png);
+        let out = self.run(&mut cmd)?;
+        let v: Value = serde_json::from_slice(out.trim_ascii())
+            .map_err(|e| Error::Failed(format!("unreadable answer from osascript: {e}")))?;
+        if v["image"] == Value::Bool(true) {
+            return Ok(Data {
+                image: Some(png),
+                ..Data::default()
+            });
+        }
+        let files = v["files"].as_array().into_iter().flatten();
+        Ok(Data {
+            image: None,
+            files: files
+                .filter_map(|f| f.as_str().map(str::to_owned))
+                .collect(),
+            text: v["text"].as_str().unwrap_or_default().to_owned(),
+        })
+    }
+
+    pub fn linux(&self, tool: &Tool) -> Result<Data, Error> {
+        let get = |typ: &str| {
+            let mut cmd = Command::new(tool.bin);
+            cmd.args(tool.get.0).arg(typ).args(tool.get.1);
+            self.run(&mut cmd)
+        };
+        let types = match self.run(Command::new(tool.bin).args(tool.list)) {
+            Ok(t) => t,
+            Err(Error::Timeout) => return Err(Error::Timeout),
+            // Both tools fail on an empty clipboard.
+            Err(Error::Failed(_)) => return Ok(Data::default()),
+        };
+        let types = String::from_utf8_lossy(&types);
+        let has = |t: &str| types.split_whitespace().any(|have| have == t);
+        if has("image/png") {
+            let bytes = get("image/png")?;
+            if !bytes.is_empty() {
+                let png = self.dir.join("clip.png");
+                std::fs::write(&png, bytes).map_err(|e| Error::Failed(e.to_string()))?;
+                return Ok(Data {
+                    image: Some(png),
+                    ..Data::default()
+                });
+            }
+        }
+        for typ in ["text/uri-list", "x-special/gnome-copied-files"] {
+            if !has(typ) {
+                continue;
+            }
+            let list = get(typ)?;
+            let files: Vec<String> = String::from_utf8_lossy(&list)
+                .lines()
+                .filter_map(|l| file_url_path(l.trim()))
+                .collect();
+            if !files.is_empty() {
+                return Ok(Data {
+                    files,
+                    ..Data::default()
+                });
+            }
+        }
+        let typ = [
+            "text/plain;charset=utf-8",
+            "text/plain",
+            "UTF8_STRING",
+            "STRING",
+        ]
+        .into_iter()
+        .find(|t| has(t));
+        let text = match typ {
+            Some(t) => String::from_utf8_lossy(&get(t)?).into_owned(),
+            None => String::new(),
+        };
+        Ok(Data {
+            text,
+            ..Data::default()
+        })
+    }
+
+    /// The program's stdout; its process group dies at the deadline or a cancel.
+    fn run(&self, cmd: &mut Command) -> Result<Vec<u8>, Error> {
+        let name = Path::new(cmd.get_program())
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let (mut child, out, err) = {
+            // Held across the spawn, so a cancel cannot miss the child.
+            let mut running = self.cancel.running();
+            if running.cancelled {
+                return Err(Error::Timeout);
+            }
+            let mut child = cmd
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .process_group(0)
+                .spawn()
+                .map_err(|e| Error::Failed(format!("{name}: {e}")))?;
+            running.group = i32::try_from(child.id()).ok().and_then(Pid::from_raw);
+            let out = drain(child.stdout.take());
+            let err = drain(child.stderr.take());
+            (child, out, err)
+        };
+        let status = self.wait(&mut child);
+        self.cancel.running().group = None;
+        let left =
+            |r: Receiver<Vec<u8>>| r.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
+        let status = status?;
+        if !status.success() {
+            let why = String::from_utf8_lossy(&left(err)).into_owned();
+            let why = why.trim().lines().next().unwrap_or_default();
+            let code = status.code().unwrap_or(-1);
+            return Err(Error::Failed(format!("{name} exited {code}: {why}")));
+        }
+        let out = left(out);
+        if out.len() > MAX {
+            return Err(Error::Failed(format!(
+                "clipboard is over {} MiB",
+                MAX >> 20
+            )));
+        }
+        Ok(out)
+    }
+
+    fn wait(&self, child: &mut Child) -> Result<std::process::ExitStatus, Error> {
+        loop {
+            match child.try_wait() {
+                Ok(Some(s)) if !self.cancel.cancelled() => return Ok(s),
+                Ok(None) if Instant::now() < self.until && !self.cancel.cancelled() => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(e) => return Err(Error::Failed(e.to_string())),
+                _ => {
+                    self.cancel.cancel();
+                    let _ = child.wait();
+                    return Err(Error::Timeout);
+                }
+            }
+        }
+    }
+}
+
+/// Reads a pipe to its end, keeping one byte past [`MAX`] at most.
+fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Receiver<Vec<u8>> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut p) = pipe {
+            let _ = (&mut p).take(MAX as u64 + 1).read_to_end(&mut buf);
+            let _ = std::io::copy(&mut p, &mut std::io::sink());
+        }
+        let _ = tx.send(buf);
+    });
+    rx
 }
 
 /// Sets the terminal clipboard by OSC 52, which tmux (set-clipboard on) and
@@ -89,99 +343,6 @@ fn base64(b: &[u8]) -> String {
     out
 }
 
-fn macos(osascript: &OsStr) -> Option<Vec<u8>> {
-    let tmp = std::env::temp_dir().join(format!("zen-clip-{}.png", std::process::id()));
-    let mut cmd = Command::new(osascript);
-    for line in OSASCRIPT {
-        cmd.args(["-e", line]);
-    }
-    let ok = run(cmd.arg(&tmp), Some(TIMEOUT)).is_ok_and(|o| o.code == 0);
-    let png = fs::read(&tmp).ok();
-    let _ = fs::remove_file(&tmp);
-    png.filter(|b| ok && !b.is_empty())
-}
-
-/// Raw stdout bytes (`run` decodes to a String); killed after [`TIMEOUT`],
-/// as xclip can hang on an unresponsive clipboard owner.
-fn stdout_of(cmd: &mut Command) -> Option<Vec<u8>> {
-    let mut child = cmd
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let mut pipe = child.stdout.take()?;
-    let reader = thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = pipe.read_to_end(&mut buf);
-        buf
-    });
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break s,
-            Ok(None) if start.elapsed() < TIMEOUT => thread::sleep(Duration::from_millis(5)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    };
-    let out = reader.join().ok()?;
-    (status.success() && !out.is_empty()).then_some(out)
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::os::unix::fs::PermissionsExt;
-    use std::path::PathBuf;
-
-    fn stub(name: &str, body: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("zen-tui-clip-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        assert!(fs::create_dir_all(&dir).is_ok());
-        let p = dir.join(name);
-        assert!(fs::write(&p, format!("#!/bin/sh\n{body}\n")).is_ok());
-        assert!(fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).is_ok());
-        p
-    }
-
-    #[test]
-    fn macos_reads_the_file_osascript_writes() {
-        let ok = stub(
-            "osa-ok",
-            r#"for a; do last="$a"; done; printf 'PNGDATA' > "$last""#,
-        );
-        assert_eq!(macos(ok.as_os_str()).as_deref(), Some(&b"PNGDATA"[..]));
-        let fail = stub(
-            "osa-fail",
-            r#"for a; do last="$a"; done; printf 'x' > "$last"; exit 1"#,
-        );
-        assert_eq!(macos(fail.as_os_str()), None);
-    }
-
-    #[test]
-    fn base64_pads() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
-    }
-
-    #[test]
-    fn stdout_tool_needs_success_and_bytes() {
-        let ok = stub("xclip-ok", "printf 'IMG'");
-        assert_eq!(
-            stdout_of(&mut Command::new(&ok)).as_deref(),
-            Some(&b"IMG"[..])
-        );
-        let empty = stub("xclip-empty", "exit 0");
-        assert_eq!(stdout_of(&mut Command::new(&empty)), None);
-        let fail = stub("xclip-fail", "printf 'IMG'; exit 1");
-        assert_eq!(stdout_of(&mut Command::new(&fail)), None);
-        assert_eq!(stdout_of(&mut Command::new("/nonexistent/xclip")), None);
-    }
-}
+#[path = "clipboard_tests.rs"]
+mod tests;

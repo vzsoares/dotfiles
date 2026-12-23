@@ -8,6 +8,7 @@ mod layout;
 mod list;
 mod notes;
 mod pass;
+mod paste;
 mod pictures;
 mod render;
 mod state;
@@ -17,7 +18,7 @@ pub(crate) mod tests;
 mod thread;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -30,6 +31,7 @@ use zen_inbox::notes::{Chat, Note};
 use zen_inbox::panel::{Batch, Draft, Thread, batches};
 use zen_inbox::store::{self, Decision, Inbox, Result};
 
+use crate::clipboard;
 use crate::guard::Access;
 use crate::line::L;
 use crate::md::Md;
@@ -99,6 +101,11 @@ pub(crate) type Cmd = Box<dyn FnOnce(&Ctx) -> Option<Msg> + Send>;
 type Verify = Box<dyn Fn(&dyn Client) -> (Cockpit, String) + Send + Sync>;
 
 type Viewer = Box<dyn Fn(&str) -> std::result::Result<(), String> + Send + Sync>;
+type ReadClip = Box<
+    dyn Fn(&Path, &clipboard::Cancel) -> std::result::Result<clipboard::Data, clipboard::Error>
+        + Send
+        + Sync,
+>;
 
 /// What commands work with.
 pub struct Ctx {
@@ -112,8 +119,14 @@ pub struct Ctx {
     pub collect: Option<fn()>,
     /// quota.json and the statusline's claude-quota.json.
     pub quota: (PathBuf, PathBuf),
-    /// Where images and over-cap messages are saved.
+    /// Where over-cap messages are saved.
     pub cache: PathBuf,
+    /// Pasted paths' `~/`, the attach copies and the cleanup are under it.
+    pub home: PathBuf,
+    /// Reads the clipboard, writing any image under the folder.
+    pub clip: ReadClip,
+    /// Whether to remove old files when the panel starts.
+    pub housekeeping: bool,
     /// Whether to ask the board for projects.
     pub board: bool,
     /// Shows one owner's pictures; the error is one line.
@@ -135,6 +148,9 @@ impl Ctx {
             collect: None,
             quota: (cache.join("quota.json"), cache.join("claude-quota.json")),
             cache: crate::input::cache_dir(),
+            home: zen_core::paths::home(),
+            clip: Box::new(clipboard::read),
+            housekeeping: false,
             board: false,
             viewer: Box::new(pictures::zen_view),
             reader: Mutex::default(),
@@ -373,8 +389,10 @@ pub(crate) enum Msg {
         ok: bool,
         snap: Snap,
     },
-    /// The clipboard, read for ctrl+v: an image, else its text.
-    Clipboard(Option<Vec<u8>>, Option<String>),
+    /// The clipboard, read for ctrl+v or an empty paste.
+    Clipboard(paste::Clip),
+    /// agent-manager's message cap.
+    SendLimit(usize),
 }
 
 /// The line of outcome a screen shows; a good one goes after [`FLASH`] seconds.
@@ -459,6 +477,10 @@ pub(crate) struct App {
     free_id: String,
     free_rev: i64,
     md: Md,
+    home: PathBuf,
+    paste: paste::Paste,
+    /// Old files still to be removed at start.
+    housekeeping: bool,
 
     talk_from: Screen,
     talk_cursor: usize,
@@ -572,7 +594,7 @@ impl App {
     pub(crate) fn new(ctx: &Ctx, access: &Access, state_file: PathBuf) -> Self {
         ctx.user.store(access.open, Ordering::Relaxed);
         let st = state::read(&state_file);
-        let tb = |hint| TextBox::new(hint, ctx.cache.clone());
+        let tb = |hint| TextBox::new(hint, zen_inbox::attach::root(&ctx.home));
         App {
             out: Vec::new(),
             quit: false,
@@ -628,6 +650,9 @@ impl App {
             free_id: String::new(),
             free_rev: 0,
             md: Md::default(),
+            home: ctx.home.clone(),
+            paste: paste::Paste::default(),
+            housekeeping: ctx.housekeeping,
             talk_from: Screen::Session,
             talk_cursor: 0,
             talk_told: String::new(),
@@ -688,6 +713,14 @@ impl App {
     /// The first reads.
     pub(crate) fn start(&mut self, w: usize, h: usize) {
         (self.w, self.h) = (w, h);
+        if std::mem::take(&mut self.housekeeping) {
+            // The disk cleanup is for the user's own panel alone.
+            let disk = self.is_user();
+            self.cmd(move |c| {
+                crate::cleanup::at_start(&c.home, disk);
+                None
+            });
+        }
         self.fetch();
         self.reload();
     }
@@ -1073,6 +1106,7 @@ impl App {
         self.handle(msg);
         self.quit_once_done();
         if self.scr != scr {
+            self.paste_moved();
             self.scroll = match (scr, self.scr) {
                 // A thread places itself as it opens.
                 (_, Screen::Thread) => self.scroll,
@@ -1187,7 +1221,8 @@ impl App {
             Msg::Refiled { res, snap } => self.on_refiled(res, snap),
             Msg::Scanned(r) => self.on_scanned(r),
             Msg::DeliveryDone { flash, ok, snap } => self.on_delivery_done(flash, ok, snap),
-            Msg::Clipboard(image, text) => self.on_clipboard(image, text),
+            Msg::Clipboard(clip) => self.on_clipboard(clip),
+            Msg::SendLimit(n) => self.on_send_limit(n),
         }
     }
 
@@ -1237,49 +1272,6 @@ impl App {
         }
     }
 
-    fn on_paste(&mut self, text: &str) {
-        if !self.busy.is_empty() || self.text_box().is_none() {
-            return;
-        }
-        if text.is_empty() {
-            // What a terminal sends for a clipboard with no text on it.
-            self.read_clipboard();
-            return;
-        }
-        if let Some(Err(e)) = self.text_box().map(|b| b.paste(text)) {
-            self.say(format!("could not paste: {e}"), false);
-        }
-    }
-
-    fn read_clipboard(&mut self) {
-        self.cmd(|_| {
-            let image = crate::clipboard::image();
-            let text = if image.is_none() {
-                crate::clipboard::text()
-            } else {
-                None
-            };
-            Some(Msg::Clipboard(image, text))
-        });
-    }
-
-    fn on_clipboard(&mut self, image: Option<Vec<u8>>, text: Option<String>) {
-        let Some(b) = self.text_box() else {
-            return;
-        };
-        let done = match (image, text) {
-            (Some(png), _) => b.paste_image(&png),
-            (None, Some(t)) => b.paste(&t),
-            (None, None) => {
-                self.say("nothing to paste: the clipboard is empty", false);
-                return;
-            }
-        };
-        if let Err(e) = done {
-            self.say(format!("could not paste: {e}"), false);
-        }
-    }
-
     fn on_key(&mut self, k: KeyEvent) {
         let name = key_name(&k);
         if name == "ctrl+c" {
@@ -1303,6 +1295,9 @@ impl App {
             return;
         }
         let w = self.w;
+        if self.text_box().is_some() {
+            self.clear_paste_note();
+        }
         if let Some(b) = self.text_box() {
             // pgup and pgdn have no use in a box that follows its cursor.
             match b.key(k, w) {
@@ -1392,14 +1387,21 @@ impl App {
 
     /// ctrl+d in a text box.
     fn submit(&mut self) {
+        if !self.fits() {
+            return;
+        }
+        // A read still running must not join a later message.
+        self.cancel_read();
         match self.scr {
             Screen::Free => self.save_free(true),
             Screen::Reply => self.send_reply(),
             Screen::TalkNote => {
+                self.ti.keep();
                 let note = self.ti.value().trim().to_owned();
                 self.resolve(note);
             }
             Screen::ReviewNote => {
+                self.ti.keep();
                 let note = self.ti.value().trim().to_owned();
                 if let Some(p) = &mut self.p {
                     p.note.clone_from(&note);
@@ -1415,6 +1417,10 @@ impl App {
 
     /// esc in a text box.
     fn cancel(&mut self) {
+        // Esc on a free answer saves it.
+        if self.scr == Screen::Free && !self.fits() {
+            return;
+        }
         match self.scr {
             Screen::Free => self.save_free(false),
             Screen::Reply => self.close_reply(),
@@ -1502,6 +1508,7 @@ impl App {
     /// q: leaves once every queued draft write has landed.
     fn leave(&mut self) {
         self.quitting = true;
+        self.cancel_read();
         self.write_drafts();
         self.quit_once_done();
         if !self.quit && self.sending() {

@@ -20,6 +20,8 @@ mod pictures;
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata");
 const NOW: &str = "2026-12-01T12:00:00Z";
 
+mod paste;
+
 /// Runs `test` again in a child whose clock is pinned to [`NOW`]; true in
 /// that child, which then does the work.
 fn pinned(test: &str) -> bool {
@@ -225,6 +227,9 @@ impl Drv {
         let mut ctx = Ctx::new(db, client, Box::new(|c| c.verify_cockpit()));
         ctx.quota = (dir.join("quota.json"), dir.join("claude-quota.json"));
         ctx.cache = dir.join("cache");
+        ctx.home = dir.join("home");
+        // No test reads the real clipboard.
+        ctx.clip = Box::new(|_, _| Ok(crate::clipboard::Data::default()));
         let mut app = App::new(&ctx, access, dir.join("state.json"));
         let ahead: Arc<Mutex<i64>> = Arc::default();
         let copied: Arc<Mutex<Vec<String>>> = Arc::default();
@@ -295,6 +300,7 @@ impl Drv {
             "pgdown" => KeyCode::PageDown.into(),
             "pgup" => KeyCode::PageUp.into(),
             "backspace" => KeyCode::Backspace.into(),
+            "delete" => KeyCode::Delete.into(),
             k if k.starts_with("ctrl+") => ctrl(k.chars().last().unwrap_or(' ')),
             k => KeyCode::Char(k.chars().next().unwrap_or(' ')).into(),
         }));
@@ -844,67 +850,11 @@ fn a_resize_keeps_the_place() {
 
 // ---------------------------------------------------------- pastes, images --
 
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDRfake";
-
 /// The path between `lead` and `end` in a pointer the input wrote.
 fn pointed(text: &str, lead: &str, end: &str) -> PathBuf {
     let path = text.split(lead).nth(1).and_then(|s| s.split(end).next());
     assert!(path.is_some(), "no {lead} in {text}");
     PathBuf::from(path.unwrap_or_default())
-}
-
-#[test]
-fn a_big_paste_is_a_chip_and_chief_gets_the_full_text() {
-    if !pinned("a_big_paste_is_a_chip_and_chief_gets_the_full_text") {
-        return;
-    }
-    let mut d = Drv::open("chip", "rich");
-    let big: String = (1..=12)
-        .map(|i| format!("line {i}\tof ünïcode\n"))
-        .collect();
-    d.keys(&["c", "type:see "]);
-    d.event(Event::Paste(big.clone()));
-    d.key("type: ok?");
-    d.shows("see [Pasted text #1 +12 lines] ok?");
-    d.hides("line 3");
-    // The draft and its chip stay across esc.
-    d.keys(&["esc", "c"]);
-    d.shows("[Pasted text #1 +12 lines]");
-    d.key("ctrl+d");
-    assert_eq!(d.fake.w().chiefs, [format!("see {big} ok?")]);
-    let stored = d.db(|ib| ib.chats(""));
-    assert_eq!(stored[0].text, format!("see {big} ok?"));
-    d.key("c");
-    d.hides("Pasted text");
-}
-
-#[test]
-fn an_image_and_a_dropped_path_reach_chief_as_files() {
-    if !pinned("an_image_and_a_dropped_path_reach_chief_as_files") {
-        return;
-    }
-    let mut d = Drv::open("image", "rich");
-    let shot = d.dir.join("My Shot.png");
-    assert!(std::fs::write(&shot, PNG).is_ok());
-    d.key("c");
-    d.send(Msg::Clipboard(Some(PNG.to_vec()), None));
-    d.key("space");
-    d.event(Event::Paste(shot.display().to_string().replace(' ', "\\ ")));
-    assert!(std::fs::remove_file(&shot).is_ok());
-    d.key("ctrl+d");
-    let sent = d.fake.w().chiefs[0].clone();
-    for n in 1..=2 {
-        let path = pointed(&sent, &format!("[Image #{n}: "), "]");
-        assert_eq!(std::fs::read(&path).ok().as_deref(), Some(PNG), "{sent}");
-    }
-    // Not an image, and nothing at all: said, not inserted.
-    d.key("c");
-    d.send(Msg::Clipboard(Some(b"plain".to_vec()), None));
-    d.shows("could not paste: not an image");
-    d.send(Msg::Clipboard(None, None));
-    d.shows("the clipboard is empty");
-    d.send(Msg::Clipboard(None, Some("just text".into())));
-    d.shows("┃ just text");
 }
 
 #[test]

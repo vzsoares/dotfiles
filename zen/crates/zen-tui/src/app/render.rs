@@ -346,7 +346,8 @@ impl App {
     }
 
     /// The screen's text box in the rows `top` and the footer leave.
-    fn view_box(&self, top: Vec<L>) -> Frame {
+    fn view_box(&self, mut top: Vec<L>) -> Frame {
+        top.extend(self.toast(self.paste_line(), BANNER));
         let b = match self.scr {
             Screen::Free | Screen::Reply => &self.ta,
             Screen::Chief => &self.chief_ta,

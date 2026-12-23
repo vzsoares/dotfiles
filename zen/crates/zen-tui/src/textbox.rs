@@ -1,11 +1,11 @@
 //! The one free-text box: multi-line, soft wrapped, enter adds a line. A big
-//! paste goes in as a chip and an image as a pointer (see [`Input`]).
+//! paste and pasted files go in as chips (see [`Input`]).
 
 use std::cell::Cell;
-use std::io;
 use std::ops::Range;
 use std::path::PathBuf;
 
+use chrono::{DateTime, TimeZone};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -39,13 +39,14 @@ pub enum Edit {
 }
 
 impl TextBox {
-    pub fn new(placeholder: &'static str, dir: PathBuf) -> Self {
+    /// `root` is the attach folder pasted files are copied under.
+    pub fn new(placeholder: &'static str, root: PathBuf) -> Self {
         TextBox {
             text: String::new(),
             at: 0,
             top: Cell::new(0),
             placeholder,
-            input: Input::new(dir),
+            input: Input::new(root),
         }
     }
 
@@ -80,22 +81,47 @@ impl TextBox {
         self.at += s.len();
     }
 
-    /// Inserts a terminal paste or a dropped file path.
-    pub fn paste(&mut self, text: &str) -> io::Result<()> {
+    /// Inserts a pasted text.
+    pub fn paste(&mut self, text: &str) {
         // Most terminals send a pasted newline as CR.
         let s = if text.contains('\n') {
-            self.input.paste(text)?
+            self.input.paste(text)
         } else {
-            self.input.paste(&text.replace('\r', "\n"))?
+            self.input.paste(&text.replace('\r', "\n"))
         };
         self.insert(&s);
+    }
+
+    /// Inserts a chip for each file; a refusal inserts nothing.
+    pub fn attach<Tz: TimeZone>(
+        &mut self,
+        paths: &[String],
+        now: &DateTime<Tz>,
+    ) -> Result<(), String>
+    where
+        Tz::Offset: std::fmt::Display,
+    {
+        let chips = self.input.attach(paths, &self.text, now)?;
+        self.insert(&chips);
         Ok(())
     }
 
-    pub fn paste_image(&mut self, bytes: &[u8]) -> io::Result<()> {
-        let s = self.input.paste_image(bytes)?;
-        self.insert(&s);
-        Ok(())
+    /// The message left or was saved: its files stay for the receiver.
+    pub fn keep(&mut self) {
+        self.input.keep(&self.text);
+    }
+
+    /// The box was left.
+    pub fn leave(&mut self) {
+        self.input.leave(&self.text);
+    }
+
+    fn backspace(&mut self) {
+        let from = match self.input.take_file(&self.text[..self.at]) {
+            Some(n) => self.at - n,
+            None => self.before(),
+        };
+        self.delete(from..self.at);
     }
 
     fn before(&self) -> usize {
@@ -155,9 +181,7 @@ impl TextBox {
             (KeyCode::Char('v'), true, _) => return Edit::Clipboard,
             (KeyCode::Enter, ..) | (KeyCode::Char('m' | 'j'), true, _) => self.insert("\n"),
             (KeyCode::Tab, ..) => self.insert("    "),
-            (KeyCode::Backspace, false, false) | (KeyCode::Char('h'), true, _) => {
-                self.delete(self.before()..self.at);
-            }
+            (KeyCode::Backspace, false, false) | (KeyCode::Char('h'), true, _) => self.backspace(),
             (KeyCode::Backspace, ..) | (KeyCode::Char('w'), true, _) => {
                 self.delete(self.word_before()..self.at);
             }
@@ -199,6 +223,9 @@ impl TextBox {
             (KeyCode::End, ..) | (KeyCode::Char('e'), true, _) => self.at = self.line_end(),
             (KeyCode::Char(c), false, false) => self.insert(c.encode_utf8(&mut [0; 4])),
             _ => {}
+        }
+        if self.is_blank() {
+            self.input.leave(&self.text);
         }
         Edit::Typed
     }
@@ -425,12 +452,12 @@ mod tests {
     fn one_backspace_takes_a_chip_whole() {
         let mut t = tb("see ");
         let big = "x\ny\rz\n1\n2";
-        assert!(t.paste(big).is_ok());
+        t.paste(big);
         assert_eq!(t.shown(), "see [Pasted text #1 +5 lines]");
         assert_eq!(t.value(), format!("see {big}"));
         press(&mut t, 80, KeyCode::Backspace, KeyModifiers::NONE);
         assert_eq!(t.shown(), "see ");
-        assert!(t.paste("a\rb").is_ok());
+        t.paste("a\rb");
         assert_eq!(t.value(), "see a\nb");
     }
 }

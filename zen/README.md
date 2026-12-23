@@ -14,7 +14,7 @@ they replace.
 | `zen-core` | the Python tools' option grammar, paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks, and the inbox schema as one SQL file per version (`src/inbox/`), which zen-inbox runs and tests seed from; the telemetry DDL is shipped for tests only, since the Go writer still owns it |
-| `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' `[Pasted text #N +L lines]` chips (expanded on send), images saved to `~/.cache/zen/cockpit/` as `[Image #N: <path>]` (clipboard via osascript, wl-paste or xclip, or a dropped path), and a message over the send limit written there and sent as a pointer |
+| `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' paste chips, the clipboard read (osascript, wl-paste or xclip) and the cleanup at start |
 | `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
 
 `zen merge` is behind `scripts/merge.py`: no first-use check (exit 9), no `first_use`
@@ -151,11 +151,20 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   `sessions --json` every 30 s; every 30 s it also rereads the db for the ages.
   Only the WAL file is watched, because closing a handle on the db file itself
   would drop sqlite's locks.
-- **Text boxes.** All of them take pasted-text chips and images: `ctrl+v` (or an
-  empty paste) reads the clipboard, a dropped image path is copied. One
-  backspace removes a chip. A chat or note reply over the send limit goes as a
-  pointer to a file (the Go panel refuses the chat and cuts the reply). Files
-  land in `~/.cache/zen/cockpit/` and are never deleted.
+- **Text boxes.** Pasting files, screenshots and text works as `inbox/README.md`
+  says under "Pasting files and screenshots into a text box", with two
+  differences: a paste over 800 bytes or 3 lines goes in as a `[Pasted text #N
+  +L lines]` chip, expanded on send, and a chat or note reply over the send
+  limit goes as a pointer to a file in `~/.cache/zen/cockpit/`, `[Attached: …]`
+  lines included (the Go panel refuses it).
+- **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
+  panel, so do a `~/.cache/zen/proof/<task>/` folder where nothing changed for
+  14 days, unless the board lists the task as open, and every copy past the
+  newest 5 of each database in `~/.cache/zen/backups/` (names
+  `zen-flow[-tag]`, `nanduti`, `nanduti-state`, `core-local`, `core-wt-<n>`
+  with a `YYYYMMDD[-HHMM]` stamp). A link, an unknown name or a board that
+  cannot be read (`zen-board check --json`) removes nothing. Each removal is a
+  line in `~/.cache/zen/cleanup.log`.
 - **Resize.** Text wraps down to 10 columns, scrolled text keeps its place, and
   a box takes the rows the screen has.
 - **Markdown.** Code blocks have one colour (no token colours), wrapped list

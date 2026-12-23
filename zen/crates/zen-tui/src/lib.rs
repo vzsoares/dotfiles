@@ -2,6 +2,7 @@
 //! walk through a session's questions, notes, chats to chief and deliveries.
 
 mod app;
+mod cleanup;
 pub mod clipboard;
 pub mod guard;
 pub mod input;

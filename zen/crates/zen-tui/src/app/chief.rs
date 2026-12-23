@@ -201,6 +201,7 @@ impl App {
         self.busy.clear();
         self.take(m.snap);
         if m.waiting {
+            self.chief_ta.keep();
             self.chief_ta.reset();
             let why = if is_deferred(&m.error) {
                 m.error
@@ -219,6 +220,7 @@ impl App {
             self.say(why, false);
             return;
         }
+        self.chief_ta.keep();
         self.chief_ta.reset();
         let flash = if m.error.is_empty() {
             format!("message {} queued for chief", m.id)

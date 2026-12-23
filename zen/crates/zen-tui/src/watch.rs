@@ -250,6 +250,7 @@ fn dark() -> bool {
 pub fn run(mut ctx: Ctx) -> Result<(), String> {
     let access = guard::access(&*ctx.client);
     ctx.board = true;
+    ctx.housekeeping = true;
     // Fails before the screen changes, and leaves the WAL file in place.
     ctx.read(|ib: &Inbox| ib.notes(false).map(drop))
         .map_err(|e| e.msg)?;

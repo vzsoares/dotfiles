@@ -183,6 +183,10 @@ impl App {
 
     pub(super) fn on_note_sent(&mut self, res: Result<NoteDelivery, String>, snap: Snap) {
         self.busy.clear();
+        // Stored, whatever its delivery: the receiver reads the files by path.
+        if res.is_ok() {
+            self.ta.keep();
+        }
         self.take(snap);
         let res = match res {
             Ok(r) => r,
