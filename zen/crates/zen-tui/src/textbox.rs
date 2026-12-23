@@ -66,10 +66,10 @@ impl TextBox {
     }
 
     pub fn set(&mut self, text: &str) {
-        self.text = text.to_owned();
+        self.input.clear();
+        self.text = self.input.restore(text);
         self.at = self.text.len();
         self.top.set(0);
-        self.input.clear();
     }
 
     pub fn reset(&mut self) {

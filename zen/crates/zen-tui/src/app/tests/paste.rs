@@ -591,3 +591,23 @@ fn a_reopened_answer_is_measured_against_the_real_limit() {
     d.key("ctrl+d");
     assert_ne!(d.app.scr, Screen::Free, "{}", d.view());
 }
+
+#[test]
+fn a_reopened_draft_shows_chips_that_can_be_removed() {
+    if !pinned("paste::a_reopened_draft_shows_chips_that_can_be_removed") {
+        return;
+    }
+    let mut d = Drv::open("paste-reopen", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "f"]);
+    let a = file(&d, "a.png", 5);
+    paste(&mut d, &a);
+    d.key("esc");
+    d.shows("draft: free text: [Image: a.png · 5 B]");
+    d.hides("[Attached:");
+    d.key("f");
+    d.shows("┃ [Image #1: a.png · 5 B]");
+    d.hides("[Attached:");
+    d.keys(&["backspace", "type:none", "esc"]);
+    assert_eq!(d.db(Inbox::drafts)["570.1"].text, "none");
+}

@@ -124,14 +124,7 @@ impl Input {
         self.draft = Some(dir);
         let mut out = String::new();
         for s in stored {
-            self.next += 1;
-            let word = if is_image(&s.name) { "Image" } else { "File" };
-            let label = format!(
-                "[{word} #{}: {} · {}]",
-                self.next,
-                short_name(&s.name),
-                size_text(s.bytes)
-            );
+            let label = self.new_label(&s.name, s.bytes);
             out += &label;
             out.push(' ');
             self.files.push(FileChip {
@@ -191,6 +184,51 @@ impl Input {
             }
         }
         out.join("\n")
+    }
+
+    /// A saved message put back in the box: each `[Attached:` line naming a
+    /// draft copy is a chip again. The saved text still points at that copy,
+    /// so removing the chip leaves the file for the draft prune.
+    pub fn restore(&mut self, text: &str) -> String {
+        let lines: Vec<String> = text
+            .split('\n')
+            .map(|line| self.chip_of(line).unwrap_or_else(|| line.to_owned()))
+            .collect();
+        lines.join("\n")
+    }
+
+    fn chip_of(&mut self, line: &str) -> Option<String> {
+        let (path, size) = attached_line(line)?;
+        let path = PathBuf::from(path);
+        let dir = path.parent()?;
+        if dir.parent() != Some(self.root.join("draft").as_path()) {
+            return None;
+        }
+        let meta = fs::symlink_metadata(&path).ok()?;
+        if !meta.is_file() || size_text(meta.len()) != size {
+            return None;
+        }
+        let dir = dir.to_path_buf();
+        let label = self.new_label(path.file_name()?.to_str()?, meta.len());
+        self.draft.get_or_insert(dir);
+        self.files.push(FileChip {
+            label: label.clone(),
+            path,
+            bytes: meta.len(),
+            kept: true,
+        });
+        Some(label)
+    }
+
+    fn new_label(&mut self, name: &str, bytes: u64) -> String {
+        self.next += 1;
+        format!(
+            "[{} #{}: {} · {}]",
+            word(name),
+            self.next,
+            short_name(name),
+            size_text(bytes)
+        )
     }
 
     /// The length of the chip that ends `text`, so the cursor takes it whole.
@@ -278,6 +316,32 @@ impl Input {
             let _ = fs::remove_dir(d);
         }
     }
+}
+
+/// The path and size of a line that is one `[Attached: <path> (<size>)]`.
+fn attached_line(line: &str) -> Option<(&str, &str)> {
+    let inner = line.strip_prefix("[Attached: ")?.strip_suffix(")]")?;
+    inner.rsplit_once(" (")
+}
+
+/// `text` for a preview: each attached draft copy by its name and size, not
+/// its path.
+pub fn short_attached(text: &str) -> String {
+    let short = |line: &str| {
+        let (path, size) = attached_line(line)?;
+        let (_, copy) = path.split_once("/.cache/zen/attach/draft/")?;
+        let name = copy.rsplit('/').next()?;
+        Some(format!("[{}: {} · {size}]", word(name), short_name(name)))
+    };
+    let lines: Vec<String> = text
+        .split('\n')
+        .map(|l| short(l).unwrap_or_else(|| l.to_owned()))
+        .collect();
+    lines.join("\n")
+}
+
+fn word(name: &str) -> &'static str {
+    if is_image(name) { "Image" } else { "File" }
 }
 
 fn is_image(name: &str) -> bool {

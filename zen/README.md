@@ -152,8 +152,9 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   Only the WAL file is watched, because closing a handle on the db file itself
   would drop sqlite's locks.
 - **Text boxes.** Pasting files, screenshots and text works as `inbox/README.md`
-  says under "Pasting files and screenshots into a text box", with two
-  differences: a paste over 800 bytes or 3 lines goes in as a `[Pasted text #N
+  says under "Pasting files and screenshots into a text box". Differences: a
+  saved answer or note reopens with its chips (removing one there leaves the
+  copy to the 14-day prune), and previews name the file, not its path; a paste over 800 bytes or 3 lines goes in as a `[Pasted text #N
   +L lines]` chip, expanded on send, and a chat or note reply over the send
   limit goes as a pointer to a file in `~/.cache/zen/cockpit/`, `[Attached: …]`
   lines included (the Go panel refuses it).

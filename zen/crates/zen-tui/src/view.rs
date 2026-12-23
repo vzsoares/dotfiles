@@ -593,7 +593,7 @@ pub fn staged_text(d: &Decision, s: Option<&Draft>) -> String {
     match s {
         None => "skipped".into(),
         Some(s) if s.kind == "pick" => format!("{}: {}", s.option, d.option_text(&s.option)),
-        Some(s) => format!("free text: {}", s.text),
+        Some(s) => format!("free text: {}", crate::input::short_attached(&s.text)),
     }
 }
 

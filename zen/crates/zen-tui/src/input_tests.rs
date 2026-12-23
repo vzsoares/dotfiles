@@ -394,3 +394,62 @@ fn percent_decode_rejects_bad_escapes() {
     assert_eq!(percent_decode("/a%2"), None);
     assert_eq!(percent_decode("/a%zz"), None);
 }
+
+#[test]
+fn a_saved_message_gets_its_chips_back() {
+    let (src, root) = (tmp("back-src"), tmp("back-root"));
+    let mut first = Input::new(root.clone());
+    let chips = added(
+        &mut first,
+        &[file(&src, "a.png", 5), file(&src, "n (1).txt", 2048)],
+    );
+    let saved = first.expand(&format!("see {chips}ok"));
+    first.keep(&chips);
+    first.clear();
+
+    let mut inp = Input::new(root.clone());
+    let shown = inp.restore(&saved);
+    assert_eq!(
+        shown,
+        "see\n[Image #1: a.png · 5 B]\n[File #2: n (1).txt · 2 KB]\nok"
+    );
+    assert_eq!(inp.expand(&shown), saved);
+    // Backspace drops the chip; the saved text still names the copy.
+    let cut = shown.trim_end_matches("\nok");
+    assert_eq!(
+        inp.take_file(cut),
+        Some("[File #2: n (1).txt · 2 KB]".len())
+    );
+    assert_eq!(copies(&root).len(), 2);
+    let added = added(&mut inp, &[file(&src, "b", 1)]);
+    assert_eq!(added, "[File #3: b · 1 B] ");
+    assert_eq!(drafts(&root).len(), 1, "one folder a message");
+}
+
+#[test]
+fn only_a_draft_copy_as_written_becomes_a_chip() {
+    let (src, root) = (tmp("odd-src"), tmp("odd-root"));
+    let mut first = Input::new(root.clone());
+    let chips = added(&mut first, &[file(&src, "a.png", 5)]);
+    let line = first.expand(chips.trim_end());
+    let outside = format!("[Attached: {} (5 B)]", src.join("a.png").display());
+    for text in [
+        outside,
+        line.replace("(5 B)", "(6 B)"),
+        line.replace("a.png", "gone.png"),
+        format!("typed {line}"),
+        "[Attached: nonsense]".into(),
+    ] {
+        assert_eq!(Input::new(root.clone()).restore(&text), text);
+    }
+}
+
+#[test]
+fn a_preview_names_a_draft_copy_and_leaves_other_text() {
+    assert_eq!(
+        short_attached("see\n[Attached: /h/.cache/zen/attach/draft/x-1/a.png (5 B)]"),
+        "see\n[Image: a.png · 5 B]"
+    );
+    let other = "[Attached: /tmp/a.png (5 B)]";
+    assert_eq!(short_attached(other), other);
+}
