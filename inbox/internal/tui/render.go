@@ -167,7 +167,7 @@ func span(n, room, off, cur int) (int, int) {
 // layout is the screen's rows with the body cut to the pane, the body offset
 // it settled on and the body rows shown.
 func (m *Model) layout(follow bool) ([]string, int, int) {
-	f := m.frame()
+	f := m.pasteFrame(m.frame())
 	top := m.lines(f.top)
 	body := m.lines(f.body)
 	menu := m.lines(f.menu)

@@ -356,6 +356,8 @@ type Model struct {
 	dlWhy      string
 	dlScanning bool
 	dlScanAt   time.Time
+
+	paste pasteState
 }
 
 func New(ib *inbox.Inbox, client am.Client) *Model {
@@ -396,6 +398,7 @@ func Watch(client am.Client) func(*inbox.Inbox) error {
 		verify := func() (am.CockpitVerification, string) { return guard.YoloCockpit(am.VerifyCockpit) }
 		ok, reason, viaCockpit := openToUser(guard.Current, verify)
 		ib.User.Store(ok)
+		pruneDrafts(inbox.Now())
 		m := New(ib, client)
 		m.lookup = inbox.BoardLookup(boardBin())
 		m.prodBlock = reason
@@ -1525,6 +1528,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		idle = lm.snap.reused && m.body != nil
 	}
 	_, cmd := m.update(msg)
+	m.pasteSync()
 	if _, ok := msg.(tickMsg); ok {
 		return m, cmd
 	}
@@ -1678,6 +1682,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case openedMsg:
 		m.onOpened(msg)
 		return m, nil
+	case pasteReadMsg:
+		return m, m.onPasteRead(msg)
 	case tea.KeyMsg:
 		return m.key(msg)
 	}
@@ -1829,6 +1835,9 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.busy != "" {
 		return m, nil
+	}
+	if cmd, ok := m.keyPaste(msg); ok {
+		return m, cmd
 	}
 	if m.scr == scConfirm {
 		return m.keyConfirm(k)
@@ -2472,7 +2481,7 @@ func (m *Model) keyFree(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // than the one the text was typed against keeps the box open until the next press.
 func (m *Model) saveFree(send bool) tea.Cmd {
 	d, ok := m.decision(m.p.cur)
-	text := m.ta.Value()
+	text := m.sendText(&m.ta)
 	if !ok || pyfmt.Blank(text) {
 		m.scr, m.flash = scWalk, ""
 		return nil
@@ -2664,7 +2673,7 @@ func (m *Model) keyNote(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	submit, cancel, cmd := keyInput(&m.ti, msg)
 	switch {
 	case submit:
-		return m, m.resolveCmd(strings.TrimSpace(m.ti.Value()))
+		return m, m.resolveCmd(strings.TrimSpace(m.sendText(&m.ti)))
 	case cancel:
 		return m, m.resolveCmd("")
 	}
@@ -2676,7 +2685,7 @@ func (m *Model) keyReviewNote(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	submit, cancel, cmd := keyInput(&m.ti, msg)
 	switch {
 	case submit:
-		m.p.note = strings.TrimSpace(m.ti.Value())
+		m.p.note = strings.TrimSpace(m.sendText(&m.ti))
 		return m, m.sendCmd(m.p.note)
 	case cancel:
 		m.scr, m.cursor = scReview, 0

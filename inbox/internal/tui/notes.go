@@ -282,7 +282,7 @@ func (m *Model) keyReply(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.scr = scNote
 			return m, nil
 		}
-		return m, m.replyCmd(m.note, m.ta.Value())
+		return m, m.replyCmd(m.note, m.sendText(&m.ta))
 	}
 	return m, cmd
 }

@@ -157,6 +157,37 @@ adds later and `zen-inbox attachments <id> [--json]` lists them in attach order.
   a failing one shows its last stderr line.
 - A thread header keeps `o` for opening the thread; in a text box `o` types an o; the Agents screen has no `o`.
 
+### Pasting files and screenshots into a text box
+
+Every text box of the panel (message to chief, free-text answer, note reply, the talk and review
+notes, and refile for text only) takes files from the clipboard or the terminal. The model box does not.
+
+- **A pasted or dragged path** (bracketed paste, also Finder drag, `~/`, `file://`, quotes, `\ `
+  escapes; several by newline or spaces) becomes one chip per file: `[File #1: notes.txt · 10 B]`,
+  `[Image #2: shot.png · 214 KB]`. One path that does not exist, or a relative one, makes the whole
+  paste plain text, unchanged. A folder, a dangling link or a file over a cap is refused with one line
+  (`not pasted: big.bin: over the per-file cap (10 MiB)`) and nothing is inserted.
+- **`ctrl+v`**, or an empty paste (`cmd+v` of a non-text clipboard), reads the clipboard off the UI
+  thread, at most 5 s, as an image, then a list of files, then text. A line `reading clipboard…` shows
+  while it runs; the box stays usable. On macOS it is one `osascript` (JavaScript) call on the general
+  pasteboard, or `pngpaste` first when installed; on Linux `wl-paste` or `xclip`. Failures are a line:
+  `nothing to paste: the clipboard has no image, file or text`, `clipboard read timed out after 5 s`,
+  `clipboard read failed: <program> exited N: ...`; under ssh (`SSH_CONNECTION` or `SSH_TTY`) the line
+  adds that the Mac's clipboard is read, not yours. A read whose box was left, sent or closed meanwhile
+  is dropped and its temp copy removed; it never lands in another message.
+- **Where the copy goes:** `~/.cache/zen/attach/draft/<yyyymmdd-hhmmss>-<n>/` (0700, files 0600), one
+  folder per message, made at its first paste. Caps count the folder: 10 MiB a file, 12 files and 25 MiB
+  a message. One backspace right after a chip removes it and its copy; editing the label makes it plain
+  text and its copy goes. Clearing or leaving a message for good removes its folder. A send keeps the
+  folder, because the receiver reads the file by path; a failed send keeps text, chips and files in the
+  box. A draft saved with esc (free-text answer) keeps its copy too. Folders older than 14 days are
+  pruned when the panel starts. Pasted files are never written to a note body, the board or a commit.
+- **What the receiver gets:** each chip becomes its own line, `[Attached: <absolute path> (214 KB)]`,
+  in the message text. File names are cleaned first: control characters, escape codes, brackets and
+  invisible formatting become `_`, so a name cannot break the line or reach the screen as a command.
+  A message that would pass the send limit is refused in the box (a reply would be cut by the store).
+- Text pasted in is not turned into a file; a chip-less box behaves exactly as before.
+
 ## Delete
 
 `zen-inbox delete [ID]... [--task N] [--purge] [--dry-run] [--json]` hides notes

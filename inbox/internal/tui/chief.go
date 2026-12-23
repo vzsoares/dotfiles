@@ -168,7 +168,7 @@ func (m *Model) keyChief(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case cancel:
 		return m, m.leaveChief("", false)
 	case submit:
-		text := m.chiefTA.Value()
+		text := m.sendText(&m.chiefTA)
 		if pyfmt.Blank(text) {
 			return m, nil
 		}
