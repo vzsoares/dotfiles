@@ -349,9 +349,13 @@ def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def log_event(event: str, key: str, old: str, new: str) -> None:
+def stuck_line(label: str, previous: str) -> str:
+    return f"stuck: session {label} needs a restart on {previous}"
+
+
+def log_event(event: str, key: str, old: str, new: str, detail: str = "") -> None:
     with (cache_dir() / "overlay.log").open("a") as log:
-        log.write(f"{now()} {event} {key} {old} -> {new}\n")
+        log.write(f"{now()} {event} {key} {old} -> {new}{detail}\n")
 
 
 def source_models(entry: dict) -> dict[str, set[str] | None]:
@@ -395,6 +399,7 @@ def switch(name: str, tier: str, entry: dict, model: str) -> str:
     with overlay_update() as data:
         extra = data.setdefault(name, {})
         extra.get("skip", {}).pop(model, None)
+        extra.get("stuck", {}).pop(model, None)
         if entry.get("availability") == "allowlist" and model not in entry["allowlist"]:
             extra.setdefault("allow", {})[model] = entry["allowlist"][previous]
         extra.setdefault("tiers", {})[tier] = {
@@ -408,7 +413,9 @@ def switch(name: str, tier: str, entry: dict, model: str) -> str:
     return previous
 
 
-def undo(data: dict, name: str, tier: str, reason: str) -> tuple[str, str]:
+def undo(
+    data: dict, name: str, tier: str, reason: str, stuck: dict[str, str] | None = None
+) -> tuple[str, str]:
     """Drop one overlay switch and remember not to repeat it."""
     extra = data[name]
     change = extra["tiers"].pop(tier)
@@ -423,6 +430,8 @@ def undo(data: dict, name: str, tier: str, reason: str) -> tuple[str, str]:
             "at": now(),
         }
     extra.setdefault("skip", {})[model] = reason
+    if stuck:
+        extra.setdefault("stuck", {})[model] = {"previous": previous, "sessions": stuck}
     if not any(row["model"] == model for row in extra["tiers"].values()):
         extra.get("allow", {}).pop(model, None)
     log_event(
@@ -430,6 +439,7 @@ def undo(data: dict, name: str, tier: str, reason: str) -> tuple[str, str]:
         f"{name}/{tier}",
         model,
         previous,
+        "".join(f"; {stuck_line(label, previous)}" for label in (stuck or {}).values()),
     )
     return model, previous
 
@@ -452,13 +462,17 @@ def pending() -> list[tuple[str, str, dict]]:
     ]
 
 
-def claude_verdict(model: str, since: datetime, sessions: list) -> str | None:
-    """'failed' or 'confirmed' from the transcripts of sessions on `model`.
+def claude_verdict(
+    model: str, since: datetime, sessions: list
+) -> tuple[str | None, dict[str, str]]:
+    """'failed' or 'confirmed' from the transcripts of sessions on `model`, and
+    the rejected sessions as {id: "name (id)"}.
 
     nanduti exits 0 for a rejected model; only the transcript shows it.
     """
     base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     verdict = None
+    stuck: dict[str, str] = {}
     for session in sessions:
         conversation = session.get("agent_session_id")
         if session.get("model") != model or not conversation:
@@ -478,12 +492,13 @@ def claude_verdict(model: str, since: datetime, sessions: list) -> str | None:
                     if row.get("isApiErrorMessage"):
                         text = row["message"]["content"][0]["text"]
                         if MODEL_ERROR in text and f"({model})" in text:
-                            return "failed"
+                            key = str(session.get("id"))
+                            stuck[key] = f"{session.get('name')} ({key})"
                     elif row["message"]["model"] == model:
                         verdict = "confirmed"
                 except (ValueError, KeyError, TypeError, IndexError):
                     continue
-    return verdict
+    return ("failed" if stuck else verdict), stuck
 
 
 def nanduti_sessions() -> list:
@@ -512,8 +527,9 @@ def settle(usage: bool = False) -> list[str]:
     lines = []
     for name, tier, change in waiting:
         model = change["model"]
+        stuck: dict[str, str] = {}
         if name == "claude":
-            verdict = claude_verdict(
+            verdict, stuck = claude_verdict(
                 model, datetime.fromisoformat(change["at"]), sessions
             )
         else:
@@ -528,8 +544,9 @@ def settle(usage: bool = False) -> list[str]:
             if verdict == "confirmed":
                 row["state"] = "confirmed"
             else:
-                _, previous = undo(data, name, tier, "failed")
+                _, previous = undo(data, name, tier, "failed", stuck)
                 lines.append(f"{model} failed to run, fell back to {previous}")
+                lines += [stuck_line(label, previous) for label in stuck.values()]
     return lines
 
 
@@ -557,10 +574,34 @@ def pin_lines(model: str, previous: str) -> list[str]:
     return lines
 
 
+def stuck_sessions() -> list[str]:
+    """Rejected sessions not yet restarted on another model."""
+    records = [
+        (model, record)
+        for extra in load_overlay().values()
+        for model, record in extra.get("stuck", {}).items()
+    ]
+    if not records:
+        return []
+    live = {
+        (row.get("id"), row.get("model"))
+        for row in nanduti_sessions()
+        if not row.get("archived")
+    }
+    return [
+        stuck_line(label, record["previous"])
+        for model, record in records
+        for key, label in record["sessions"].items()
+        # An empty listing means nanduti did not answer: keep the line.
+        if not live or (key, model) in live
+    ]
+
+
 def models(apply: bool) -> dict[str, list[str]]:
     """Compare each enabled provider's source with its routes."""
     report: dict[str, list[str]] = {
-        key: [] for key in ("new", "gone", "unreachable", "switched", "skipped")
+        key: []
+        for key in ("new", "gone", "unreachable", "switched", "stuck", "skipped")
     }
     extra_lines: list[str] = []
     if apply:
@@ -636,7 +677,9 @@ def models(apply: bool) -> dict[str, list[str]]:
                 )
             if name == "claude":
                 extra_lines += pin_lines(model, previous)
+    report["stuck"] = stuck_sessions()
     report["note"] = [
+        *report["stuck"],
         *report["switched"],
         *report["new"],
         *report["gone"],

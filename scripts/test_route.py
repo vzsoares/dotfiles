@@ -801,7 +801,9 @@ def test_missing_model_settings_is_reported(world, pinned_repo):
 def sessions(world, tmp_path, launch_env, model, row):
     """Fake nanduti listing one session on `model` with one transcript row."""
     manager = tmp_path / "bin" / "nanduti"
-    listing = json.dumps([{"model": model, "agent_session_id": "c1"}])
+    listing = json.dumps(
+        [{"id": "s1", "name": "w1", "model": model, "agent_session_id": "c1"}]
+    )
     manager.write_text(
         '#!/bin/sh\nif [ "$1" = sessions ]; then\n'
         f"echo '{listing}'\n"
@@ -842,14 +844,34 @@ def test_rejected_model_falls_back(world, tmp_path, launch_env):
         "medium",
     ]
     assert f"{NEXT} failed to run, fell back to claude-sonnet-5-6" in result.stderr
+    assert "session w1 (s1) needs a restart on claude-sonnet-5-6" in result.stderr
     log = (route.cache_dir() / "overlay.log").read_text()
-    assert f"fallback claude/normal {NEXT} -> claude-sonnet-5-6" in log
+    assert f"fallback claude/normal {NEXT} -> claude-sonnet-5-6; stuck: " in log
     report = route.models(apply=True)
     assert report["switched"] == []
-    assert report["note"][0].startswith(f"failed before: claude/normal: {NEXT}")
+    assert report["note"][1].startswith(f"failed before: claude/normal: {NEXT}")
     assert normal()["model"] == "claude-sonnet-5-6"
     route.apply_one("claude/normal")
     assert normal()["model"] == NEXT
+
+
+def test_stuck_session_is_named_until_restarted(world, tmp_path, launch_env):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    sessions(world, tmp_path, launch_env, NEXT, rejected(NEXT))
+    line = "stuck: session w1 (s1) needs a restart on claude-sonnet-5-6"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "models", "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    report = json.loads(result.stdout)
+    assert report["stuck"] == [line]
+    assert line in report["note"]
+    assert line in (route.cache_dir() / "overlay.log").read_text()
+    sessions(world, tmp_path, launch_env, "claude-sonnet-5-6", rejected(NEXT))
+    assert route.models(apply=True)["stuck"] == []
 
 
 @pytest.mark.parametrize(

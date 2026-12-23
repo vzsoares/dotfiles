@@ -102,7 +102,8 @@ Fallback: nanduti exits 0 even when the CLI rejects the model, so a failed spawn
 never touches the overlay. While a claude switch is unconfirmed, `spawn` and
 `models` read the transcripts of sessions on the new id: the CLI's "issue with
 the selected model" error reverts it (`failed before`, not re-applied), a real
-reply confirms it. The session that hit the error stays stuck. Codex ids come
+reply confirms it. The session that hit the error stays stuck: the log and the
+note name it (`stuck:`) until it is restarted on another model or removed. Codex ids come
 from the account's own cache and are confirmed by telemetry.
 
 ## Provider setup
