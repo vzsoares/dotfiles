@@ -294,3 +294,60 @@ fn a_partly_refused_amended_send_keeps_the_refused_pick() {
     d.keys(&["enter"]);
     assert_eq!(d.ask("10.1").answer_option, "a");
 }
+
+/// Confirms the session's first unpicked approval, then back to the main list.
+fn pick_and_leave(d: &mut Drv) {
+    full_round(d);
+    d.keys(&["a", "y"]);
+    leave(d);
+}
+
+#[test]
+fn quitting_over_a_pick_is_refused_once() {
+    if !pinned("round::quitting_over_a_pick_is_refused_once") {
+        return;
+    }
+    for key in ["q", "esc"] {
+        let mut d = one_session(&format!("round-quit-{key}"), &user());
+        pick_and_leave(&mut d);
+        d.key(key);
+        assert!(!d.app.quit);
+        d.shows("1 picked, not sent: q again quits and drops it");
+        d.key(key);
+        assert!(d.app.quit);
+    }
+}
+
+#[test]
+fn quitting_with_nothing_picked_or_by_ctrl_c_is_at_once() {
+    if !pinned("round::quitting_with_nothing_picked_or_by_ctrl_c_is_at_once") {
+        return;
+    }
+    // A plain draft is saved, so it holds nothing up.
+    let mut d = one_session("round-quit-draft", &user());
+    full_round(&mut d);
+    d.keys(&["right", "a"]);
+    leave(&mut d);
+    d.key("q");
+    assert!(d.app.quit);
+    let mut d = one_session("round-quit-ctrl", &user());
+    pick_and_leave(&mut d);
+    d.key("ctrl+c");
+    assert!(d.app.quit);
+}
+
+#[test]
+fn a_pick_made_after_a_refused_quit_is_asked_about_again() {
+    if !pinned("round::a_pick_made_after_a_refused_quit_is_asked_about_again") {
+        return;
+    }
+    let mut d = one_session("round-quit-again", &user());
+    pick_and_leave(&mut d);
+    d.key("q");
+    full_round(&mut d);
+    d.keys(&["a", "a", "y"]);
+    leave(&mut d);
+    d.key("q");
+    assert!(!d.app.quit);
+    d.shows("2 picked, not sent: q again quits and drops them");
+}

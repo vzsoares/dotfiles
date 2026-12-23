@@ -173,7 +173,8 @@ differs:
   there. Esc on a review note keeps it, the cursor rests on `Send with note` and
   the review says it was not sent. A talk note takes a second esc to be left
   out. A box whose question closed or note was deleted stays and says so. q and
-  ctrl+c ask once while something typed is unsent.
+  ctrl+c ask once while something typed is unsent; q and esc on the list also
+  ask once while confirmed picks are not sent.
 - **Review all and help.** `o` there opens only the marked question's pictures.
   `?` on a question too tall for the pane scrolls to the help.
 - **No recommendation.** No option is marked and Enter does nothing until an

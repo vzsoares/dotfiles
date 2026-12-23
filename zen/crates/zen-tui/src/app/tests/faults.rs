@@ -402,7 +402,7 @@ fn leaving_says_a_confirmed_approval_is_picked_not_sent() {
     d.shows("drafts kept");
     d.resize(92, 29);
     d.focus_on("#680 ");
-    d.keys(&["enter", "enter", "a", "y", "esc", "esc"]);
+    d.keys(&["enter", "enter", "a", "y", "esc"]);
     d.shows(lost);
     d.focus_on("#680 ");
     d.keys(&["enter", "enter", "left", "?"]);

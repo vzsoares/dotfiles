@@ -489,7 +489,7 @@ pub(crate) struct App {
     /// Per session, the thread of the round its note was typed in.
     note_task: HashMap<String, Option<String>>,
     chief_box: Kept<String>,
-    /// q was refused once over unsent text.
+    /// A quit was refused once over unsent text or picks.
     quit_asked: bool,
     free_id: String,
     free_rev: i64,
@@ -1550,13 +1550,22 @@ impl App {
             }
     }
 
-    /// Refuses the first press of a key that quits while text is unsent.
+    /// Refuses the first press of a key that quits while text is unsent, or,
+    /// except ctrl+c, while confirmed picks are.
     fn ask_quit(&mut self, key: &str) -> bool {
-        if self.quit_asked || !self.unsent() {
+        let typed = self.unsent();
+        let picked = self.picks.len();
+        if self.quit_asked || (!typed && (picked == 0 || key == "ctrl+c")) {
             return false;
         }
         self.quit_asked = true;
-        let text = format!("unsent text: {key} again to quit");
+        let them = if picked == 1 { "it" } else { "them" };
+        let drops = format!("{picked} picked, not sent: {key} again quits and drops {them}");
+        let text = match (typed, picked) {
+            (true, 0) => format!("unsent text: {key} again to quit"),
+            (true, _) => format!("unsent text; {drops}"),
+            (false, _) => drops,
+        };
         if self.scr == Screen::List {
             self.say(text, false);
         } else {
