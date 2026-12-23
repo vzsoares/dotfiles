@@ -125,8 +125,11 @@ pub(super) fn route_for(s: &Session) -> Result<Route, String> {
         }
     }
     let model = field(s, "model");
-    let tier =
-        tier(&routing, model).ok_or_else(|| format!("no routing tier for its model {model:?}"))?;
+    if model.is_empty() {
+        return Err("no model is recorded for it, so there is no Codex one to match".into());
+    }
+    let tier = tier(&routing, model)
+        .ok_or_else(|| format!("{model} has no Codex match (only Haiku, Sonnet and Opus do)"))?;
     let out = match run_merged("zen-route", &["resolve", &tier, "--provider", "codex"]) {
         Some((0, out)) => out,
         Some((_, out)) => return Err(last_line(&out).to_string()),
@@ -252,9 +255,14 @@ fn switch(key: &str) -> Result<String, String> {
             route.model, route.effort
         ));
     }
-    let why = match last_line(&out) {
-        "" => "agent-manager switch failed".to_string(),
-        line => line.to_string(),
+    let lines: Vec<&str> = out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let why = match lines.join(" ") {
+        all if all.is_empty() => "agent-manager switch failed".to_string(),
+        all => all,
     };
     Err(if on_claude {
         format!("{why}; {name} stays on Claude and resumes at the reset")

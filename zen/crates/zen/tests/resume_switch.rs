@@ -342,11 +342,11 @@ fn a_session_that_closed_or_moved_on_is_not_switched() {
 fn a_refused_switch_still_resumes() {
     let f = Fixture::on("refused");
     let child = f.waiting();
-    f.write("refuse", "yolo needs the user\n");
+    f.write("refuse", "yolo needs the user\nask from your shell\n");
     let (code, text) = f.switch();
     assert_eq!(code, 1);
     assert!(
-        text.contains("yolo needs the user; worker stays on Claude"),
+        text.contains("yolo needs the user ask from your shell; worker stays on Claude"),
         "{text}"
     );
     let out = f.reset(child);
@@ -532,4 +532,20 @@ fn switch_help_is_the_usage() {
     assert_eq!(code, 0);
     assert!(text.starts_with("usage: zen-resume-watch"), "{text}");
     assert!(f.read("calls").is_empty());
+}
+
+#[test]
+fn a_model_without_a_codex_match_is_said_plainly() {
+    let f = Fixture::on("model");
+    for (model, want) in [
+        ("", "no model is recorded"),
+        ("fable", "fable has no Codex match"),
+    ] {
+        let row = session("w1", "worker", "claude", true, "role-worker")
+            .replace("claude-sonnet-5-6", model);
+        f.write("sessions.json", &format!("[{row}]"));
+        let (code, text) = f.switch();
+        assert_eq!(code, 1);
+        assert!(text.contains(want), "{text}");
+    }
 }
