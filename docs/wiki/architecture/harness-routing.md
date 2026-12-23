@@ -69,6 +69,42 @@ are explicit. The report recommends investigation or retaining the route;
 it never changes configuration, permissions or budgets. Exit 10 means the
 week has already been reviewed.
 
+## New models
+
+`zen-route models [--json]` compares each enabled provider's source with its
+routes. No model call, no paid probe.
+
+| Provider | Source |
+|---|---|
+| claude | the [models overview page](https://platform.claude.com/docs/en/models/overview), plain HTTP, 10 s |
+| codex | codex's own `models_cache.json` |
+
+A higher version of a family a tier already routes is applied at once, keeping
+the tier's effort. Anything else is only reported: a new family (never applied),
+a routed or allowlisted id `gone` from the source (never removed), an
+`unreachable` source (nothing changes). Dated, preview and latest ids are
+ignored. report-06 quotes the `note` lines; the weekly review records a
+check-only run.
+
+Switches live in `~/.cache/zen/routing/overlay.json`, merged over `routing.json`;
+`overlay.log` beside it has one line per switch, revert and fallback.
+`routing.json` and settings files are not edited; pins left behind are listed in
+the note.
+
+```sh
+zen-route models --revert claude/normal  # back to the previous id, and stay there
+zen-route models --apply claude/normal   # take the newest id, also after a failure
+zen-route models --fold                  # write the switches into routing.json
+rm ~/.cache/zen/routing/overlay.json     # drop every switch
+```
+
+Fallback: nanduti exits 0 even when the CLI rejects the model, so a failed spawn
+never touches the overlay. While a claude switch is unconfirmed, `spawn` and
+`models` read the transcripts of sessions on the new id: the CLI's "issue with
+the selected model" error reverts it (`failed before`, not re-applied), a real
+reply confirms it. The session that hit the error stays stuck. Codex ids come
+from the account's own cache and are confirmed by telemetry.
+
 ## Provider setup
 
 Pi, OpenCode and agy are disabled and carry no routing model IDs. Their existing

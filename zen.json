@@ -25,7 +25,7 @@
       {
         "id": "report-06", "at": "06:00", "window_until": "12:00",
         "spawn": { "note": true },
-        "prompt": "Write the 06h report as a zen-inbox note: plan for the day and the path (board In Progress, To Do by priority, Human Only steps, open decisions)."
+        "prompt": "Write the 06h report as a zen-inbox note: plan for the day and the path (board In Progress, To Do by priority, Human Only steps, open decisions). Also run `zen-route models --json` and quote every line of its `note` under a Models heading; skip the heading when it is empty. For a `different family` line, file a zen-inbox ask unless one already exists for that model; never apply it."
       },
       {
         "id": "report-12", "at": "12:00", "window_until": "18:00",

@@ -12,6 +12,26 @@ import route
 
 SCRIPT = Path(route.__file__)
 
+LISTED = [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
+    "claude-opus-5-5",
+    "claude-opus-5-6",
+]
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch):
+    """No test reads the real overlay, sessions or models page."""
+    page = tmp_path / "models.html"
+    page.write_text(" ".join(f"<code>{model}</code>" for model in LISTED))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ZEN_ROUTE_MODELS_URL", page.as_uri())
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    route.WARNED.clear()
+    return page
+
 
 @pytest.fixture
 def launch_env(tmp_path):
@@ -509,3 +529,395 @@ def test_other_manager_refused_even_with_cargo_nanduti(launch_env, tmp_path):
     result = spawn(env, "routine", "--name", "x")
     assert result.returncode != 0
     assert "agent-manager must resolve to Nanduti" in result.stderr
+
+
+NEXT = "claude-sonnet-5-7"
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch, launch_env, isolated):
+    """In-process models run with a codex cache and recorded sessions."""
+    monkeypatch.setenv("PATH", launch_env["PATH"])
+    monkeypatch.setenv("CODEX_HOME", launch_env["CODEX_HOME"])
+    return isolated
+
+
+def list_models(page, *extra, drop=()):
+    ids = [m for m in LISTED if m not in drop]
+    page.write_text(" ".join(f'"{model}"' for model in (*ids, *extra)))
+
+
+def overlay():
+    path = route.cache_dir() / "overlay.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def normal():
+    return route.config()["providers"]["claude"]["tiers"]["normal"]
+
+
+def test_newer_version_is_applied(world):
+    list_models(world, NEXT)
+    report = route.models(apply=True)
+    line = (
+        f"switched: claude/normal: claude-sonnet-5-6 -> {NEXT}; "
+        "back: zen-route models --revert claude/normal"
+    )
+    assert report["switched"] == [line]
+    assert report["switched"][0] in report["note"]
+    assert normal() == {"model": NEXT, "effort": "medium"}
+    entry = route.config()["providers"]["claude"]
+    assert entry["allowlist"][NEXT] == ["low", "medium", "high"]
+    assert "claude-sonnet-5-6" in entry["allowlist"]
+    assert not list(route.cache_dir().glob(".overlay.json.*"))
+    log = (route.cache_dir() / "overlay.log").read_text().split()
+    assert log[1:] == ["switch", "claude/normal", "claude-sonnet-5-6", "->", NEXT]
+
+
+def test_check_only_writes_nothing(world):
+    list_models(world, NEXT)
+    report = route.models(apply=False)
+    assert report["new"] == [f"new: claude/normal: {NEXT} (now claude-sonnet-5-6)"]
+    assert not (route.cache_dir() / "overlay.json").exists()
+
+
+def test_nothing_new(world):
+    report = route.models(apply=True)
+    assert report["note"] == []
+    assert report["skipped"] == [
+        "pi: not enabled",
+        "opencode: not enabled",
+        "agy: not enabled",
+    ]
+    assert not (route.cache_dir() / "overlay.json").exists()
+
+
+def test_disappeared_model_is_only_reported(world):
+    before = route.config()
+    list_models(world, drop=("claude-sonnet-5-5",))
+    report = route.models(apply=True)
+    assert report["gone"] == [
+        "gone: claude: claude-sonnet-5-5 is no longer listed by the source"
+    ]
+    assert route.config() == before
+
+
+@pytest.mark.parametrize("page", [None, "", "<html>maintenance</html>"])
+def test_unreachable_source_changes_nothing(world, monkeypatch, page):
+    if page is None:
+        monkeypatch.setenv("ZEN_ROUTE_MODELS_URL", "file:///nonexistent/page")
+    else:
+        world.write_text(page)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "models", "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["unreachable"][0].startswith("unreachable: claude: ")
+    assert report["note"] == report["unreachable"]
+    assert not (route.cache_dir() / "overlay.json").exists()
+
+
+def test_new_family_is_never_applied(world):
+    list_models(world, "claude-saga-6-0")
+    report = route.models(apply=True)
+    assert report["new"] == [
+        "new: claude: claude-saga-6-0 is a different family; not applied"
+    ]
+    assert not (route.cache_dir() / "overlay.json").exists()
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "claude-sonnet-5-7-20261201",
+        "claude-sonnet-5-7-preview",
+        "claude-sonnet-5-7-latest",
+        "claude-sonnet-5-4",
+        "claude-sonnet-4-9",
+        "anthropic.claude-sonnet-5-7",
+        "gpt-9.9-sol",
+    ],
+)
+def test_ignored_ids(world, model):
+    list_models(world, model)
+    assert route.models(apply=True)["note"] == []
+
+
+def codex_cache(env, *rows):
+    path = Path(env["CODEX_HOME"], "models_cache.json")
+    data = json.loads(path.read_text())
+    data["models"] += [
+        {"slug": slug, "supported_reasoning_levels": [{"effort": e} for e in efforts]}
+        for slug, efforts in rows
+    ]
+    path.write_text(json.dumps(data))
+
+
+def test_codex_reads_the_cache(world, launch_env):
+    codex_cache(launch_env, ("gpt-6.3-sol", ["medium"]), ("gpt-7-luna", ["high"]))
+    report = route.models(apply=True)
+    assert [line.split(";")[0] for line in report["switched"]] == [
+        "switched: codex/normal: gpt-6.2-sol -> gpt-6.3-sol"
+    ]
+    assert report["new"] == [
+        "new: codex/routine: gpt-7-luna does not support effort low; not applied"
+    ]
+    assert "allow" not in overlay()["codex"]
+
+
+def test_disabled_provider_is_untouched(world, tmp_path, monkeypatch):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    data = route.base_config()
+    data["providers"]["claude"]["enabled"] = False
+    copy = tmp_path / "routing.json"
+    copy.write_text(json.dumps(data))
+    monkeypatch.setattr(route, "CONFIG", copy)
+    assert route.config() == data
+    assert "claude: not enabled" in route.models(apply=True)["skipped"]
+    with pytest.raises(route.RouteError, match="disabled"):
+        route.apply_one("claude/normal")
+
+
+def change(model):
+    fields = ("effort", "previous", "state", "at")
+    return {"model": model, **dict.fromkeys(fields, "x")}
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"tiers": {"normal": change("claude-opus-9-0")}},
+        {"tiers": {"normal": change("claude-sonnet-9-0")}},
+        {"tiers": {"nope": change(NEXT)}},
+        {"allow": {"claude-saga-6-0": ["low"]}},
+        {"allow": {NEXT: ["max"]}},
+    ],
+)
+def test_invalid_overlay_entry_is_ignored(world, capsys, extra):
+    route.cache_dir().mkdir(parents=True)
+    (route.cache_dir() / "overlay.json").write_text(json.dumps({"claude": extra}))
+    assert route.config() == route.base_config()
+    assert "overlay: ignored" in capsys.readouterr().err
+
+
+def test_stale_overlay_never_downgrades(world):
+    route.cache_dir().mkdir(parents=True)
+    (route.cache_dir() / "overlay.json").write_text(
+        json.dumps({"claude": {"tiers": {"normal": change("claude-sonnet-5-5")}}})
+    )
+    assert route.config() == route.base_config()
+
+
+@pytest.mark.parametrize(
+    "content", ["{nope", '{"claude":{"tiers":{"normal":{"model":"x"}}}}']
+)
+def test_corrupt_overlay_is_not_overwritten(world, launch_env, content):
+    route.cache_dir().mkdir(parents=True)
+    (route.cache_dir() / "overlay.json").write_text(content)
+    assert route.config() == route.base_config()
+    result = spawn(launch_env, "normal")
+    assert result.returncode == 0
+    assert "overlay ignored" in result.stderr
+    list_models(world, NEXT)
+    with pytest.raises(ValueError):
+        route.models(apply=True)
+    assert (route.cache_dir() / "overlay.json").read_text() == content
+
+
+def test_revert_sticks_until_applied_by_hand(world):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    assert route.revert("claude/normal").endswith(f"{NEXT} -> claude-sonnet-5-6")
+    assert route.config() == route.base_config()
+    report = route.models(apply=True)
+    assert report["note"] == []
+    assert f"claude/normal: {NEXT} was reverted by hand" in report["skipped"]
+    assert NEXT in route.apply_one("claude/normal")
+    assert normal()["model"] == NEXT
+    with pytest.raises(route.RouteError, match="no overlay switch"):
+        route.revert("claude/complex")
+
+
+def test_revert_returns_to_the_previous_switch(world):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    list_models(world, NEXT, "claude-sonnet-5-8")
+    route.models(apply=True)
+    route.revert("claude/normal")
+    assert normal()["model"] == NEXT
+
+
+def test_fold(world, tmp_path, monkeypatch, launch_env):
+    copy = tmp_path / "routing.json"
+    copy.write_text(route.CONFIG.read_text())
+    monkeypatch.setattr(route, "CONFIG", copy)
+    assert route.fold() == "nothing to fold"
+    list_models(world, NEXT)
+    codex_cache(launch_env, ("gpt-6.3-sol", ["medium"]))
+    route.models(apply=True)
+    merged = route.config()
+    route.fold()
+    assert route.base_config() == merged
+    assert not {"tiers", "allow"} & set(overlay()["claude"])
+    assert not {"tiers", "allow"} & set(overlay()["codex"])
+
+
+@pytest.fixture
+def pinned_repo(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / "agents").mkdir(parents=True)
+    (repo / ".claude").mkdir()
+    (repo / "agents/routing.json").write_text(route.CONFIG.read_text())
+    (repo / "agents/settings.json").write_text('{"defaultModel":"claude-opus-5-6"}')
+    settings = repo / ".claude/settings.json"
+    settings.write_text(
+        json.dumps(
+            {
+                "modelSettings": {"claude-sonnet-5-6": {}, "claude-opus-5-6": {}},
+                "autoCompactWindow": 800000,
+            }
+        )
+    )
+    monkeypatch.setattr(route, "CONFIG", repo / "agents/routing.json")
+    return settings
+
+
+def test_missing_model_settings_is_reported(world, pinned_repo):
+    before = pinned_repo.read_text()
+    list_models(world, NEXT, "claude-haiku-5-6", "claude-opus-5-7")
+    note = route.models(apply=True)["note"]
+    lines = [line for line in note if "modelSettings" in line]
+    assert [line.split()[0] for line in lines] == [NEXT, "claude-opus-5-7"]
+    assert "global autoCompactWindow 800000" in lines[0]
+    assert "agents/settings.json still pins claude-opus-5-6 (not edited)." in note
+    assert pinned_repo.read_text() == before
+
+
+def sessions(world, tmp_path, launch_env, model, row):
+    """Fake nanduti listing one session on `model` with one transcript row."""
+    manager = tmp_path / "bin" / "nanduti"
+    listing = json.dumps([{"model": model, "agent_session_id": "c1"}])
+    manager.write_text(
+        '#!/bin/sh\nif [ "$1" = sessions ]; then\n'
+        f"echo '{listing}'\n"
+        'else printf "%s\\n" "$@"; fi\n'
+    )
+    project = tmp_path / "home/.claude/projects/p"
+    project.mkdir(parents=True, exist_ok=True)
+    (project / "c1.jsonl").write_text(json.dumps(row) + "\n")
+
+
+def reply(model, at="2999-01-01T00:00:00Z"):
+    return {"type": "assistant", "timestamp": at, "message": {"model": model}}
+
+
+def rejected(model, text=None, at="2999-01-01T00:00:00Z"):
+    text = text or (
+        f"There's an issue with the selected model ({model}). It may not exist "
+        "or you may not have access to it."
+    )
+    return {
+        "type": "assistant",
+        "timestamp": at,
+        "isApiErrorMessage": True,
+        "message": {"model": "<synthetic>", "content": [{"text": text}]},
+    }
+
+
+def test_rejected_model_falls_back(world, tmp_path, launch_env):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    sessions(world, tmp_path, launch_env, NEXT, rejected(NEXT))
+    result = spawn(launch_env, "normal")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-4:] == [
+        "--model",
+        "claude-sonnet-5-6",
+        "--effort",
+        "medium",
+    ]
+    assert f"{NEXT} failed to run, fell back to claude-sonnet-5-6" in result.stderr
+    log = (route.cache_dir() / "overlay.log").read_text()
+    assert f"fallback claude/normal {NEXT} -> claude-sonnet-5-6" in log
+    report = route.models(apply=True)
+    assert report["switched"] == []
+    assert report["note"][0].startswith(f"failed before: claude/normal: {NEXT}")
+    assert normal()["model"] == "claude-sonnet-5-6"
+    route.apply_one("claude/normal")
+    assert normal()["model"] == NEXT
+
+
+@pytest.mark.parametrize(
+    ("row", "state"),
+    [
+        (rejected(NEXT, "You've hit your 5-hour limit"), "pending"),
+        (
+            rejected(NEXT, "API Error: Can't reach the API server (ENOTFOUND)"),
+            "pending",
+        ),
+        (rejected("claude-other-1-0"), "pending"),
+        (rejected(NEXT, at="2000-01-01T00:00:00Z"), "pending"),
+        (reply(NEXT), "confirmed"),
+    ],
+)
+def test_other_outcomes_never_revert(world, tmp_path, launch_env, row, state):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    sessions(world, tmp_path, launch_env, NEXT, row)
+    assert route.settle() == []
+    assert overlay()["claude"]["tiers"]["normal"]["state"] == state
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "#!/bin/sh\necho 'agent-manager: daemon not reachable' >&2\nexit 1\n",
+        None,
+    ],
+)
+def test_failed_spawn_keeps_the_switch(world, tmp_path, launch_env, script):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    before = overlay()
+    if script:
+        (tmp_path / "bin" / "nanduti").write_text(script)
+    else:
+        (tmp_path / "bin" / "agent-manager").unlink()
+    assert spawn(launch_env, "normal").returncode != 0
+    assert spawn(launch_env, "normal", "--bogus").returncode == 2
+    assert overlay() == before
+
+
+def test_overlay_leaves_pins_and_role_checks(world, tmp_path, launch_env):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    sessions(world, tmp_path, launch_env, NEXT, rejected(NEXT))
+    pinned = spawn(launch_env, "normal", "--model", "claude-sonnet-5-6")
+    assert pinned.stdout.splitlines()[-4:] == [
+        "--model",
+        "claude-sonnet-5-6",
+        "--effort",
+        "medium",
+    ]
+    assert overlay()["claude"]["tiers"]["normal"]["state"] == "pending"
+    assert spawn(launch_env, "normal", "--saved", "explorer").returncode == 2
+    codex = spawn(launch_env, "normal", "--provider", "codex", "--saved", "reviewer")
+    assert codex.returncode == 2
+    off = spawn(launch_env, "normal", "--provider", "pi")
+    assert "disabled" in off.stderr
+
+
+def test_review_includes_models_once_a_week(world, tmp_path):
+    list_models(world, NEXT)
+    assert route.review(date(2026, 12, 28), tmp_path / "r") == 0
+    assert route.review(date(2026, 12, 29), tmp_path / "r") == 10
+    report = json.loads((tmp_path / "r/2026-W53.json").read_text())
+    assert report["models"]["new"] == [
+        f"new: claude/normal: {NEXT} (now claude-sonnet-5-6)"
+    ]
+    assert report["models"]["overlay"] == {}
