@@ -249,7 +249,7 @@ Use `--no-worktree` to disable worktrees, the default for spec-writer, explorer,
 routine and reviewer sessions unless `--worktree` is explicit.
 
 `zen-route spawn|resolve <tier> --model <id>` pins one session to another allowlisted
-model of the same provider (e.g. `claude-opus-5-6`, allowlisted 2026-12-22), keeping the
+model of the same provider (e.g. `claude-opus-5-6` or `claude-sonnet-5-6`, allowlisted 2026-12-22), keeping the
 tier's effort; other providers and ids outside the allowlist are refused. Use it only
 when the user approved that model for that session. Tier choices and defaults are
 unchanged.

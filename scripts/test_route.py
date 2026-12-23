@@ -351,7 +351,13 @@ def test_review_records_evidence_without_raw_tool_data(
     assert "refresh local catalog" in content
 
 
-OPUS_56 = ["--tool", "claude", "--model", "claude-opus-5-6", "--effort", "high"]
+PINNED_MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"]
+EFFORTS = {tier: effort for tier, (_, effort) in TIER_ROUTES["claude"].items()}
+TIERS = list(EFFORTS)
+
+
+def pin(model, tier):
+    return ["--tool", "claude", "--model", model, "--effort", EFFORTS[tier]]
 
 
 def resolve(env, *args):
@@ -364,11 +370,13 @@ def resolve(env, *args):
     )
 
 
-def test_spawn_model_pins_one_session(launch_env):
-    result = spawn(launch_env, "complex", "--model", "claude-opus-5-6", "--json")
+@pytest.mark.parametrize("tier", TIERS)
+@pytest.mark.parametrize("model", PINNED_MODELS)
+def test_spawn_model_pins_one_session(launch_env, model, tier):
+    result = spawn(launch_env, tier, "--model", model, "--json")
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
-    assert lines == ["spawn", "--json", *OPUS_56]
+    assert lines == ["spawn", "--json", *pin(model, tier)]
     assert lines.count("--model") == 1
 
 
@@ -398,10 +406,15 @@ def test_spawn_model_refusals(launch_env, extra):
     assert not result.stdout
 
 
-def test_resolve_model(launch_env):
-    result = resolve(launch_env, "complex", "--model", "claude-opus-5-6")
+@pytest.mark.parametrize("tier", TIERS)
+@pytest.mark.parametrize("model", PINNED_MODELS)
+def test_resolve_model(launch_env, model, tier):
+    result = resolve(launch_env, tier, "--model", model)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == OPUS_56
+    assert result.stdout.split() == pin(model, tier)
+
+
+def test_resolve_without_model_keeps_default(launch_env):
     assert "claude-opus-5-5" in resolve(launch_env, "complex").stdout
     assert "claude-sonnet-5-5 --effort medium" in resolve(launch_env, "normal").stdout
 
@@ -421,14 +434,15 @@ def test_resolve_model_refusals(launch_env, extra):
     assert not result.stdout
 
 
-def test_allowlist_is_the_gate(tmp_path, monkeypatch, launch_env):
+@pytest.mark.parametrize("model", PINNED_MODELS)
+def test_allowlist_is_the_gate(tmp_path, monkeypatch, launch_env, model):
     data = route.config()
-    del data["providers"]["claude"]["allowlist"]["claude-opus-5-6"]
+    del data["providers"]["claude"]["allowlist"][model]
     copy = tmp_path / "routing.json"
     copy.write_text(json.dumps(data))
     monkeypatch.setattr(route, "CONFIG", copy)
     with pytest.raises(route.RouteError, match="not in the allowlist"):
-        route.route_args("complex", "claude", ["claude-opus-5-6"])
+        route.route_args("complex", "claude", [model])
 
 
 def test_review_ignores_model_pins(tmp_path, monkeypatch, launch_env):
@@ -436,12 +450,13 @@ def test_review_ignores_model_pins(tmp_path, monkeypatch, launch_env):
     monkeypatch.setenv("CODEX_HOME", launch_env["CODEX_HOME"])
     assert route.review(date(2026, 12, 28), tmp_path) == 0
     report = json.loads((tmp_path / "2026-W53.json").read_text())
-    assert not any("opus-5-6" in key for key in report["availability"])
+    assert not any("-5-6" in key for key in report["availability"])
     assert set(report["availability"]) == set(route.routes())
 
 
-@pytest.mark.parametrize("tier", ["routine", "normal"])
-def test_spawn_model_with_read_only_role(launch_env, tier):
+@pytest.mark.parametrize("tier", TIERS)
+@pytest.mark.parametrize("model", PINNED_MODELS)
+def test_spawn_model_with_read_only_role(launch_env, tier, model):
     result = spawn(
         launch_env,
         tier,
@@ -450,14 +465,11 @@ def test_spawn_model_with_read_only_role(launch_env, tier):
         "--env",
         "role-explorer",
         "--model",
-        "claude-opus-5-6",
+        model,
     )
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
-    assert lines[-6:] == OPUS_56[:2] + ["--model", "claude-opus-5-6"] + [
-        "--effort",
-        {"routine": "low", "normal": "medium"}[tier],
-    ]
+    assert lines[-6:] == pin(model, tier)
     assert lines.count("--model") == 1
 
 

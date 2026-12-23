@@ -27,7 +27,9 @@ a value. It never changes a tier or the default, so the weekly review is unchang
 Using it needs the user's approval each time a model above the current complex tier is
 involved (one session per approval). Opus 5.6 (`claude-opus-5-6`, see
 <https://platform.claude.com/docs/en/models/opus-5-6/overview>) is allowlisted from
-2026-12-22 on the user's answer to ask 329.7.
+2026-12-22 on the user's answer to ask 329.7. Sonnet 5.6 (`claude-sonnet-5-6`, see
+<https://platform.claude.com/docs/en/models/sonnet-5-6/overview>) is allowlisted the
+same way (task 1400).
 
 Read-only roles (`explorer`, `reviewer`) are enforced by the role env profile
 (`role-<name>`, applied by the Claude shim). They must pass `--env role-<name>`, and a
