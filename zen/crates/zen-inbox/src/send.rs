@@ -264,7 +264,8 @@ pub fn build_message(answers: &[Decision], open: &[String], limit: i64) -> Strin
             return msg;
         }
     }
-    let mut tail = "\n… truncated; see zen-inbox show <id>".to_owned();
+    let ids: Vec<&str> = ordered.iter().map(|d| d.id.as_str()).collect();
+    let mut tail = format!("\n… truncated; see zen-inbox show {}", ids.join(" "));
     if !open.is_empty() {
         tail += &format!("\n{}", left_open_line(open));
         msg = render_answers(
@@ -1178,14 +1179,14 @@ mod tests {
         let huge = vec![answer("7.1", "é", &"é".repeat(5000))];
         let msg = build_message(&huge, &["7.2".into()], 330);
         assert!(
-            msg.ends_with("é\n… truncated; see zen-inbox show <id>\nLeft open: 7.2"),
+            msg.ends_with("é\n… truncated; see zen-inbox show 7.1\nLeft open: 7.2"),
             "{msg}"
         );
         assert!(msg.len() <= 130, "{}", msg.len());
         let tight = build_message(&huge, &["7.2".into()], 230);
         assert_eq!(
             tight,
-            "\n… truncated; see zen-inbox show <id>\nLeft open: 7.2"
+            "\n… truncated; see zen-inbox show 7.1\nLeft open: 7.2"
         );
     }
 

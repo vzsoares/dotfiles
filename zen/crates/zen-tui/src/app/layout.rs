@@ -66,11 +66,7 @@ impl super::App {
             } else {
                 &[]
             };
-            let inert = matches!(s, Screen::Delivery | Screen::DeliveryEntry)
-                && !self
-                    .cursor_entry()
-                    .is_some_and(|e| e.is_open() && !e.body.is_empty());
-            let hidden: &[&str] = if inert { &["r", "R"] } else { &[] };
+            let hidden: &[&str] = if self.no_resend(s) { &["r", "R"] } else { &[] };
             return footer_lines(s, self.w, scroll, extra, hidden);
         }
         let mut keys = self.list_keys();
@@ -78,6 +74,14 @@ impl super::App {
             keys.extend(scroll_keys(s).iter().map(|k| (*k, 8)));
         }
         vec![paint_keys(&fit_keys(keys, self.w))]
+    }
+
+    /// Whether a Delivery screen's entry has nothing r or R could resend.
+    pub(super) fn no_resend(&self, s: Screen) -> bool {
+        matches!(s, Screen::Delivery | Screen::DeliveryEntry)
+            && !self
+                .cursor_entry()
+                .is_some_and(|e| e.is_open() && !e.body.is_empty())
     }
 
     pub(super) fn layout(&self, follow: bool) -> Layout {
@@ -660,13 +664,13 @@ fn help_text(s: Screen) -> &'static str {
             "Every open decision of this session. ↑↓ moves the › mark, pgup/pgdn or J/K scroll; enter walks from the marked one, t talks to the agent about picked ones; y then a number copies that code block."
         }
         Screen::Walk => {
-            "a-d picks, f writes free text, s skips, t talks to the agent, v shows everything, y then a number copies that code block. ← or shift+tab goes back a question, → forward, esc or l lists them all. Answers are kept as drafts, even across leaving and restarts, and recorded only at Send. J/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you ran it."
+            "a-d picks, f writes free text, s skips, t talks to the agent, v shows everything, y then a number copies that code block. ← or shift+tab goes back a question, → forward, esc or l lists them all. Answers are kept as drafts, even across leaving and restarts, and recorded only at Send. An Approve or Done you confirmed is not kept when you leave: pick it again. J/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you ran it."
         }
         Screen::Jump => {
             "Every decision of this session: ○ open, ● drafted, – skipped; changed: review means it was amended after you drafted it, so it is asked again before Send. Dimmed ones closed meanwhile. enter opens one on its draft; esc goes back to the cockpit list."
         }
         Screen::Review => {
-            "Send records the staged answers; n or Send with note adds one note to every answer, delivered once; Change one or l lists the questions to jump to one; ← goes back to the last."
+            "Send records the staged answers; n or Send with note adds one note to every answer, delivered once; Cancel does not keep an Approve or Done you confirmed; Change one or l lists the questions to jump to one; ← goes back to the last."
         }
         Screen::Locked => {
             "This panel runs inside an agent session, so it cannot answer a prod ask; answer it from the cockpit terminal. y then a number copies that code block."
@@ -682,6 +686,22 @@ fn help_text(s: Screen) -> &'static str {
         }
         // ? is a character in the text boxes and "no" on the confirm screens.
         _ => "",
+    }
+}
+
+/// The last words of a screen's help, unwrapped.
+#[cfg(test)]
+pub(super) fn help_tail(s: Screen) -> &'static str {
+    let t = help_text(s);
+    t.rmatch_indices(' ').nth(2).map_or(t, |(i, _)| &t[i + 1..])
+}
+
+/// The help of a Delivery screen whose entry cannot be resent.
+pub(super) fn no_resend_help(s: Screen) -> &'static str {
+    if s == Screen::Delivery {
+        "agent-manager delivery problems, newest first. enter shows one in full; x dismisses it; a shows the closed ones, false drops included."
+    } else {
+        "x dismisses this message. J/K scroll."
     }
 }
 

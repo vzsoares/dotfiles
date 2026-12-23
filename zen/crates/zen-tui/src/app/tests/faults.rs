@@ -386,3 +386,73 @@ fn a_locked_done_says_why() {
     assert_eq!(d.app.scr, Screen::Walk);
     assert!(d.app.drafts.is_empty());
 }
+
+#[test]
+fn leaving_says_a_confirmed_approval_is_not_kept() {
+    if !pinned("faults::leaving_says_a_confirmed_approval_is_not_kept") {
+        return;
+    }
+    let lost = "680.1 Approve is not kept: pick it again";
+    let mut d = Drv::open("approve-left", "rich");
+    d.resize(44, 24);
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y", "b"]);
+    d.keys(&["esc"]);
+    d.shows(lost);
+    d.shows("drafts kept");
+    d.resize(92, 29);
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y", "esc", "esc"]);
+    d.shows(lost);
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "?"]);
+    d.shows("An Approve or Done you confirmed is not kept when you leave");
+}
+
+#[test]
+fn an_entry_with_nothing_to_resend_has_no_resend_help() {
+    if !pinned("faults::an_entry_with_nothing_to_resend_has_no_resend_help") {
+        return;
+    }
+    let mut d = Drv::open("help-refused", "rich");
+    d.focus_on("Delivery");
+    d.key("enter");
+    while d.app.cursor_entry().is_some_and(|e| !e.body.is_empty()) {
+        d.key("down");
+    }
+    d.key("?");
+    d.shows("x dismisses it");
+    d.hides("resends");
+    d.keys(&["?", "enter", "?"]);
+    d.shows("x dismisses");
+    d.hides("resends");
+}
+
+#[test]
+fn asked_help_comes_into_view_on_any_screen() {
+    if !pinned("faults::asked_help_comes_into_view_on_any_screen") {
+        return;
+    }
+    let seen = |d: &mut Drv, end: &str| {
+        d.hides(end);
+        d.key("?");
+        d.shows(end);
+        d.key("?");
+        d.hides(end);
+    };
+    let mut d = Drv::open("help-scroll", "rich");
+    d.resize(92, 16);
+    seen(&mut d, super::super::layout::help_tail(Screen::List));
+    d.resize(92, 29);
+    d.focus_on("#570 ");
+    d.keys(&["enter", "r"]);
+    assert_eq!(d.app.scr, Screen::All, "{}", d.view());
+    d.resize(92, 12);
+    seen(&mut d, super::super::layout::help_tail(Screen::All));
+    let mut d = Drv::open("help-review", "rich");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "b", "b"]);
+    d.shows("Review: Send");
+    d.resize(44, 10);
+    seen(&mut d, super::super::layout::help_tail(Screen::Review));
+}

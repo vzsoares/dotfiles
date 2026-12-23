@@ -1355,12 +1355,18 @@ impl App {
     }
 
     /// A thread and a session end their long body with the help: go to it.
+    /// Opening the help scrolls to it and closing it scrolls back, on every
+    /// screen that has one.
     fn toggle_help(&mut self) {
-        self.show_help = !self.show_help;
-        if !matches!(self.scr, Screen::Thread | Screen::Session | Screen::Walk) {
+        let opening = !self.show_help;
+        self.show_help = true;
+        let f = self.frame();
+        let has = f.help && !self.help_for(f.s.unwrap_or(self.scr)).is_empty();
+        self.show_help = opening;
+        if !has {
             return;
         }
-        if self.show_help {
+        if opening {
             self.help_from = self.scroll;
             self.scroll = self.body_rows;
         } else {

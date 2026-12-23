@@ -50,11 +50,7 @@
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq[0m quit    [0m
 === 3 ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
-[0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
-[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
-[0m                                            [0m
-[0;38;5;3mThreads · 5[0m                                 [0m
-[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0;2m↑ 5 more[0m                                    [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
 [0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
 [0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 … ▣ 2[0m
@@ -71,7 +67,11 @@
 [0;2mopens the row under the cursor (a thread[0m    [0m
 [0;2mopens its timeline), z or →← folds a thread,[0m
 [0;2ma answers a session's asks, f replies to a[0m  [0m
-[0;2m↓ 5 more[0m                                    [0m
+[0;2mnote, m marks a note read or unread (a[0m      [0m
+[0;2mthread: all its notes read), M marks them[0m   [0m
+[0;2mall read, T moves a note to another task, r[0m [0m
+[0;2mretries a failed delivery, c writes to chief[0m
+[0;2m(about the thread under the cursor).[0m        [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq[0m quit    [0m
 === 4 ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m

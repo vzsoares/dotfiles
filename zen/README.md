@@ -177,9 +177,12 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   arrow or a letter picks (the Go panel starts on the first option).
 - **After a copied command.** Any key but `y` only closes "Did you run it?"
   (the Go panel also lets it act on the question, so enter answers it).
+- **Leaving after a confirmed Approve or Done.** It is not kept, and the leaving
+  line and `?` say so.
 - **After a send.** While the session has an open ask, a skipped one included,
   the panel stays on the session. An answer too long for its message says the
-  agent reads the rest with `zen-inbox show`.
+  agent reads the rest with `zen-inbox show`, and the message names the id (the
+  Go build writes `<id>`).
 - **Keys named.** A failed talk popup offers `c` only where `c` opens the chief
   box, and Delivery shows `r` and `R` only on an entry that can be resent.
 - **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
@@ -204,7 +207,7 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   reply opened with `f` returns to its row; after a send the `sent` line stays,
   and the panel moves on only once that session has nothing open; a thread
   opened again loads; note ids, agents' tmux names and environment variable
-  names are not shown; `?` on a thread or session screen scrolls to the help;
+  names are not shown; `?` on any screen scrolls to its help;
   "drafted" leaves out skips; the send-with-note prompt counts held answers; a
   locked Approve or Done says why.
 

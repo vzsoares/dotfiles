@@ -60,7 +60,7 @@ impl Pass {
     }
 
     /// The flash for leaving the walk unsent.
-    fn stopped(&self, how: &str, drafts: &HashMap<String, Draft>) -> String {
+    fn stopped(&self, how: &str, drafts: &HashMap<String, Draft>, lost: &[String]) -> String {
         let mut kept = if self.recorded.is_empty() {
             "nothing recorded".to_owned()
         } else {
@@ -70,6 +70,10 @@ impl Pass {
             kept += ", drafts kept";
         }
         let mut parts = vec![format!("{how}: {kept}")];
+        parts.extend(
+            lost.iter()
+                .map(|l| format!("{l} is not kept: pick it again")),
+        );
         parts.extend(self.notes.iter().cloned());
         parts.join("; ")
     }
@@ -989,8 +993,24 @@ impl App {
     }
 
     fn stop_pass(&mut self, how: &str) {
-        let flash = self.p.as_ref().map(|p| p.stopped(how, &self.drafts));
+        let lost = self.unkept();
+        let flash = self.p.as_ref().map(|p| p.stopped(how, &self.drafts, &lost));
         self.leave_pass(flash.unwrap_or_default());
+    }
+
+    /// The confirmed picks of the walk, which leaving it drops.
+    fn unkept(&self) -> Vec<String> {
+        let Some(p) = &self.p else {
+            return Vec::new();
+        };
+        p.order
+            .iter()
+            .filter_map(|id| {
+                let letter = &p.staged.get(id).filter(|s| s.kind == "pick")?.option;
+                let d = self.decision(id).filter(|d| d.needs_confirm(letter))?;
+                Some(format!("{id} {}", d.option_text(letter)))
+            })
+            .collect()
     }
 
     /// Every open question of the walk with its draft marker, then Back.

@@ -134,9 +134,9 @@
 [0;2mshift+tab goes back a question, → forward,[0m  [0m
 [0;2mesc or l lists them all. Answers are kept as[0m
 [0;2mdrafts, even across leaving and restarts,[0m   [0m
-[0;2mand recorded only at Send. J/K scroll the[0m   [0m
-[0;2mquestion. Approve on a prod ask asks y/N[0m    [0m
-[0;2m↓ 3 more[0m                                    [0m
+[0;2mand recorded only at Send. An Approve or[0m    [0m
+[0;2mDone you confirmed is not kept when you[0m     [0m
+[0;2m↓ 5 more[0m                                    [0m
 [0m  a                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                  [0m
 [0m  Free text                                 [0m

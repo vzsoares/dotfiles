@@ -49,9 +49,9 @@
 [0;2magent, v shows everything, y then a number copies that code[0m [0m
 [0;2mblock. ← or shift+tab goes back a question, → forward, esc[0m  [0m
 [0;2mor l lists them all. Answers are kept as drafts, even across[0m
-[0;2mleaving and restarts, and recorded only at Send. J/K scroll[0m [0m
-[0;2mthe question. Approve on a prod ask asks y/N first, and Done[0m
-[0;2mon a manual ask asks whether you ran it.[0m                    [0m
+[0;2mleaving and restarts, and recorded only at Send. An Approve[0m [0m
+[0;2mor Done you confirmed is not kept when you leave: pick it[0m   [0m
+[0;2m↓ 2 more[0m                                                    [0m
 [0m  a                                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                                  [0m
 [0m  Free text                                                 [0m
