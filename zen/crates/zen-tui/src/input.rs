@@ -47,6 +47,8 @@ struct FileChip {
     path: PathBuf,
     bytes: u64,
     kept: bool,
+    /// Put back from a saved message, which still names the copy.
+    saved: bool,
 }
 
 /// One message being written: the chips pasted into it and the next `#N`.
@@ -58,6 +60,8 @@ pub struct Input {
     pastes: Vec<(String, String)>,
     draft: Option<PathBuf>,
     files: Vec<FileChip>,
+    /// Saved copies removed from the box, to go once it is saved again.
+    dropped: Vec<PathBuf>,
 }
 
 impl Input {
@@ -68,6 +72,7 @@ impl Input {
             pastes: Vec::new(),
             draft: None,
             files: Vec::new(),
+            dropped: Vec::new(),
         }
     }
 
@@ -132,6 +137,7 @@ impl Input {
                 path: s.path,
                 bytes: s.bytes,
                 kept: false,
+                saved: false,
             });
         }
         Ok(out)
@@ -187,8 +193,7 @@ impl Input {
     }
 
     /// A saved message put back in the box: each `[Attached:` line naming a
-    /// draft copy is a chip again. The saved text still points at that copy,
-    /// so removing the chip leaves the file for the draft prune.
+    /// draft copy is a chip again.
     pub fn restore(&mut self, text: &str) -> String {
         let lines: Vec<String> = text
             .split('\n')
@@ -216,6 +221,7 @@ impl Input {
             path,
             bytes: meta.len(),
             kept: true,
+            saved: true,
         });
         Some(label)
     }
@@ -252,7 +258,11 @@ impl Input {
             (spaced || text.ends_with(&f.label)).then_some((at, len))
         })?;
         let f = self.files.remove(at);
-        self.remove_copy(&f);
+        if f.saved {
+            self.dropped.push(f.path);
+        } else {
+            self.remove_copy(&f);
+        }
         self.drop_empty_draft();
         Some(len)
     }
@@ -260,6 +270,21 @@ impl Input {
     /// The message left or was saved: the copies `text` still names stay for
     /// good, the rest go.
     pub fn keep(&mut self, text: &str) {
+        let mut gone = std::mem::take(&mut self.dropped);
+        self.files.retain(|f| {
+            let removed = f.saved && !text.contains(&f.label);
+            if removed {
+                gone.push(f.path.clone());
+            }
+            !removed
+        });
+        for path in gone {
+            // Its folder goes too once empty.
+            let _ = fs::remove_file(&path);
+            if let Some(dir) = path.parent() {
+                let _ = fs::remove_dir(dir);
+            }
+        }
         self.retain(|f| {
             f.kept |= text.contains(&f.label);
             f.kept
@@ -280,6 +305,7 @@ impl Input {
         self.next = 0;
         self.pastes.clear();
         self.files.clear();
+        self.dropped.clear();
         self.draft = None;
     }
 

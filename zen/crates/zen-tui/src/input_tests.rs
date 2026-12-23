@@ -414,7 +414,7 @@ fn a_saved_message_gets_its_chips_back() {
         "see\n[Image #1: a.png · 5 B]\n[File #2: n (1).txt · 2 KB]\nok"
     );
     assert_eq!(inp.expand(&shown), saved);
-    // Backspace drops the chip; the saved text still names the copy.
+    // Backspace drops the chip; the copy stays until the message is saved.
     let cut = shown.trim_end_matches("\nok");
     assert_eq!(
         inp.take_file(cut),
@@ -424,6 +424,25 @@ fn a_saved_message_gets_its_chips_back() {
     let added = added(&mut inp, &[file(&src, "b", 1)]);
     assert_eq!(added, "[File #3: b · 1 B] ");
     assert_eq!(drafts(&root).len(), 1, "one folder a message");
+    inp.keep(&format!(
+        "{cut_start}{added}",
+        cut_start = "see [Image #1: a.png · 5 B] "
+    ));
+    let names: Vec<_> = copies(&root)
+        .iter()
+        .filter_map(|p| p.file_name()?.to_str().map(str::to_owned))
+        .collect();
+    assert_eq!(names, ["a.png", "b"]);
+
+    // Closed without saving: the saved text still names both.
+    let mut again = Input::new(root.clone());
+    let shown = again.restore(&saved.replace("n (1).txt (2 KB)", "gone (1 B)"));
+    assert!(
+        again.take_file("see [Image #1: a.png · 5 B]").is_some(),
+        "{shown}"
+    );
+    again.clear();
+    assert_eq!(copies(&root).len(), 2);
 }
 
 #[test]

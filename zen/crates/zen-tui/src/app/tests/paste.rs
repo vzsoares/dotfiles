@@ -610,4 +610,22 @@ fn a_reopened_draft_shows_chips_that_can_be_removed() {
     d.hides("[Attached:");
     d.keys(&["backspace", "type:none", "esc"]);
     assert_eq!(d.db(Inbox::drafts)["570.1"].text, "none");
+    assert!(draft_dirs(&d).is_empty(), "{:?}", copies(&d));
+}
+
+#[test]
+fn a_sent_message_names_its_files_without_their_paths() {
+    if !pinned("paste::a_sent_message_names_its_files_without_their_paths") {
+        return;
+    }
+    let mut d = Drv::open("paste-shown", "rich");
+    d.focus_on("Swept");
+    d.key("f");
+    let r = file(&d, "r.txt", 4);
+    paste(&mut d, &r);
+    d.key("ctrl+d");
+    d.focus_on("Swept");
+    d.key("enter");
+    d.shows("[File: r.txt · 4 B]");
+    d.hides("[Attached:");
 }

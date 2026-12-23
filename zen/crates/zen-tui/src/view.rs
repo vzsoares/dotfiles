@@ -1,5 +1,6 @@
 //! Decisions, notes and threads as styled lines, and the labels of the list's rows.
 
+use crate::input::short_attached;
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
@@ -423,7 +424,7 @@ pub fn note_lines(n: &Note, width: usize, at: Now, p: Painter) -> Vec<L> {
         lead += &format!("{}: ", age(replied_at, at));
         let k = Key::new(n.label(), 0, format!("reply{}", i + 1));
         out.push(L::default());
-        out.extend(painted(p, k, text, width, &lead, "  "));
+        out.extend(painted(p, k, &short_attached(text), width, &lead, "  "));
     }
     out
 }
@@ -593,7 +594,7 @@ pub fn staged_text(d: &Decision, s: Option<&Draft>) -> String {
     match s {
         None => "skipped".into(),
         Some(s) if s.kind == "pick" => format!("{}: {}", s.option, d.option_text(&s.option)),
-        Some(s) => format!("free text: {}", crate::input::short_attached(&s.text)),
+        Some(s) => format!("free text: {}", short_attached(&s.text)),
     }
 }
 
@@ -623,7 +624,11 @@ fn decision_state(d: &Decision) -> String {
             d.option_text(&d.answer_option),
             confirm_note(d)
         ),
-        _ => format!("free text: {}{}", d.answer_text, confirm_note(d)),
+        _ => format!(
+            "free text: {}{}",
+            short_attached(&d.answer_text),
+            confirm_note(d)
+        ),
     };
     if d.delivery == "held" {
         format!("held · {state}")
@@ -675,7 +680,7 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter) -> Vec<L> {
             };
             out.extend(lines(wrap_rest(&decision_state(d), width, "", "  "), st));
             if !blank(&d.note) {
-                let note = format!("Note: {}", d.note);
+                let note = format!("Note: {}", short_attached(&d.note));
                 out.extend(lines(wrap_rest(&note, width, "", "  "), PLAIN));
             }
             out
@@ -693,7 +698,7 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter) -> Vec<L> {
             }
             let mut out = head(h);
             let k = Key::new(c.label(), 0, "chat");
-            out.extend(painted(p, k, &c.text, width, "", ""));
+            out.extend(painted(p, k, &short_attached(&c.text), width, "", ""));
             out
         }
     }
