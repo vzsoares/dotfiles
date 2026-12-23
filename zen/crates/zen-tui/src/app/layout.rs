@@ -66,7 +66,12 @@ impl super::App {
             } else {
                 &[]
             };
-            return footer_lines(s, self.w, scroll, extra);
+            let inert = matches!(s, Screen::Delivery | Screen::DeliveryEntry)
+                && !self
+                    .cursor_entry()
+                    .is_some_and(|e| e.is_open() && !e.body.is_empty());
+            let hidden: &[&str] = if inert { &["r", "R"] } else { &[] };
+            return footer_lines(s, self.w, scroll, extra, hidden);
         }
         let mut keys = self.list_keys();
         if scroll {
@@ -590,8 +595,9 @@ fn pack_keys(keys: &[Key], width: usize) -> Vec<Vec<Key>> {
     rows
 }
 
-fn footer_lines(s: Screen, width: usize, scroll: bool, extra: &[Key]) -> Vec<L> {
+fn footer_lines(s: Screen, width: usize, scroll: bool, extra: &[Key], hidden: &[&str]) -> Vec<L> {
     let mut keys = footer_keys(s).to_vec();
+    keys.retain(|(k, _)| !hidden.contains(k));
     keys.extend(extra);
     if scroll {
         keys.extend(scroll_keys(s));
@@ -713,7 +719,7 @@ mod tests {
     fn footers_drop_whole_keys_and_fit() {
         for w in 24..120 {
             for s in [Screen::Walk, Screen::Thread, Screen::Delivery, Screen::Note] {
-                let f = footer_lines(s, w, true, &[]);
+                let f = footer_lines(s, w, true, &[], &[]);
                 assert!(f.iter().all(|l| l.width() <= w), "{s:?} at {w}");
                 assert!(w < 44 || f.len() <= 3, "{s:?} at {w}: {}", f.len());
             }

@@ -1,0 +1,150 @@
+=== 3 enter
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 2 open · 1 false drop this week[0m  [0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
+[0;38;5;1m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
+[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
+=== 4 enter
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery entry 2[0m                            [0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0mkind      refused                           [0m
+[0mstate     open                              [0m
+[0mfrom      spec-s2                           [0m
+[0mto        ?                                 [0m
+[0msent      2026-12-01T10:20:00+00:00 (1h ago)[0m
+[0msource    telemetry 91                      [0m
+[0mreason    send_session failed: too long     [0m
+[0m                                            [0m
+[0m(no body kept)                              [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1mx[0m dismiss[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help               [0m
+=== 5 esc
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 2 open · 1 false drop this week[0m  [0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
+[0;38;5;1m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
+[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
+=== 7 r
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 1 open · 1 false drop this week[0m  [0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0;1;38;5;2m» resent entry 1 to spec-s1 as message 42[0m   [0m
+[0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
+[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
+=== 8 a
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 1 open · 1 false drop this week …[0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0;1;38;5;2m» resent entry 1 to spec-s1 as message 42[0m   [0m
+[0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
+[0;2m  false drop · chief → spec-s2 · 2h · marke…[0m
+[0;2m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
+[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
+=== 9 x
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 0 open · 1 false drop this week …[0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0;1;38;5;2m» dismissed entry 2[0m                         [0m
+[0;1;38;5;5m› false drop · chief → spec-s2 · 2h · marke…[0m
+[0;2m  refused · spec-s2 → ? · 1h · send_session…[0m
+[0;2m  lost · chief → spec-s1 · 1h · dropped; no…[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
+[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m

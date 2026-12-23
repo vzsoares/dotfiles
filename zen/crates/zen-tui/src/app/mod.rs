@@ -1579,11 +1579,12 @@ impl App {
     // ---------------------------------------------------------------- copy --
 
     /// y then a block's number copies it; reports whether k was consumed. Any
-    /// other key after y cancels the copy and acts as usual.
+    /// other key after y cancels the copy and acts as usual, but one that
+    /// answers "Did you run it?" only closes the question.
     fn key_yank(&mut self, k: &str) -> bool {
         if let Some((id, rev)) = self.ran_ask.take() {
             if k != "y" {
-                return false;
+                return true;
             }
             let pass = self.p.as_ref().map_or(0, |p| p.n);
             self.check_cockpit(self.cockpit, Then::MarkRan { pass, id, rev });
@@ -1624,7 +1625,7 @@ impl App {
                 .filter(|d| d.kind == store::KIND_AGENT_RUNS && d.confirmed_at.is_empty())
                 .map(|d| (d.id.clone(), d.rev));
             if runs.is_some() {
-                self.copied += " · Did you run it? type y (any other key: no, copy another)";
+                self.copied += " · Did you run it? type y (any other key: no)";
                 self.ran_ask = runs;
             }
         }

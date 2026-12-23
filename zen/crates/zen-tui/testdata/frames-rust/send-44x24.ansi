@@ -48,3 +48,28 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list       [0m
 [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                         [0m
+=== 7 enter
+[0;1mcockpit · 2 prod · 2 held[0m          [0;2mquota n/a[0m
+[0;38;5;3m» held until 570.g[0m                          [0m
+[0m#570 Zen board                              [0m
+[0m  Briefs live in the db today and are read  [0m
+[0m  by every panel once a poll. The board has [0m
+[0m  them too.                                 [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 1h                                        [0m
+[0m                                            [0m
+[0m570.g gate  Go ahead with the spec?         [0m
+[0;1;38;5;5m› Answer[0m                                    [0m
+[0m  Review all                                [0m
+[0m  Talk                                      [0m
+[0m  Back                                      [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account  [0m
+[0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help              [0m

@@ -152,11 +152,16 @@ fn a_send_says_sent_wherever_it_lands() {
     if !pinned("faults::a_send_says_sent_wherever_it_lands") {
         return;
     }
-    // A question of the same session stays open: stay on the list.
+    // A skipped question of the same session stays open: stay in it.
     let mut d = two_sessions("send-open");
     d.focus_on("spec-s1");
     d.keys(&["enter", "enter", "a", "s", "enter"]);
-    assert_eq!(d.app.scr, Screen::List, "{}", d.view());
+    assert_eq!(
+        (d.app.scr, &*d.app.sid),
+        (Screen::Session, "s1"),
+        "{}",
+        d.view()
+    );
     d.shows("sent 7.1 to spec-s1");
 
     // Nothing of it is left: the next session opens, and still says sent.
@@ -248,15 +253,16 @@ fn a_locked_panel_names_no_variable() {
 
 #[test]
 fn a_stopped_agent_is_named_by_its_name() {
-    let got = crate::app::talk::popup_failed("spec-s1", "s1", "agent session am_s1 is not running");
+    let got =
+        crate::app::talk::popup_failed("spec-s1", "s1", "agent session am_s1 is not running", true);
     assert_eq!(
         got,
-        "talk popup failed: spec-s1 is not running; c to chat with the agent"
+        "talk popup failed: spec-s1 is not running; c to message chief"
     );
-    let got = crate::app::talk::popup_failed("spec-s1", "s1", "can't find session: am_s1");
+    let got = crate::app::talk::popup_failed("spec-s1", "s1", "can't find session: am_s1", true);
     assert_eq!(
         got,
-        "talk popup failed: can't find session: spec-s1; open spec-s1 in agent-manager, or c to chat"
+        "talk popup failed: can't find session: spec-s1; open spec-s1 in agent-manager, or c to message chief"
     );
 }
 

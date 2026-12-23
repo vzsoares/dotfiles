@@ -7,13 +7,23 @@ use super::pass::NOTE_HINT;
 use super::{App, Msg, Screen, Snap};
 
 /// Why the popup did not open, the agent's tmux name replaced by its own.
-pub(super) fn popup_failed(name: &str, sid: &str, error: &str) -> String {
+pub(super) fn popup_failed(name: &str, sid: &str, error: &str, chief_key: bool) -> String {
     let target = format!("am_{sid}");
     if error == format!("agent session {target} is not running") {
-        return format!("talk popup failed: {name} is not running; c to chat with the agent");
+        let next = if chief_key {
+            "; c to message chief"
+        } else {
+            ""
+        };
+        return format!("talk popup failed: {name} is not running{next}");
     }
     let error = error.replace(&target, name);
-    format!("talk popup failed: {error}; open {name} in agent-manager, or c to chat")
+    let or = if chief_key {
+        ", or c to message chief"
+    } else {
+        ""
+    };
+    format!("talk popup failed: {error}; open {name} in agent-manager{or}")
 }
 
 /// How a talk ended.
@@ -135,7 +145,9 @@ impl App {
         };
         let open: Vec<Decision> = m.open.into_iter().filter(|d| !self.locked(d)).collect();
         if !m.error.is_empty() {
-            let flash = popup_failed(&self.sname, &self.sid, &m.error);
+            // c is an answer letter on a question and nothing in Review all.
+            let chief_key = !matches!(self.talk_from, Screen::Walk | Screen::All);
+            let flash = popup_failed(&self.sname, &self.sid, &m.error, chief_key);
             self.finish_talk(&[], flash);
         } else if open.is_empty() {
             self.finish_talk(&[], "nothing open".into());

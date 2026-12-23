@@ -1464,8 +1464,8 @@ fn an_answer_the_db_refused_stays_as_a_draft() {
     assert_eq!(kept["570.2"].text, "maybe redis");
     // The next walk rests on the gate, with the kept answer behind it.
     d.sql("DROP TRIGGER no");
-    d.focus_on("#570 ");
-    d.keys(&["enter", "enter", "s"]);
+    assert_eq!(d.app.scr, Screen::Session, "{}", d.view());
+    d.keys(&["enter", "s"]);
     d.shows("570.2 Which cache? → free text: maybe redis");
 }
 

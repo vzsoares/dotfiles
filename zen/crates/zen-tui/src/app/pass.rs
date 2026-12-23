@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use zen_inbox::am;
 use zen_inbox::panel::Draft;
+use zen_inbox::send::build_message;
 use zen_inbox::send::{Delivery, followup_text};
 use zen_inbox::store::{ANSWER_NOTE, Decision, Inbox, KIND_MANUAL, Result, compare_id};
 use zen_inbox::text::plain;
@@ -381,9 +382,8 @@ impl App {
             Some((s, _)) => &s.option,
         };
         let menu = question_menu(d, self.locked(d));
-        if let Some(i) = menu.iter().position(|it| it.value == want) {
-            self.cursor = i;
-        }
+        let at = menu.iter().position(|it| it.value == want);
+        self.cursor = at.unwrap_or_else(|| unpicked_row(&menu));
     }
 
     /// Shows the next or previous open question; the review counts as past
@@ -661,7 +661,12 @@ impl App {
         let flash = flash.join("; ");
         self.leave_pass(flash.clone());
         self.flash.ok = ok;
-        if ok && !self.snap.open.iter().any(|d| d.session_id == sid) {
+        let open = self.snap.open.iter().any(|d| d.session_id == sid);
+        if open && self.scr == Screen::List {
+            // Skipped or unsent, it is still waiting: stay with the session.
+            self.enter_session(&sid);
+            self.copied = flash;
+        } else if ok && !open {
             self.open_next_after_pass(from, &sid);
             // Opening the next item cleared the outcome's line.
             match self.scr {
@@ -1089,6 +1094,20 @@ fn pick(letter: &str, rev: i64) -> Draft {
     }
 }
 
+/// Where the cursor starts on a question that names no row: one with no
+/// recommendation. Change it here.
+fn unpicked_row(_menu: &[Item]) -> usize {
+    0
+}
+
+/// Whether an answer is too long for its message, which then ends in a pointer
+/// to `zen-inbox show`.
+fn cut(ib: &Inbox, ids: &[String], open: &[String]) -> bool {
+    ids.iter()
+        .filter_map(|id| ib.get(id).ok())
+        .any(|d| build_message(&[d], open, ib.send_limit()).contains("; see zen-inbox show"))
+}
+
 /// Records the staged answers, closes the skipped asks a note may close, then
 /// sends them together. Returns the outcome's line.
 fn record(
@@ -1145,6 +1164,12 @@ fn record(
     }
     if !m.recorded.is_empty() || !m.closed.is_empty() {
         let res = ib.flush_session(sid, !note.is_empty())?;
+        if let Some(r) = res.as_ref().filter(|r| r.ok || r.waiting)
+            && cut(ib, &[&m.recorded[..], &r.ids].concat(), &r.left_open)
+        {
+            m.notes
+                .push("long answer, the agent reads the rest with show".into());
+        }
         if let Some(flash) = note_flash(res.as_ref(), m.closed.len(), name) {
             m.res = res;
             return Ok(flash);

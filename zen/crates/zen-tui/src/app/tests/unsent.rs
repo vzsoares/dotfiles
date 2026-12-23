@@ -209,3 +209,99 @@ fn help_asked_on_a_small_question_screen_is_shown() {
         assert_eq!(d.view(), before, "44x{h}");
     }
 }
+
+#[test]
+fn a_key_after_a_copied_command_only_closes_the_question() {
+    if !pinned("unsent::a_key_after_a_copied_command_only_closes_the_question") {
+        return;
+    }
+    for key in ["enter", "a", "s", "down", "esc"] {
+        let mut d = Drv::open(&format!("ran-{key}"), "rich");
+        d.focus_on("#926");
+        d.keys(&["enter", "enter", "y", "2"]);
+        d.shows("Did you run it? type y (any other key: no)");
+        let cursor = d.app.cursor;
+        d.key(key);
+        assert_eq!((d.app.scr, d.app.cursor), (Screen::Walk, cursor), "{key}");
+        d.hides("Did you run it?");
+        let staged = d.app.p.as_ref().is_some_and(|p| !p.staged.is_empty());
+        assert!(!staged, "{key}: {}", d.view());
+    }
+}
+
+#[test]
+fn a_cut_answer_says_where_the_agent_reads_the_rest() {
+    if !pinned("unsent::a_cut_answer_says_where_the_agent_reads_the_rest") {
+        return;
+    }
+    const CUT: &str = "long answer, the agent reads the rest with show";
+    for (name, len) in [("short", 100), ("long", 9000)] {
+        let mut d = Drv::open(&format!("cut-{name}"), "rich");
+        d.sql("DELETE FROM decision_options WHERE decision_id = '570.2'");
+        d.sql("DELETE FROM decisions WHERE id IN ('570.2', '570.g')");
+        d.focus_on("#570 ");
+        d.keys(&["enter", "enter", "f"]);
+        d.event(Event::Paste("x".repeat(len)));
+        d.keys(&["ctrl+d", "enter"]);
+        assert_eq!(d.ask("570.1").answer_text.len(), len);
+        let sent = d.fake.w().sends[0].1.clone();
+        assert_eq!(sent.contains("truncated"), len > 8000, "{sent}");
+        if len > 8000 {
+            d.shows(CUT);
+        } else {
+            d.hides(CUT);
+        }
+    }
+}
+
+#[test]
+fn a_failed_talk_names_the_box_c_opens_only_where_c_opens_one() {
+    if !pinned("unsent::a_failed_talk_names_the_box_c_opens_only_where_c_opens_one") {
+        return;
+    }
+    let mut d = Drv::open("talk-list", "rich");
+    d.fake.w().no_popup = true;
+    d.focus_on("#570 ");
+    d.keys(&["enter", "t", "enter"]);
+    assert_eq!(d.app.scr, Screen::List, "{}", d.view());
+    d.shows("c to message chief");
+
+    // On a question c is an answer letter, not a box.
+    let mut d = Drv::open("talk-walk", "rich");
+    d.fake.w().no_popup = true;
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "t", "enter"]);
+    assert_eq!(d.app.scr, Screen::Walk, "{}", d.view());
+    d.shows("talk popup failed");
+    d.shows("in agent-manager");
+    d.hides("c to ");
+}
+
+#[test]
+fn delivery_offers_resend_only_where_it_does_something() {
+    if !pinned("unsent::delivery_offers_resend_only_where_it_does_something") {
+        return;
+    }
+    let mut d = Drv::open("resend-keys", "rich");
+    d.focus_on("Delivery");
+    d.key("enter");
+    let mut seen = [false, false];
+    for _ in 0..2 {
+        let body = d.app.cursor_entry().is_some_and(|e| !e.body.is_empty());
+        seen[usize::from(body)] = true;
+        for open in [false, true] {
+            if open {
+                d.key("enter");
+            }
+            if body {
+                d.shows("r resend");
+                d.shows("R to chief");
+            } else {
+                d.hides("r resend");
+                d.hides("R to chief");
+            }
+        }
+        d.keys(&["esc", "down"]);
+    }
+    assert_eq!(seen, [true, true], "{}", d.view());
+}
