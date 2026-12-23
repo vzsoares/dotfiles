@@ -94,7 +94,8 @@ The relation is two-way, so one write links both pages.
   migration or seed on a local database) runs without an ask; before a step that touches
   a database, take a fresh copy of it. List each step in the finish note. Not covered:
   prod, pushes, secrets, permissions, settings, `--force` on a link script, deleting
-  data, anything outside this Mac or that cannot be undone.
+  data, restarting the agent-manager daemon or the cockpit, anything outside this Mac or
+  that cannot be undone.
   A worker lists its own under `Local steps` in WORKER_DONE, with exact commands; the
   orchestrator runs them after the merge.
 - `Has Data` — the task page carries data/notes worth reading before starting.
@@ -618,7 +619,8 @@ orchestrator:
   migration or seed on a local database) runs without an ask; before a step that touches
   a database, take a fresh copy of it. List each step in the finish note. Not covered:
   prod, pushes, secrets, permissions, settings, `--force` on a link script, deleting
-  data, anything outside this Mac or that cannot be undone.
+  data, restarting the agent-manager daemon or the cockpit, anything outside this Mac or
+  that cannot be undone.
 - leaves cleanup to `zen-merge`: archive the session, `git worktree remove <path>`,
   `git branch -d <branch>` (`-D` once `git merge-base --is-ancestor <branch> dev`
   confirms it); then sends chief one line

@@ -198,7 +198,8 @@ A step on this Mac that can be undone (a link script, installing a rebuilt tool,
 migration or seed on a local database) runs without an ask; before a step that touches a
 database, take a fresh copy of it. List each step in the finish note. Not covered: prod,
 pushes, secrets, permissions, settings, `--force` on a link script, deleting data,
-anything outside this Mac or that cannot be undone.
+restarting the agent-manager daemon or the cockpit, anything outside this Mac or that
+cannot be undone.
 
 The chief, orchestrator and worker-rules presets and the zen-flow skill carry this rule
 word for word. A worker lists such steps under `Local steps` with exact commands; the
