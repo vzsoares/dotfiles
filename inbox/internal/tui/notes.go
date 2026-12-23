@@ -294,8 +294,9 @@ func (m *Model) viewNote() frame {
 		mark, markStyle = "● unread", &cursorStyle
 	}
 	chip := lead(m.projectOf(n.Task), typeNote) + " "
-	head := pyfmt.Clip(view.NoteHead(n, m.now()), max(m.w-lipgloss.Width(mark)-lipgloss.Width(chip)-1, 0))
-	line := chip + bannerStyle.Render(head) + " " + markStyle.Render(mark)
+	pics := marker(m.noteItem(n).n)
+	head := pyfmt.Clip(view.NoteHead(n, m.now()), max(m.w-lipgloss.Width(mark)-lipgloss.Width(chip)-lipgloss.Width(pics)-1, 0))
+	line := chip + bannerStyle.Render(head+pics) + " " + markStyle.Render(mark)
 	top := []section{{lines: []string{line}}}
 	top = append(top, section{lines: m.copiedLines(), style: &bannerStyle})
 	if m.flash != "" {

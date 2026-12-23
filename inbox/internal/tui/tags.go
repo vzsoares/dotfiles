@@ -121,8 +121,8 @@ func tagHead(d inbox.Decision, project, text string, width int) string {
 }
 
 // tagLines is the pinned lead over an ask, with its explanation after it.
-func tagLines(d inbox.Decision, project string, width int) []string {
-	head := lead(project, typeOf(d))
+func tagLines(d inbox.Decision, project, mark string, width int) []string {
+	head := lead(project, typeOf(d)) + mark
 	hint := hintOf(d)
 	if hint == "" {
 		return []string{head}

@@ -88,6 +88,8 @@ type snapshot struct {
 	waiting      []inbox.Batch
 	waitingNotes []inbox.Note
 	waitingChats []inbox.Chat
+	// pics counts attachments per owner (d<ask>, n<note>).
+	pics map[string]int
 	// projects maps a task to its board project tag; unresolved are the tasks
 	// the board has not answered for yet.
 	projects   map[string]string
@@ -211,6 +213,8 @@ type Model struct {
 	// after schedules msg; tests replace it to drive polls by hand.
 	after func(time.Duration, tea.Msg) tea.Cmd
 	now   func() time.Time
+	// viewer runs zen-view for an owner key; "" is success, else one line why not.
+	viewer func(owner string) string
 
 	w, h     int
 	scr      screen
@@ -358,7 +362,7 @@ func New(ib *inbox.Inbox, client am.Client) *Model {
 	ta := newInput(freePlaceholder)
 	ti := newInput("note (optional)")
 	return &Model{
-		ib: ib, am: client, now: inbox.Now, ta: ta, ti: ti, chiefTA: newChiefBox(), md: md.New(lipgloss.DefaultRenderer()), clip: copyText,
+		ib: ib, am: client, now: inbox.Now, ta: ta, ti: ti, chiefTA: newChiefBox(), md: md.New(lipgloss.DefaultRenderer()), clip: copyText, viewer: zenView,
 		prodBlock: "guard not run", drafts: map[string]view.Staged{}, pending: map[string]pendingChange{}, applying: map[string]bool{}, threadsOpen: map[string]bool{}, nagged: map[string]bool{}, chatMisses: map[int64]int{}, visited: map[string][]string{}, quotaFile: quotaPath(), claudeQuotaFile: claudeQuotaPath(), collect: collectQuota, stateFile: statePath(), loc: time.Local,
 		sp: spinner.New(spinner.WithSpinner(spinner.MiniDot)),
 		after: func(d time.Duration, msg tea.Msg) tea.Cmd {
@@ -434,6 +438,7 @@ func load(ib *inbox.Inbox, client am.Client, w watch, sessions am.Sessions, refr
 	// A failed read leaves rows untagged; it must not hide the inbox.
 	s.projects, _ = ib.Projects()
 	s.unresolved, _ = ib.Unresolved()
+	s.pics, _ = ib.AttachmentCounts()
 	if s.notes, s.err = ib.Notes(false); s.err != nil {
 		return s
 	}
@@ -1670,6 +1675,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.toList(msg.flash)
 		m.flashOK = msg.ok
 		return m, nil
+	case openedMsg:
+		m.onOpened(msg)
+		return m, nil
 	case tea.KeyMsg:
 		return m.key(msg)
 	}
@@ -1856,6 +1864,11 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyRefile(msg)
 	case scModel:
 		return m.keyModel(msg)
+	}
+	if k == "o" {
+		if cmd, ok := m.keyOpen(); ok {
+			return m, cmd
+		}
 	}
 	n := m.menuLen()
 	switch k {
@@ -2060,6 +2073,9 @@ func (m *Model) listKeys() []ranked {
 				keys = append(keys, ranked{key{"f", "reply"}, 4})
 			}
 		}
+	}
+	if t, ok := m.openTarget(); ok && t.n > 0 {
+		keys = append(keys, ranked{key{"o", "pictures"}, 4})
 	}
 	if inThread && kind != "t" {
 		keys = append(keys, ranked{key{"←", "fold"}, 6})

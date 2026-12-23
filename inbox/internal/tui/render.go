@@ -71,7 +71,7 @@ func (m *Model) banner() []string {
 
 // walkBanner is the pinned tag over the question, then the banner.
 func (m *Model) walkBanner(d inbox.Decision) []string {
-	return append(tagLines(d, m.projectOf(d.Task), m.w), m.banner()...)
+	return append(m.tags(d), m.banner()...)
 }
 
 func menuSection(items []item, cursor, n, width int) []section {
@@ -180,7 +180,7 @@ func (m *Model) layout(follow bool) ([]string, int, int) {
 	body, m.blocks = m.md.Number(body, m.blocks)
 	menu, m.blocks = m.md.Number(menu, m.blocks)
 	if f.help && m.showHelp {
-		body = append(body, m.lines([]section{{lines: helpLines(f.s, m.w), style: &footerStyle}})...)
+		body = append(body, m.lines([]section{{lines: m.helpFor(f.s), style: &footerStyle}})...)
 	}
 	foot := m.lines([]section{{lines: m.footer(f.s, false)}})
 	room := m.rows() - len(top) - len(menu) - len(foot)
@@ -589,7 +589,7 @@ func (m *Model) emptySections(used int) []section {
 	}
 	room := m.rows() - used - m.footRows(scList)
 	if m.showHelp {
-		room -= len(helpLines(scList, m.w))
+		room -= len(m.helpFor(scList))
 	}
 	var out []section
 	if pad := (room - len(msg)) / 2; pad > 0 {
@@ -619,7 +619,7 @@ func (m *Model) footRows(s screen) int { return len(m.footer(s, false)) }
 // footer is the screen's key rows; the list's follow the cursor.
 func (m *Model) footer(s screen, scroll bool) []string {
 	if s != scList {
-		return footerLines(s, m.w, scroll)
+		return footerLines(s, m.w, scroll, m.picKeys(s)...)
 	}
 	keys := m.listKeys()
 	if scroll {
@@ -636,7 +636,7 @@ func (m *Model) viewSession() frame {
 	text := view.PanelSessionLines(m.sessionOpen(), m.snap.sessions, m.w, m.now(), m.paint)
 	help := 0
 	if m.showHelp {
-		help = len(helpLines(scSession, m.w))
+		help = len(m.helpFor(scSession))
 	}
 	menuH := menuRows(len(sessionMenu), len(markers)+len(text)+help, m.rows()-m.footRows(scSession)-len(copied))
 	return frame{s: scSession, top: []section{{lines: copied, style: &bannerStyle}},
@@ -657,7 +657,7 @@ func (m *Model) walkFit() (walkFit, inbox.Decision) {
 	s := m.walkKeys(d)
 	help := 0
 	if m.showHelp {
-		help = len(helpLines(s, m.w))
+		help = len(m.helpFor(s))
 	}
 	f := fitWalk(d, m.brief(d), m.walkBanner(d), m.notice(d), m.w, m.rows(), len(questionMenu(d, m.locked(d))), m.footRows(s),
 		help, m.paint)
@@ -667,7 +667,7 @@ func (m *Model) walkFit() (walkFit, inbox.Decision) {
 func (m *Model) viewWalk() frame {
 	f, d := m.walkFit()
 	top := f.top
-	nt := min(len(tagLines(d, m.projectOf(d.Task), m.w)), len(top))
+	nt := min(len(m.tags(d)), len(top))
 	nb := min(len(m.banner()), len(top)-nt)
 	return frame{s: m.walkKeys(d), top: []section{{lines: top[:nt]}, {lines: top[nt : nt+nb], style: &bannerStyle}, {lines: top[nt+nb:]}},
 		body: []section{{lines: f.body}}, menu: menuSection(questionMenu(d, m.locked(d)), m.cursor, f.menuH, m.w),
@@ -696,7 +696,7 @@ func (m *Model) viewReview() frame {
 	compact := reviewLines(entries, m.w, nil)
 	help := 0
 	if m.showHelp {
-		help = len(helpLines(scReview, m.w))
+		help = len(m.helpFor(scReview))
 	}
 	text, menuH := fitText([][]string{full, compact}, len(reviewMenu),
 		m.rows()-m.footRows(scReview)-len(banner)-help)

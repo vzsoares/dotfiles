@@ -276,10 +276,10 @@ func scrollKeys(s screen) []key {
 	return []key{{"^u/^d J/K", "scroll"}, {"g/G", "top/bottom"}}
 }
 
-func footerLines(s screen, width int, scroll bool) []string {
-	keys := footers[s]
+func footerLines(s screen, width int, scroll bool, extra ...key) []string {
+	keys := append(slices.Clone(footers[s]), extra...)
 	if scroll {
-		keys = append(slices.Clone(keys), scrollKeys(s)...)
+		keys = append(keys, scrollKeys(s)...)
 	}
 	rows := packKeys(keys, width)
 	if len(rows) > 2 {

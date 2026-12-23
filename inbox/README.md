@@ -144,6 +144,19 @@ adds later and `zen-inbox attachments <id> [--json]` lists them in attach order.
 - `internal/attach` also holds the cockpit-paste helpers: any-type copy, `draft/<yyyymmdd-hhmmss>-<n>/` folders and
   `PruneDrafts` (14 days); the cockpit paste calls them (P6a).
 
+### Pictures in the cockpit
+
+- A row or an opened item's header ends in ` ▣ n` when it holds pictures: its attachments plus the
+  ` ```mermaid ` fences in an ask's or note's body (never the question), the things `zen-view` draws.
+  Rows without pictures render as before. The counts come from one `GROUP BY` query per refresh, so
+  attaching to a note (no `rev` bump) shows on the next poll. A session row sums its open asks.
+- `o` on a note or ask row, a session row or screen, the thread, note and walk screens runs
+  `zen-view <d1399.1|n12>` in a background command (one argv element, no shell); the panel stays usable.
+  A session row or thread opens the newest item that has pictures (in a thread, the focused entry first);
+  the `?` help names it. No pictures: `no pictures on this item`. `zen-view` missing: `zen-view not installed: run ./link-bin`;
+  a failing one shows its last stderr line.
+- A thread header keeps `o` for opening the thread; in a text box `o` types an o; the Agents screen has no `o`.
+
 ## Delete
 
 `zen-inbox delete [ID]... [--task N] [--purge] [--dry-run] [--json]` hides notes
