@@ -15,7 +15,7 @@ they replace.
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks, and the inbox schema as one SQL file per version (`src/inbox/`), which zen-inbox runs and tests seed from; the telemetry DDL is shipped for tests only, since the Go writer still owns it |
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' paste chips, the clipboard read (osascript, wl-paste or xclip) and the cleanup at start |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `LINKS` stays on the Go `zen-inbox` until the soak ends) |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `zen-inbox` links to it, with the Go launcher `inbox/zen-inbox` as the fallback) |
 
 `zen merge` is behind `scripts/merge.py`: no first-use check (exit 9), no `first_use`
 output and no `archive --force` retry. Port them before linking `zen-merge`.
@@ -141,9 +141,11 @@ Python/Go build steps of `link-bin` is a separate commit after it.
 
 ## The cockpit
 
-`~/.cache/zen/bin/zen inbox watch` runs the Rust cockpit next to the Go one,
-which stays the live `zen-inbox watch`: both take their claims in the db, so
-nothing is sent twice. Screens and keys are the Go panel's. What differs:
+`zen-inbox watch` runs the Rust cockpit. Start it by that name, not as
+`zen inbox watch`: nanduti unlocks prod asks only for a process named
+`zen-inbox`. A Go panel still open next to it is safe: both take their claims in
+the db, so nothing is sent twice. Screens and keys are the Go panel's. What
+differs:
 
 - **Events, no poll.** A write to `zen-flow.db-wal` (kqueue or inotify), a line
   of `agent-manager __watch` (nanduti's event stream) or a deadline wakes it.
@@ -246,7 +248,7 @@ takes the same modes; `compare.dates` and `compare.stamps` mask dates and
 zen-inbox's current schema with `"schema": "inbox"`) also
 compares every table's rows, the short hostname written as `$HOST`. A tool whose
 `LINKS` entry is not yet switched (`zen-telemetry`) is tested against the old
-path that entry names; zen-inbox's entry is a build launcher, so its old tool is
+path that entry names; zen-inbox's fallback is a build launcher, so its old tool is
 `inbox/bin/zen-inbox` (`cd inbox && go build -o bin/zen-inbox .`). Its cases
 come from `tests/parity/gen/inbox.py`; the cases of the tools in "The rest" from
 `tests/parity/gen/rest.py`. With no golden
