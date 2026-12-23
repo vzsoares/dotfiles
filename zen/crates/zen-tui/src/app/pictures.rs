@@ -144,14 +144,11 @@ impl App {
             Screen::Walk => self.walk_decision().map(|d| single(self.ask_pics(d))),
             Screen::Note => Some(single(self.note_pics(&self.note))),
             Screen::Thread => Some(self.thread_target()),
-            Screen::All => Some(
-                self.marked_or_newest(
-                    self.session_open()
-                        .iter()
-                        .map(|d| self.ask_pics(d))
-                        .collect(),
-                ),
-            ),
+            // Only the marked question's own.
+            Screen::All => self
+                .session_open()
+                .get(self.cursor)
+                .map(|d| single(self.ask_pics(d))),
             _ => None,
         }
     }

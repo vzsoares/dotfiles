@@ -44,13 +44,14 @@
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                         [0m
 [0m#570 Zen board                                              [0m
-[0m570.1  Where do [0;1mbriefs[0m live?                                [0m
-[0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has   [0m
-[0m│ one writer at a time, and files need their own locks to be[0m
-[0m│ safe when two panels run.                                 [0m
-[0ma) a file per task, written next to the db and removed when [0m
-[0m   the task closes                                          [0m
-[0mb) keep them in the db  ← rec                               [0m
+[0;2m↑ 7 more[0m                                                    [0m
+[0;2ma-d picks, f writes free text, s skips, t talks to the[0m      [0m
+[0;2magent, v shows everything, y then a number copies that code[0m [0m
+[0;2mblock. ← or shift+tab goes back a question, → forward, esc[0m  [0m
+[0;2mor l lists them all. Answers are kept as drafts, even across[0m
+[0;2mleaving and restarts, and recorded only at Send. J/K scroll[0m [0m
+[0;2mthe question. Approve on a prod ask asks y/N first, and Done[0m
+[0;2mon a manual ask asks whether you ran it.[0m                    [0m
 [0m  a                                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                                  [0m
 [0m  Free text                                                 [0m
@@ -58,9 +59,8 @@
 [0m  Talk                                                      [0m
 [0m  View full                                                 [0m
 [0m  Back                                                      [0m
-[0m                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full   [0m
-[0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help                        [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move  [0m
+[0;1mesc[0m list[0;2m · [0;1m?[0m help[0;2m · [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom       [0m
 === 7 ?
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                         [0m
@@ -103,6 +103,48 @@
 [0m  Back                                                      [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full   [0m
 [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help                        [0m
+=== 10 f
+[0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
+[0m570.2  Which cache?                                         [0m
+[0m┃ [0;7ma[0;2mnswer (empty cancels)[0m                                    [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m                                                            [0m
+[0m                                                            [0m
+[0;1mctrl+d[0m next[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back[0;2m · [0;1mctrl+v[0m paste       [0m
+=== 11 type:maybe redis
+[0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
+[0m570.2  Which cache?                                         [0m
+[0m┃ maybe redis[0;7m [0m                                              [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m                                                            [0m
+[0m                                                            [0m
+[0;1mctrl+d[0m next[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m keep[0;2m · [0;1mctrl+v[0m paste       [0m
 === 13 s
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.                         [0m
@@ -208,9 +250,52 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help [0m
+=== 22 n
+[0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
+[0mnote for 2 answers; closes skipped 570.g (optional)         [0m
+[0m┃ [0;7mn[0;2mote (optional)[0m                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m                                                            [0m
+[0m                                                            [0m
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back[0;2m · [0;1mctrl+v[0m paste       [0m
+=== 23 type:ship it
+[0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
+[0mnote for 2 answers; closes skipped 570.g (optional)         [0m
+[0m┃ ship it[0;7m [0m                                                  [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m┃                                                           [0m
+[0m                                                            [0m
+[0m                                                            [0m
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back[0;2m · [0;1mctrl+v[0m paste       [0m
 === 24 esc
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.                         [0m
+[0;38;5;3mtyped note not sent: Send with note sends it[0m                [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; with a[0m     [0m
 [0;38;5;3m  typed note it sends now and closes 570.g.[0m                 [0m
 [0m                                                            [0m
@@ -219,11 +304,10 @@
 [0m    when the task closes                                    [0m
 [0m570.2  Which cache? → free text: maybe redis                [0m
 [0m570.g gate  Go ahead with the spec? → skipped               [0m
-[0;1;38;5;5m› Send[0m                                                      [0m
-[0m  Send with note                                            [0m
+[0m  Send                                                      [0m
+[0;1;38;5;5m› Send with note[0m                                            [0m
 [0m  Change one                                                [0m
 [0m  Cancel                                                    [0m
-[0m                                                            [0m
 [0m                                                            [0m
 [0m                                                            [0m
 [0m                                                            [0m

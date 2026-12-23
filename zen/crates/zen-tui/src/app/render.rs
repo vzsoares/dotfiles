@@ -260,9 +260,14 @@ impl App {
             Screen::Free => {
                 let head = self
                     .walk_decision()
-                    .map(|d| format!("{}  {}", d.id, plain(&d.question)));
-                let mut f = self.titled_box(&head.unwrap_or_default());
-                if self.ta.is_blank() || self.leaving() {
+                    .map(|d| format!("{}  {}", d.id, plain(&d.question)))
+                    .unwrap_or_default();
+                let mut f = self.titled_box(&head);
+                if self.free_gone() {
+                    let why = "closed elsewhere: this text cannot be saved; esc drops it";
+                    f = self.lost_box(&head, why);
+                }
+                if self.ta.is_blank() || self.leaving() || self.free_gone() {
                     f.s = Some(Screen::FreeBlank);
                 }
                 f
@@ -279,28 +284,26 @@ impl App {
                 &self.talk_open,
             ),
             Screen::TalkNote => self.titled_box("note (optional)"),
-            Screen::ReviewNote => {
-                let mut f = self.titled_box(&self.note_prompt());
-                // Esc drops an edit here: the chief footer says so.
-                if self.ti.value() != self.p.as_ref().map_or("", |p| &p.note) {
-                    f.s = Some(Screen::Chief);
-                }
-                f
-            }
+            Screen::ReviewNote => self.titled_box(&self.note_prompt()),
             Screen::Note => self.view_note(),
-            Screen::Reply => self.titled_box(&format!(
-                "reply to {}  {}",
-                self.note.session_name, self.note.title
-            )),
+            Screen::Reply => {
+                let to = format!("reply to {}  {}", self.note.session_name, self.note.title);
+                if self.note_gone() {
+                    let why = "note deleted elsewhere: this reply cannot be sent; esc drops it";
+                    self.lost_box(&to, why)
+                } else {
+                    self.titled_box(&to)
+                }
+            }
             Screen::Chief => {
-                let title = self.snap.titles.get(&self.chief_task);
+                let title = self.snap.titles.get(&self.chief_box.at);
                 let title = title.map_or("", String::as_str);
-                let mut head = chat_message(&self.chief_task, title, "", "", false);
+                let mut head = chat_message(&self.chief_box.at, title, "", "", false);
                 if !head.is_empty() {
                     head += "· ";
                 }
                 let mut f = self.titled_box(&format!("{head}message chief"));
-                if !self.chief_ta.is_blank() {
+                if !self.chief_box.now.is_blank() {
                     f.s = Some(Screen::ChiefKept);
                 }
                 f
@@ -358,12 +361,21 @@ impl App {
         self.view_box(top)
     }
 
+    /// A box whose text has nowhere to go, saying why on every frame.
+    fn lost_box(&self, title: &str, why: &str) -> Frame {
+        let mut top = vec![raw(clip(title, self.w))];
+        top.extend(self.toast(why, BANNER));
+        self.view_box(top)
+    }
+
     /// The screen's text box in the rows `top` and the footer leave.
     fn view_box(&self, mut top: Vec<L>) -> Frame {
         top.extend(self.toast(self.paste_line(), BANNER));
         let b = match self.scr {
-            Screen::Free | Screen::Reply => &self.ta,
-            Screen::Chief => &self.chief_ta,
+            Screen::Free => &self.ta,
+            Screen::Reply => &self.reply.now,
+            Screen::ReviewNote => &self.review_note.now,
+            Screen::Chief => &self.chief_box.now,
             _ => &self.ti,
         };
         let foot = self.foot_rows(self.scr);
@@ -671,6 +683,10 @@ impl App {
     fn view_review(&self) -> Frame {
         let entries = self.entries();
         let mut full = vec![raw("Review: Send records these answers.")];
+        if self.has_typed_note() {
+            let kept = "typed note not sent: Send with note sends it";
+            full.extend(lines(wrap_rest(kept, self.w, "", "  "), BANNER));
+        }
         for warning in self.hold_warnings() {
             full.extend(lines(wrap_rest(&warning, self.w, "", "  "), BANNER));
         }

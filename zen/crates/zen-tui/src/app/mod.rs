@@ -4,6 +4,7 @@
 mod agents;
 mod chief;
 mod delivery;
+mod kept;
 mod layout;
 mod list;
 mod notes;
@@ -40,6 +41,7 @@ use crate::textbox::{Edit, TextBox};
 use crate::view::{self, Now};
 use agents::Agents;
 use chief::ChiefMsg;
+use kept::Kept;
 use pass::Pass;
 use thread::ThreadView;
 
@@ -471,10 +473,15 @@ pub(crate) struct App {
     quitting: bool,
     jump_from: Screen,
 
-    /// Free text and replies; review, talk and refile notes; chief's message.
+    /// Free text; talk and refile notes and the model.
     ta: TextBox,
     ti: TextBox,
-    chief_ta: TextBox,
+    /// Unsent text stays with the note, session or task it was typed on.
+    reply: Kept<i64>,
+    review_note: Kept<String>,
+    chief_box: Kept<String>,
+    /// q was refused once over unsent text.
+    quit_asked: bool,
     free_id: String,
     free_rev: i64,
     /// What the free-text box held when it opened.
@@ -501,13 +508,11 @@ pub(crate) struct App {
     confirm_id: String,
 
     note: Note,
-    reply_for: i64,
     /// f opened the reply from a list or thread, so leaving it goes back there.
     reply_direct: bool,
     refile_note: Note,
     refile_from: Screen,
     chief: Option<ChiefMsg>,
-    chief_task: String,
     /// Where leaving a walk, a note or the chief box goes: list or thread.
     pass_from: Screen,
     note_from: Screen,
@@ -649,7 +654,10 @@ impl App {
             jump_from: Screen::Walk,
             ta: tb(pass::FREE_HINT),
             ti: tb(pass::NOTE_HINT),
-            chief_ta: tb("message to chief"),
+            reply: Kept::new(tb(notes::REPLY_HINT)),
+            review_note: Kept::new(tb(pass::NOTE_HINT)),
+            chief_box: Kept::new(tb(chief::HINT)),
+            quit_asked: false,
             free_id: String::new(),
             free_rev: 0,
             free_was: String::new(),
@@ -668,12 +676,10 @@ impl App {
             confirm_rev: 0,
             confirm_id: String::new(),
             note: Note::default(),
-            reply_for: 0,
             reply_direct: false,
             refile_note: Note::default(),
             refile_from: Screen::List,
             chief: None,
-            chief_task: String::new(),
             pass_from: Screen::List,
             note_from: Screen::List,
             chief_from: Screen::List,
@@ -1268,21 +1274,24 @@ impl App {
     /// The text box of the screen, None where keys are commands.
     fn text_box(&mut self) -> Option<&mut TextBox> {
         match self.scr {
-            Screen::Free | Screen::Reply => Some(&mut self.ta),
-            Screen::TalkNote | Screen::ReviewNote | Screen::Refile | Screen::Model => {
-                Some(&mut self.ti)
-            }
-            Screen::Chief => Some(&mut self.chief_ta),
+            Screen::Free => Some(&mut self.ta),
+            Screen::Reply => Some(&mut self.reply.now),
+            Screen::ReviewNote => Some(&mut self.review_note.now),
+            Screen::TalkNote | Screen::Refile | Screen::Model => Some(&mut self.ti),
+            Screen::Chief => Some(&mut self.chief_box.now),
             _ => None,
         }
     }
 
     fn on_key(&mut self, k: KeyEvent) {
         let name = key_name(&k);
+        if !matches!(name.as_str(), "q" | "esc" | "ctrl+c") {
+            self.quit_asked = false;
+        }
         if name == "ctrl+c" {
             if self.quitting {
                 self.quit = true;
-            } else {
+            } else if !self.ask_quit("ctrl+c") {
                 self.leave();
             }
             return;
@@ -1342,7 +1351,7 @@ impl App {
     /// A thread and a session end their long body with the help: go to it.
     fn toggle_help(&mut self) {
         self.show_help = !self.show_help;
-        if !matches!(self.scr, Screen::Thread | Screen::Session) {
+        if !matches!(self.scr, Screen::Thread | Screen::Session | Screen::Walk) {
             return;
         }
         if self.show_help {
@@ -1406,8 +1415,8 @@ impl App {
                 self.resolve(note);
             }
             Screen::ReviewNote => {
-                self.ti.keep();
-                let note = self.ti.value().trim().to_owned();
+                self.review_note.now.keep();
+                let note = self.review_note.now.value().trim().to_owned();
                 if let Some(p) = &mut self.p {
                     p.note.clone_from(&note);
                 }
@@ -1425,12 +1434,8 @@ impl App {
         match self.scr {
             Screen::Free => self.esc_free(),
             Screen::Reply => self.close_reply(),
-            Screen::TalkNote => {
-                // No note: what was pasted for it goes now.
-                self.ti.reset();
-                self.resolve(String::new());
-            }
-            Screen::ReviewNote => self.drop_review_edit(),
+            Screen::TalkNote => self.esc_talk_note(),
+            Screen::ReviewNote => self.leave_review_note(),
             Screen::Refile => self.leave_refile("", false),
             Screen::Model => {
                 self.scr = Screen::Agents;
@@ -1505,6 +1510,35 @@ impl App {
             "up" | "k" if reads => -1,
             _ => 0,
         }
+    }
+
+    /// Text typed but not sent or saved; the panel keeps it only while it runs.
+    fn unsent(&self) -> bool {
+        let flying = |s: Screen| self.sending() && self.scr == s;
+        self.chief_box.unsent(flying(Screen::Chief))
+            || self.reply.unsent(flying(Screen::Reply))
+            || self.review_note.unsent(flying(Screen::ReviewNote))
+            || match self.scr {
+                Screen::Free => !self.ta.is_blank() && self.ta.value() != self.free_was,
+                Screen::TalkNote => !self.ti.is_blank(),
+                Screen::Refile => self.ti.value() != self.refile_note.task,
+                _ => false,
+            }
+    }
+
+    /// Refuses the first press of a key that quits while text is unsent.
+    fn ask_quit(&mut self, key: &str) -> bool {
+        if self.quit_asked || !self.unsent() {
+            return false;
+        }
+        self.quit_asked = true;
+        let text = format!("unsent text: {key} again to quit");
+        if self.scr == Screen::List {
+            self.say(text, false);
+        } else {
+            self.copied = text;
+        }
+        true
     }
 
     /// q: leaves once every queued draft write has landed.

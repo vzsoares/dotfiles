@@ -41,8 +41,8 @@
 [0m┃                                           [0m
 [0m┃                                           [0m
 [0m                                            [0m
-[0m                                            [0m
 [0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back      [0m
+[0;1mctrl+v[0m paste                                [0m
 === 6 type:nice work
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mreply to chief  Swept 6 finished agents     [0m
@@ -56,8 +56,8 @@
 [0m┃                                           [0m
 [0m┃                                           [0m
 [0m                                            [0m
-[0m                                            [0m
 [0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back      [0m
+[0;1mctrl+v[0m paste                                [0m
 === 8 T
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mrefile note  Swept 6 finished agents        [0m

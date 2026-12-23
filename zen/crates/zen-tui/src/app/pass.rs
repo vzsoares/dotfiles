@@ -13,6 +13,7 @@ use super::layout::{Item, item, question_menu};
 use super::notes::screen_line;
 use super::{App, Msg, Screen, Snap, Then};
 use crate::line::clip;
+use crate::textbox::TextBox;
 use crate::view::{self, plural};
 
 pub(super) const FREE_HINT: &str = "answer (empty cancels)";
@@ -217,6 +218,9 @@ impl App {
         self.p = Some(p);
         self.remember();
         match self.scr {
+            // Typed text stays on screen: the box says it cannot be saved.
+            Screen::Free if cur_gone && self.ta.value() != self.free_was && !self.ta.is_blank() => {
+            }
             Screen::Walk | Screen::Free | Screen::Full | Screen::Confirm if cur_gone => {
                 self.advance();
             }
@@ -605,6 +609,7 @@ impl App {
         self.busy.clear();
         self.take(m.snap);
         let ok = m.res.as_ref().is_some_and(|r| r.ok || r.waiting);
+        let noted = self.p.as_ref().is_some_and(|p| !p.note.is_empty());
         let Some(p) = &mut self.p else {
             self.show_list(m.flash);
             self.flash.ok = ok;
@@ -632,6 +637,10 @@ impl App {
                 .push(format!("{} amended; shown again", m.amended.join(", ")));
             self.advance();
             return;
+        }
+        // The note went with the answers.
+        if noted && ok && unsent.is_empty() {
+            self.review_note.now.reset();
         }
         let mut flash = vec![m.flash];
         flash.append(&mut p.notes);
@@ -854,7 +863,6 @@ impl App {
     fn open_free(&mut self, d: &Decision) {
         self.ta.reset();
         self.ta.placeholder = FREE_HINT;
-        self.reply_for = 0;
         self.free_id.clone_from(&d.id);
         self.free_rev = d.rev;
         let typed = self.draft(d).filter(|(s, _)| s.kind == "text");
@@ -871,6 +879,9 @@ impl App {
     /// box saves nothing. A question that changed
     /// under the text keeps the box open until the next press.
     pub(super) fn save_free(&mut self, send: bool) {
+        if self.free_gone() {
+            return;
+        }
         let d = self.walk_decision().map(|d| (d.id.clone(), d.rev));
         let edited = self.ta.value() != self.free_was;
         if edited && self.ta.is_blank() {
@@ -903,6 +914,12 @@ impl App {
             p.staged.insert(id.clone(), s.clone());
         }
         self.save_draft(id, s);
+    }
+
+    /// Whether the question the free box was opened on closed under it.
+    pub(super) fn free_gone(&self) -> bool {
+        let gone = |p: &Pass| p.gone.contains(&self.free_id);
+        self.scr == Screen::Free && self.p.as_ref().is_some_and(gone)
     }
 
     /// The text draft of the box's question; a picked option stays.
@@ -940,8 +957,9 @@ impl App {
                 self.send(String::new());
             }
             "note" => {
-                self.ti.placeholder = NOTE_HINT;
-                self.ti.set(self.p.as_ref().map_or("", |p| &p.note));
+                let root = zen_inbox::attach::root(&self.home);
+                self.review_note
+                    .open(&self.sid, || TextBox::new(NOTE_HINT, root));
                 self.scr = Screen::ReviewNote;
             }
             "change" => self.open_jump(),
@@ -949,23 +967,18 @@ impl App {
         }
     }
 
-    /// Esc on the review note drops the edit. The cursor then rests on the
-    /// note, so enter cannot send without what was typed, and a line says so.
-    pub(super) fn drop_review_edit(&mut self) {
-        let note = self.p.as_ref().map_or(String::new(), |p| p.note.clone());
-        let edited = self.ti.value().trim() != note;
-        self.ti.set(&note);
+    /// Esc on the review note keeps what was typed. The cursor rests on the
+    /// note, so enter does not send without it.
+    pub(super) fn leave_review_note(&mut self) {
         self.scr = Screen::Review;
-        self.cursor = 0;
-        if edited {
-            let at = REVIEW_MENU.iter().position(|(_, v)| *v == "note");
-            self.cursor = at.unwrap_or(0);
-            self.copied = if note.is_empty() {
-                "note not included: esc dropped it".into()
-            } else {
-                "edit dropped: the earlier note is still included".into()
-            };
-        }
+        let noted = !self.review_note.now.is_blank();
+        let at = REVIEW_MENU.iter().position(|(_, v)| *v == "note");
+        self.cursor = at.filter(|_| noted).unwrap_or(0);
+    }
+
+    /// Whether this session's review holds a typed note.
+    pub(super) fn has_typed_note(&self) -> bool {
+        self.review_note.at == self.sid && !self.review_note.now.is_blank()
     }
 
     fn stop_pass(&mut self, how: &str) {

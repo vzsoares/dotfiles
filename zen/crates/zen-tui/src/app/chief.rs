@@ -14,8 +14,10 @@ use zen_inbox::store::{Inbox, age, parse_stamp};
 use super::notes::screen_line;
 use super::{App, CHIEF_POLL_EVERY, FLASH, Msg, Screen, Snap, since};
 use crate::input::fit;
+use crate::textbox::TextBox;
 use crate::view::{LOST, Now};
 
+pub(super) const HINT: &str = "message to chief";
 /// Shown when agent-manager cannot report the message.
 const UNKNOWN: &str = "sent";
 /// The statuses that end a message's life.
@@ -147,10 +149,11 @@ fn pass_flash(outcomes: &[Outcome]) -> (String, bool) {
 }
 
 impl App {
-    /// Opens the box bound to a task ("" for none); its text stays across esc.
+    /// Opens the box bound to a task ("" for none), with what was typed there.
     pub(super) fn open_chief(&mut self, task: String, from: Screen) {
         self.scr = Screen::Chief;
-        self.chief_task = task;
+        let root = zen_inbox::attach::root(&self.home);
+        self.chief_box.open(&task, || TextBox::new(HINT, root));
         self.chief_from = from;
         self.hush();
     }
@@ -167,11 +170,15 @@ impl App {
 
     /// Stores the message and sends it, over the cap as a pointer to a file.
     pub(super) fn send_chief(&mut self) {
-        if self.chief_ta.is_blank() {
+        if self.chief_box.now.is_blank() {
             return;
         }
         self.busy = "Sending to chief…".into();
-        let (text, task, w) = (self.chief_ta.value(), self.chief_task.clone(), self.watch());
+        let (text, task, w) = (
+            self.chief_box.now.value(),
+            self.chief_box.at.clone(),
+            self.watch(),
+        );
         self.cmd(move |c| {
             let send = || {
                 let ib = c.inbox().map_err(|e| e.msg)?;
@@ -201,8 +208,8 @@ impl App {
         self.busy.clear();
         self.take(m.snap);
         if m.waiting {
-            self.chief_ta.keep();
-            self.chief_ta.reset();
+            self.chief_box.now.keep();
+            self.chief_box.now.reset();
             let why = if is_deferred(&m.error) {
                 m.error
             } else {
@@ -220,8 +227,8 @@ impl App {
             self.say(why, false);
             return;
         }
-        self.chief_ta.keep();
-        self.chief_ta.reset();
+        self.chief_box.now.keep();
+        self.chief_box.now.reset();
         let flash = if m.error.is_empty() {
             format!("message {} queued for chief", m.id)
         } else {

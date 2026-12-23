@@ -567,6 +567,8 @@ mod tests {
         );
         wait("[Pasted text #1 +5 lines]", 20);
         assert!(to.send(press('c', event::KeyModifiers::CONTROL)).is_ok());
+        wait("ctrl+c again to quit", 20);
+        assert!(to.send(press('c', event::KeyModifiers::CONTROL)).is_ok());
         let end = panel.join();
         assert!(matches!(end, Ok(Ok(()))), "{end:?}");
         let _ = std::fs::remove_dir_all(&dir);

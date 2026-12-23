@@ -748,62 +748,63 @@ fn an_erased_answer_stays_gone_after_ctrl_d_too() {
 }
 
 #[test]
-fn the_review_note_footer_says_cancel_once_esc_would_drop_something() {
-    if !pinned("paste::the_review_note_footer_says_cancel_once_esc_would_drop_something") {
+fn the_review_note_footer_says_back_and_esc_keeps_the_text() {
+    if !pinned("paste::the_review_note_footer_says_back_and_esc_keeps_the_text") {
         return;
     }
     let mut d = Drv::open("review-foot", "rich");
     d.focus_on("#570 ");
     d.keys(&["enter", "enter", "b", "a", "s", "n"]);
     d.shows("esc back");
-    d.key("type:x");
-    d.shows("esc cancel");
-    d.keys(&["esc", "n"]);
+    d.key("type:xyz");
     d.shows("esc back");
+    d.hides("esc cancel");
+    d.keys(&["esc", "n"]);
+    d.shows("xyz");
 }
 
 #[test]
-fn a_cancelled_note_removes_what_was_pasted_for_it() {
-    if !pinned("paste::a_cancelled_note_removes_what_was_pasted_for_it") {
+fn a_kept_review_note_keeps_its_copy_and_a_dropped_talk_note_does_not() {
+    if !pinned("paste::a_kept_review_note_keeps_its_copy_and_a_dropped_talk_note_does_not") {
         return;
     }
-    for (name, open) in [
-        ("review", &["enter", "enter", "b", "a", "s", "n"][..]),
-        ("talk", &["enter", "t", "enter", "space", "enter"][..]),
-    ] {
-        let mut d = Drv::open(&format!("cancel-{name}"), "rich");
-        d.focus_on("#570 ");
-        d.keys(open);
-        let a = file(&d, "a.png", 5);
-        paste(&mut d, &a);
-        assert_eq!(copies(&d), ["a.png"], "{name}");
-        d.key("esc");
-        assert!(draft_dirs(&d).is_empty(), "{name}: {:?}", copies(&d));
-    }
+    let mut d = Drv::open("cancel-review", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "b", "a", "s", "n"]);
+    let a = file(&d, "a.png", 5);
+    paste(&mut d, &a);
+    d.key("esc");
+    assert_eq!(copies(&d), ["a.png"]);
+    d.key("n");
+    d.shows("#1: a.png");
+
+    let mut d = Drv::open("cancel-talk", "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "t", "enter", "space", "enter"]);
+    let a = file(&d, "a.png", 5);
+    paste(&mut d, &a);
+    assert_eq!(copies(&d), ["a.png"]);
+    d.keys(&["esc", "esc"]);
+    assert!(draft_dirs(&d).is_empty(), "{:?}", copies(&d));
 }
 
 #[test]
-fn enter_after_a_dropped_review_note_cannot_send_without_it() {
-    if !pinned("paste::enter_after_a_dropped_review_note_cannot_send_without_it") {
+fn enter_after_leaving_a_review_note_cannot_send_without_it() {
+    if !pinned("paste::enter_after_leaving_a_review_note_cannot_send_without_it") {
         return;
     }
     let mut d = Drv::open("review-drop", "rich");
     d.sql("DELETE FROM decisions WHERE id = '570.g'");
     d.focus_on("#570 ");
     d.keys(&["enter", "enter", "b", "c", "n", "type:wait", "esc"]);
-    d.shows("note not included: esc dropped it");
     d.key("enter");
     assert_eq!(d.app.scr, Screen::ReviewNote, "{}", d.view());
+    d.shows("wait");
     assert!(d.fake.w().sends.is_empty());
 
-    // With a note already kept, the line says it stays.
-    d.app.p.iter_mut().for_each(|p| p.note = "first".into());
-    d.keys(&["type:more", "esc"]);
-    d.shows("edit dropped: the earlier note is still included");
-
-    // An untouched box leaves the cursor on Send and says nothing.
-    d.keys(&["enter", "esc"]);
-    d.hides("dropped");
+    // A box emptied by hand leaves the cursor on Send and says nothing.
+    d.keys(&["ctrl+u", "esc"]);
+    d.hides("typed note");
     assert_eq!(d.app.cursor, 0);
 }
 

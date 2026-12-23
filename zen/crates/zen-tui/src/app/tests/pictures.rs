@@ -289,7 +289,8 @@ fn review_all_marks_its_questions_and_opens_them() {
     d.shows("o pictures");
     d.keys(&["o"]);
     d.shows("opened the pictures of 8.1");
-    // From a question without any, the newest one that has some.
+    // A question without any says so: another's are not its own.
     d.keys(&["down", "o"]);
-    assert_eq!(opened(&log), ["d8.1", "d8.1"]);
+    d.shows(NO_PICTURES);
+    assert_eq!(opened(&log), ["d8.1"]);
 }

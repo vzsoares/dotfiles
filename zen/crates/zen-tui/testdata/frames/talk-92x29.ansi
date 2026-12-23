@@ -209,65 +209,65 @@ Which did the talk settle? (space marks, none leaves all open)
 
 [1m↑↓[0m[2m · [0m[1mspace[0m mark[2m · [0m[1menter[0m done[2m · [0m[1mesc[0m none
 === enter
-[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
 note (optional)
-┃ [0;7mn[0;2mote (optional)[0m
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
+[40m[37m┃ [0m[0m[40m[7mn[0m[0m[40m[38;5;240mote (optional)[0m[0m                                                                           
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
+[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
 
 
-[0;1mctrl+d[0m done[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m no note[0;2m · [0;1mctrl+v[0m paste
+[1mctrl+d[0m done[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m no note
 === type:agreed
-[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
 note (optional)
-┃ agreed[0;7m [0m
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
-┃
+[40m[37m┃ [0m[0m[40magreed[0m[40m[7m [0m[0m[40m[0m[40m                                                                                   [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
+[37m┃ [0m[30m                                                                                          [0m
 
 
-[0;1mctrl+d[0m done[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m no note[0;2m · [0;1mctrl+v[0m paste
+[1mctrl+d[0m done[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m no note
 === ctrl+d
 [1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
 [33m» resolved 570.2[0m

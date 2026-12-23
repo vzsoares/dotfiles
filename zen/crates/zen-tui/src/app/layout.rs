@@ -291,6 +291,10 @@ pub(super) fn fit_walk(
         (Vec::new(), true, false, paged),
     ];
     for (top, clips, help, heights) in stages {
+        // Help that was asked for is shown, by scrolling when it has to.
+        if !help && r.help > 0 {
+            continue;
+        }
         for h in heights.rev() {
             let used = r.footer
                 + if help { r.help } else { 0 }
@@ -408,13 +412,20 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("?", "help"),
         ],
         // A box that takes files names the clipboard key.
+        // ctrl+d only drafts the answer: Send on the review sends it.
         Screen::Free => &[
-            ("ctrl+d", "send"),
+            ("ctrl+d", "next"),
             ("enter", "newline"),
             ("esc", "keep"),
             ("ctrl+v", "paste"),
         ],
-        Screen::FreeBlank | Screen::Reply | Screen::ReviewNote => &[
+        Screen::FreeBlank => &[
+            ("ctrl+d", "next"),
+            ("enter", "newline"),
+            ("esc", "back"),
+            ("ctrl+v", "paste"),
+        ],
+        Screen::Reply | Screen::ReviewNote => &[
             ("ctrl+d", "send"),
             ("enter", "newline"),
             ("esc", "back"),

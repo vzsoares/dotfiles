@@ -7,6 +7,9 @@ use zen_inbox::send::{SEND_MARGIN, followup_text};
 use super::list::Target;
 use super::{App, Msg, Screen, Snap};
 use crate::input::fit;
+use crate::textbox::TextBox;
+
+pub(super) const REPLY_HINT: &str = "reply (empty cancels)";
 
 /// The store's line for a send, without the ids and the command that only
 /// the command line takes.
@@ -40,7 +43,9 @@ impl App {
             .find(|n| n.id == id);
         if let Some(n) = found {
             self.note = n.clone();
-        } else if matches!(self.scr, Screen::Note | Screen::Reply) {
+        } else if self.scr == Screen::Note
+            || (self.scr == Screen::Reply && self.reply.now.is_blank())
+        {
             self.scr = self.note_from;
             self.say("note was deleted", false);
         }
@@ -111,12 +116,8 @@ impl App {
                 self.say(format!("reply {}: retry it first", n.delivery), false);
             }
             "f" => {
-                // A reply the store refused keeps its text for the next f.
-                if self.reply_for != n.id {
-                    self.ta.reset();
-                    self.reply_for = n.id;
-                }
-                self.ta.placeholder = "reply (empty cancels)";
+                let root = zen_inbox::attach::root(&self.home);
+                self.reply.open(&n.id, || TextBox::new(REPLY_HINT, root));
                 self.reply_direct = false;
                 self.scr = Screen::Reply;
                 self.hush();
@@ -146,8 +147,22 @@ impl App {
         self.reply_direct = self.scr == Screen::Reply;
     }
 
+    /// Whether the note being replied to was deleted under the box.
+    pub(super) fn note_gone(&self) -> bool {
+        let id = self.note.id;
+        let lists = self.snap.notes.iter().chain(&self.snap.failed_notes);
+        let threaded = self.snap.thread.iter().flat_map(|t| &t.items);
+        self.scr == Screen::Reply
+            && !lists
+                .chain(threaded.filter_map(super::thread::note_of))
+                .any(|n| n.id == id)
+    }
+
     pub(super) fn close_reply(&mut self) {
-        if self.reply_direct {
+        if self.note_gone() {
+            self.reply.now.reset();
+            self.scr = self.note_from;
+        } else if self.reply_direct {
             self.leave_note("", false);
         } else {
             self.scr = Screen::Note;
@@ -155,11 +170,14 @@ impl App {
     }
 
     pub(super) fn send_reply(&mut self) {
-        if self.ta.is_blank() {
+        if self.note_gone() {
+            return;
+        }
+        if self.reply.now.is_blank() {
             self.close_reply();
             return;
         }
-        let (n, text, w) = (self.note.clone(), self.ta.value(), self.watch());
+        let (n, text, w) = (self.note.clone(), self.reply.now.value(), self.watch());
         self.busy = format!("Sending reply to {}…", n.session_name);
         self.cmd(move |c| {
             let send = || {
@@ -185,7 +203,7 @@ impl App {
         self.busy.clear();
         // Stored, whatever its delivery: the receiver reads the files by path.
         if res.is_ok() {
-            self.ta.keep();
+            self.reply.now.keep();
         }
         self.take(snap);
         let res = match res {
@@ -196,8 +214,7 @@ impl App {
                 return;
             }
         };
-        self.ta.reset();
-        self.reply_for = 0;
+        self.reply.now.reset();
         let name = &self.note.session_name;
         let flash = if res.ok {
             format!(

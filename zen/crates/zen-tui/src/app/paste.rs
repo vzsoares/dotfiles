@@ -186,7 +186,10 @@ impl App {
     /// Esc on a free answer saves it. One too long to save says so, and the
     /// next esc leaves without saving.
     pub(super) fn esc_free(&mut self) {
-        if std::mem::take(&mut self.paste.leave) {
+        if self.free_gone() {
+            self.ta.reset();
+            self.advance();
+        } else if std::mem::take(&mut self.paste.leave) {
             self.scr = Screen::Walk;
             self.hush();
         } else if self.fits() {
@@ -197,13 +200,30 @@ impl App {
         }
     }
 
+    /// Esc resolves without a note; typed text takes a second press.
+    pub(super) fn esc_talk_note(&mut self) {
+        if !self.ti.is_blank() && !std::mem::replace(&mut self.paste.leave, true) {
+            self.note_paste("esc again resolves without this note");
+            return;
+        }
+        // No note: what was pasted for it goes now.
+        self.ti.reset();
+        self.resolve(String::new());
+    }
+
     /// The screen changed: no read lands on another one, and a box whose chips
     /// were edited away gives up their copies.
     pub(super) fn paste_moved(&mut self) {
         self.cancel_read();
         self.paste.note.clear();
         self.paste.leave = false;
-        for b in [&mut self.ta, &mut self.ti, &mut self.chief_ta] {
+        for b in [
+            &mut self.ta,
+            &mut self.ti,
+            &mut self.reply.now,
+            &mut self.review_note.now,
+            &mut self.chief_box.now,
+        ] {
             b.leave();
         }
     }
@@ -222,7 +242,8 @@ impl App {
     fn too_long(&self) -> Option<String> {
         let b = match self.scr {
             Screen::Free => &self.ta,
-            Screen::TalkNote | Screen::ReviewNote => &self.ti,
+            Screen::TalkNote => &self.ti,
+            Screen::ReviewNote => &self.review_note.now,
             _ => return None,
         };
         let text = b.value();

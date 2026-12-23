@@ -807,7 +807,11 @@ impl App {
                 self.inbox_open = false;
                 self.focus(Target::Inbox);
             }
-            "q" | "esc" => self.leave(),
+            "q" | "esc" => {
+                if !self.ask_quit("q") {
+                    self.leave();
+                }
+            }
             "r" => match row {
                 Some(r) if r.retries() => self.retry_row(&r),
                 _ => self.retry_first(),

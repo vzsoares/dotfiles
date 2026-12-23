@@ -162,12 +162,17 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   the draft (the Go panel brings the old text back). An unedited box changes
   nothing.
 - **Box footers.** A box that takes files names `ctrl+v paste`. The chief box
-  says `esc back` while it holds something, and a review note with an edit says
-  `esc cancel`, because esc drops it; the cursor then rests on `Send with note`
-  and a line says the note was not included. A free answer too long to save
-  leaves on a second esc, unsaved.
-- **Golden frames.** For the box footers above, 33 frames were re-recorded from this
-  panel, so `record.sh` would undo them: `empty-30x10` (1), `empty-92x29` (1), `note-44x14` (2), `note-92x29` (2), `send-note-92x29` (2), `talk-44x24` (2), `talk-92x29` (2), `thread-44x24` (2), `thread-60x20` (2), `thread-92x29` (2), `walk-44x24` (5), `walk-60x20` (5), `walk-92x29` (5).
+  says `esc back` while it holds something. The free-text box says `ctrl+d next`:
+  it drafts the answer, and Send on the review sends it. A free answer too long
+  to save leaves on a second esc, unsaved.
+- **Unsent text.** A message to chief stays with the task it was typed on, a
+  reply with its note, a review note with its session, and each is shown only
+  there. Esc on a review note keeps it, the cursor rests on `Send with note` and
+  the review says it was not sent. A talk note takes a second esc to be left
+  out. A box whose question closed or note was deleted stays and says so. q and
+  ctrl+c ask once while something typed is unsent.
+- **Review all and help.** `o` there opens only the marked question's pictures.
+  `?` on a question too tall for the pane scrolls to the help.
 - **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
   panel, so do a `~/.cache/zen/proof/<task>/` folder where nothing changed for
   14 days, unless the board lists the task as open, and every copy past the

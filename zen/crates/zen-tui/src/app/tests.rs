@@ -16,6 +16,7 @@ use crate::line::text_of;
 
 mod faults;
 mod pictures;
+mod unsent;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata");
 const NOW: &str = "2026-12-01T12:00:00Z";

@@ -127,14 +127,16 @@
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                     [0m
 [0m#570 Zen board                              [0m
-[0m570.1  Where do [0;1mbriefs[0m live?                [0m
-[0m│ Both options keep the panel fast. The db  [0m
-[0m│ is [0;38;5;6;100mWAL[0m and has one writer at a time, and  [0m
-[0m│ files need their own locks to be safe when[0m
-[0m│ two panels run.                           [0m
-[0ma) a file per task, written next to the db  [0m
-[0m   and removed when the task closes         [0m
-[0mb) keep them in the db  ← rec               [0m
+[0;2m↑ 8 more[0m                                    [0m
+[0;2ma-d picks, f writes free text, s skips, t[0m   [0m
+[0;2mtalks to the agent, v shows everything, y[0m   [0m
+[0;2mthen a number copies that code block. ← or[0m  [0m
+[0;2mshift+tab goes back a question, → forward,[0m  [0m
+[0;2mesc or l lists them all. Answers are kept as[0m
+[0;2mdrafts, even across leaving and restarts,[0m   [0m
+[0;2mand recorded only at Send. J/K scroll the[0m   [0m
+[0;2mquestion. Approve on a prod ask asks y/N[0m    [0m
+[0;2m↓ 3 more[0m                                    [0m
 [0m  a                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                  [0m
 [0m  Free text                                 [0m
@@ -142,12 +144,10 @@
 [0m  Talk                                      [0m
 [0m  View full                                 [0m
 [0m  Back                                      [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip     [0m
 [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help        [0m
-[0;1mo[0m pictures                                  [0m
+[0;1mo[0m pictures[0;2m · [0;1m^u/^d J/K[0m scroll               [0m
+[0;1mg/G[0m top/bottom                              [0m
 === 7 ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                     [0m
