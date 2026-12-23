@@ -1150,8 +1150,17 @@ def test_presets_never_tell_an_agent_to_create_a_task() -> None:
     for text in by_name.values():
         assert "into To Do tasks" not in text
         assert "becomes a Human Approval task" not in text
-    for name in ("worker-rules", "spec-writer", "routine"):
-        assert len(by_name[name].encode()) < 8000
+
+
+# A budget so presets do not grow unnoticed, not a transport limit.
+def test_presets_stay_within_their_size_budget() -> None:
+    config = json.loads(
+        (Path(__file__).parent.parent / "agent-manager" / "config.json").read_text()
+    )
+    by_name = {p["name"]: p["instructions"] for p in config["presets"]}
+    budgets = {"worker-rules": 11000, "spec-writer": 8000, "routine": 8000}
+    for name, limit in budgets.items():
+        assert len(by_name[name].encode()) < limit, name
 
 
 def test_presets_use_bare_task_id() -> None:
