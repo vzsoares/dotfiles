@@ -42,6 +42,15 @@ func marker(n int) string {
 	return " ▣ " + strconv.Itoa(n)
 }
 
+// fitMark drops the marker when less than minLabel cells would be left for the label.
+func fitMark(mark string, room int) string {
+	const minLabel = 8
+	if room-lipgloss.Width(mark) < minLabel {
+		return ""
+	}
+	return mark
+}
+
 // picItem is one item that may hold pictures: its owner key, when it was written, its count.
 type picItem struct {
 	owner, at string
@@ -215,6 +224,8 @@ func lastLine(s, fallback string) string {
 }
 
 // picKeys is the footer hint for o on the current screen, none without pictures.
+// s may be scLocked (a walk on a prod ask) while m.scr is scWalk; any other screen
+// but the current one gets no hint.
 func (m *Model) picKeys(s screen) []key {
 	if s == scList || m.scr != s && s != scLocked {
 		return nil

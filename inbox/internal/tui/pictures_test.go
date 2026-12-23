@@ -321,3 +321,22 @@ func TestZenViewReportsMissingAndFailing(t *testing.T) {
 		t.Fatalf("silent failure: %q", got)
 	}
 }
+
+func TestMarkerOnNestedRowsStaysInsideNarrowPane(t *testing.T) {
+	for _, w := range []int{20, 40, 80} {
+		p := newPicDrv(t, w, 30)
+		p.askPic("9", "s1", "First ask", "", p.file)
+		p.notePic("9", "A nested note with a long title for clipping", "", p.file, p.file)
+		p.poll()
+		p.cursorTo("#9")
+		p.rawKeys("right")
+		for _, l := range strings.Split(p.view(), "\n") {
+			if lipgloss.Width(l) > w {
+				t.Errorf("w=%d wide line %q", w, l)
+			}
+		}
+		if w == 80 && strings.Count(p.view(), "▣") < 2 {
+			t.Errorf("nested rows lack markers:\n%s", p.view())
+		}
+	}
+}

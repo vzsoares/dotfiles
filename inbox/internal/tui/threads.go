@@ -165,8 +165,10 @@ func leadWidth(project, typ string) int { return lipgloss.Width(lead(project, ty
 
 // noteRow is a note's list row cut so its age stays; nested drops the task.
 func (m *Model) noteRow(n inbox.Note, indent string, room, group int, nested bool) listRow {
-	project, mark := m.projectOf(n.Task), marker(m.noteItem(n).n)
-	room -= len(indent) + leadWidth(project, typeNote) + lipgloss.Width(mark)
+	project := m.projectOf(n.Task)
+	room -= len(indent) + leadWidth(project, typeNote)
+	mark := fitMark(marker(m.noteItem(n).n), room)
+	room -= lipgloss.Width(mark)
 	if nested {
 		n.Task = ""
 	}
@@ -193,8 +195,9 @@ func (m *Model) threadRows(room int) []listRow {
 			st = &failStyle
 		}
 		project, typ := m.projectOf(r.First), rowType(r, prod[r.SessionID])
-		mark := marker(sumPics(m.sessionItems(r.SessionID)))
-		width -= leadWidth(project, typ) + lipgloss.Width(mark)
+		width -= leadWidth(project, typ)
+		mark := fitMark(marker(sumPics(m.sessionItems(r.SessionID))), width)
+		width -= lipgloss.Width(mark)
 		return listRow{item{indent + pyfmt.Clip(m.askLabel(r, width), width) + mark, "s:" + r.SessionID}, gThreads, st,
 			project, typ}
 	}
@@ -335,12 +338,12 @@ func (m *Model) inboxRows(room int) []listRow {
 	var out []listRow
 	for _, d := range m.snap.open {
 		label := d.SessionName + " · #" + d.Task + " · " + md.Plain(strings.Join(strings.Fields(d.Question), " "))
-		mark := marker(m.askItem(d).n)
 		var st *lipgloss.Style
 		if d.Prod != nil {
 			st = &failStyle
 		}
 		project, typ := m.projectOf(d.Task), typeOf(d)
+		mark := fitMark(marker(m.askItem(d).n), room-leadWidth(project, typ))
 		out = append(out, listRow{item{pyfmt.Clip(label, room-leadWidth(project, typ)-lipgloss.Width(mark)) + mark, "s:" + d.SessionID}, gInbox, st, project, typ})
 	}
 	for _, n := range m.snap.notes {
