@@ -253,3 +253,7 @@ Pages updated: architecture/agent-roles.md, architecture/harness-routing.md
 ## [2026-12-22] feat | first use of changed screens (#1408)
 A branch that changes a screen gets one pass by a session that did not write it (preset `first-use`). `zen-first-use record` stores its checks and proofs under a content id that survives a rebase, and `check` exits 9 when it is missing, failed or older than the code. Specs carry a `Real call:` line. Presets take effect after import; nothing refuses a merge yet.
 Pages updated: architecture/agent-roles.md
+
+## [2026-12-23] feat | zen-merge lands in the background (#1408)
+`zen-merge` rebases a branch whose base moved, runs the repo's checks (`just merge-gate` or the vault's `config/zen-merge.json`) and merges exactly the commit that passed. `--background` does it in a detached copy: a failure messages the caller, a green landing messages chief. `--status` lists landings and how to resume an interrupted one. Presets take effect after import.
+Pages updated: architecture/release-tooling.md

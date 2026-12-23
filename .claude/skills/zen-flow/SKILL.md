@@ -464,13 +464,17 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
   author) stores a first use with its proofs; `--not-visible "<reason>"` when a screen file
   changed but nothing visible did. `zen-first-use check <author-session>` (worker, before
   `WORKER_DONE`): 0 valid or not needed, 9 missing, failed or the code changed since.
-- `zen-merge <session>` (orchestrator, on exit 0): gate, ff-merge, dev release
+- `zen-merge <session> --background` (orchestrator, on exit 0): rebase when the base
+  moved, gate, the repo's checks (`config/zen-merge.json` in the vault), ff-merge, dev release
   (base `dev` only; a single-branch repo lands locally as `push pending`),
   archive, worktree and branch cleanup, one proposal for the gate's shortcut
   follow-ups, then marks the task Done via `zen-board`
   with the tag and shas in a note (`--phase N/M` on a non-final phase only appends
   the note and leaves the task open; `--task <id>` overrides the recovered ID; `MB-<id>` and `<id>-P<n>` are reduced to `<id>`);
-  2 gate, 3 not ff, 4 dirty, 5 release, 6 refused (see Branch model), 7 board.
+  2 gate, 3 rebase or base moved, 4 dirty, 5 release, 6 refused (see Branch model),
+  7 board, 8 checks, 9 first use. A failure messages the caller; a green landing messages
+  chief, with the `--leftovers <file>` text, and the caller only with `--wake`.
+  `zen-merge --status` lists landings and how to resume an interrupted one.
 - `zen-board` (everyone): the routine board ops and proposals above, over REST.
 - `zen-sweep` (chief, at start and after a restart): read-only report of dirty
   trees, unpushed work, stashes, orphan branches and worktrees, a local
@@ -612,8 +616,9 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
 The user never reviews diffs. A worker is done only on `WORKER_DONE <id>`; then the
 orchestrator:
 
-- checks green was reported and one normal-tier Nanduti review round ran, then runs `zen-merge`:
-  `zen-gate` on the branch diff, `git merge --ff-only` into the base (`dev`, or the
+- checks green was reported and one normal-tier Nanduti review round ran, then runs
+  `zen-merge --background`: a rebase when the base moved, `zen-gate` on the branch diff,
+  the repo's checks, `git merge --ff-only` into the base (`dev`, or the
   single branch) in the repo's main checkout, `zen-release --dev --yes --bump patch`
   on `dev` only, then cleanup (below); it
   files the shortcut follow-ups as one proposal itself
@@ -638,7 +643,7 @@ orchestrator:
   that cannot be undone.
 - leaves cleanup to `zen-merge`: archive the session, `git worktree remove <path>`,
   `git branch -d <branch>` (`-D` once `git merge-base --is-ancestor <branch> dev`
-  confirms it); then sends chief one line
+  confirms it), and the one line to chief
 
 Single-branch repos (`main` or `master` only, such as dotfiles): `zen-merge` lands
 locally and reports `push pending`; the orchestrator files the push as a prod-action

@@ -1250,7 +1250,6 @@ def test_worktree_on_another_branch_is_refused(setup: Setup) -> None:
 
 
 def test_failure_after_a_rebase_says_where_the_branch_is(setup: Setup) -> None:
-    old = _head(setup.worktree)
     _commit(setup.worktree, "c.test.ts", "it.only('x', () => {})\n")
     old = _head(setup.worktree)
     _commit(setup.main, "z.txt", "z\n")
@@ -1462,11 +1461,24 @@ def test_bad_checks_config_stops(
     assert "want a non-empty text" in _refused(setup, merge.EXIT_ERROR)
 
 
+def test_commit_after_the_checks_does_not_land(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, seen = merge.check_main, [0]
+
+    def commit_then_check(state: object) -> None:
+        seen[0] += 1
+        if seen[0] == 2:  # 1 is the clean phase, 2 is right before the merge
+            _commit(setup.worktree, "late.txt", "late\n")
+        real(state)
+
+    monkeypatch.setattr(merge, "check_main", commit_then_check)
+    assert "moved after its checks" in _refused(setup, merge.EXIT_DIRTY)
+
+
 def test_a_rerun_checks_again(setup: Setup, tmp_path: Path) -> None:
     """A green result is not reused, not even for the same commit."""
     _configure(setup, tmp_path, checks=_recipe(tmp_path))
-    _git("checkout", "-q", "-b", "other", cwd=setup.main)
-    _git("checkout", "-q", "dev", cwd=setup.main)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(merge, "check_main", _stop_at_merge(2))
         assert _code() == merge.EXIT_DIRTY
@@ -1602,14 +1614,18 @@ class Live:
         )
         return rows
 
+    def row(self, session: str) -> dict[str, object]:
+        return next((r for r in self.status() if r["session"] == session), {})
+
     def wait_for(self, result: str, session: str = "task") -> dict[str, object]:
-        """Wait for the landing and its messages."""
+        """Wait for the landing and, once it ended, for its messages."""
+        lock = self.home.parent / "state/zen-merge/runs" / f"{session}.json"
         for _ in range(300):
-            row = next((r for r in self.status() if r["session"] == session), None)
-            if row is not None and row["status"] == result:
-                lock = self.home.parent / "state/zen-merge/runs" / f"{session}.json"
-                if result == "running" or not merge.is_running(lock):
-                    return row
+            row = self.row(session)
+            if row.get("status") == result == "running":
+                return row
+            if row.get("status") == result and not merge.is_running(lock):
+                return self.row(session)
             time.sleep(0.1)
         raise AssertionError(f"no {result!r}: {self.status()}")
 
@@ -1745,7 +1761,6 @@ def test_background_outlives_the_callers_process_group(
     _wait_until(lambda: len(_runs(tmp_path)) == 1)
     pid = int(str(live.wait_for("running")["pid"]))
     assert os.getpgid(pid) != shell.pid and os.getsid(pid) != shell.pid
-    os.killpg(shell.pid, signal.SIGHUP)
     os.killpg(shell.pid, signal.SIGKILL)
     shell.wait()
     go.touch()

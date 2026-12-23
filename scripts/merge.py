@@ -825,7 +825,8 @@ def phase_checks(state: State) -> None:
         if code != 0:
             raise Stop(
                 EXIT_CHECKS,
-                f"checks failed twice on {state.tip[:9]}: {shlex.join(recipe)}"
+                f"checks failed twice on {state.tip[:9]}:"
+                f" {configured if recipe[0] == 'sh' else shlex.join(recipe)}"
                 f" (exit {code})\n{log_tail(log)}\nlogs: {first} {log}",
             )
         state.checks = f"flaky: first run failed ({first})"

@@ -24,7 +24,7 @@ or the same session for merge after rollback.
 | `await.py` | `zen-await` | Waits on agent-manager sessions and classifies the last message (done, escalation, idle, dead). A turn ending with a Bash background run pending is not idle (up to `--bg-grace`, 45m). Ported to `zen/` (Rust); the script is the fallback until the soak ends. |
 | `gate.py` | `zen-gate` | Flags skipped tests, widened timeouts, auth bypasses and other fake greens in a branch diff. |
 | `first_use.py` | `zen-first-use` | Records that a session other than the author used a branch's changed screens (`record`), and says whether the branch needs that and has it (`check`: 0 or 9). Tests: `uv run scripts/test_first_use.py`. |
-| `merge.py` | `zen-merge` | Lands a worker branch: gate, ff-merge, dev release, session + worktree cleanup (first `just wt-db --drop` when the worktree's `.env` names a `core_wt_*` database; a failure only warns). Resumable; `MB-<id>` and `<id>-P<n>` task IDs are reduced to `<id>`; `--dry-run` prints `dry-run, nothing changed` and JSON `cleanup: dry-run`. |
+| `merge.py` | `zen-merge` | Lands a worker branch, also in the background: rebase, gate, the repo's checks, ff-merge, dev release, session + worktree cleanup (first `just wt-db --drop` when the worktree's `.env` names a `core_wt_*` database; a failure only warns). Resumable; `MB-<id>` and `<id>-P<n>` task IDs are reduced to `<id>`; `--dry-run` prints `dry-run, nothing changed` and JSON `cleanup: dry-run`. |
 | `am_prune.py` | `zen-am-prune` | Deletes agent-manager session rows archived more than `--days` ago (default 3). Dry run by default: prints each row it would delete and each kept row with its reason (live or unarchived, named chief/orchestrator, inside the window, an open zen-inbox decision or pending answer/note reply, an open `delivery_log` entry, Claude sessions with tool calls but no telemetry meta, no archive time). `--apply` runs `zen-telemetry fill` first, re-reads `sessions --json` before each `agent-manager delete <id>` (never SQL; `state.db` is read only for `last_status_at`), skips a row that came back and stops at the first failed delete. Weekly via the `am-prune` zen-report job. Tests: `uv run scripts/test_am_prune.py`. |
 | `role.py` | `zen-role` | Per-role Claude Code config for agent-manager sessions, from `agent-manager/roles.json`: `list`, `show <name> [--json]` (mode, flags and settings overlay a role resolves to; a role with `isolate` loads only the global sections and skills it names), `check` (validates the file against the presets, the skill dirs and `agent-manager/roles/`), `build` (sets one env profile `role-<name>` per role: `ZEN_ROLE` and a `PATH` led by `agent-manager/shim`; idempotent, never removes a profile). `agent-manager/shim/claude` calls its `launch` for a session with `ZEN_ROLE` set. Tests: `uv run scripts/test_role.py`, `bash agent-manager/test/shim.sh`. |
 | `board.py` | `zen-board` | Everyday Notion board ops over REST: check, next, start, done, wontdo, add, note, priority, relate, checklist, stale, project, plus proposals and counts: an agent's `add` only proposes a task. |
@@ -112,7 +112,9 @@ zen-gate [--base dev]                           # 0 clean · 1 hits (file:line r
 zen-first-use record <author> --file <json>     # 0 recorded · 2 refused (the author, a bad entry)
 zen-first-use check <author> [--base BRANCH]    # 0 valid or not needed · 9 missing, failed or stale
 zen-merge <session> [--base dev] [--phase N/M] [--task ID] [--dry-run]
-                                                # 0 landed · 2 gate · 3 not ff · 4 dirty · 5 release · 6 refused · 7 board · 9 first use
+          [--background [--leftovers FILE] [--wake]]
+                                                # 0 landed · 2 gate · 3 rebase or base moved · 4 dirty · 5 release · 6 refused · 7 board · 8 checks · 9 first use
+zen-merge --status                              # landings running, interrupted or ended in 24 h
 zen-sweep                                       # 0 clean · 1 findings; never changes anything
 ```
 
@@ -148,6 +150,24 @@ zen-sweep                                       # 0 clean · 1 findings; never c
   included; a check that breaks exits 1. The verdict (`pass by <session>`,
   `not visible: <reason>`, `not needed`, or `not checked: already merged`) is in the
   summary line, the board note and `--json` `first_use`.
+  When the base moved it first runs `git rebase <base>` in the worktree. It refuses that
+  (exit 3) unless the session is idle, finished or errored, when a remote-tracking ref has
+  the branch, and when the branch has merge commits; a conflict is aborted and the branch
+  stays put. A later failure prints where the rebased branch is now and was before.
+  After the gate it runs the repo's checks: `just merge-gate`, else `checks` from
+  `config/zen-merge.json` in the vault, else none (`checks: none` in the summary):
+  `{"repos": {"~/code/x": {"checks": "make check BASE=<base>", "lock": "heavy"}}}`.
+  `<base>` becomes the base branch; `lock` runs either recipe under `zen-lock <lock>`, and
+  a lock that times out is exit 1, not a red run. A red run is run once more: green lands
+  as `flaky: first run failed`, red is exit 8 with the last 40 lines. Output:
+  `~/.local/state/zen-merge/<session>.checks.log` (`.checks.first.log` for the red one).
+  The worktree must be clean and on the same commit afterwards (else 4), and exactly that
+  commit is merged. A base that moved during the checks means one more round, then exit 3.
+  `zen-lock merge-<repo>` is held throughout, so landings in one repo queue.
+  `--background` lands in a detached copy that survives the caller's turn and shell. A
+  failure sends the caller one message; a green landing sends chief the summary line plus
+  the text of `--leftovers`, and the caller only with `--wake`. `--status` shows a landing
+  whose process is gone as `interrupted`, with the command that resumes it.
   A refused `archive` whose error names `--force` is retried once with it.
   Its last phase runs `zen-board done <task> --note "<tag> · <shas>"` from the
   branch's `Task:` trailer, or the base reflog's `merge <branch>:` range once merged

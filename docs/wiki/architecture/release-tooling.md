@@ -1,7 +1,7 @@
 ---
 title: Release Tooling — zen-release
 category: architecture
-updated: 2026-12-22
+updated: 2026-12-23
 related: [overview, decision-inbox]
 ---
 
@@ -133,10 +133,36 @@ global pre-push hook. That hook also re-scans zen-release's push with gitleaks
 
 `zen-merge` refuses (exit 9) a branch that changes a screen and has no valid first use
 recorded by another session (`zen-first-use`, see [agent roles](agent-roles.md)). The check
-is first in its gate phase, so it stops before `zen-gate` and `just merge-gate`, and a
+is first in its gate phase, so it stops before `zen-gate` and the repo's checks, and a
 rerun checks again until the branch has landed. Anything that breaks in the check exits 1
 with nothing merged. A branch already in the base reports `not checked: already merged`:
 a hand merge skips this gate.
+
+## Landing in the background (#1408)
+
+`zen-merge <session> --background` does a whole landing with no agent turn in between:
+resolve, clean, rebase, gate, checks, merge, release, cleanup, board. Flags, recipes and
+exit codes are in `scripts/README.md`; the choices behind them:
+
+- **Only a checked commit lands.** First use, `zen-gate` and the checks run after the
+  rebase, on one commit. `git merge --ff-only` gets that commit's sha, not the branch
+  name, after another look at which branch the main checkout is on. A rerun repeats all
+  three, except when the checked commit is already in the base.
+- **A rebase never loses work.** It needs a session at rest, no remote-tracking ref and no
+  merge commits (a rebase drops their conflict resolutions). A landing killed during its
+  rebase is recognised by git's `orig-head` and aborted by the next run; any other
+  unfinished rebase is refused.
+- **Nothing lands or releases twice.** One process per session (`flock` on
+  `runs/<session>.lock`), one landing per repo (`zen-lock merge-<repo>`, held by a child
+  that ends when the landing's pipe closes, so a `kill -9` frees it). A rerun after a kill
+  takes the tag of a release that was already pushed.
+- **Detached for real.** A double fork with its own session, no terminal, and no
+  `AGENT_MANAGER_*`, `CLAUDE*` or `TMUX*` variables: agent-manager then sees a caller with
+  no session, so it can message the orchestrator. The prod gates still treat it as an
+  agent, because it has no `/dev/tty`.
+- **A lost landing is visible.** A crash or SIGTERM is reported by message. A `kill -9` or
+  reboot cannot be, so `--status` compares the record with the `flock` and shows
+  `interrupted`.
 
 ## Prod approval gate (#680)
 
