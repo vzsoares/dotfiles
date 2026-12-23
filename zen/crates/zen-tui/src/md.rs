@@ -722,7 +722,7 @@ mod tests {
         let cmd = "aws s3 sync ./dist s3://example-bucket/app --delete --exclude '*.map' --cache-control max-age=31536000,immutable";
         let (ls, blocks) = painted(&Md::default(), 60, &fence(cmd));
         assert_eq!(blocks, [cmd]);
-        let code: Vec<String> = ls.iter().skip(1).map(text_of).collect();
+        let code: Vec<String> = ls[1..].iter().map(text_of).collect();
         assert!(code.iter().all(|l| cells(l) <= 60), "{code:?}");
         let joined: String = code.iter().map(|l| l.trim()).collect();
         assert_eq!(joined.replace(' ', ""), cmd.replace(' ', ""));
