@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import pytest
@@ -1609,10 +1609,8 @@ class Live:
         return [(args[1], args[2]) for args in self.calls("send")]
 
     def status(self) -> list[dict[str, object]]:
-        rows: list[dict[str, object]] = json.loads(
-            self.run("--status", "--json").stdout
-        )
-        return rows
+        """What --status --json prints, without a process per poll."""
+        return [{"status": how, **asdict(run)} for how, run in merge.recent_runs()]
 
     def row(self, session: str) -> dict[str, object]:
         return next((r for r in self.status() if r["session"] == session), {})
@@ -1781,6 +1779,7 @@ def test_a_killed_landing_shows_interrupted_and_resumes(
     os.kill(int(str(live.wait_for("running")["pid"])), signal.SIGKILL)
     row = live.wait_for("interrupted")
     assert row["command"] == "zen-merge task --base dev --phase 1/2 --background"
+    assert json.loads(live.run("--status", "--json").stdout) == live.status()
     text = live.run("--status").stdout
     assert "interrupted" in text and "at checks" in text and "resume: zen-merge" in text
     assert live.sent() == [] and not (live.setup.main / "b.txt").exists()
