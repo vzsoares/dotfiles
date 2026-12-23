@@ -65,6 +65,8 @@ impl App {
         self.cursor = 0;
         self.scroll = 0;
         self.hush();
+        // An unchanged read is skipped, so the last thread read must not stand.
+        self.snap.thread = None;
         self.reload();
     }
 

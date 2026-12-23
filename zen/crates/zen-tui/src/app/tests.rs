@@ -14,6 +14,8 @@ use zen_inbox::store::Decision;
 use super::*;
 use crate::line::text_of;
 
+mod faults;
+
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata");
 const NOW: &str = "2026-12-01T12:00:00Z";
 
