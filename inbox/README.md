@@ -170,7 +170,7 @@ notes, and refile for text only) takes files from the clipboard or the terminal.
 - **`ctrl+v`**, or an empty paste (`cmd+v` of a non-text clipboard), reads the clipboard off the UI
   thread, at most 5 s, as an image, then a list of files, then text. A line `reading clipboard…` shows
   while it runs; the box stays usable. On macOS it is one `osascript` (JavaScript) call on the general
-  pasteboard, or `pngpaste` first when installed; on Linux `wl-paste` or `xclip`. Failures are a line:
+  pasteboard; on Linux `wl-paste` or `xclip`. Failures are a line:
   `nothing to paste: the clipboard has no image, file or text`, `clipboard read timed out after 5 s`,
   `clipboard read failed: <program> exited N: ...`; under ssh (`SSH_CONNECTION` or `SSH_TTY`) the line
   adds that the Mac's clipboard is read, not yours. A read whose box was left, sent or closed meanwhile
@@ -185,7 +185,10 @@ notes, and refile for text only) takes files from the clipboard or the terminal.
 - **What the receiver gets:** each chip becomes its own line, `[Attached: <absolute path> (214 KB)]`,
   in the message text. File names are cleaned first: control characters, escape codes, brackets and
   invisible formatting become `_`, so a name cannot break the line or reach the screen as a command.
-  A message that would pass the send limit is refused in the box (a reply would be cut by the store).
+  A message with attachments that would pass the send limit is refused in the box: a reply is checked
+  against its header, the free answer and the notes against half the limit (the delivery adds other text).
+  A chip whose label has one character edited is kept until the message is sent or discarded, so the
+  edit can be undone.
 - Text pasted in is not turned into a file; a chip-less box behaves exactly as before.
 
 ## Delete

@@ -1073,6 +1073,7 @@ func (m *Model) writeDrafts() tea.Cmd {
 // leaves at once.
 func (m *Model) quit() tea.Cmd {
 	m.quitting = true
+	m.cancelRead()
 	if !m.saving && len(m.draftOps) == 0 {
 		return tea.Quit
 	}
@@ -2481,7 +2482,7 @@ func (m *Model) keyFree(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // than the one the text was typed against keeps the box open until the next press.
 func (m *Model) saveFree(send bool) tea.Cmd {
 	d, ok := m.decision(m.p.cur)
-	text := m.sendText(&m.ta)
+	text := m.keepText(&m.ta)
 	if !ok || pyfmt.Blank(text) {
 		m.scr, m.flash = scWalk, ""
 		return nil

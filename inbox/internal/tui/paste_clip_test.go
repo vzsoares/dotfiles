@@ -50,13 +50,6 @@ func TestReadMacUsesOsascriptAnswer(t *testing.T) {
 			t.Fatalf("%+v %v", got, err)
 		}
 	})
-	t.Run("pngpaste first", func(t *testing.T) {
-		stubBin(t, map[string]string{"pngpaste": `printf png > "$1"`, "osascript": "exit 9"})
-		got, err := readMac(context.Background(), t.TempDir())
-		if err != nil || got.image == "" {
-			t.Fatalf("%+v %v", got, err)
-		}
-	})
 	t.Run("exit", func(t *testing.T) {
 		stubBin(t, map[string]string{"osascript": "echo 'no window server' >&2; exit 1"})
 		_, err := readMac(context.Background(), t.TempDir())
@@ -144,5 +137,15 @@ func TestAReadPastItsDeadlineIsATimeoutLine(t *testing.T) {
 	p.send(tea.KeyMsg{Type: tea.KeyCtrlV})
 	if !strings.Contains(p.text(), "clipboard read timed out after 5 s") {
 		t.Fatalf("%s", p.view())
+	}
+}
+
+func TestLinuxListThatHangsIsATimeoutNotNothing(t *testing.T) {
+	t.Setenv("WAYLAND_DISPLAY", "")
+	stubBin(t, map[string]string{"xclip": "sleep 30"})
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := readLinux(ctx, t.TempDir()); err == nil {
+		t.Fatal("a hung list read as an empty clipboard")
 	}
 }

@@ -585,11 +585,10 @@ func TestFreeEscKeepsTheCopyTheDraftPointsAt(t *testing.T) {
 func TestHostileFileNamesStayOneSafeLine(t *testing.T) {
 	p := newPasteDrv(t, 92, 29)
 	names := []string{
-		"a\nb[c].png",
+		"a[b].png",
 		"x\x1b[31mred\x1b[0m.txt",
 		"t\x1b]0;pwned\x07.txt",
 		"c\u202etxt.exe",
-		"nul\x00l.txt",
 		"tab\there.txt",
 		"c1\u009bK.txt",
 	}
@@ -597,10 +596,17 @@ func TestHostileFileNamesStayOneSafeLine(t *testing.T) {
 	for _, n := range names {
 		src := filepath.Join(p.src, n)
 		if err := os.WriteFile(src, []byte("x"), 0o644); err != nil {
-			t.Skipf("filesystem refuses %q: %v", n, err)
+			t.Fatalf("write %q: %v", n, err)
 		}
 		p.paste(src)
 	}
+	nl := filepath.Join(p.src, "line\nbreak.txt")
+	if err := os.WriteFile(nl, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.read = func(context.Context, string) (clipData, error) { return clipData{files: []string{nl}}, nil }
+	p.send(tea.KeyMsg{Type: tea.KeyCtrlV})
+	names = append(names, "line\nbreak.txt")
 	if got := len(p.drafts()); got != len(names) {
 		t.Fatalf("%d copies for %d files: %q\n%s", got, len(names), p.m.chiefTA.Value(), p.view())
 	}
@@ -630,7 +636,7 @@ func TestHostileNamesNeverReachTheScreenRaw(t *testing.T) {
 	p.keys("c")
 	src := filepath.Join(p.src, "t\x1b]0;pwned\x07\x1b[2Jx.txt")
 	if err := os.WriteFile(src, []byte("x"), 0o644); err != nil {
-		t.Skip(err)
+		t.Fatal(err)
 	}
 	p.paste(src)
 	v := p.view()
@@ -641,7 +647,7 @@ func TestHostileNamesNeverReachTheScreenRaw(t *testing.T) {
 	}
 	big := filepath.Join(p.src, "big\x1b[31m.bin")
 	if err := os.WriteFile(big, make([]byte, attach.MaxFile+1), 0o644); err != nil {
-		t.Skip(err)
+		t.Fatal(err)
 	}
 	p.keys("x")
 	p.paste(big)
@@ -725,5 +731,92 @@ func TestPruneDraftsRemovesOldFoldersOnly(t *testing.T) {
 		if _, err := os.Stat(dir); (err == nil) != want {
 			t.Fatalf("%s exists=%v want %v", dir, err == nil, want)
 		}
+	}
+}
+
+func TestAChiplessSendDropsAReadInFlight(t *testing.T) {
+	p := newPasteDrv(t, 92, 29)
+	release, made := make(chan struct{}), ""
+	p.imageRead(release, &made)
+	p.keys("c", "only text")
+	cmd := p.startRead()
+	p.keys("ctrl+d")
+	close(release)
+	p.send(cmd())
+	if p.m.chiefTA.Value() != "" || len(p.allDirs()) != 0 {
+		t.Fatalf("late read joined a sent message: %q %v", p.m.chiefTA.Value(), p.allDirs())
+	}
+}
+
+func TestQuitCancelsTheRead(t *testing.T) {
+	p := newPasteDrv(t, 92, 29)
+	stopped := make(chan struct{})
+	p.read = func(ctx context.Context, _ string) (clipData, error) {
+		<-ctx.Done()
+		close(stopped)
+		return clipData{}, ctx.Err()
+	}
+	p.keys("c")
+	cmd := p.startRead()
+	go cmd()
+	p.send(tea.KeyMsg{Type: tea.KeyCtrlC})
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("quit left the read running")
+	}
+}
+
+func TestOneEditedLabelCanBeUndone(t *testing.T) {
+	p := newPasteDrv(t, 92, 29)
+	p.keys("c")
+	p.paste(p.file("a.png", 5))
+	p.keys("left", "left", "X")
+	if len(p.drafts()) != 1 {
+		t.Fatalf("copy deleted on a typo: %v", p.drafts())
+	}
+	p.keys("backspace")
+	p.keys("ctrl+d")
+	if len(p.am.chiefs) != 1 || !strings.Contains(p.am.chiefs[0], "[Attached: ") {
+		t.Fatalf("undone typo lost the file: %q", p.am.chiefs)
+	}
+}
+
+func TestARefusedReplyThenResetLeavesNoFolder(t *testing.T) {
+	p := newPasteDrv(t, 92, 29)
+	p.addNote("707", "merged", "body")
+	p.poll()
+	p.keys("enter", "f")
+	p.paste(p.file("a.png", 5))
+	p.m.sendText(&p.m.ta)
+	p.m.scr = scNote
+	p.pollKeep()
+	p.m.ta.Reset()
+	p.pollKeep()
+	if len(p.allDirs()) != 0 {
+		t.Fatalf("folder left after a send that did not happen: %v", p.allDirs())
+	}
+}
+
+func TestChipCapsCountAttachedLinesAlreadyInTheBox(t *testing.T) {
+	p := newPasteDrv(t, 92, 29)
+	p.keys("c")
+	p.m.chiefTA.SetValue(strings.Repeat("[Attached: /x/y (1 B)]\n", attach.MaxCount))
+	p.paste(p.file("one.txt", 1))
+	if !strings.Contains(p.view(), "over the file count cap") || len(p.allDirs()) != 0 {
+		t.Fatalf("%s", p.view())
+	}
+}
+
+func TestSavingAFreeAnswerOverTheLimitIsRefused(t *testing.T) {
+	p := newPasteDrv(t, 92, 29)
+	p.ask("7", "s1", "Q?", "a", "b")
+	p.poll()
+	p.keys("enter", "enter", "f")
+	p.paste(p.file("a.png", 5))
+	p.m.ta.InsertString(strings.Repeat("w ", 3000))
+	p.keys("esc")
+	if p.m.scr != scFree || !strings.Contains(p.text(), "over the") {
+		t.Fatalf("saved a cut answer:\n%s", p.view())
 	}
 }

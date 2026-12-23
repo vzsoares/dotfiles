@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/vzsoares/dotfiles/inbox/internal/attach"
 	"github.com/vzsoares/dotfiles/inbox/internal/inbox"
+	"github.com/vzsoares/dotfiles/inbox/internal/pyfmt"
 	"github.com/vzsoares/dotfiles/inbox/internal/view"
 )
 
@@ -39,12 +41,15 @@ type pasteChip struct {
 }
 
 // pasteBox is the draft of one text box: a folder per message and its chips.
-// sending keeps the folder when the chips leave the box on a send.
+// sending keeps the copies when the chips leave the box on a send; kept
+// keeps them for good (a saved or staged answer points at them). scr is the
+// box the chips were pasted in.
 type pasteBox struct {
-	dir     string
-	chips   []pasteChip
-	n       int
-	sending bool
+	dir           string
+	chips         []pasteChip
+	n             int
+	sending, kept bool
+	scr           screen
 }
 
 // pasteRead is the clipboard read in flight.
@@ -95,8 +100,10 @@ func (m *Model) cancelRead() {
 	}
 }
 
-// pasteSync runs after every update: leaving a box drops a running read,
-// and chips that left a box lose their copy unless the box was sent.
+// pasteSync runs after every update: leaving a box drops a running read.
+// A box whose chips are all gone from its text was sent or kept (copies stay)
+// or discarded (copies go). A box left with its chips still in it did not
+// send. Chips with only some labels gone may still be undone by typing.
 func (m *Model) pasteSync() {
 	if m.scr != m.paste.lastScr {
 		m.paste.lastScr, m.paste.note = m.scr, ""
@@ -104,20 +111,27 @@ func (m *Model) pasteSync() {
 	}
 	for ta, b := range m.paste.boxes {
 		val := ta.Value()
-		live := b.chips[:0:0]
+		present := 0
 		for _, c := range b.chips {
-			switch {
-			case strings.Contains(val, c.label):
-				live = append(live, c)
-			case !b.sending:
-				removeCopy(b.dir, c.path)
+			if strings.Contains(val, c.label) {
+				present++
 			}
 		}
-		b.chips = live
-		if len(live) == 0 {
-			if !b.sending {
-				_ = os.Remove(b.dir)
+		switch {
+		case len(b.chips) == 0:
+			_ = os.Remove(b.dir)
+			delete(m.paste.boxes, ta)
+		case present > 0:
+			if b.sending && m.scr != b.scr {
+				b.sending = false
 			}
+		case b.sending || b.kept:
+			delete(m.paste.boxes, ta)
+		case pyfmt.Blank(val) || m.scr != b.scr:
+			for _, c := range b.chips {
+				removeCopy(b.dir, c.path)
+			}
+			_ = os.Remove(b.dir)
 			delete(m.paste.boxes, ta)
 		}
 	}
@@ -176,8 +190,12 @@ func (m *Model) keyPaste(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case msg.Type == tea.KeyBackspace && b != nil:
 		return nil, m.backspaceChip(ta, b)
-	case msg.String() == "ctrl+d" && b != nil && len(b.chips) > 0:
-		if why := m.tooLong(b.expand(ta.Value())); why != "" {
+	case msg.String() == "ctrl+d" || (msg.String() == "esc" && m.scr == scFree):
+		text := ta.Value()
+		if b != nil {
+			text = b.expand(text)
+		}
+		if why := m.tooLong(text); why != "" {
 			m.pasteNote(why)
 			return nil, true
 		}
@@ -186,15 +204,28 @@ func (m *Model) keyPaste(msg tea.KeyMsg) (tea.Cmd, bool) {
 }
 
 // sendText is the text a box sends: its chips expanded to [Attached: ...]
-// lines. The copies stay when the box is sent.
-func (m *Model) sendText(ta *textarea.Model) string {
+// lines. The copies stay when the box is sent, and a read in flight is
+// dropped. keepText is the same for a text that is saved, not sent.
+func (m *Model) sendText(ta *textarea.Model) string { return m.takeText(ta, false) }
+func (m *Model) keepText(ta *textarea.Model) string { return m.takeText(ta, true) }
+
+func (m *Model) takeText(ta *textarea.Model, keep bool) string {
+	m.cancelRead()
 	text := ta.Value()
 	b := m.paste.boxes[ta]
 	if b == nil {
 		return text
 	}
-	b.sending = true
-	m.cancelRead()
+	live := b.chips[:0:0]
+	for _, c := range b.chips {
+		if strings.Contains(text, c.label) {
+			live = append(live, c)
+		} else {
+			removeCopy(b.dir, c.path)
+		}
+	}
+	b.chips = live
+	b.sending, b.kept = !keep, b.kept || keep
 	return b.expand(text)
 }
 
@@ -220,23 +251,23 @@ func (b *pasteBox) expand(text string) string {
 }
 
 // tooLong says why text with attachments will not fit the send limit, or "".
-// A reply is cut silently by the store, so it is checked here; the chat
-// refuses by itself.
+// The chat is checked by the store. A reply is cut silently by the store, so
+// it is checked here against its header; the other boxes share a message with
+// other text, so they get half the limit.
 func (m *Model) tooLong(text string) string {
-	var fits bool
-	budget := inbox.SendLimit() - inbox.SendMargin - sendReserve
-	switch m.scr {
-	case scChief:
-		return ""
-	case scReply:
-		fits = strings.HasSuffix(inbox.ReplyMessage(m.note, text), text)
-	default:
-		fits = len(text) <= budget
-	}
-	if fits {
+	if m.scr == scChief || !strings.Contains(text, "[Attached: ") {
 		return ""
 	}
-	return fmt.Sprintf("message with attachments is %d bytes, over the %d byte limit: remove a file or shorten it", len(text), budget)
+	budget := inbox.SendLimit() - inbox.SendMargin
+	if m.scr == scReply {
+		budget -= len(inbox.ReplyHeader(m.note)) + 64
+	} else {
+		budget /= 2
+	}
+	if len(text) <= budget {
+		return ""
+	}
+	return fmt.Sprintf("message with attachments is %d bytes, over the %d byte limit here: remove a file or shorten it", len(text), budget)
 }
 
 // backspaceChip deletes a whole chip when the cursor sits right after it.
@@ -258,6 +289,8 @@ func (m *Model) backspaceChip(ta *textarea.Model, b *pasteBox) bool {
 				for range utf8.RuneCountInString(tail) {
 					*ta, _ = ta.Update(tea.KeyMsg{Type: tea.KeyBackspace})
 				}
+				removeCopy(b.dir, c.path)
+				b.chips = slices.DeleteFunc(b.chips, func(o pasteChip) bool { return o.path == c.path })
 				return true
 			}
 		}
@@ -296,6 +329,7 @@ func (m *Model) importPaths(ta *textarea.Model, paths []string) {
 			return
 		}
 	}
+	have.Count += strings.Count(ta.Value(), "[Attached: ")
 	files, err := attach.Resolve(paths, nil, have)
 	if err != nil {
 		m.pasteNote("not pasted: " + err.Error())
@@ -304,9 +338,8 @@ func (m *Model) importPaths(ta *textarea.Model, paths []string) {
 	for i := range files {
 		files[i].Name = cleanName(files[i].Name)
 	}
-	fresh := b == nil
-	if fresh {
-		b = &pasteBox{}
+	if b == nil {
+		b = &pasteBox{scr: m.scr}
 	}
 	if b.dir == "" {
 		if b.dir, err = attach.NewDraft(attach.Root(home), m.now()); err != nil {
@@ -360,8 +393,12 @@ func (m *Model) startRead(ta *textarea.Model) tea.Cmd {
 			return pasteReadMsg{token: token, err: err}
 		}
 		data, err := read(ctx, dir)
-		if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			err = errClipTimeout
+		if ctx.Err() != nil {
+			_ = os.RemoveAll(dir)
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return pasteReadMsg{token: token, err: errClipTimeout}
+			}
+			return pasteReadMsg{token: token, err: ctx.Err()}
 		}
 		return pasteReadMsg{token, dir, data, err}
 	}
@@ -453,7 +490,7 @@ func pastePaths(text, home string) (paths []string, ok bool) {
 			}
 		}
 		for _, p := range got {
-			if !contains(paths, p) {
+			if !slices.Contains(paths, p) {
 				paths = append(paths, p)
 			}
 		}
@@ -462,15 +499,6 @@ func pastePaths(text, home string) (paths []string, ok bool) {
 		}
 	}
 	return paths, len(paths) > 0
-}
-
-func contains(l []string, s string) bool {
-	for _, v := range l {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // existingPath expands one token and reports whether it names something.

@@ -65,16 +65,6 @@ function run(argv) {
 
 func readMac(ctx context.Context, dir string) (clipData, error) {
 	png := filepath.Join(dir, "clip.png")
-	if p, err := exec.LookPath("pngpaste"); err == nil {
-		if _, err := runClip(ctx, p, png); err == nil {
-			if st, err := os.Stat(png); err == nil && st.Size() > 0 {
-				return clipData{image: png}, nil
-			}
-		}
-		if ctx.Err() != nil {
-			return clipData{}, ctx.Err()
-		}
-	}
 	out, err := runClip(ctx, "osascript", "-l", "JavaScript", "-e", pasteboardJS, png)
 	if err != nil {
 		return clipData{}, err
@@ -121,6 +111,9 @@ func readLinux(ctx context.Context, dir string) (clipData, error) {
 		return clipData{}, errors.New("no clipboard tool: install wl-clipboard or xclip")
 	}
 	out, err := runClip(ctx, bin, tool.list()...)
+	if ctx.Err() != nil {
+		return clipData{}, ctx.Err()
+	}
 	if err != nil {
 		return clipData{}, nil
 	}
