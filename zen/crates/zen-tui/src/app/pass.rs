@@ -634,10 +634,17 @@ impl App {
             }
         }
         let (from, sid) = (self.pass_from, self.sid.clone());
-        self.leave_pass(flash.join("; "));
+        let flash = flash.join("; ");
+        self.leave_pass(flash.clone());
         self.flash.ok = ok;
-        if ok {
+        if ok && !self.snap.open.iter().any(|d| d.session_id == sid) {
             self.open_next_after_pass(from, &sid);
+            // Opening the next item cleared the outcome's line.
+            match self.scr {
+                Screen::List | Screen::Thread => {}
+                Screen::Note => self.say(flash, ok),
+                _ => self.copied = flash,
+            }
         }
         for op in ops {
             self.queue_draft(op);
@@ -653,8 +660,8 @@ impl App {
         }
     }
 
-    /// After a send, opens the item after the finished one when it is an
-    /// unread note or an open ask of another session.
+    /// Once a session has nothing left open, opens the item after the finished
+    /// one when it is an unread note or an open ask of another session.
     fn open_next_after_pass(&mut self, from: Screen, sid: &str) {
         if from == Screen::Thread {
             self.open_next_in_thread(sid);

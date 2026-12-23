@@ -127,3 +127,48 @@ fn leaving_a_reply_returns_to_where_f_was_pressed() {
     d.keys(&["o", "f", "esc"]);
     assert_eq!(d.app.scr, Screen::Thread);
 }
+
+/// spec-s1 asks 7.1 and 9.1 on two tasks; spec-s2 asks 8.1.
+fn two_sessions(name: &str) -> Drv {
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks(name, &[("7.1", ab, "a"), ("9.1", ab, "a"), ("8.1", ab, "a")]);
+    d.sql("UPDATE decisions SET task = '9' WHERE id = '9.1'");
+    d.sql("UPDATE decisions SET task = '8', session_id = 's2', session_name = 'spec-s2' WHERE id = '8.1'");
+    d
+}
+
+#[test]
+fn a_send_says_sent_wherever_it_lands() {
+    if !pinned("faults::a_send_says_sent_wherever_it_lands") {
+        return;
+    }
+    // A question of the same session stays open: stay on the list.
+    let mut d = two_sessions("send-open");
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "a", "s", "enter"]);
+    assert_eq!(d.app.scr, Screen::List, "{}", d.view());
+    d.shows("sent 7.1 to spec-s1");
+
+    // Nothing of it is left: the next session opens, and still says sent.
+    let mut d = two_sessions("send-next");
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "a", "a", "enter"]);
+    assert_eq!((d.app.scr, &*d.app.sid), (Screen::Session, "s2"), "{}", d.view());
+    d.shows("sent 7.1, 9.1 to spec-s1");
+}
+
+#[test]
+fn a_send_that_opens_a_note_still_says_sent() {
+    if !pinned("faults::a_send_that_opens_a_note_still_says_sent") {
+        return;
+    }
+    let mut d = asks("send-note", &[("7.1", &["a", "b"], "a")]);
+    d.sql(
+        "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, read_at) VALUES \
+         (1,'','c1','chief','Report ready','All green.','2026-12-01T09:00:00+00:00','')",
+    );
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "a", "enter"]);
+    assert_eq!(d.app.scr, Screen::Note, "{}", d.view());
+    d.shows("sent 7.1 to spec-s1");
+}
