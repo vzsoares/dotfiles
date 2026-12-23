@@ -60,7 +60,11 @@ if [ -n "${STUB_INBOX_FAIL:-}" ]; then
 fi
 echo "scanned 3 messages · 0 open entries · 0 false drops this week"
 STUB
-chmod +x "$TMP/bin/agent-manager" "$TMP/bin/claude" "$TMP/bin/zen-rotate" "$TMP/bin/sleep" "$TMP/bin/zen-inbox"
+cat >"$TMP/bin/zen-config" <<'STUB'
+#!/usr/bin/env bash
+echo "${STUB_LIMIT_SWITCH:-false}"
+STUB
+chmod +x "$TMP/bin/agent-manager" "$TMP/bin/claude" "$TMP/bin/zen-rotate" "$TMP/bin/sleep" "$TMP/bin/zen-inbox" "$TMP/bin/zen-config"
 
 export STUB_DIR="$TMP/state"
 export PATH="$TMP/bin:$PATH"
@@ -200,6 +204,16 @@ rc=$?
 mv "$TMP/zen-inbox.off" "$TMP/bin/zen-inbox"
 if [ "$rc" = 0 ] && [ "$(grep -c 'zen-inbox delivery scan failed (exit 127)' "$TMP/out")" = 1 ] \
 	&& [ "$(wc -l <"$TMP/out" | tr -d ' ')" = 1 ]; then ok "a missing zen-inbox prints one line"; else bad "a missing zen-inbox prints one line"; fi
+
+reset
+echo "$IDLE" >"$STUB_DIR/sessions.json"
+STUB_LIMIT_SWITCH=true bash "$WATCH" --once >"$TMP/out"
+if grep -q 'shell fallback offers no Codex switch' "$TMP/out"; then ok "a true limit_switch is named, not ignored"; else bad "a true limit_switch is named, not ignored"; fi
+
+reset
+rc=0
+bash "$WATCH" switch w1 >"$TMP/out" 2>&1 || rc=$?
+if [ "$rc" = 1 ] && grep -q 'not in this shell fallback' "$TMP/out" && [ -z "$(calls)" ]; then ok "switch is refused and runs nothing"; else bad "switch is refused and runs nothing"; fi
 
 echo
 if [ "$FAILS" = 0 ]; then

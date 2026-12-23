@@ -9,6 +9,7 @@ set -u
 usage() {
 	cat <<'USAGE'
 usage: zen-resume-watch [--once]
+       zen-resume-watch switch <session>
 
   every minute   a session named chief that is not archived and not running
                  gets `agent-manager revive` (at most once per 5 min);
@@ -22,6 +23,10 @@ usage: zen-resume-watch [--once]
                  problems before its rows age out (the cockpit scans every
                  minute; this covers the cockpit being closed)
 
+  switch <id>    move a session a usage limit stopped to Codex. Needs
+                 `resume.limit_switch` true in zen.json (off by default); only
+                 you, outside any agent session. The watcher prints the command
+                 for each session that qualifies
   --once         one pass of each check, then exit
   -h, --help     show this help
 
@@ -37,6 +42,10 @@ case "${1:-}" in
 	exit 0
 	;;
 "" | --once) ;;
+switch)
+	echo "zen-resume-watch: switch is not in this shell fallback; run ./link-bin for the Rust one" >&2
+	exit 1
+	;;
 *)
 	usage >&2
 	exit 2
@@ -173,6 +182,10 @@ scan_limits() {
 		fi
 	done
 }
+
+if [ "$(zen-config get resume.limit_switch 2>/dev/null)" = true ]; then
+	echo "$(stamp) resume.limit_switch is on, but this shell fallback offers no Codex switch (run ./link-bin)"
+fi
 
 if [ "${1:-}" = "--once" ]; then
 	revive_chief

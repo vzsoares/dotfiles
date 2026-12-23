@@ -54,6 +54,9 @@
       }
     ]
   },
+  "resume": {
+    "limit_switch": false
+  },
   "rotate": {
     "hours": 6,
     "defer_minutes": 30,

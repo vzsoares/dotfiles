@@ -18,7 +18,10 @@ use zen_am::{Session, agent_manager, field};
 use zen_core::out::print;
 use zen_core::py;
 
+mod switch;
+
 const USAGE: &str = "usage: zen-resume-watch [--once]
+       zen-resume-watch switch <session>
 
   every minute   a session named chief that is not archived and not running
                  gets `agent-manager revive` (at most once per 5 min);
@@ -32,6 +35,10 @@ const USAGE: &str = "usage: zen-resume-watch [--once]
                  problems before its rows age out (the cockpit scans every
                  minute; this covers the cockpit being closed)
 
+  switch <id>    move a session a usage limit stopped to Codex. Needs
+                 `resume.limit_switch` true in zen.json (off by default); only
+                 you, outside any agent session. The watcher prints the command
+                 for each session that qualifies
   --once         one pass of each check, then exit
   -h, --help     show this help
 
@@ -148,22 +155,29 @@ enum Mode {
     DeadChief,
 }
 
+/// The session list, or `{"sessions": [...]}`; None for anything else.
+fn session_rows(out: &str) -> Option<Vec<Session>> {
+    let rows = match serde_json::from_str::<Value>(out).ok()? {
+        Value::Array(a) => a,
+        Value::Object(mut o) => match o.remove("sessions") {
+            Some(Value::Array(a)) => a,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some(
+        rows.into_iter()
+            .filter_map(|v| match v {
+                Value::Object(o) => Some(o),
+                _ => None,
+            })
+            .collect(),
+    )
+}
+
 fn sessions_where(mode: Mode) -> Vec<String> {
     let (_, out) = agent_manager(&["sessions", "--json"]);
-    let rows: Vec<Session> = match serde_json::from_str::<Value>(&out) {
-        Ok(Value::Array(a)) => a,
-        Ok(Value::Object(o)) => match o.get("sessions") {
-            Some(Value::Array(a)) => a.clone(),
-            _ => vec![],
-        },
-        _ => vec![],
-    }
-    .into_iter()
-    .filter_map(|v| match v {
-        Value::Object(o) => Some(o),
-        _ => None,
-    })
-    .collect();
+    let rows = session_rows(&out).unwrap_or_default();
     rows.iter()
         .filter(|s| !py::truthy(s.get("archived")) && field(s, "tool") == "claude")
         .filter(|s| match mode {
@@ -199,6 +213,13 @@ fn limit_cleared() -> bool {
         &["-p", "--model", "haiku", "Reply with the single word OK."],
     )
     .is_some_and(|(_, out)| out.lines().any(|l| l == "OK" || l == "OK."))
+}
+
+fn screen_tail(id: &str) -> String {
+    let (_, out) = agent_manager(&["read", id]);
+    let all: Vec<&str> = out.lines().collect();
+    let tail = all[all.len().saturating_sub(15)..].join("\n");
+    tail.trim_end_matches('\n').to_string()
 }
 
 fn send_continue(id: &str) -> bool {
@@ -298,12 +319,10 @@ impl Watch {
     fn scan_limits(&mut self) {
         self.retry_pending();
         let mut limited: Vec<String> = Vec::new();
+        let mut tails: Vec<String> = Vec::new();
         for id in sessions_where(Mode::Running) {
-            let (_, out) = agent_manager(&["read", &id]);
-            let all: Vec<&str> = out.lines().collect();
-            let tail = all[all.len().saturating_sub(15)..].join("\n");
-            let tail = tail.trim_end_matches('\n');
-            if !LIMIT.is_match(tail) {
+            let tail = screen_tail(&id);
+            if !LIMIT.is_match(&tail) {
                 continue;
             }
             let key = format!("{id} {}", cksum(tail.as_bytes()));
@@ -312,21 +331,38 @@ impl Watch {
             }
             self.store.append("seen", key);
             limited.push(id);
+            tails.push(tail);
         }
         if limited.is_empty() {
             return;
         }
-        let ids = limited.join(" ");
+        let offers = switch::enabled();
         if limit_cleared() {
-            say(&format!(
-                "limit text in {ids}, but the probe passed: ignored"
-            ));
+            // An offered session was confirmed limited by an earlier run.
+            let (due, ignored): (Vec<String>, Vec<String>) = limited
+                .into_iter()
+                .partition(|id| offers && switch::offered(id).is_some());
+            if !ignored.is_empty() {
+                say(&format!(
+                    "limit text in {}, but the probe passed: ignored",
+                    ignored.join(" ")
+                ));
+            }
+            for id in due {
+                self.resume_unless_moved(&id);
+            }
             return;
         }
+        let ids = limited.join(" ");
         say(&format!(
             "limit confirmed for {ids}; probing every {}s",
             self.probe_wait
         ));
+        if offers && let Some(sessions) = switch::all_sessions() {
+            for (id, tail) in limited.iter().zip(&tails) {
+                switch::offer(&sessions, id, tail);
+            }
+        }
         while !limit_cleared() {
             thread::sleep(Duration::from_secs_f64(
                 self.probe_wait
@@ -338,20 +374,56 @@ impl Watch {
         }
         say("limit cleared");
         for id in limited {
-            if send_continue(&id) {
-                say(&format!("resumed {id}"));
+            if offers {
+                self.resume_unless_moved(&id);
             } else {
-                say(&format!("could not message {id}"));
-                let prefix = format!("{id} ");
-                if !self
-                    .store
-                    .read("pending")
-                    .iter()
-                    .any(|l| l.starts_with(&prefix))
-                {
-                    self.store.append("pending", format!("{id} 0"));
+                self.resume(&id);
+            }
+        }
+    }
+
+    /// Resumes `id` unless it moved off Claude, holding the lock `switch` takes.
+    fn resume_unless_moved(&mut self, id: &str) {
+        let _held = switch::lock(id);
+        let Some(sessions) = switch::all_sessions() else {
+            // The retry only messages running Claude sessions.
+            self.queue(id);
+            return;
+        };
+        switch::withdraw(id);
+        match switch::by_id(&sessions, id) {
+            Some(s) if field(s, "tool") != "claude" => {
+                let tool = field(s, "tool");
+                if py::truthy(s.get("running")) {
+                    say(&format!("{id} moved to {tool}: not messaged"));
+                } else {
+                    say(&format!(
+                        "{id} is on {tool} but not running: agent-manager revive {id}"
+                    ));
                 }
             }
+            _ => self.resume(id),
+        }
+    }
+
+    fn resume(&mut self, id: &str) {
+        if send_continue(id) {
+            say(&format!("resumed {id}"));
+        } else {
+            say(&format!("could not message {id}"));
+            self.queue(id);
+        }
+    }
+
+    fn queue(&mut self, id: &str) {
+        let prefix = format!("{id} ");
+        if !self
+            .store
+            .read("pending")
+            .iter()
+            .any(|l| l.starts_with(&prefix))
+        {
+            self.store.append("pending", format!("{id} 0"));
         }
     }
 }
@@ -379,6 +451,13 @@ pub fn run(args: Vec<OsString>) -> i32 {
             return 0;
         }
         None | Some("") => false,
+        Some("switch") => match args.get(1..) {
+            Some([id]) if !id.is_empty() => return switch::run(id),
+            _ => {
+                eprint!("{USAGE}");
+                return 2;
+            }
+        },
         Some("--once") => true,
         Some(_) => {
             eprint!("{USAGE}");

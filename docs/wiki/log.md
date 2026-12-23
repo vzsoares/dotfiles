@@ -261,3 +261,7 @@ Pages updated: architecture/release-tooling.md
 ## [2026-12-23] feat | merge checks for dotfiles (#1408)
 `scripts/merge-check.sh` runs only the checks the changed paths need and names every path with none. `test_merge.py` runs its tests in parallel, and its waiting recipes end on their own when pytest is killed. The recipes for the other repos live in the vault's `config/zen-merge.json`.
 Pages updated: none
+
+## [2026-12-23] feat | limit switch to Codex, off by default (#1404)
+With `resume.limit_switch` true, `zen-resume-watch` prints the command that moves a limited session to Codex; `zen-resume-watch switch <id>` runs it for the user only, and the watcher then does not resume that session.
+Pages updated: architecture/limit-switch.md

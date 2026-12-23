@@ -116,6 +116,11 @@ pub fn run(args: Vec<OsString>) -> i32 {
     }
 }
 
+/// Whether the newest Codex rollouts show a used-up window.
+pub fn codex_at_limit() -> bool {
+    codex(&Env::real()).limit_reached
+}
+
 /// Rewrites quota.json for the cockpit; a failure leaves the old file.
 pub fn refresh() {
     let _ = collect(&Env::real());
