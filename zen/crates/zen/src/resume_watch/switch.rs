@@ -69,6 +69,8 @@ pub(super) fn withdraw(id: &str) {
 fn reset_text(tail: &str) -> String {
     RESET
         .captures_iter(tail)
+        // "esc to reset input" is no reset time.
+        .filter(|c| c[1].contains(|ch: char| ch.is_ascii_digit()))
         .last()
         .map_or_else(|| "an unknown time".into(), |c| c[1].trim().to_string())
 }
@@ -285,6 +287,7 @@ mod tests {
             ),
             ("Weekly limit reached · resets Oct 6 at 5pm", "Oct 6 at 5pm"),
             ("usage limit reached", "an unknown time"),
+            ("limit will reset at 3pm\npress esc to reset input", "3pm"),
         ] {
             assert_eq!(reset_text(screen), want, "{screen}");
         }

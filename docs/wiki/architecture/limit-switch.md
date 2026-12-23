@@ -22,7 +22,7 @@ or missing the watcher runs the same commands as without the feature.
 - Its Claude model maps to a tier (exact id, else haiku/sonnet/opus). A session
   with no recorded model, or a Fable one, is not offered.
 - `zen-route` accepts Codex (enabled, CLI on PATH, model in its catalog) and the
-  local Codex rollouts show no used-up window (`zen quota`'s data).
+  local Codex rollouts show no used-up window still to reset (`zen quota`'s data).
 
 `switch` rechecks all of it, plus: the watcher offered this limit, the session is
 running on Claude, its screen still shows the limit and the probe still fails.
@@ -38,6 +38,8 @@ wall.
 
 - State lives in `~/.cache/zen/resume-watch/`: `offer-<id>` (time and reset text)
   and `lock-<id>`. The watcher's resume and `switch` hold the same lock.
+- An offer ends at the reset or the switch, when a later scan finds the screen
+  without the limit, or after 8 days.
 - At the reset the watcher rereads the session: on another tool it is not
   messaged; on another tool and not running, it prints the `revive` command.
 - A restarted watcher that finds the limit already cleared still resumes a
@@ -50,8 +52,8 @@ wall.
 - A switch is not atomic: it can fail after the session changed tool. The command
   says so and names the `revive`.
 - Changing tool drops the session's own yolo setting.
-- Sessions that hit the limit while the watcher is already waiting are not seen
-  until that wait ends.
+- A session that hits the limit while the watcher is already waiting gets no
+  offer; the scan after the reset finds a passing probe and ignores it.
 - The shell fallback (`scripts/resume-watch.sh`) has no switch and says so when
   the key is true.
 

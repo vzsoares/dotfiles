@@ -15,7 +15,9 @@ const SWITCH: &str = "agent-manager switch w1 --tool codex --model gpt-test --ef
 const OFFER: &str = "to move it to Codex instead: zen-resume-watch switch w1";
 
 const AGENT_MANAGER: &str = r#"case "$1" in
-sessions) cat "$T/sessions.json" ;;
+sessions)
+  if [ -e "$T/no-list" ] && [ "$2" = --all ]; then exit 1; fi
+  cat "$T/sessions.json" ;;
 read) cat "$T/screen" ;;
 switch)
   touch "$T/switching"
@@ -431,4 +433,86 @@ fn no_offer_when_codex_cannot_take_it() {
     )
     .expect("rollout");
     offers_nothing(&full);
+}
+
+fn put_offer(f: &Fixture, age_secs: u64) {
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs()
+        - age_secs;
+    fs::create_dir_all(f.0.join("home/.cache/zen/resume-watch")).expect("dir");
+    f.write(
+        "home/.cache/zen/resume-watch/offer-w1",
+        &format!("{at}\t3pm\n"),
+    );
+}
+
+#[test]
+fn an_offer_expires_after_eight_days() {
+    let f = Fixture::on("ttl");
+    put_offer(&f, 8 * 86_400 + 60);
+    let (_, text) = f.switch();
+    assert!(text.contains("no open limit"), "{text}");
+    put_offer(&f, 8 * 86_400 - 60);
+    f.write("after.json", &worker("codex", true));
+    let (code, text) = f.switch();
+    assert_eq!(code, 0, "{text}");
+}
+
+#[test]
+fn a_leftover_offer_is_dropped_once_the_screen_moves_on() {
+    let f = Fixture::on("leftover");
+    put_offer(&f, 60);
+    f.write("screen", "all done");
+    assert!(f.watch("out").0.wait().expect("wait").success());
+    assert!(!f.0.join("home/.cache/zen/resume-watch/offer-w1").exists());
+}
+
+#[test]
+fn a_restart_with_saved_state_still_resumes() {
+    let f = Fixture::on("saved");
+    let state = f.0.join("state");
+    let watch = |name: &str| {
+        let out = fs::File::create(f.0.join(name)).expect("out");
+        let mut cmd = f.command(&["--once"]);
+        cmd.env("ZEN_RESUME_STATE", &state)
+            .stdout(out)
+            .stderr(Stdio::null());
+        Proc(cmd.spawn().expect("spawn"))
+    };
+    let first = watch("out");
+    f.until("offer", |f| f.read("out").contains(OFFER));
+    drop(first);
+    f.write("cleared", "");
+    assert!(watch("out").0.wait().expect("wait").success());
+    assert_eq!(f.sends(), [SEND]);
+}
+
+#[test]
+fn no_session_list_at_the_reset_queues_the_message() {
+    let f = Fixture::on("no-list");
+    let out = fs::File::create(f.0.join("out")).expect("out");
+    let mut cmd = f.command(&["--once"]);
+    cmd.env("ZEN_RESUME_STATE", f.0.join("state")).stdout(out);
+    let watcher = Proc(cmd.spawn().expect("spawn"));
+    f.until("offer", |f| f.read("out").contains(OFFER));
+    f.write("no-list", "");
+    f.reset(watcher);
+    assert!(f.sends().is_empty());
+    assert_eq!(f.read("state/pending"), "w1 0\n");
+}
+
+#[test]
+fn a_shared_name_needs_the_id() {
+    let f = Fixture::on("twins");
+    let two = [
+        session("w1", "worker", "claude", true, "role-worker"),
+        session("w2", "worker", "claude", true, "role-worker"),
+    ];
+    f.write("sessions.json", &format!("[{}]", two.join(",")));
+    let (code, text) = f.outcome(&mut f.command(&["switch", "worker"]));
+    assert_eq!(code, 1);
+    assert!(text.contains("several sessions are named worker"), "{text}");
+    assert!(f.switches().is_empty());
 }

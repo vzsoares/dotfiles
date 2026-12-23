@@ -320,13 +320,20 @@ impl Watch {
         self.retry_pending();
         let mut limited: Vec<String> = Vec::new();
         let mut tails: Vec<String> = Vec::new();
+        let offers = switch::enabled();
         for id in sessions_where(Mode::Running) {
             let tail = screen_tail(&id);
             if !LIMIT.is_match(&tail) {
+                // A leftover offer must not count for a later limit.
+                if offers && !tail.is_empty() {
+                    switch::withdraw(&id);
+                }
                 continue;
             }
             let key = format!("{id} {}", cksum(tail.as_bytes()));
-            if self.store.read("seen").contains(&key) {
+            // A restart mid-wait must pick an offered session up again.
+            if self.store.read("seen").contains(&key) && !(offers && switch::offered(&id).is_some())
+            {
                 continue;
             }
             self.store.append("seen", key);
@@ -336,7 +343,6 @@ impl Watch {
         if limited.is_empty() {
             return;
         }
-        let offers = switch::enabled();
         if limit_cleared() {
             // An offered session was confirmed limited by an earlier run.
             let (due, ignored): (Vec<String>, Vec<String>) = limited
@@ -385,12 +391,12 @@ impl Watch {
     /// Resumes `id` unless it moved off Claude, holding the lock `switch` takes.
     fn resume_unless_moved(&mut self, id: &str) {
         let _held = switch::lock(id);
+        switch::withdraw(id);
         let Some(sessions) = switch::all_sessions() else {
             // The retry only messages running Claude sessions.
             self.queue(id);
             return;
         };
-        switch::withdraw(id);
         match switch::by_id(&sessions, id) {
             Some(s) if field(s, "tool") != "claude" => {
                 let tool = field(s, "tool");

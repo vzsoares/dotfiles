@@ -116,9 +116,16 @@ pub fn run(args: Vec<OsString>) -> i32 {
     }
 }
 
-/// Whether the newest Codex rollouts show a used-up window.
+/// Whether the newest Codex rollouts show a limit that has not reset yet.
 pub fn codex_at_limit() -> bool {
-    codex(&Env::real()).limit_reached
+    let env = Env::real();
+    still_limited(&codex(&env), unix(env.now))
+}
+
+/// A rollout keeps a full window after its reset until Codex runs again.
+fn still_limited(p: &Provider, now: i64) -> bool {
+    let mut full = p.windows.iter().filter(|w| w.used_pct >= 100.0).peekable();
+    p.limit_reached && (full.peek().is_none() || full.any(|w| w.resets_at.is_none_or(|t| t > now)))
 }
 
 /// Rewrites quota.json for the cockpit; a failure leaves the old file.
@@ -326,6 +333,26 @@ fn newest_limits(path: &Path) -> Option<(i64, Value)> {
 mod tests {
     use super::*;
     use chrono::TimeZone;
+
+    #[test]
+    fn a_window_past_its_reset_is_not_a_limit() {
+        let provider = |used_pct, resets_at| {
+            let mut p = Provider::new("codex", "ok");
+            p.limit_reached = true;
+            p.windows.push(Window {
+                name: "5h".into(),
+                used_pct,
+                resets_at,
+                window_minutes: None,
+            });
+            p
+        };
+        assert!(still_limited(&provider(100.0, Some(101)), 100));
+        assert!(!still_limited(&provider(100.0, Some(100)), 100));
+        assert!(still_limited(&provider(100.0, None), 100));
+        // Reached by type, with no full window to date it.
+        assert!(still_limited(&provider(50.0, Some(1)), 100));
+    }
 
     fn tmp(tag: &str) -> PathBuf {
         static N: AtomicU64 = AtomicU64::new(0);
