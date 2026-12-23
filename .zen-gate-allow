@@ -35,3 +35,5 @@ zen/tests/parity/gen/gate.py
 agents/pi/extensions/copilot-auto-router/route.test.ts
 # Golden records the gate follow-up sent to the scratch board.
 zen/tests/parity/golden/git/merge/followup.json shortcut
+# Iterator::skip past the newest copies, not a skipped test
+zen/crates/zen-tui/src/cleanup.rs skip-focus
