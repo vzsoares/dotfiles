@@ -395,9 +395,18 @@ mod tests {
             ..ProdAction::default()
         };
         assert!(check_prod(&run("just migrate")).is_ok());
-        assert_eq!(
-            e(run("a\u{2028}b")).map(|x| x.1).as_deref(),
-            Some("--repo and --cmd must be one line of printable UTF-8")
-        );
+        for hidden in [
+            "a\u{2028}b",
+            "a\rb",
+            "a \x1b[2Kb",
+            "a \u{202e}b",
+            "a\u{a0}b",
+        ] {
+            assert_eq!(
+                e(run(hidden)).map(|x| x.1).as_deref(),
+                Some("--repo and --cmd must be one line of printable UTF-8"),
+                "{hidden:?}"
+            );
+        }
     }
 }

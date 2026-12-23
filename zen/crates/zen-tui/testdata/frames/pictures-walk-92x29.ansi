@@ -1,4 +1,4 @@
-=== 1 start
+=== start
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                                                [0m
@@ -28,7 +28,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
-=== 2 open 570
+=== open 570
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0m#570 Zen board                                                                              [0m
 [0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
@@ -58,7 +58,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures    [0m
-=== 3 ?
+=== ?
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0m#570 Zen board                                                                              [0m
 [0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
@@ -88,7 +88,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures    [0m
-=== 4 ?
+=== ?
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0m#570 Zen board                                                                              [0m
 [0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
@@ -118,7 +118,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures    [0m
-=== 5 enter
+=== enter
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                                                                     [0m
 [0m#570 Zen board                                                                              [0m
@@ -148,7 +148,7 @@
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
 [0;1m?[0m help[0;2m · [0;1mo[0m pictures                                                                         [0m
-=== 6 ?
+=== ?
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                                                                     [0m
 [0m#570 Zen board                                                                              [0m
@@ -178,7 +178,7 @@
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
 [0;1m?[0m help[0;2m · [0;1mo[0m pictures                                                                         [0m
-=== 7 ?
+=== ?
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                                                                     [0m
 [0m#570 Zen board                                                                              [0m
@@ -208,7 +208,67 @@
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
 [0;1m?[0m help[0;2m · [0;1mo[0m pictures                                                                         [0m
-=== 10 esc
+=== right
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
+[0m#570 Zen board                                                                              [0m
+[0m  Briefs live in the db today and are read by every panel once a poll. The board has them   [0m
+[0m  too.                                                                                      [0m
+[0masked by spec-s1 (work, dotfiles) · working · 1h                                            [0m
+[0m                                                                                            [0m
+[0m570.2  Which cache?                                                                         [0m
+[0ma) sqlite  ← rec                                                                            [0m
+[0mb) redis                                                                                    [0m
+[0mc) none                                                                                     [0m
+[0;1;38;5;5m› a  ← rec[0m                                                                                  [0m
+[0m  b                                                                                         [0m
+[0m  c                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== esc
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1mspec-s1 · decisions · 0/3 drafted[0m                                                           [0m
+[0m  ○ 570.1  Where do briefs live?                                                            [0m
+[0;1;38;5;5m› ○ 570.2  Which cache?[0m                                                                     [0m
+[0m  ○ 570.g  Go ahead with the spec?                                                          [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                                         [0m
+=== esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;38;5;3m» back: nothing recorded[0m                                                                    [0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m

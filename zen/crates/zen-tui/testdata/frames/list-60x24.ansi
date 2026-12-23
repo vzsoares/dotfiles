@@ -1,4 +1,4 @@
-=== 1 start
+=== start
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -23,7 +23,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
-=== 2 down
+=== down
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;1;38;5;5m› Delivery · 2 open · 1 lost[0m                                [0m
@@ -48,7 +48,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
-=== 3 down
+=== down
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -73,7 +73,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1ma[0m answer[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit     [0m
-=== 4 G
+=== G
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -98,7 +98,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit      [0m
-=== 5 k
+=== k
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -123,7 +123,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m read[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit        [0m
-=== 6 z
+=== z
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -148,7 +148,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m expand[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit     [0m
-=== 7 enter
+=== enter
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -173,7 +173,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m read[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit        [0m
-=== 8 down
+=== down
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -198,7 +198,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit      [0m
-=== 9 enter
+=== enter
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;75mnote[0m [0;38;5;3mchief · 5h[0m [0;2m✓ read[0m                                      [0m
 [0mNightly report is ready                                     [0m
@@ -223,7 +223,7 @@
 [0m                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m read · back[0;2m · [0;1mm[0m mark[0;2m · [0;1mf[0m reply[0;2m · [0;1mT[0m refile        [0m
 [0;1my[0m copy[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                  [0m
-=== 10 esc
+=== esc
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -248,7 +248,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit      [0m
-=== 11 g
+=== g
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m
@@ -273,7 +273,7 @@
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
-=== 12 ?
+=== ?
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;2m↑ 3 more[0m                                                    [0m
 [0;38;5;3mThreads · 5[0m                                                 [0m
@@ -298,7 +298,7 @@
 [0;2mdelivery, c writes to chief (about the thread under the[0m     [0m
 [0;2mcursor).[0m                                                    [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit           [0m
-=== 13 ?
+=== ?
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                [0m

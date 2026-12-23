@@ -1641,3 +1641,66 @@ fn scans_look_back_a_day_first_then_a_few_minutes() {
     d.pass(3600);
     assert_eq!(found(&d), 3);
 }
+
+#[test]
+fn a_check_refused_at_confirm_locks_and_one_that_failed_can_be_retried() {
+    if !pinned("a_check_refused_at_confirm_locks_and_one_that_failed_can_be_retried") {
+        return;
+    }
+    for verdict in [Cockpit::Refused, Cockpit::Unknown] {
+        let mut d = Drv::new("confirm-check", "rich", 92, 29, &cockpit());
+        d.focus_on("#680 ");
+        d.keys(&["enter", "enter", "a"]);
+        d.fake.w().verdict = Some((verdict, "why".into()));
+        d.key("y");
+        assert!(d.db(Inbox::drafts).is_empty());
+        assert_eq!(d.app.is_user(), verdict == Cockpit::Unknown);
+        // The store follows the panel: a refusal closes it to later writes.
+        let refused = d
+            .ctx
+            .inbox()
+            .and_then(|ib| ib.record("680.1", Some("a"), None, "", None).map(drop));
+        assert_eq!(refused.is_err(), verdict == Cockpit::Refused);
+    }
+}
+
+#[test]
+fn a_session_gone_while_the_cockpit_is_checked_approves_nothing() {
+    if !pinned("a_session_gone_while_the_cockpit_is_checked_approves_nothing") {
+        return;
+    }
+    let mut d = Drv::new("gone-mid-check", "rich", 92, 29, &cockpit());
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a"]);
+    d.app
+        .update(Msg::Term(Event::Key(KeyCode::Char('y').into())));
+    let check: Vec<Cmd> = std::mem::take(&mut d.app.out);
+    d.fake.w().sessions.clear();
+    d.send(Msg::SessionsChanged);
+    d.app.out.extend(check);
+    d.settle();
+    assert!(d.db(Inbox::drafts).is_empty());
+    assert_eq!(d.ask("680.1").status, "open");
+}
+
+#[test]
+fn every_prod_action_is_locked_outside_the_cockpit() {
+    if !pinned("every_prod_action_is_locked_outside_the_cockpit") {
+        return;
+    }
+    let locked = Access {
+        reason: "CLAUDECODE is set".into(),
+        ..Access::default()
+    };
+    for action in ["run", "push", "tag", "release", "deploy"] {
+        let mut d = Drv::new("locked-kinds", "rich", 92, 29, &locked);
+        d.sql(&format!(
+            "UPDATE prod_actions SET action = '{action}' WHERE decision_id = '680.1'"
+        ));
+        d.focus_on("#680 ");
+        d.keys(&["enter", "enter", "a"]);
+        d.shows("prod approvals only");
+        assert!(d.db(Inbox::drafts).is_empty(), "{action}");
+        assert_eq!(d.ask("680.1").status, "open", "{action}");
+    }
+}

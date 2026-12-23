@@ -1,4 +1,4 @@
-=== 1 start
+=== start
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                                                                [0m
@@ -28,7 +28,577 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
-=== 21 esc
+=== S
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a new account profile. The current provider conversation will resume.                [0m
+[0;1;38;5;5m› main[0m                                                                                      [0m
+[0m  second                                                                                    [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter[0m switch[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                                  [0m
+=== esc
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== p
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a provider. Nanduti starts a new conversation with an automatic handoff.             [0m
+[0;1;38;5;5m› codex[0m                                                                                     [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter[0m switch[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                                  [0m
+=== esc
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== y
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mchief (claude) · YOLO is off. YOLO bypasses permission prompts. The restart resumes the same[0m
+[0mconversation and waits until the session is idle.                                           [0m
+[0;1;38;5;5m› Cancel[0m                                                                                    [0m
+[0m  Enable YOLO and restart                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter[0m select[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                                [0m
+=== down
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mchief (claude) · YOLO is off. YOLO bypasses permission prompts. The restart resumes the same[0m
+[0mconversation and waits until the session is idle.                                           [0m
+[0m  Cancel                                                                                    [0m
+[0;1;38;5;5m› Enable YOLO and restart[0m                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter[0m select[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                                [0m
+=== enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mEnable YOLO for chief (claude)?                                                             [0m
+[0mYOLO bypasses permission prompts: the agent runs commands without asking. The restart       [0m
+[0mresumes the same conversation and waits until the session is idle. Press y to enable; any   [0m
+[0mother key goes back.                                                                        [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1my[0m enable[0;2m · [0;1mn/esc[0m back                                                                       [0m
+=== n
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== e
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mchief (claude) · effort is high. Choose a new level. The restart resumes the same           [0m
+[0mconversation and waits until the session is idle.                                           [0m
+[0;1;38;5;5m› low[0m                                                                                       [0m
+[0m  max                                                                                       [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter[0m apply[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                                 [0m
+=== enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;2m» chief: effort set to low[0m                                                                  [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== down
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;2m» chief: effort set to low[0m                                                                  [0m
+[0m  chief · claude · idle · role-chief                                                        [0m
+[0;1;38;5;5m› spec-s1 · claude · working · main[0m                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== e
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mspec-s1 (claude) · effort is high. Choose a new level. The restart resumes the same         [0m
+[0mconversation and waits until the session is idle.                                           [0m
+[0;1;38;5;5m› low[0m                                                                                       [0m
+[0m  max                                                                                       [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter[0m apply[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                                 [0m
+=== enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;2m» effort low for spec-s1 waits for idle (x cancels)[0m                                         [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main · effort low · waits for idle                           [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== down
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;2m» effort low for spec-s1 waits for idle (x cancels)[0m                                         [0m
+[0m  chief · claude · idle · role-chief                                                        [0m
+[0;1;38;5;5m› spec-s1 · claude · working · main · effort low · waits for idle[0m                           [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== x
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;2m» cancelled effort low for spec-s1[0m                                                          [0m
+[0m  chief · claude · idle · role-chief                                                        [0m
+[0;1;38;5;5m› spec-s1 · claude · working · main[0m                                                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== m
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mspec-s1 (claude) · model is opus. Type a new model; empty keeps it. The restart resumes the [0m
+[0msame conversation and waits until the session is idle.                                      [0m
+[0;38;5;3m» cancelled effort low for spec-s1[0m                                                          [0m
+[0m┃ opus[0;7m [0m                                                                                     [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0;1mctrl+d[0m save[0;2m · [0;1mesc[0m cancel                                                                    [0m
+=== type:-5
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mspec-s1 (claude) · model is opus. Type a new model; empty keeps it. The restart resumes the [0m
+[0msame conversation and waits until the session is idle.                                      [0m
+[0;38;5;3m» cancelled effort low for spec-s1[0m                                                          [0m
+[0m┃ opus-5[0;7m [0m                                                                                   [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0;1mctrl+d[0m save[0;2m · [0;1mesc[0m cancel                                                                    [0m
+=== ctrl+d
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mChoose a session to change account, provider, YOLO, model or effort.                        [0m
+[0;1;38;5;2m» model opus-5 for spec-s1 waits for idle (x cancels)[0m                                       [0m
+[0;1;38;5;5m› chief · claude · idle · role-chief[0m                                                        [0m
+[0m  spec-s1 · claude · working · main · model opus-5 · waits for idle                         [0m
+[0m  spec-s2 · claude · idle                                                                   [0m
+[0m  spec-s3 · codex · idle                                                                    [0m
+[0m  spec-s4 · claude · waiting                                                                [0m
+[0m  spec-s9 · claude · gone                                                                   [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0m move[0;2m · [0;1menter/a[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1my[0m YOLO[0;2m · [0;1mm[0m model[0;2m · [0;1me[0m effort[0;2m · [0;1mx[0m cancel[0;2m · [0;1mesc[0m back  [0m
+[0;1m?[0m help                                                                                      [0m
+=== esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;2m» model opus-5 for spec-s1 waits for idle (x cancels)[0m                                       [0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m

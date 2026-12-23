@@ -1,4 +1,4 @@
-=== 1 start
+=== start
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
@@ -23,7 +23,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
-=== 2 down
+=== down
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
 [0;1;38;5;5m› Delivery · 2 open · 1 lost[0m                [0m
@@ -48,7 +48,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
-=== 3 enter
+=== enter
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery · 2 open · 1 false drop this week[0m  [0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
@@ -73,7 +73,7 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
 [0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
-=== 4 enter
+=== enter
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery entry 2[0m                            [0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
@@ -98,7 +98,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0;1mx[0m dismiss[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help               [0m
-=== 5 esc
+=== esc
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery · 2 open · 1 false drop this week[0m  [0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
@@ -123,7 +123,32 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
 [0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
-=== 7 r
+=== down
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 2 open · 1 false drop this week[0m  [0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0m  refused · spec-s2 → ? · 1h · send_session…[0m
+[0;1;38;5;5m› lost · chief → spec-s1 · 1h · dropped; no…[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mr[0m resend[0;2m · [0;1mR[0m to chief     [0m
+[0;1mx[0m dismiss[0;2m · [0;1ma[0m closed[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help    [0m
+=== r
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery · 1 open · 1 false drop this week[0m  [0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
@@ -148,7 +173,7 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
 [0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
-=== 8 a
+=== a
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery · 1 open · 1 false drop this week …[0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
@@ -173,7 +198,7 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
 [0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
-=== 9 x
+=== x
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery · 0 open · 1 false drop this week …[0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
@@ -198,7 +223,7 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
 [0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
-=== 10 esc
+=== esc
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
 [0m                                            [0m

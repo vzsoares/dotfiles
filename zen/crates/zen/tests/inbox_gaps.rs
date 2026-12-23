@@ -147,10 +147,14 @@ impl Sandbox {
 
     /// A prod ask answered Approve the way the panel writes it.
     fn approved(&self, action: &str) -> String {
+        self.approved_ask("796", action)
+    }
+
+    fn approved_ask(&self, task: &str, action: &str) -> String {
         let id = self.run(
             "s1",
             &[
-                "ask", "796", "--prod", action, "--repo", "r", "--branch", "main", "--sha", SHA,
+                "ask", task, "--prod", action, "--repo", "r", "--branch", "main", "--sha", SHA,
             ],
         );
         self.sql(&format!(
@@ -576,4 +580,149 @@ fn a_paste_stuck_twice_is_submitted_once() {
 #[test]
 fn a_paste_stuck_once_is_left_alone() {
     assert_eq!(answered_over("cleared", &[STUCK, "❯ "]), [""; 0]);
+}
+
+#[test]
+fn no_cli_call_closes_a_prod_ask() {
+    let s = Sandbox::new("cli-close");
+    let id = s.run(
+        "s1",
+        &[
+            "ask", "796", "--prod", "push", "--repo", "r", "--branch", "main", "--sha", SHA,
+        ],
+    );
+    let calls: [&[&str]; 4] = [
+        &["answer", &id, "a"],
+        &["answer", &id, "b"],
+        &["answer", &id, "--text", "Approve"],
+        &["resolve", &id],
+    ];
+    for session in ["s1", "s2", ""] {
+        for call in calls {
+            let out = s.run_at(session, NOW, call);
+            assert_eq!(out.status.code(), Some(1), "{session} {call:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&out.stderr),
+                format!("zen-inbox: {id} is a prod-action ask; answer it in the decisions panel\n")
+            );
+        }
+    }
+    assert_eq!(
+        s.rows("SELECT status || ' ' || rev FROM decisions"),
+        ["open 0"]
+    );
+    assert!(s.lines("sends").is_empty());
+}
+
+#[test]
+fn a_prod_ask_is_withdrawn_by_its_asker_or_by_force() {
+    let s = Sandbox::new("withdraw");
+    let ask = |task| {
+        s.run(
+            "s1",
+            &[
+                "ask", task, "--prod", "push", "--repo", "r", "--branch", "main", "--sha", SHA,
+            ],
+        )
+    };
+    let (own, other) = (ask("796"), ask("797"));
+    s.run("s1", &["withdraw", &own]);
+    let out = s.run_at("chief", NOW, &["withdraw", &other]);
+    assert_eq!(out.status.code(), Some(1));
+    s.run("chief", &["withdraw", &other, "--force"]);
+    assert_eq!(
+        s.rows("SELECT status FROM decisions"),
+        ["withdrawn", "withdrawn"]
+    );
+    let mut check = vec!["approval", "check", &own];
+    check.extend(BOUND);
+    assert_eq!(s.run_at("s1", NOW, &check).status.code(), Some(1));
+}
+
+#[test]
+fn a_match_takes_the_oldest_approved_ask_and_no_other_row() {
+    let s = Sandbox::new("match");
+    let ids: Vec<String> = (800..808)
+        .map(|task| s.approved_ask(&task.to_string(), "push"))
+        .collect();
+    // Older than the two that match: hold, free text, talk, open, withdrawn, used.
+    for (i, set) in [
+        "answer_option = 'b'",
+        "answer_kind = 'text', answer_option = ''",
+        "answer_kind = 'talk', answer_option = ''",
+        "status = 'open', answer_kind = '', answer_option = ''",
+        "status = 'withdrawn'",
+    ]
+    .iter()
+    .enumerate()
+    {
+        s.sql(&format!(
+            "UPDATE decisions SET {set} WHERE id = '{}'",
+            ids[i]
+        ));
+    }
+    s.sql(&format!(
+        "UPDATE prod_actions SET used_at = '{T1}', used_by = 'earlier' WHERE decision_id = '{}'",
+        ids[5]
+    ));
+    let mut call = vec!["approval", "use", "--match"];
+    call.extend(BOUND);
+    assert_eq!(s.run("hook", &call), format!("used {} by hook", ids[6]));
+    assert_eq!(s.run("hook", &call), format!("used {} by hook", ids[7]));
+    assert_eq!(s.run_at("hook", NOW, &call).status.code(), Some(1));
+    assert_eq!(
+        s.rows("SELECT used_by FROM prod_actions ORDER BY rowid"),
+        ["", "", "", "", "", "earlier", "hook", "hook"]
+    );
+    let mut short = call.clone();
+    let last = short.len() - 1;
+    short[last] = &SHA[..12];
+    assert_eq!(s.run_at("hook", NOW, &short).status.code(), Some(2));
+}
+
+#[test]
+fn a_run_approval_covers_only_its_exact_command() {
+    let s = Sandbox::new("run-exact");
+    let cmd = "uv run publish.py --apply  --so prod";
+    let id = s.run(
+        "s1",
+        &["ask", "796", "--prod", "run", "--repo", "r", "--cmd", cmd],
+    );
+    s.sql(&format!(
+        "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'a' \
+         WHERE id = '{id}'"
+    ));
+    for near in [
+        format!("{cmd} "),
+        cmd.replacen("  ", " ", 1),
+        cmd.replace("prod", "dev"),
+        cmd.to_uppercase(),
+    ] {
+        for target in [id.as_str(), "--match"] {
+            let call = [
+                "approval", "use", target, "--action", "run", "--repo", "r", "--cmd", &near,
+            ];
+            assert_eq!(s.run_at("s1", NOW, &call).status.code(), Some(1), "{near}");
+        }
+    }
+    assert_eq!(s.rows("SELECT used_at FROM prod_actions"), [""]);
+}
+
+#[test]
+fn an_approval_stays_listed_for_twelve_hours_exactly() {
+    let s = Sandbox::new("open-window");
+    let id = s.approved_ask("796", "deploy");
+    let at = |now| {
+        let out = s.run_at("s1", now, &["approval", "open"]);
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    assert!(at("2026-11-10T23:00:00Z").starts_with(&id));
+    assert_eq!(at("2026-11-10T23:00:01Z"), "");
+    // A consumed action that is not a release has no push to wait for.
+    let mut used = BOUND;
+    used[1] = "deploy";
+    let mut call = vec!["approval", "use", &id];
+    call.extend(used);
+    s.run("s1", &call);
+    assert_eq!(at(NOW), "");
 }

@@ -1,4 +1,4 @@
-=== 1 start
+=== start
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
 [0m                                                                                            [0m
@@ -28,7 +28,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
-=== 2 ?
+=== ?
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
 [0;2mFailed deliveries, one thread per task (prod first) holding its asks and notes, notes[0m       [0m
@@ -58,7 +58,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                                           [0m
-=== 3 ?
+=== ?
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
 [0m                                                                                            [0m
@@ -88,7 +88,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
-=== 4 enter
+=== enter
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -118,7 +118,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m back                                                    [0m
-=== 5 esc
+=== esc
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
 [0m                                                                                            [0m
@@ -148,7 +148,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
-=== 6 c
+=== c
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0mmessage chief                                                                               [0m
 [0m┃ [0;7mm[0;2message to chief[0m                                                                          [0m
@@ -178,7 +178,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m cancel[0;2m · [0;1mctrl+v[0m paste                                     [0m
-=== 7 esc
+=== esc
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
 [0m                                                                                            [0m

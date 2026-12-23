@@ -1,4 +1,4 @@
-=== 1 start
+=== start
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
@@ -23,7 +23,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
-=== 2 open 843
+=== open 843
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
@@ -48,7 +48,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0;1menter[0m expand[0;2m · [0;1mm[0m read all[0;2m · [0;1mc[0m chief         [0m
-=== 3 o
+=== o
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -73,7 +73,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 4 shift+tab
+=== shift+tab
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -98,7 +98,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 5 shift+tab
+=== shift+tab
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -123,7 +123,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 6 g
+=== g
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -148,7 +148,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 7 j
+=== j
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -173,7 +173,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 8 J
+=== J
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -198,7 +198,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 9 G
+=== G
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -223,7 +223,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 10 enter
+=== enter
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
@@ -248,7 +248,7 @@
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
-=== 11 esc
+=== esc
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
 [0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
@@ -273,7 +273,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0;1menter[0m expand[0;2m · [0;1mm[0m read all[0;2m · [0;1mc[0m chief         [0m
-=== 12 c
+=== c
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0m[#843 Phone cockpit setup] · message chief  [0m
 [0m┃ [0;7mm[0;2message to chief[0m                          [0m
@@ -298,7 +298,7 @@
 [0m                                            [0m
 [0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m cancel    [0m
 [0;1mctrl+v[0m paste                                [0m
-=== 13 type:any news?
+=== type:any news?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0m[#843 Phone cockpit setup] · message chief  [0m
 [0m┃ any news?[0;7m [0m                                [0m
@@ -323,7 +323,7 @@
 [0m                                            [0m
 [0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back      [0m
 [0;1mctrl+v[0m paste                                [0m
-=== 14 ctrl+d
+=== ctrl+d
 [0;1mcockpit · ✉ chief · message 42 delivered[0m    [0m
 [0;1;38;5;2m» message 42 queued for chief[0m               [0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
