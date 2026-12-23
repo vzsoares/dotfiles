@@ -549,3 +549,45 @@ fn drafts_and_screenshots_are_named_in_local_time() {
     let name = dir.file_name().map(|n| n.to_string_lossy().into_owned());
     assert_eq!(name.as_deref(), Some("20261201-090000-1"));
 }
+
+#[test]
+fn a_real_read_past_its_deadline_says_so_and_frees_the_box() {
+    if !pinned("paste::a_real_read_past_its_deadline_says_so_and_frees_the_box") {
+        return;
+    }
+    let mut d = Drv::open("paste-deadline", "rich");
+    let bin = d.dir.join("slow");
+    assert!(fs::write(&bin, "#!/bin/sh\nsleep 30\n").is_ok());
+    assert!(fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).is_ok());
+    d.ctx.clip = Box::new(move |dir: &Path, cancel: &Cancel| {
+        let until = Instant::now() + Duration::from_millis(200);
+        crate::clipboard::Read1 { dir, cancel, until }.mac(&bin)
+    });
+    d.keys(&["c", "ctrl+v"]);
+    d.shows("clipboard read timed out after 5 s");
+    d.hides("reading clipboard");
+    // The next read starts.
+    press(&mut d, KeyCode::Char('v'), KeyModifiers::CONTROL);
+    assert_eq!(d.app.out.len(), 1);
+}
+
+#[test]
+fn a_reopened_answer_is_measured_against_the_real_limit() {
+    if !pinned("paste::a_reopened_answer_is_measured_against_the_real_limit") {
+        return;
+    }
+    let mut d = Drv::open("paste-limit", "rich");
+    d.fake.w().limit = 100_000;
+    // A panel that has pasted no file, on an answer that carries one.
+    let mut app = App::new(&d.ctx, &user(), d.dir.join("state.json"));
+    app.quiet_scans();
+    app.start(92, 29);
+    d.app = app;
+    d.settle();
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "f"]);
+    paste(&mut d, "[Attached: /x/y.png (1 B)]\n");
+    paste(&mut d, &"w ".repeat(3000));
+    d.key("ctrl+d");
+    assert_ne!(d.app.scr, Screen::Free, "{}", d.view());
+}

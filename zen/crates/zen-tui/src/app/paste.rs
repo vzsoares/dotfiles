@@ -23,7 +23,7 @@ pub(super) struct Paste {
     read: Option<(u64, Cancel)>,
     seq: u64,
     note: String,
-    /// agent-manager's message cap, asked at the first pasted file.
+    /// agent-manager's message cap, asked at start and after each refusal.
     limit: Option<usize>,
 }
 
@@ -87,13 +87,13 @@ impl App {
                 None => return,
             },
         };
-        match done {
-            Err(e) => self.note_paste(&format!("not pasted: {e}")),
-            Ok(()) if self.paste.limit.is_none() => {
-                self.cmd(|c| Some(Msg::SendLimit(c.client.send_limit())));
-            }
-            Ok(()) => {}
+        if let Err(e) = done {
+            self.note_paste(&format!("not pasted: {e}"));
         }
+    }
+
+    pub(super) fn ask_send_limit(&mut self) {
+        self.cmd(|c| Some(Msg::SendLimit(c.client.send_limit())));
     }
 
     pub(super) fn on_send_limit(&mut self, limit: usize) {
@@ -218,6 +218,8 @@ impl App {
         match self.too_long() {
             Some(why) => {
                 self.note_paste(&why);
+                // A failed first ask left the legacy cap.
+                self.ask_send_limit();
                 false
             }
             None => true,

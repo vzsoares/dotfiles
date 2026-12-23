@@ -52,9 +52,13 @@ impl Cancel {
     }
 
     pub fn cancel(&self) {
-        let mut r = self.running();
-        r.cancelled = true;
-        if let Some(g) = r.group.take() {
+        self.running().cancelled = true;
+        self.kill();
+    }
+
+    /// Kills the running program; the read itself still answers.
+    fn kill(&self) {
+        if let Some(g) = self.running().group.take() {
             let _ = kill_process_group(g, Signal::KILL);
         }
     }
@@ -282,7 +286,7 @@ impl Read1<'_> {
                 }
                 Err(e) => return Err(Error::Failed(e.to_string())),
                 _ => {
-                    self.cancel.cancel();
+                    self.cancel.kill();
                     let _ = child.wait();
                     return Err(Error::Timeout);
                 }

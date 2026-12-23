@@ -723,6 +723,7 @@ impl App {
         }
         self.fetch();
         self.reload();
+        self.ask_send_limit();
     }
 
     fn is_user(&self) -> bool {
