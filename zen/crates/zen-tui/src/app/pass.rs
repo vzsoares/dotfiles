@@ -413,6 +413,36 @@ impl App {
             .collect()
     }
 
+    /// One line per task whose answers Send would hold: a skipped ask that is
+    /// not a prod one stays open, and its task's answers wait for it.
+    pub(super) fn hold_warnings(&self) -> Vec<String> {
+        let entries = self.entries();
+        let mut done: Vec<&str> = Vec::new();
+        let mut out = Vec::new();
+        for (d, _) in &entries {
+            if done.contains(&d.task.as_str()) {
+                continue;
+            }
+            done.push(&d.task);
+            let ids = |answered: bool| -> Vec<&str> {
+                let mine = entries.iter().filter(|(x, s)| {
+                    x.task == d.task && s.is_some() == answered && (answered || x.prod.is_none())
+                });
+                mine.map(|(x, _)| x.id.as_str()).collect()
+            };
+            let (held, open) = (ids(true), ids(false));
+            if !held.is_empty() && !open.is_empty() {
+                let are = if open.len() == 1 { "is" } else { "are" };
+                out.push(format!(
+                    "Send holds {} until {} {are} answered; Send with note sends now.",
+                    held.join(", "),
+                    open.join(", ")
+                ));
+            }
+        }
+        out
+    }
+
     // -------------------------------------------------------------- drafts --
 
     fn stage(&mut self, s: Draft) {

@@ -651,7 +651,11 @@ impl App {
 
     fn view_review(&self) -> Frame {
         let entries = self.entries();
-        let mut full = vec![raw("Review: Send records these answers."), L::default()];
+        let mut full = vec![raw("Review: Send records these answers.")];
+        for warning in self.hold_warnings() {
+            full.extend(lines(wrap_rest(&warning, self.w, "", "  "), BANNER));
+        }
+        full.push(L::default());
         let mut short = full.clone();
         for (d, s) in &entries {
             full.extend(view::review_lines(d, s.as_ref(), self.w, &self.md));

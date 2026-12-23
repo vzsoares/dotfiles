@@ -67,3 +67,20 @@ fn a_draft_still_wins_over_the_recommendation() {
     d.keys(&["enter", "enter", "c", "left"]);
     d.shows("› c");
 }
+
+#[test]
+fn the_review_warns_before_an_answer_is_held() {
+    if !pinned("faults::the_review_warns_before_an_answer_is_held") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks("held", &[("7.1", ab, "a"), ("7.2", ab, "a")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "enter", "s"]);
+    d.shows("Send holds 7.1 until 7.2 is answered");
+    d.shows("Send with note sends now");
+    // Nothing to warn about once every question is answered.
+    d.keys(&["left", "a"]);
+    d.shows("Review: Send records these answers.");
+    d.hides("Send holds");
+}
