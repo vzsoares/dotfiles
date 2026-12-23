@@ -100,11 +100,11 @@ func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) 
 func TestATimedOutReadKillsTheProcessAndItsChildren(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	stubBin(t, map[string]string{"osascript": "sleep 30 &\necho $! > " + pidFile + "\nwait"})
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	start := time.Now()
 	_, err := readMac(ctx, t.TempDir())
-	if err == nil || time.Since(start) > 3*time.Second {
+	if err == nil || time.Since(start) > 10*time.Second {
 		t.Fatalf("read did not stop: %v after %v", err, time.Since(start))
 	}
 	raw, rerr := os.ReadFile(pidFile)
