@@ -8,6 +8,8 @@
 set -e
 
 if [ "$(uname)" = Darwin ]; then
+  # pbcopy and pbpaste garble accents without a UTF-8 locale; a tmux server may have none.
+  export LC_ALL=en_US.UTF-8
   to_clipboard() { pbcopy; }
   from_clipboard() { pbpaste; }
 else
