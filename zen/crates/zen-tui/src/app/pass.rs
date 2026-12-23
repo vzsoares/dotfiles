@@ -385,7 +385,7 @@ impl App {
                 f if f.is_empty() => "nothing open".into(),
                 f => f,
             };
-            self.show_list(flash);
+            self.leave_pass(flash);
             return;
         }
         self.scr = Screen::Review;
@@ -1024,8 +1024,9 @@ impl App {
             }
             "note" => {
                 let root = zen_inbox::attach::root(&self.home);
+                let key = self.note_key();
                 self.review_note
-                    .open(&self.sid, || TextBox::new(NOTE_HINT, root));
+                    .open(&key, || TextBox::new(NOTE_HINT, root));
                 self.scr = Screen::ReviewNote;
             }
             "change" => self.open_jump(),
@@ -1042,9 +1043,17 @@ impl App {
         self.cursor = at.filter(|_| noted).unwrap_or(0);
     }
 
-    /// Whether this session's review holds a typed note.
+    /// Where the round's typed note is kept: one per session and thread.
+    fn note_key(&self) -> String {
+        match self.p.as_ref().and_then(|p| p.task.as_ref()) {
+            Some(task) => format!("{}/{task}", self.sid),
+            None => self.sid.clone(),
+        }
+    }
+
+    /// Whether this round's review holds a typed note.
     pub(super) fn has_typed_note(&self) -> bool {
-        self.review_note.at == self.sid && !self.review_note.now.is_blank()
+        self.review_note.at == self.note_key() && !self.review_note.now.is_blank()
     }
 
     fn stop_pass(&mut self, how: &str) {

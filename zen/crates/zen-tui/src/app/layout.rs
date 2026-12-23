@@ -637,7 +637,7 @@ fn fit_keys(mut keys: Vec<(Key, u8)>, width: usize) -> Vec<Key> {
 fn help_text(s: Screen) -> &'static str {
     match s {
         Screen::List => {
-            "Failed deliveries, one thread per task (prod first) holding its asks and notes, notes without a task, then held answers, most urgent first. S opens every agent session, including roles without an open ask. enter opens the row under the cursor (a thread opens its timeline), z or →← folds a thread, a answers a session's asks, f replies to a note, m marks a note read or unread (a thread: all its notes read), M marks them all read, T moves a note to another task, r retries a failed delivery, c writes to chief (about the thread under the cursor)."
+            "Failed deliveries, one thread per task (prod first) holding its asks and notes, notes without a task, then held answers, most urgent first. S opens every agent session, including roles without an open ask. enter opens the row under the cursor (a thread opens its timeline), z or →← folds a thread, a answers a session's asks (on a thread header, that thread's), f replies to a note, m marks a note read or unread (a thread: all its notes read), M marks them all read, T moves a note to another task, r retries a failed delivery, c writes to chief (about the thread under the cursor)."
         }
         Screen::Thread => {
             "Everything about this task, oldest first: notes with their replies, decisions with their answers, your messages to chief. tab and shift+tab move the › mark; enter opens the marked note or open ask; f replies to the marked note (else the newest), m marks the thread's notes read, a answers its open asks, c writes to chief about it, T moves the marked note to another task. J/K scroll 3 lines; g and G jump to the top and end; y then a number copies that code block."
@@ -667,7 +667,7 @@ fn help_text(s: Screen) -> &'static str {
             "a-d picks, f writes free text, s skips, t talks to the agent, v shows everything, y then a number copies that code block. ← or shift+tab goes back a question, → forward, esc or l lists them all. Answers are recorded only at Send and kept as drafts across restarts, a confirmed Approve or Done only while this panel runs. J/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you ran it."
         }
         Screen::Jump => {
-            "Every decision of this round: ○ open, ● drafted, – skipped; changed: review means it was amended after you drafted it, so it is asked again before Send. Dimmed ones closed meanwhile. enter opens one on its draft; esc goes back to the cockpit list."
+            "Every decision of this round: ○ open, ● drafted, – skipped; changed: review means it was amended after you drafted it, so it is asked again before Send. Dimmed ones closed meanwhile. enter opens one on its draft; esc goes back."
         }
         Screen::Review => {
             "Send records the staged answers; n or Send with note adds one note to every answer, delivered once; Cancel keeps them, unsent; Change one or l lists the questions to jump to one; ← goes back to the last."

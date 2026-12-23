@@ -189,3 +189,20 @@ fn a_kept_pick_drops_when_amended_closed_or_refused() {
     full_round(&mut d);
     d.shows("prod approvals only from the cockpit terminal");
 }
+
+#[test]
+fn a_thread_round_keeps_its_own_note_and_ends_on_its_thread() {
+    if !pinned("round::a_thread_round_keeps_its_own_note_and_ends_on_its_thread") {
+        return;
+    }
+    let mut d = one_session("round-own", &user());
+    d.focus_on("#10 ");
+    d.keys(&["a", "a", "y", "n", "type:only after five", "esc", "esc"]);
+    d.focus_on("#20 ");
+    d.keys(&["o", "a", "a", "a", "y"]);
+    d.shows("Review: Send records. 2 picked, not sent yet");
+    d.hides("typed note not sent");
+    // The round's last asks close elsewhere: back on the thread.
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE task = '20'");
+    assert_eq!(d.app.scr, Screen::Thread, "{}", d.view());
+}
