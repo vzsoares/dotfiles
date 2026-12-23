@@ -253,11 +253,10 @@ fn a_stopped_agent_is_named_by_its_name() {
         got,
         "talk popup failed: spec-s1 is not running; c to chat with the agent"
     );
-    let got = crate::app::talk::popup_failed("spec-s1", "s1", "no terminal client attached");
-    assert!(
-        got.ends_with("or attach: tmux -L agentmgr attach -t 'am_s1'")
-            || got.ends_with("attach -t am_s1"),
-        "{got}"
+    let got = crate::app::talk::popup_failed("spec-s1", "s1", "can't find session: am_s1");
+    assert_eq!(
+        got,
+        "talk popup failed: can't find session: spec-s1; open spec-s1 in agent-manager, or c to chat"
     );
 }
 

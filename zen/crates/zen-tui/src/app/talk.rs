@@ -1,21 +1,19 @@
 //! Talk: the agent's pane in a tmux popup, then which decisions it settled.
 
-use zen_inbox::am::attach_command;
 use zen_inbox::store::Decision;
 use zen_inbox::text::clip;
 
 use super::pass::NOTE_HINT;
 use super::{App, Msg, Screen, Snap};
 
-/// Why the popup did not open. Attaching by hand only helps a running agent.
+/// Why the popup did not open, the agent's tmux name replaced by its own.
 pub(super) fn popup_failed(name: &str, sid: &str, error: &str) -> String {
-    if error == format!("agent session am_{sid} is not running") {
+    let target = format!("am_{sid}");
+    if error == format!("agent session {target} is not running") {
         return format!("talk popup failed: {name} is not running; c to chat with the agent");
     }
-    format!(
-        "talk popup failed: {error}; c to chat with the agent, or attach: {}",
-        attach_command(sid)
-    )
+    let error = error.replace(&target, name);
+    format!("talk popup failed: {error}; open {name} in agent-manager, or c to chat")
 }
 
 /// How a talk ended.
