@@ -26,7 +26,8 @@ usage: zen-resume-watch [--once]
   switch <id>    move a session a usage limit stopped to Codex. Needs
                  `resume.limit_switch` true in zen.json (off by default); only
                  you, outside any agent session. The watcher prints the command
-                 for each session that qualifies
+                 for each session that qualifies. The shell fallback has no
+                 switch
   --once         one pass of each check, then exit
   -h, --help     show this help
 
@@ -43,6 +44,12 @@ case "${1:-}" in
 	;;
 "" | --once) ;;
 switch)
+	case "${2:-}" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	esac
 	echo "zen-resume-watch: switch is not in this shell fallback; run ./link-bin for the Rust one" >&2
 	exit 1
 	;;

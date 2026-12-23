@@ -38,7 +38,8 @@ const USAGE: &str = "usage: zen-resume-watch [--once]
   switch <id>    move a session a usage limit stopped to Codex. Needs
                  `resume.limit_switch` true in zen.json (off by default); only
                  you, outside any agent session. The watcher prints the command
-                 for each session that qualifies
+                 for each session that qualifies. The shell fallback has no
+                 switch
   --once         one pass of each check, then exit
   -h, --help     show this help
 
@@ -399,12 +400,12 @@ impl Watch {
         };
         match switch::by_id(&sessions, id) {
             Some(s) if field(s, "tool") != "claude" => {
-                let tool = field(s, "tool");
+                let (name, tool) = (field(s, "name"), field(s, "tool"));
                 if py::truthy(s.get("running")) {
-                    say(&format!("{id} moved to {tool}: not messaged"));
+                    say(&format!("{name} ({id}) moved to {tool}: not messaged"));
                 } else {
                     say(&format!(
-                        "{id} is on {tool} but not running: agent-manager revive {id}"
+                        "{name} ({id}) is on {tool} but not running: agent-manager revive {id}"
                     ));
                 }
             }
@@ -458,6 +459,10 @@ pub fn run(args: Vec<OsString>) -> i32 {
         }
         None | Some("") => false,
         Some("switch") => match args.get(1..) {
+            Some([flag]) if flag == "-h" || flag == "--help" => {
+                print(USAGE);
+                return 0;
+            }
             Some([id]) if !id.is_empty() => return switch::run(id),
             _ => {
                 eprint!("{USAGE}");

@@ -72,7 +72,7 @@ fn reset_text(tail: &str) -> String {
         // "esc to reset input" is no reset time.
         .filter(|c| c[1].contains(|ch: char| ch.is_ascii_digit()))
         .last()
-        .map_or_else(|| "an unknown time".into(), |c| c[1].trim().to_string())
+        .map_or_else(|| "time not shown".into(), |c| c[1].trim().to_string())
 }
 
 /// Every session, archived ones included; None when agent-manager cannot say.
@@ -216,6 +216,8 @@ fn switch(key: &str) -> Result<String, String> {
     let s = find(&sessions, id)?;
     movable(s)?;
     let name = field(s, "name");
+    // First, so the refusal names the role, model or Codex reason.
+    let route = route_for(s).map_err(|why| format!("{name}: {why}"))?;
     if offered(id).is_none() {
         return Err(format!(
             "no open limit for {name}: the watcher has not offered it, or the limit has reset"
@@ -224,7 +226,6 @@ fn switch(key: &str) -> Result<String, String> {
     if !LIMIT.is_match(&screen_tail(id)) {
         return Err(format!("{name} no longer shows a usage limit"));
     }
-    let route = route_for(s)?;
     if limit_cleared() {
         return Err("the limit has reset: the watcher resumes the session".into());
     }
@@ -286,7 +287,7 @@ mod tests {
                 "11:30pm",
             ),
             ("Weekly limit reached · resets Oct 6 at 5pm", "Oct 6 at 5pm"),
-            ("usage limit reached", "an unknown time"),
+            ("usage limit reached", "time not shown"),
             ("limit will reset at 3pm\npress esc to reset input", "3pm"),
         ] {
             assert_eq!(reset_text(screen), want, "{screen}");

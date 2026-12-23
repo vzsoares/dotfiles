@@ -269,7 +269,10 @@ fn a_switched_session_is_not_resumed() {
     assert_eq!(code, 1);
     assert!(text.contains("already on codex"), "{text}");
     let out = f.reset(child);
-    assert!(out.contains("w1 moved to codex: not messaged"), "{out}");
+    assert!(
+        out.contains("worker (w1) moved to codex: not messaged"),
+        "{out}"
+    );
     assert_eq!(f.switches(), [SWITCH]);
     assert!(f.sends().is_empty());
 }
@@ -362,7 +365,7 @@ fn a_switch_that_fails_halfway_is_named_not_silent() {
     assert!(text.contains("is on Codex now"), "{text}");
     let out = f.reset(child);
     assert!(
-        out.contains("w1 is on codex but not running: agent-manager revive w1"),
+        out.contains("worker (w1) is on codex but not running: agent-manager revive w1"),
         "{out}"
     );
     assert!(f.sends().is_empty());
@@ -391,8 +394,9 @@ fn offers_nothing(f: &Fixture) {
     let out = f.read("out");
     assert!(!out.contains("Codex"), "{out}");
     assert!(out.contains("resumed w1"), "{out}");
-    let (code, _) = f.switch();
+    let (code, text) = f.switch();
     assert_eq!(code, 1);
+    assert!(!text.contains("no open limit"), "no reason: {text}");
     assert!(f.switches().is_empty());
 }
 
@@ -418,6 +422,8 @@ fn no_offer_when_codex_cannot_take_it() {
     let disabled = Fixture::on("disabled");
     disabled.write("no-codex", "zen-route: provider codex is disabled\n");
     offers_nothing(&disabled);
+    let (_, text) = disabled.switch();
+    assert!(text.contains("provider codex is disabled"), "{text}");
 
     let full = Fixture::on("full");
     let day = chrono::Local::now().format("%Y/%m/%d");
@@ -433,6 +439,8 @@ fn no_offer_when_codex_cannot_take_it() {
     )
     .expect("rollout");
     offers_nothing(&full);
+    let (_, text) = full.switch();
+    assert!(text.contains("Codex is at its own usage limit"), "{text}");
 }
 
 fn put_offer(f: &Fixture, age_secs: u64) {
@@ -515,4 +523,13 @@ fn a_shared_name_needs_the_id() {
     assert_eq!(code, 1);
     assert!(text.contains("several sessions are named worker"), "{text}");
     assert!(f.switches().is_empty());
+}
+
+#[test]
+fn switch_help_is_the_usage() {
+    let f = Fixture::on("help");
+    let (code, text) = f.outcome(&mut f.command(&["switch", "--help"]));
+    assert_eq!(code, 0);
+    assert!(text.starts_with("usage: zen-resume-watch"), "{text}");
+    assert!(f.read("calls").is_empty());
 }
