@@ -82,8 +82,7 @@ fn the_review_warns_before_an_answer_is_held() {
     let mut d = asks("held", &[("7.1", ab, "a"), ("7.2", ab, "a")]);
     d.focus_on("spec-s1");
     d.keys(&["enter", "enter", "enter", "s"]);
-    d.shows("Send holds 7.1 until 7.2 is answered");
-    d.shows("Send with note sends now");
+    d.shows("Send holds 7.1 until 7.2 is answered; with a typed note it sends now and closes 7.2.");
     // Nothing to warn about once every question is answered.
     d.keys(&["left", "a"]);
     d.shows("Review: Send records these answers.");
@@ -260,4 +259,19 @@ fn a_stopped_agent_is_named_by_its_name() {
             || got.ends_with("attach -t am_s1"),
         "{got}"
     );
+}
+
+#[test]
+fn a_pick_made_before_an_amend_does_not_hold_the_cursor() {
+    if !pinned("faults::a_pick_made_before_an_amend_does_not_hold_the_cursor") {
+        return;
+    }
+    let abc: &[&str] = &["a", "b", "c"];
+    let mut d = asks("rec-amended", &[("7.1", abc, "b"), ("7.2", abc, "b")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "c", "esc", "esc"]);
+    d.sql("UPDATE decisions SET rev = 2 WHERE id = '7.1'");
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.shows("› b ← rec");
 }

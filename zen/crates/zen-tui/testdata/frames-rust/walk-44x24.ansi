@@ -127,7 +127,8 @@
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.         [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is[0m      [0m
-[0;38;5;3m  answered; Send with note sends now.[0m       [0m
+[0;38;5;3m  answered; with a typed note it sends now[0m  [0m
+[0;38;5;3m  and closes 570.g.[0m                         [0m
 [0m                                            [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                [0m
 [0m  → a: a file per task, written next to the [0m
@@ -139,7 +140,6 @@
 [0m  Send with note                            [0m
 [0m  Change one                                [0m
 [0m  Cancel                                    [0m
-[0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
@@ -152,7 +152,8 @@
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.         [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is[0m      [0m
-[0;38;5;3m  answered; Send with note sends now.[0m       [0m
+[0;38;5;3m  answered; with a typed note it sends now[0m  [0m
+[0;38;5;3m  and closes 570.g.[0m                         [0m
 [0m                                            [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                [0m
 [0m  → a: a file per task, written next to the [0m
@@ -164,7 +165,6 @@
 [0m  Send with note                            [0m
 [0m  Change one                                [0m
 [0m  Cancel                                    [0m
-[0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
@@ -177,7 +177,8 @@
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.         [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is[0m      [0m
-[0;38;5;3m  answered; Send with note sends now.[0m       [0m
+[0;38;5;3m  answered; with a typed note it sends now[0m  [0m
+[0;38;5;3m  and closes 570.g.[0m                         [0m
 [0m                                            [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                [0m
 [0m  → a: a file per task, written next to the [0m
@@ -189,7 +190,6 @@
 [0m  Send with note                            [0m
 [0m  Change one                                [0m
 [0m  Cancel                                    [0m
-[0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
@@ -202,7 +202,8 @@
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.         [0m
 [0;38;5;3mSend holds 570.1, 570.2 until 570.g is[0m      [0m
-[0;38;5;3m  answered; Send with note sends now.[0m       [0m
+[0;38;5;3m  answered; with a typed note it sends now[0m  [0m
+[0;38;5;3m  and closes 570.g.[0m                         [0m
 [0m                                            [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                [0m
 [0m  → a: a file per task, written next to the [0m
@@ -214,7 +215,6 @@
 [0m  Send with note                            [0m
 [0m  Change one                                [0m
 [0m  Cancel                                    [0m
-[0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m

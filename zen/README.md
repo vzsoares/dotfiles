@@ -168,8 +168,8 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   review warns before an answer is held; `esc` closes the help first; leaving a
   reply opened with `f` returns to its row; after a send the `sent` line stays,
   and the panel moves on only once that session has nothing open; a thread
-  opened again loads; note ids, session targets and environment variable names
-  are not shown.
+  opened again loads; note ids, a stopped agent's tmux name and environment
+  variable names are not shown.
 
 `crates/zen-tui/testdata/record.sh` records the Go panel's frames for
 `scenarios.json` (text and colours); a test replays the same keys on the same db

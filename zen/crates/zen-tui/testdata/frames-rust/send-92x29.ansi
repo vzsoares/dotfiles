@@ -31,7 +31,8 @@
 === 6 s
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.                                                         [0m
-[0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; Send with note sends now.[0m                  [0m
+[0;38;5;3mSend holds 570.1, 570.2 until 570.g is answered; with a typed note it sends now and closes[0m  [0m
+[0;38;5;3m  570.g.[0m                                                                                    [0m
 [0m                                                                                            [0m
 [0m570.1  Where do [0;1mbriefs[0m live? → b: keep them in the db                                       [0m
 [0m570.2  Which cache? → a: sqlite                                                             [0m
@@ -40,7 +41,6 @@
 [0m  Send with note                                                                            [0m
 [0m  Change one                                                                                [0m
 [0m  Cancel                                                                                    [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

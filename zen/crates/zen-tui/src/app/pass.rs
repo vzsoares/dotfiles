@@ -370,6 +370,8 @@ impl App {
             None => &d.rec,
             Some((s, _)) if s.kind == "text" => "free",
             Some((s, _)) if s.kind == "skip" => "skip",
+            // A pick made before an amend may now name another option.
+            Some((_, true)) => &d.rec,
             Some((s, _)) => &s.option,
         };
         let menu = question_menu(d, self.locked(d));
@@ -425,21 +427,31 @@ impl App {
                 continue;
             }
             done.push(&d.task);
-            let ids = |answered: bool| -> Vec<&str> {
-                let mine = entries.iter().filter(|(x, s)| {
+            let mine = |answered: bool| {
+                entries.iter().filter(move |(x, s)| {
                     x.task == d.task && s.is_some() == answered && (answered || x.prod.is_none())
-                });
-                mine.map(|(x, _)| x.id.as_str()).collect()
+                })
             };
-            let (held, open) = (ids(true), ids(false));
-            if !held.is_empty() && !open.is_empty() {
-                let are = if open.len() == 1 { "is" } else { "are" };
-                out.push(format!(
-                    "Send holds {} until {} {are} answered; Send with note sends now.",
-                    held.join(", "),
-                    open.join(", ")
-                ));
+            let ids = |of: Vec<&Decision>| {
+                let ids: Vec<&str> = of.iter().map(|x| x.id.as_str()).collect();
+                ids.join(", ")
+            };
+            let held: Vec<&Decision> = mine(true).map(|(x, _)| x).collect();
+            let open: Vec<&Decision> = mine(false).map(|(x, _)| x).collect();
+            if held.is_empty() || open.is_empty() {
+                continue;
             }
+            let are = if open.len() == 1 { "is" } else { "are" };
+            let mut line = format!(
+                "Send holds {} until {} {are} answered; with a typed note it sends now",
+                ids(held),
+                ids(open.clone())
+            );
+            let closes: Vec<&Decision> = open.into_iter().filter(|x| x.note_closes()).collect();
+            if !closes.is_empty() {
+                line += &format!(" and closes {}", ids(closes));
+            }
+            out.push(line + ".");
         }
         out
     }
