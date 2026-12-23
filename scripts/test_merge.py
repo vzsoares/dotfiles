@@ -40,6 +40,7 @@ _real_board_note = merge.run_board_note
 
 
 UNUSED = " · first use: not needed"
+NO_CHECKS = " · checks: none"
 MERGED = " · first use: not checked: already merged"
 
 
@@ -185,6 +186,14 @@ def _sha(repo: Path, ref: str) -> str:
     return _git("log", "-1", "--format=%h", ref, cwd=repo).strip()
 
 
+def _stop_not_ff(s: Setup) -> None:
+    """Base moves and the landing stops: the worker is mid-turn."""
+    _commit(s.main, "z.txt", "z\n")
+    s.fake.sessions[0]["status"] = "working"
+    assert _code() == merge.EXIT_NOT_FF
+    s.fake.sessions[0]["status"] = "finished"
+
+
 def _code() -> int:
     with pytest.raises(merge.Stop) as exc:
         merge.land("task", "dev")
@@ -202,7 +211,10 @@ def test_lands_releases_and_cleans_up(setup: Setup) -> None:
     state = merge.land("task", "dev")
     assert setup.fake.boards == [("568", f"v0.0.1-dev.0 · {sha}{UNUSED}", False)]
     assert state.board == "done"
-    assert merge.summary_line(state) == f"#568 · v0.0.1-dev.0 · cleanup ok{UNUSED}"
+    assert (
+        merge.summary_line(state)
+        == f"#568 · v0.0.1-dev.0 · cleanup ok{NO_CHECKS}{UNUSED}"
+    )
     assert (setup.main / "b.txt").exists()
     assert not setup.worktree.exists()
     assert "am/task" not in _git("branch", "--list", cwd=setup.main)
@@ -391,7 +403,7 @@ def test_optional_merge_gate(
     assert (setup.main / "b.txt").exists()
     expected = {
         "passing": [f"{wt} --show merge-gate", f"{wt} merge-gate"],
-        "no-recipe": [f"{wt} --show merge-gate"],
+        "no-recipe": [f"{wt} --show merge-gate", f"{wt} --summary"],
         "no-justfile": [],
     }
     assert (log.read_text().splitlines() if log.exists() else []) == expected[kind]
@@ -403,9 +415,9 @@ def test_failing_merge_gate(
     log = _stub_just(tmp_path, monkeypatch, code=1)
     _commit(setup.worktree, "justfile", "merge-gate:\n    false\n")
     res = CliRunner().invoke(merge.app, ["task"])
-    assert res.exit_code == merge.EXIT_GATE
+    assert res.exit_code == merge.EXIT_CHECKS
     assert "recipe output" in res.stderr
-    assert "just merge-gate failed" in res.stderr
+    assert "checks failed twice" in res.stderr
     assert not (setup.main / "b.txt").exists()
     assert setup.worktree.exists()
     assert log.read_text().splitlines()[-1] == f"{setup.worktree.resolve()} merge-gate"
@@ -423,11 +435,6 @@ def test_dry_run_merge_gate(
         f"{setup.worktree.resolve()} --show merge-gate"
     ]
     assert not (setup.main / "b.txt").exists()
-
-
-def test_not_fast_forward(setup: Setup) -> None:
-    _commit(setup.main, "z.txt", "z\n")
-    assert _code() == merge.EXIT_NOT_FF
 
 
 @pytest.mark.parametrize("where", ["worktree", "main"])
@@ -456,16 +463,14 @@ def test_release_failure_then_resume(setup: Setup) -> None:
 
 
 def test_resume_regates_a_moved_branch(setup: Setup) -> None:
-    _commit(setup.main, "z.txt", "z\n")
-    assert _code() == merge.EXIT_NOT_FF
+    _stop_not_ff(setup)
     _git("rebase", "-q", "dev", cwd=setup.worktree)
     _commit(setup.worktree, "c.test.ts", "it.only('x', () => {})\n")
     assert _code() == merge.EXIT_GATE
 
 
 def test_resume_after_manual_merge(setup: Setup) -> None:
-    _commit(setup.main, "z.txt", "z\n")
-    assert _code() == merge.EXIT_NOT_FF
+    _stop_not_ff(setup)
     _git("merge", "-q", "--no-edit", "am/task", cwd=setup.main)
     state = merge.land("task", "dev")
     assert state.tag == "v0.0.1-dev.0"
@@ -560,7 +565,7 @@ def test_board_skipped_without_task_trailer(
     state = merge.land("task", "dev")
     assert (state.task_id, state.board) == ("", "skipped")
     assert s.fake.boards == []
-    assert merge.summary_line(state).endswith(f"board skipped{UNUSED}")
+    assert merge.summary_line(state).endswith(f"board skipped{NO_CHECKS}{UNUSED}")
 
 
 def test_board_failure_exits_7_then_resumes_only_board(setup: Setup) -> None:
@@ -582,8 +587,7 @@ def test_board_failure_exits_7_then_resumes_only_board(setup: Setup) -> None:
 
 def test_board_note_keeps_shas_after_manual_merge(setup: Setup) -> None:
     sha = _sha(setup.worktree, "HEAD")
-    _commit(setup.main, "z.txt", "z\n")
-    assert _code() == merge.EXIT_NOT_FF
+    _stop_not_ff(setup)
     _git("merge", "-q", "--no-edit", "am/task", cwd=setup.main)
     merge.land("task", "dev")
     assert setup.fake.boards[-1][1] == f"v0.0.1-dev.0 · {sha}{MERGED}"
@@ -597,11 +601,6 @@ def test_run_board_dry_run_echoes(
     assert merge.run_board(str(setup.main), "568", "tag · abc").returncode == 0
     err = capsys.readouterr().err
     assert "board.py done 568 --note 'tag · abc'" in err
-
-
-def _stop_not_ff(s: Setup) -> None:
-    _commit(s.main, "z.txt", "z\n")
-    assert _code() == merge.EXIT_NOT_FF
 
 
 def test_restart_after_manual_merge_recovers_task(setup: Setup) -> None:
@@ -671,7 +670,7 @@ def test_phase_summary_ends_with_board_noted(setup: Setup) -> None:
     state = merge.land("task", "dev", phase="1/2")
     assert state.board == "noted"
     assert merge.summary_line(state).endswith(
-        f"#568 · v0.0.1-dev.0 · cleanup ok · board noted (phase 1/2){UNUSED}"
+        f"#568 · v0.0.1-dev.0 · cleanup ok · board noted (phase 1/2){NO_CHECKS}{UNUSED}"
     )
 
 
@@ -833,8 +832,7 @@ def test_resumed_merge_proposes_once(setup: Setup) -> None:
 
 def test_regated_merge_does_not_double_the_list(setup: Setup) -> None:
     _add_markers(setup.worktree, "a")
-    _commit(setup.main, "z.txt", "z\n")
-    assert _code() == merge.EXIT_NOT_FF
+    _stop_not_ff(setup)
     _git("rebase", "-q", "dev", cwd=setup.worktree)
     merge.land("task", "dev")
     assert [p[0] for p in setup.fake.proposals] == ["Shortcuts left by #568: 1"]
