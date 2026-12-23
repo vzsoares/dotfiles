@@ -163,13 +163,16 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   not break at hyphens.
 
 - **Pictures.** `▣ n` and `o` work as in the Go panel; notes are not named by
-  their id.
+  their id. Rust also marks a task's grouped row and the questions of the
+  session and Review all screens, and `o` works in Review all.
 - **First-use fixes, Rust only.** The cursor starts on the recommended option;
   review warns before an answer is held; `esc` closes the help first; leaving a
   reply opened with `f` returns to its row; after a send the `sent` line stays,
   and the panel moves on only once that session has nothing open; a thread
-  opened again loads; note ids, a stopped agent's tmux name and environment
-  variable names are not shown.
+  opened again loads; note ids, agents' tmux names and environment variable
+  names are not shown; `?` on a thread or session screen scrolls to the help;
+  "drafted" leaves out skips; the send-with-note prompt counts held answers; a
+  locked Approve or Done says why.
 
 `crates/zen-tui/testdata/record.sh` records the Go panel's frames for
 `scenarios.json` (text and colours); a test replays the same keys on the same db

@@ -11,7 +11,7 @@ use zen_inbox::text::{plain, rstrip};
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
 use super::pass::{REVIEW_MENU, SESSION_MENU, items};
-use super::pictures::marker;
+use super::pictures::{add_mark, marker};
 use super::{App, Screen};
 use crate::line::{
     BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, OK, PLAIN, cells, clip, head as cut, line,
@@ -528,6 +528,7 @@ impl App {
             self.w,
             self.now(),
             &self.md,
+            |d, l| add_mark(l, self.ask_pics(d).n, self.w),
         ));
         let help = if self.show_help {
             self.help_for(Screen::Session).len()
@@ -767,6 +768,9 @@ impl App {
                 body.push(L::default());
             }
             let mut ls = view::question_lines(d, w, &self.md);
+            if let Some(first) = ls.first_mut() {
+                add_mark(first, self.ask_pics(d).n, w);
+            }
             if let Some(p) = &d.prod {
                 let fields = prod_lines(p, w.saturating_sub(2), false);
                 ls.extend(fields.into_iter().map(|l| raw(format!("  {l}"))));
@@ -813,12 +817,22 @@ impl App {
             .filter(|d| d.note_closes() && p.staged.get(&d.id).is_some_and(|s| s.kind == "skip"))
             .map(|d| d.id)
             .collect();
+        let n = p.answers();
+        // A note releases every answer this session still holds.
+        let held = self.snap.held.iter().filter(|d| d.session_id == self.sid);
+        let held = match held.count() {
+            0 => String::new(),
+            h => format!("; it also sends {h} held"),
+        };
         if closes.is_empty() {
-            return format!("note for all {} answers (optional)", p.answers());
+            return match n {
+                1 => format!("note for 1 answer (optional){held}"),
+                _ => format!("note for all {n} answers (optional){held}"),
+            };
         }
         format!(
-            "note for {}; closes skipped {} (optional)",
-            plural(p.answers(), "answer"),
+            "note for {}; closes skipped {} (optional){held}",
+            plural(n, "answer"),
             closes.join(", ")
         )
     }

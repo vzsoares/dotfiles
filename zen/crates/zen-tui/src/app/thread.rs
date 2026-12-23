@@ -1,13 +1,12 @@
 //! One task's timeline: its notes, decisions and chats, oldest first.
 
-use ratatui::text::Span;
 use zen_inbox::notes::Note;
 use zen_inbox::panel::{Thread, ThreadItem};
 use zen_inbox::store::Decision;
 
-use super::pictures::{PicItem, marker};
+use super::pictures::{PicItem, add_mark};
 use super::{App, Screen};
-use crate::line::{CURSOR, L, MIN_WIDTH, PLAIN, cells, prefixed};
+use crate::line::{CURSOR, L, MIN_WIDTH, PLAIN, prefixed};
 use crate::view;
 
 /// The open thread and its screen's own state, kept while a note, walk or
@@ -147,7 +146,9 @@ impl App {
             starts.push(body.len());
             body.extend(ls.into_iter().enumerate().map(|(j, mut l)| {
                 if j == 0 {
-                    self.mark_entry(&mut l, i);
+                    let it = self.thread.data.items.get(i);
+                    let n = it.map_or(0, |it| self.entry_pics(it).n);
+                    add_mark(&mut l, n, w);
                 }
                 if i == self.cursor && j == 0 {
                     prefixed("› ", CURSOR, l)
@@ -166,19 +167,6 @@ impl App {
             ThreadItem::Decision(d) => self.ask_pics(d),
             ThreadItem::Note(n) => self.note_pics(n),
             ThreadItem::Chat(_) => PicItem::default(),
-        }
-    }
-
-    /// Appends the marker to entry `i`'s first line when it fits the pane.
-    fn mark_entry(&self, line: &mut L, i: usize) {
-        let Some(it) = self.thread.data.items.get(i) else {
-            return;
-        };
-        let mark = marker(self.entry_pics(it).n);
-        if !mark.is_empty()
-            && line.width() + cells(&mark) <= self.w.saturating_sub(2).max(MIN_WIDTH)
-        {
-            line.spans.push(Span::raw(mark));
         }
     }
 

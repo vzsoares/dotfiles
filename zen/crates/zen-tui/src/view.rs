@@ -230,14 +230,25 @@ pub fn context_block(b: &Brief, width: usize, p: Painter) -> Vec<L> {
 }
 
 /// A session's context blocks, then its questions in full.
-pub fn session_lines(ds: &[Decision], ss: &Sessions, width: usize, at: Now, p: Painter) -> Vec<L> {
+pub fn session_lines(
+    ds: &[Decision],
+    ss: &Sessions,
+    width: usize,
+    at: Now,
+    p: Painter,
+    head: impl Fn(&Decision, &mut L),
+) -> Vec<L> {
     let mut out: Vec<L> = briefs(ds, ss, at)
         .iter()
         .flat_map(|b| context_block(b, width, p))
         .collect();
     for d in by_id(ds) {
         out.push(L::default());
-        out.extend(decision_lines(&d, width, p));
+        let mut ls = decision_lines(&d, width, p);
+        if let Some(first) = ls.first_mut() {
+            head(&d, first);
+        }
+        out.extend(ls);
     }
     out
 }

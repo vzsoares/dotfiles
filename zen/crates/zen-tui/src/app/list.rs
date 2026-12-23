@@ -377,6 +377,10 @@ impl App {
             let project = self.project_of(&t.task).to_owned();
             let kind = t.kind.unwrap_or(Kind::Note);
             let w = room.saturating_sub(lead_width(&project, kind));
+            let asks = t.rows.iter().map(|r| self.session_count(&r.session_id));
+            let notes = t.notes.iter().map(|n| self.note_pics(n).n);
+            let mark = fit_mark(marker(asks.chain(notes).sum()), w);
+            let w = w - cells(&mark);
             let head = ThreadHead {
                 task: &t.task,
                 title: &t.title,
@@ -389,7 +393,7 @@ impl App {
             };
             out.push(ListRow {
                 target: Target::Thread(t.task.clone()),
-                label: clip(&view::thread_label(&head, self.now(), w), w),
+                label: clip(&view::thread_label(&head, self.now(), w), w) + &mark,
                 group: Group::Threads,
                 style: if t.prod() {
                     FAIL

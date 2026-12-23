@@ -148,6 +148,31 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list       [0m
 [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                         [0m
+=== 16 esc
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mspec-s1 · decisions · 2/3 drafted[0m           [0m
+[0m  ● 570.1  Where do brie… → a: a file per t…[0m
+[0;1;38;5;5m› ● 570.2  Which cache? → free text: maybe …[0m
+[0m  – 570.g  Go ahead with… → skipped         [0m
+[0m  Back                                      [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help         [0m
 === 19 right
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.         [0m
@@ -173,6 +198,31 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list       [0m
 [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                         [0m
+=== 20 l
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mspec-s1 · decisions · 2/3 drafted[0m           [0m
+[0;1;38;5;5m› ● 570.1  Where do brie… → a: a file per t…[0m
+[0m  ● 570.2  Which cache? → free text: maybe …[0m
+[0m  – 570.g  Go ahead with… → skipped         [0m
+[0m  Back                                      [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help         [0m
 === 21 esc
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0mReview: Send records these answers.         [0m

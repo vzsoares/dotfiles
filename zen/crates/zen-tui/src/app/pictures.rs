@@ -3,13 +3,14 @@
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use ratatui::text::Span;
 use zen_am::{RunError, run};
 use zen_inbox::notes::Note;
 use zen_inbox::store::Decision;
 
 use super::list::Target;
 use super::{App, Msg, Screen};
-use crate::line::cells;
+use crate::line::{L, cells};
 
 pub(super) const NO_PICTURES: &str = "no pictures on this item";
 pub(super) const NO_VIEWER: &str = "zen-view not installed: run ./link-bin";
@@ -41,6 +42,14 @@ pub(super) fn marker(n: usize) -> String {
         String::new()
     } else {
         format!(" ▣ {n}")
+    }
+}
+
+/// Appends the marker to a head line when it fits `width`.
+pub(super) fn add_mark(line: &mut L, n: usize, width: usize) {
+    let mark = marker(n);
+    if !mark.is_empty() && line.width() + cells(&mark) <= width {
+        line.spans.push(Span::raw(mark));
     }
 }
 
@@ -135,14 +144,25 @@ impl App {
             Screen::Walk => self.walk_decision().map(|d| single(self.ask_pics(d))),
             Screen::Note => Some(single(self.note_pics(&self.note))),
             Screen::Thread => Some(self.thread_target()),
+            Screen::All => Some(
+                self.marked_or_newest(
+                    self.session_open()
+                        .iter()
+                        .map(|d| self.ask_pics(d))
+                        .collect(),
+                ),
+            ),
             _ => None,
         }
     }
 
-    /// The marked entry when it holds pictures, else the newest that does.
     fn thread_target(&self) -> OpenTarget {
         let items = self.thread.data.items.iter();
-        let pics: Vec<PicItem> = items.map(|it| self.entry_pics(it)).collect();
+        self.marked_or_newest(items.map(|it| self.entry_pics(it)).collect())
+    }
+
+    /// The item under the › mark when it holds pictures, else the newest that does.
+    fn marked_or_newest(&self, pics: Vec<PicItem>) -> OpenTarget {
         match pics.get(self.cursor).filter(|it| it.n > 0) {
             Some(it) => single(it.clone()),
             None => newest(pics),

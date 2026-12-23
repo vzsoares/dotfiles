@@ -253,3 +253,43 @@ fn zen_view_runs_with_the_owner_and_reports_one_line() {
     script("exit 3\n");
     assert_eq!(zen_view("n1"), Err("exit status 3".into()));
 }
+
+#[test]
+fn a_grouped_task_row_carries_the_mark_of_its_items() {
+    if !pinned("pictures::a_grouped_task_row_carries_the_mark_of_its_items") {
+        return;
+    }
+    let (mut d, _) = panel("grouped", 92, 30);
+    ask(&mut d, "9.1", "9", "s1", "", "2026-12-01T10:00:00+00:00");
+    note(&mut d, 1, "9", "Second item", "2026-12-01T10:05:00+00:00");
+    attach(&mut d, "d9.1");
+    attach(&mut d, "n1");
+    d.focus_on("#9");
+    d.shows("2 items · 1h ▣ 2");
+    d.hides("o pictures");
+}
+
+#[test]
+fn review_all_marks_its_questions_and_opens_them() {
+    if !pinned("pictures::review_all_marks_its_questions_and_opens_them") {
+        return;
+    }
+    let (mut d, log) = panel("review-all", 92, 40);
+    let at = "2026-12-01T10:00:00+00:00";
+    ask(&mut d, "8.1", "8", "s2", "", at);
+    ask(&mut d, "8.2", "8", "s2", "", at);
+    attach(&mut d, "d8.1");
+    d.focus_on("spec-s2");
+    d.keys(&["enter"]);
+    // The session screen's questions carry it too.
+    d.shows("Question 8.1? ▣ 1");
+    d.keys(&["r"]);
+    assert_eq!(d.app.scr, Screen::All);
+    d.shows("Question 8.1? ▣ 1");
+    d.shows("o pictures");
+    d.keys(&["o"]);
+    d.shows("opened the pictures of 8.1");
+    // From a question without any, the newest one that has some.
+    d.keys(&["down", "o"]);
+    assert_eq!(opened(&log), ["d8.1", "d8.1"]);
+}

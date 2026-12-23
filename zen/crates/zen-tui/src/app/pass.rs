@@ -294,11 +294,13 @@ impl App {
         (mark, text)
     }
 
-    /// How many of a session's open decisions have a current draft.
+    /// How many of a session's open decisions have a current drafted answer.
     pub(super) fn progress(&self, sid: &str) -> (usize, usize) {
         let open = self.snap.open.iter().filter(|d| d.session_id == sid);
         open.fold((0, 0), |(k, n), d| {
-            let current = self.draft(d).is_some_and(|(_, stale)| !stale);
+            let current = self
+                .draft(d)
+                .is_some_and(|(s, stale)| !stale && s.kind != "skip");
             (k + usize::from(current), n + 1)
         })
     }
@@ -773,7 +775,15 @@ impl App {
             "talk" => self.start_talk(Screen::Walk),
             letter => {
                 let confirm = d.needs_confirm(letter);
-                if locked || d.option_text(letter).is_empty() || (confirm && !self.is_user()) {
+                if locked || d.option_text(letter).is_empty() {
+                    return;
+                }
+                if confirm && !self.is_user() {
+                    self.copied = format!(
+                        "{} is locked here: {}",
+                        d.option_text(letter),
+                        self.prod_block
+                    );
                     return;
                 }
                 if confirm {

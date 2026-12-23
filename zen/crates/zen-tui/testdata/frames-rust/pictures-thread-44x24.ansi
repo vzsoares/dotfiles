@@ -1,3 +1,53 @@
+=== 1 start
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 … ▣ 2[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · … ▣ 1[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished a… · chief · 10m ▣ 2[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq[0m quit    [0m
+=== 2 open 843
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 … ▣ 2[0m
+[0;1;38;5;5m› [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1;38;5;5m ▸ #843 · 1 unread · … ▣ 1[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished a… · chief · 10m ▣ 2[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m expand[0;2m · [0;1mm[0m read all[0;2m · [0;1mc[0m chief[0;2m · [0;1mq[0m quit[0m
 === 3 o
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
@@ -27,23 +77,23 @@
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
 [0;2m  Reach the cockpit from the phone over SSH.[0m
-[0;2m↑ 8 more[0m                                    [0m
-[0m                                            [0m
-[0m  ↩ 23h: done, [0;1mthanks[0m                       [0m
-[0m                                            [0m
-[0;1;38;5;5m› [0;2mnote · chief · 2h[0m ▣ 1                     [0m
-[0;1m  Phone step 2[0m                              [0m
-[0m                                            [0m
-[0m  Set up [0;38;5;6;100mstep 2[0m:                            [0m
-[0m                                            [0m
-[0m  [0;38;5;5m• [0minstall the app                         [0m
-[0m  [0;38;5;5m• [0mscan the code                           [0m
-[0m                                            [0m
-[0m  [0;1;38;5;5m## Then[0m                                   [0m
+[0;2m↑ 20 more[0m                                   [0m
 [0m  log in.                                   [0m
 [0m                                            [0m
 [0m  [0;2m✉ you → chief · 2h · delivered[0m            [0m
-[0;2m↓ 13 more[0m                                   [0m
+[0m  How far is it?                            [0m
+[0;2mEverything about this task, oldest first:[0m   [0m
+[0;2mnotes with their replies, decisions with[0m    [0m
+[0;2mtheir answers, your messages to chief. tab[0m  [0m
+[0;2mand shift+tab move the › mark; enter opens[0m  [0m
+[0;2mthe marked note or open ask; f replies to[0m   [0m
+[0;2mthe marked note (else the newest), m marks[0m  [0m
+[0;2mthe thread's notes read, a answers its open[0m [0m
+[0;2masks, c writes to chief about it, T moves[0m   [0m
+[0;2mthe marked note to another task. J/K scroll[0m [0m
+[0;2m3 lines; g and G jump to the top and end; y[0m [0m
+[0;2mthen a number copies that code block.[0m       [0m
+[0;2mo opens this item's pictures in the browser.[0m
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1mo[0m pictures[0;2m · [0;1m^u/^d J/K[0m scroll               [0m

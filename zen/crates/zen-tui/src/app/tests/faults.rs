@@ -274,3 +274,74 @@ fn a_pick_made_before_an_amend_does_not_hold_the_cursor() {
     d.keys(&["enter", "enter"]);
     d.shows("› b ← rec");
 }
+
+#[test]
+fn the_help_is_on_screen_on_a_long_thread_and_session() {
+    if !pinned("faults::the_help_is_on_screen_on_a_long_thread_and_session") {
+        return;
+    }
+    let mut d = Drv::new("help-reach", "rich", 92, 29, &user());
+    d.focus_on("#843 ");
+    d.keys(&["o"]);
+    d.resize(44, 24);
+    d.keys(&["g"]);
+    d.hides("oldest first");
+    d.keys(&["?"]);
+    d.shows("jump to the top and end");
+    d.keys(&["esc"]);
+    assert_eq!((d.app.scr, d.app.scroll), (Screen::Thread, 0));
+    d.keys(&["esc"]);
+    d.resize(92, 29);
+    d.focus_on("#570 ");
+    d.keys(&["enter"]);
+    d.resize(44, 24);
+    d.keys(&["?"]);
+    d.shows("copies that code block.");
+    d.keys(&["?"]);
+    assert_eq!(d.app.scroll, 0);
+}
+
+#[test]
+fn counts_say_what_is_sent_and_drafted() {
+    if !pinned("faults::counts_say_what_is_sent_and_drafted") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks(
+        "counts",
+        &[("7.1", ab, "a"), ("7.2", ab, "a"), ("7.3", ab, "a")],
+    );
+    d.focus_on("spec-s1");
+    // One answered, two skipped: one draft of three.
+    d.keys(&["enter", "enter", "a", "s", "s", "l"]);
+    d.shows("1/3 drafted");
+    d.keys(&["esc", "n"]);
+    d.shows("note for 1 answer; closes skipped 7.2, 7.3 (optional)");
+    d.keys(&["esc", "esc"]);
+    // Sent without a note, 7.1 is held; the next note carries it along.
+    d.sql("DELETE FROM decision_drafts");
+    d.sql(
+        "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'a', \
+         delivery = 'held' WHERE id = '7.1'",
+    );
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "a", "a", "n"]);
+    d.shows("note for all 2 answers (optional); it also sends 1 held");
+}
+
+#[test]
+fn a_locked_done_says_why() {
+    if !pinned("faults::a_locked_done_says_why") {
+        return;
+    }
+    let access = Access {
+        reason: "CLAUDECODE is set".into(),
+        ..Access::default()
+    };
+    let mut d = Drv::new("locked-done", "rich", 92, 29, &access);
+    d.focus_on("#929 ");
+    d.keys(&["enter", "enter", "enter"]);
+    d.shows("» Done is locked here: this panel runs inside an agent session");
+    assert_eq!(d.app.scr, Screen::Walk);
+    assert!(d.app.drafts.is_empty());
+}

@@ -398,6 +398,8 @@ pub(crate) struct App {
     h: usize,
     scr: Screen,
     show_help: bool,
+    /// The offset to go back to when the help closes.
+    help_from: usize,
     busy: String,
     spin: usize,
 
@@ -582,6 +584,7 @@ impl App {
             h: 0,
             scr: Screen::List,
             show_help: false,
+            help_from: 0,
             busy: String::new(),
             spin: 0,
             snap: Snapshot::default(),
@@ -1311,7 +1314,7 @@ impl App {
             return;
         }
         if name == "esc" && self.help_open() {
-            self.show_help = false;
+            self.toggle_help();
             return;
         }
         if name == "o" && self.key_open() {
@@ -1331,9 +1334,25 @@ impl App {
             "down" | "j" if self.wraps() && self.cursor >= last => self.cursor = 0,
             "up" | "k" => self.cursor = self.cursor.saturating_sub(1),
             "down" | "j" => self.cursor = (self.cursor + 1).min(last),
-            "?" => self.show_help = !self.show_help,
+            "?" => self.toggle_help(),
             k => self.key_screen(k),
         }
+    }
+
+    /// A thread and a session end their long body with the help: go to it.
+    fn toggle_help(&mut self) {
+        self.show_help = !self.show_help;
+        if !matches!(self.scr, Screen::Thread | Screen::Session) {
+            return;
+        }
+        if self.show_help {
+            self.help_from = self.scroll;
+            self.scroll = self.body_rows;
+        } else {
+            self.scroll = self.help_from;
+        }
+        self.thread.follow = false;
+        self.thread.moved = true;
     }
 
     /// Whether the ? help is on screen: the flag outlives screens without help.

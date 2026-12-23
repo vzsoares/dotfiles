@@ -1,3 +1,103 @@
+=== 1 start
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 … ▣ 2[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · … ▣ 1[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished a… · chief · 10m ▣ 2[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq[0m quit    [0m
+=== 2 open 570
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0m#570 Zen board                              [0m
+[0m  Briefs live in the db today and are read  [0m
+[0m  by every panel once a poll. The board has [0m
+[0m  them too.                                 [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 2h                                        [0m
+[0m                                            [0m
+[0m570.1  Where do [0;1mbriefs[0m live? ▣ 2            [0m
+[0m│ Both options keep the panel fast. The db  [0m
+[0m│ is [0;38;5;6;100mWAL[0m and has one writer at a time, and  [0m
+[0m│ files need their own locks to be safe when[0m
+[0m│ two panels run.                           [0m
+[0ma) a file per task, written next to the db  [0m
+[0m   and removed when the task closes         [0m
+[0mb) keep them in the db  ← rec               [0m
+[0;2m↓ 7 more[0m                                    [0m
+[0;1;38;5;5m› Answer[0m                                    [0m
+[0m  Review all                                [0m
+[0m  Talk                                      [0m
+[0m  Back                                      [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mS[0m account           [0m
+[0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures [0m
+[0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
+=== 3 ?
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;2m↑ 14 more[0m                                   [0m
+[0mb) keep them in the db  ← rec               [0m
+[0m                                            [0m
+[0m570.2  Which cache?                         [0m
+[0ma) sqlite  ← rec                            [0m
+[0mb) redis                                    [0m
+[0mc) none                                     [0m
+[0m                                            [0m
+[0m570.g gate  Go ahead with the spec?         [0m
+[0;2mAnswer walks the questions one by one;[0m      [0m
+[0;2mReview all shows every open decision on one[0m [0m
+[0;2mscreen; Talk opens the agent in a popup. S[0m  [0m
+[0;2mchanges account profile; p changes provider.[0m
+[0;2my then a number copies that code block.[0m     [0m
+[0;2mo opens the pictures of the newest item that[0m
+[0;2mhas some (570.1).[0m                           [0m
+[0;1;38;5;5m› Answer[0m                                    [0m
+[0m  Review all                                [0m
+[0m  Talk                                      [0m
+[0m  Back                                      [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mS[0m account           [0m
+[0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures [0m
+[0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
+=== 4 ?
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0m#570 Zen board                              [0m
+[0m  Briefs live in the db today and are read  [0m
+[0m  by every panel once a poll. The board has [0m
+[0m  them too.                                 [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 2h                                        [0m
+[0m                                            [0m
+[0m570.1  Where do [0;1mbriefs[0m live? ▣ 2            [0m
+[0m│ Both options keep the panel fast. The db  [0m
+[0m│ is [0;38;5;6;100mWAL[0m and has one writer at a time, and  [0m
+[0m│ files need their own locks to be safe when[0m
+[0m│ two panels run.                           [0m
+[0ma) a file per task, written next to the db  [0m
+[0m   and removed when the task closes         [0m
+[0mb) keep them in the db  ← rec               [0m
+[0;2m↓ 7 more[0m                                    [0m
+[0;1;38;5;5m› Answer[0m                                    [0m
+[0m  Review all                                [0m
+[0m  Talk                                      [0m
+[0m  Back                                      [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mS[0m account           [0m
+[0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures [0m
+[0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
 === 5 enter
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                     [0m
@@ -73,3 +173,28 @@
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip     [0m
 [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help        [0m
 [0;1mo[0m pictures                                  [0m
+=== 10 esc
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;38;5;3m» back: nothing recorded[0m                    [0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 … ▣ 2[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · … ▣ 1[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished a… · chief · 10m ▣ 2[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq[0m quit    [0m
