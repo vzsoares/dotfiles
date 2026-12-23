@@ -33,10 +33,10 @@ agents/pi/extensions/copilot-auto-router/route.test.ts
 zen/tests/parity/golden/git/merge/followup.json shortcut
 # Iterator::skip past the newest copies, not a skipped test
 zen/crates/zen-tui/src/cleanup.rs skip-focus
-# #1409: the Go inbox and its frame recorder are deleted; zen/ covers them
+# #1409: inbox/ and its frame recorder are deleted; zen/ covers them
 inbox/* tests-removed
 inbox/* test-deleted
 zen/crates/zen-tui/testdata/record_test.go tests-removed
 zen/crates/zen-tui/testdata/record_test.go test-deleted
-# #1409: the one case removed filed an ask with the Go inbox
+# #1409: the one case removed filed its ask with the deleted program
 zen/tests/parity/gen/test_git_flow.py tests-removed

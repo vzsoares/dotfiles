@@ -1386,11 +1386,17 @@ def test_configured_checks_run_on_the_commit_that_lands(
     assert " · checks: ok · " in merge.summary_line(state)
 
 
-def test_checks_do_not_inherit_the_virtualenv(
+def test_checks_do_not_inherit_uvs_env(
     setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "venv"))
-    _configure(setup, tmp_path, checks=_recipe(tmp_path, 'test -z "$VIRTUAL_ENV"'))
+    venv = tmp_path / "venv"
+    monkeypatch.setattr(sys, "prefix", str(venv))
+    monkeypatch.setenv("VIRTUAL_ENV", str(venv))
+    monkeypatch.setenv("PATH", f"{venv}/bin:{os.environ['PATH']}")
+    check = (
+        f'test -z "$VIRTUAL_ENV" && case ":$PATH:" in *":{venv}/bin:"*) false;; esac'
+    )
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, check))
     _commit(setup.main, "z.txt", "z\n")
     state = merge.land("task", "dev")
     assert " · checks: ok · " in merge.summary_line(state)

@@ -71,7 +71,7 @@ delivery.
    free text (a textarea, `ctrl+d` sends, `esc` keeps the text as a draft), `s` skip, `t` talk, `v` view full, `esc`
    the session's decision list; `?` toggles help and the footer always lists the screen's keys. Answers are
    staged with the decision's `rev` and kept as drafts (see Drafts under Panel); a
-   review screen offers Send / Send with note (`n`: one note for the batch, stored on every answer, printed once after the answers in the delivered message; empty = plain send, esc back) / Change one / Cancel. A non-empty note sends now, ahead of open asks in the task, and closes the asks skipped in that walk as `answer_kind note` (held, stored and retried like an answer, rendered `closed by your note (no option picked)`); answers and closures go out in one message, and `Left open: <ids>` lists only the open non-prod asks that remain (skipped `--manual` asks, asks never staged). `--prod` and `--manual` asks never close by a note, and a skipped ask amended since staging stays open and is asked again (#1109, #1132). The open session updates live (2 s poll): an amended question shows
+   review screen offers Send / Send with note (`n`: one note for the batch, stored on every answer, printed once after the answers in the delivered message; empty = plain send, esc back) / Change one / Cancel. A non-empty note sends now, ahead of open asks in the task, and closes the asks skipped in that walk as `answer_kind note` (held, stored and retried like an answer, rendered `closed by your note (no option picked)`); answers and closures go out in one message, and `Left open: <ids>` lists only the open non-prod asks that remain (skipped `--manual` asks, asks never staged). `--prod` and `--manual` asks never close by a note, and a skipped ask amended since staging stays open and is asked again (#1109, #1132). The open session updates live: an amended question shows
    its new text, a staged answer to it goes stale and is asked again before the
    review, one answered elsewhere shows `answered elsewhere: <answer>` and leaves the
    walk (the db records no answerer, so it names the answer), and new questions join
@@ -291,7 +291,7 @@ delete push to `prod`/`main`/`master` runs `check --match` for every gated ref, 
   returns to the question. Hold, free text and talk need no confirm.
 - **Out of scope.** Deliberate bypasses: `tmux send-keys` into the cockpit pane,
   `tmux new-window 'zen-inbox watch'` (escapes the agent ancestry), raw `sqlite3`
-  writes, editing the source the launcher rebuilds. The cockpit terminal must
+  writes, editing the source `./link-bin` builds. The cockpit terminal must
   not inherit an agent env var from the agentmgr tmux server's environment, or the
   guard refuses there too.
 
@@ -366,7 +366,7 @@ against mistakes, not a security boundary). Titles are one line of at most 120 c
   a `retry reply n12` row and the `✕ delivery failed` status, and `r` / `zen-inbox
   retry <session>` resend it (answers first; a `sending` claim whose `claimed_at` is older than 60 s counts).
 - **Header and bell.** Unread notes count in the header (`✉ k unread`). Notes never
-  ring zen-bell and refresh on the same 2 s poll.
+  ring zen-bell and refresh like decisions, on the db write.
 - **Grants (#1258).** A routine session (zen-report's spawned `report-*` jobs) posts its
   own note through a one-use grant: `zen-inbox note-grant <session id> [--task N]
   [--expires DUR]` prints `g<id>`. Only chief or a caller with no
@@ -640,7 +640,7 @@ is the vault `projects[].tag` when set, else the project name (empty for a task 
 mapped project). v16 adds `task_projects (task, project, checked_at)`; an empty
 `project` means the board answered "none". Every answer, that one included, is asked
 again after 24 h; until the new one lands the stored tag keeps showing. The name's colour is
-a hash into an 8-colour adaptive palette (`tui/tags.go`).
+a hash into an 8-colour adaptive palette (`zen-tui`).
 
 v17 adds `deleted_at TEXT NOT NULL DEFAULT ''` to `decisions`, `notes` and `chats`, and
 `decision_seq (task, gate, seq, PRIMARY KEY (task, gate))`; the migration fills nothing.
@@ -648,7 +648,7 @@ It is additive: a v16 reader keeps working on a v17 db but shows hidden rows.
 
 The board never blocks anything: `ask` and `note` file first, then start a detached
 `zen-inbox projects <task>`; the panel also retries unanswered tasks off the render
-path every 5 minutes (`tui/projects.go`). A lookup that fails or times out (8 s)
+path every 5 minutes (`zen-tui`). A lookup that fails or times out (8 s)
 stores nothing and the row shows the type alone. `zen-inbox projects` with no task is the
 backfill: every open decision and visible note without an answer. `ZEN_BOARD_BIN`
 names the lookup binary; `ZEN_INBOX_NO_SPAWN` stops the detached start (tests).

@@ -796,6 +796,20 @@ def find_recipe(state: State, configured: str) -> list[str]:
     return ["sh", "-c", configured.replace("<base>", shlex.quote(state.base))]
 
 
+def recipe_env(env: dict[str, str]) -> dict[str, str]:
+    """`env` without what `uv run` adds for this script (its venv's bin dir on
+    PATH and VIRTUAL_ENV), which a recipe would take for its own."""
+    out = dict(env)
+    if sys.prefix == sys.base_prefix or out.get("VIRTUAL_ENV") != sys.prefix:
+        return out
+    del out["VIRTUAL_ENV"]
+    own = str(Path(sys.prefix) / "bin")
+    out["PATH"] = ":".join(
+        part for part in out.get("PATH", "").split(":") if part.rstrip("/") != own
+    )
+    return out
+
+
 def run_recipe(state: State, recipe: list[str], lock: str, log: Path) -> int:
     """Exit code, with the whole output in `log`; stops when `lock` never came."""
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -808,8 +822,7 @@ def run_recipe(state: State, recipe: list[str], lock: str, log: Path) -> int:
     process = subprocess.Popen(
         cmd,
         cwd=state.worktree,
-        # uv's env for this script would otherwise be taken for the recipe's.
-        env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"},
+        env=recipe_env(dict(os.environ)),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         start_new_session=True,
