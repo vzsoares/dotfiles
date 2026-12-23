@@ -781,3 +781,52 @@ fn a_cancelled_note_removes_what_was_pasted_for_it() {
         assert!(draft_dirs(&d).is_empty(), "{name}: {:?}", copies(&d));
     }
 }
+
+#[test]
+fn enter_after_a_dropped_review_note_cannot_send_without_it() {
+    if !pinned("paste::enter_after_a_dropped_review_note_cannot_send_without_it") {
+        return;
+    }
+    let mut d = Drv::open("review-drop", "rich");
+    d.sql("DELETE FROM decisions WHERE id = '570.g'");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "b", "c", "n", "type:wait", "esc"]);
+    d.shows("note not included: esc dropped it");
+    d.key("enter");
+    assert_eq!(d.app.scr, Screen::ReviewNote, "{}", d.view());
+    assert!(d.fake.w().sends.is_empty());
+
+    // With a note already kept, the line says it stays.
+    d.app.p.iter_mut().for_each(|p| p.note = "first".into());
+    d.keys(&["type:more", "esc"]);
+    d.shows("edit dropped: the earlier note is still included");
+
+    // An untouched box leaves the cursor on Send and says nothing.
+    d.keys(&["enter", "esc"]);
+    d.hides("dropped");
+    assert_eq!(d.app.cursor, 0);
+}
+
+#[test]
+fn every_box_that_takes_files_names_the_paste_key() {
+    if !pinned("paste::every_box_that_takes_files_names_the_paste_key") {
+        return;
+    }
+    let boxes: &[(&str, &str, &[&str])] = &[
+        ("free", "#570 ", &["enter", "enter", "f"]),
+        ("reply", "Swept", &["f"]),
+        ("chief", "", &["c"]),
+        ("review", "#570 ", &["enter", "enter", "b", "a", "s", "n"]),
+        ("talk", "#570 ", &["enter", "t", "enter", "space", "enter"]),
+    ];
+    for (name, row, keys) in boxes {
+        let mut d = Drv::open(&format!("hint-{name}"), "rich");
+        if !row.is_empty() {
+            d.focus_on(row);
+        }
+        d.keys(keys);
+        d.shows("ctrl+v paste");
+        d.resize(44, 24);
+        d.shows("ctrl+v paste");
+    }
+}

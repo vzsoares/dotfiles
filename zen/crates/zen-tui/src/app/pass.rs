@@ -949,6 +949,25 @@ impl App {
         }
     }
 
+    /// Esc on the review note drops the edit. The cursor then rests on the
+    /// note, so enter cannot send without what was typed, and a line says so.
+    pub(super) fn drop_review_edit(&mut self) {
+        let note = self.p.as_ref().map_or(String::new(), |p| p.note.clone());
+        let edited = self.ti.value().trim() != note;
+        self.ti.set(&note);
+        self.scr = Screen::Review;
+        self.cursor = 0;
+        if edited {
+            let at = REVIEW_MENU.iter().position(|(_, v)| *v == "note");
+            self.cursor = at.unwrap_or(0);
+            self.copied = if note.is_empty() {
+                "note not included: esc dropped it".into()
+            } else {
+                "edit dropped: the earlier note is still included".into()
+            };
+        }
+    }
+
     fn stop_pass(&mut self, how: &str) {
         let flash = self.p.as_ref().map(|p| p.stopped(how, &self.drafts));
         self.leave_pass(flash.unwrap_or_default());

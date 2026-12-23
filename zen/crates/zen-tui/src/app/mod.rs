@@ -1430,11 +1430,7 @@ impl App {
                 self.ti.reset();
                 self.resolve(String::new());
             }
-            Screen::ReviewNote => {
-                self.ti.set(self.p.as_ref().map_or("", |p| &p.note));
-                self.scr = Screen::Review;
-                self.cursor = 0;
-            }
+            Screen::ReviewNote => self.drop_review_edit(),
             Screen::Refile => self.leave_refile("", false),
             Screen::Model => {
                 self.scr = Screen::Agents;

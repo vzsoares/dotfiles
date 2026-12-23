@@ -407,10 +407,19 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("esc", "back"),
             ("?", "help"),
         ],
-        Screen::Free => &[("ctrl+d", "send"), ("enter", "newline"), ("esc", "keep")],
-        Screen::FreeBlank | Screen::Reply | Screen::ReviewNote => {
-            &[("ctrl+d", "send"), ("enter", "newline"), ("esc", "back")]
-        }
+        // A box that takes files names the clipboard key.
+        Screen::Free => &[
+            ("ctrl+d", "send"),
+            ("enter", "newline"),
+            ("esc", "keep"),
+            ("ctrl+v", "paste"),
+        ],
+        Screen::FreeBlank | Screen::Reply | Screen::ReviewNote => &[
+            ("ctrl+d", "send"),
+            ("enter", "newline"),
+            ("esc", "back"),
+            ("ctrl+v", "paste"),
+        ],
         Screen::Full => &[("↑↓", "scroll"), ("esc", "back")],
         Screen::All => &[
             ("↑↓", "move"),
@@ -431,7 +440,12 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("enter", "done"),
             ("esc", "none"),
         ],
-        Screen::TalkNote => &[("ctrl+d", "done"), ("enter", "newline"), ("esc", "no note")],
+        Screen::TalkNote => &[
+            ("ctrl+d", "done"),
+            ("enter", "newline"),
+            ("esc", "no note"),
+            ("ctrl+v", "paste"),
+        ],
         Screen::Confirm => &[("y", "approve"), ("n/esc", "back")],
         Screen::ConfirmManual => &[("y", "I ran it"), ("n/esc", "back"), ("↑↓", "scroll")],
         Screen::Note => &[
@@ -444,8 +458,18 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("esc", "back"),
             ("?", "help"),
         ],
-        Screen::Chief => &[("ctrl+d", "send"), ("enter", "newline"), ("esc", "cancel")],
-        Screen::ChiefKept => &[("ctrl+d", "send"), ("enter", "newline"), ("esc", "back")],
+        Screen::Chief => &[
+            ("ctrl+d", "send"),
+            ("enter", "newline"),
+            ("esc", "cancel"),
+            ("ctrl+v", "paste"),
+        ],
+        Screen::ChiefKept => &[
+            ("ctrl+d", "send"),
+            ("enter", "newline"),
+            ("esc", "back"),
+            ("ctrl+v", "paste"),
+        ],
         Screen::Thread => &[
             ("↑↓", ""),
             ("tab", "next"),

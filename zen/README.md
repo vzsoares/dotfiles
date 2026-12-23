@@ -161,13 +161,13 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
 - **Erasing a saved answer.** Emptying the free-text box and pressing esc drops
   the draft (the Go panel brings the old text back). An unedited box changes
   nothing.
-- **Chief footer.** With something in the box it reads `esc back`, because esc
-  keeps it (the Go panel says `esc cancel`). The `type:any news?` frame of the
-  three `thread-*` goldens is edited to match, so `record.sh` would undo it.
-- **Over the limit and review note.** A free answer too long to save leaves on a
-  second esc, unsaved. A review note with an edit reads `esc cancel`, because esc
-  drops it; the `type:ship it` frame of the three `walk-*` goldens and the
-  `type:go on` frame of `send-note-92x29` are edited.
+- **Box footers.** A box that takes files names `ctrl+v paste`. The chief box
+  says `esc back` while it holds something, and a review note with an edit says
+  `esc cancel`, because esc drops it; the cursor then rests on `Send with note`
+  and a line says the note was not included. A free answer too long to save
+  leaves on a second esc, unsaved.
+- **Golden frames.** For the box footers above, 33 frames were re-recorded from this
+  panel, so `record.sh` would undo them: `empty-30x10` (1), `empty-92x29` (1), `note-44x14` (2), `note-92x29` (2), `send-note-92x29` (2), `talk-44x24` (2), `talk-92x29` (2), `thread-44x24` (2), `thread-60x20` (2), `thread-92x29` (2), `walk-44x24` (5), `walk-60x20` (5), `walk-92x29` (5).
 - **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
   panel, so do a `~/.cache/zen/proof/<task>/` folder where nothing changed for
   14 days, unless the board lists the task as open, and every copy past the

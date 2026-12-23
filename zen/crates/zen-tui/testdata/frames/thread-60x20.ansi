@@ -230,47 +230,47 @@
 
 [1menter[0m expand[2m · [0m[1mo[0m thread[2m · [0m[1mm[0m read all[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
 === c
-[1mcockpit · 2 prod[0m                                   [2mquota n/a[0m
+[0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [#843 Phone cockpit setup] · message chief
-[40m[37m┃ [0m[0m[40m[7mm[0m[0m[40m[38;5;240message to chief[0m[0m                                          
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                         
+┃ [0;7mm[0;2message to chief[0m
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
 
 
-[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m cancel
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m cancel[0;2m · [0;1mctrl+v[0m paste
 === type:any news?
-[1mcockpit · 2 prod[0m                                   [2mquota n/a[0m
+[0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [#843 Phone cockpit setup] · message chief
-[40m[37m┃ [0m[0m[40many news?[0m[40m[7m [0m[0m[40m[0m[40m                                                [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
-[37m┃ [0m[30m                                                          [0m
+┃ any news?[0;7m [0m
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
+┃
 
 
-[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m back
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back[0;2m · [0;1mctrl+v[0m paste
 === ctrl+d
 [1mcockpit · ✉ chief · message 42 delivered[0m           [2mquota n/a[0m
 [1;32m» message 42 queued for chief[0m

@@ -84,7 +84,8 @@ impl Input {
             return text.to_owned();
         }
         self.next += 1;
-        let label = format!("[Pasted text #{} +{lines} lines]", self.next);
+        let noun = if lines == 1 { "line" } else { "lines" };
+        let label = format!("[Pasted text #{} +{lines} {noun}]", self.next);
         self.pastes.push((label.clone(), text.to_owned()));
         label
     }

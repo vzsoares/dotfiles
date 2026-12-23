@@ -55,13 +55,13 @@ fn small_paste_goes_in_as_typed() {
 #[test]
 fn chip_expands_to_the_exact_pasted_bytes() {
     let mut inp = Input::new(tmp("chip"));
-    let big = "line one\r\n\ttabbed  \n\n[Pasted text #2 +1 lines]\nünïcode ✓\n".repeat(40);
+    let big = "line one\r\n\ttabbed  \n\n[Pasted text #2 +1 line]\nünïcode ✓\n".repeat(40);
     let lines = big.lines().count();
     let chip = inp.paste(&big);
     assert_eq!(chip, format!("[Pasted text #1 +{lines} lines]"));
     let wide = "w".repeat(CHIP_BYTES + 1);
     let chip2 = inp.paste(&wide);
-    assert_eq!(chip2, "[Pasted text #2 +1 lines]");
+    assert_eq!(chip2, "[Pasted text #2 +1 line]");
 
     let typed = format!("see {chip} and {chip2}, {chip} again");
     assert_eq!(
@@ -74,7 +74,7 @@ fn chip_expands_to_the_exact_pasted_bytes() {
     );
     inp.clear();
     assert_eq!(inp.expand(&chip), chip);
-    assert_eq!(inp.paste(&wide), "[Pasted text #1 +1 lines]");
+    assert_eq!(inp.paste(&wide), "[Pasted text #1 +1 line]");
 }
 
 #[test]
