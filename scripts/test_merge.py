@@ -4,11 +4,12 @@
 # dependencies = [
 #     "typer>=0.12",
 #     "pytest>=8.0",
+#     "pytest-xdist>=3.6",
 # ]
 # ///
 """Tests for scripts/merge.py.
 
-Run with:  uv run scripts/test_merge.py
+Run with:  uv run scripts/test_merge.py [pytest args]
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -1659,6 +1661,19 @@ else:
 """
 
 
+def _wait_for_file(go: Path) -> str:
+    """Recipe text that waits for `go`; fails after a minute or with its folder.
+
+    A killed pytest leaves the landing and its recipe running. The deadline is a
+    clock time, so the rerun of a red check does not start the minute again.
+    """
+    end = int(time.time()) + 60
+    return (
+        f'while [ ! -e "{go}" ]; do '
+        f'[ -d "{go.parent}" ] && [ "$(date +%s)" -lt {end} ] || exit 1; sleep 0.1; done'
+    )
+
+
 @dataclass
 class Live:
     """Runs zen-merge as its own process."""
@@ -1738,8 +1753,7 @@ def test_background_green_tells_chief_only(live: Live, tmp_path: Path) -> None:
     extra = tmp_path / "left.md"
     extra.write_text("Human Only: look at it\n")
     go = tmp_path / "go"
-    wait = f'while [ ! -e "{go}" ]; do sleep 0.1; done'
-    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, wait))
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, _wait_for_file(go)))
     res = live.run("task", "--background", "--leftovers", str(extra))
     assert res.returncode == 0, res.stderr
     assert live.row("task")["status"] == "running"  # it did not wait for the landing
@@ -1834,8 +1848,7 @@ def test_background_outlives_the_callers_process_group(
     live: Live, tmp_path: Path
 ) -> None:
     go = tmp_path / "go"
-    wait = f'while [ ! -e "{go}" ]; do sleep 0.1; done'
-    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, wait))
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, _wait_for_file(go)))
     # A shell that stays alive after zen-merge returned, as an agent's turn does.
     shell = subprocess.Popen(
         ["sh", "-c", f"{shlex.join(live.argv('task', '--background'))}; sleep 60"],
@@ -1857,8 +1870,7 @@ def test_a_killed_landing_shows_interrupted_and_resumes(
     live: Live, tmp_path: Path
 ) -> None:
     go = tmp_path / "go"
-    then = f'while [ ! -e "{go}" ]; do sleep 0.1; done'
-    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, then))
+    _configure(live.setup, tmp_path, checks=_recipe(tmp_path, _wait_for_file(go)))
     live.run("task", "--background", "--phase", "1/2")
     _wait_until(lambda: len(_runs(tmp_path)) == 1)
     again = live.run("task")
@@ -2002,5 +2014,21 @@ def test_worker_rules_preset_names_wt_db() -> None:
     assert "run `just wt-db` before any migrating recipe" in rules["instructions"]
 
 
+def _skip_git_shim(bin_dir: Path) -> None:
+    """macOS's /usr/bin/git is a shim that doubles the cost of every git call."""
+    if shutil.which("git") != "/usr/bin/git" or not shutil.which("xcrun"):
+        return
+    found = subprocess.run(
+        ["xcrun", "-f", "git"], capture_output=True, text=True, check=False
+    )
+    if found.returncode == 0:
+        # Only git: its folder also holds a python3 and a cc.
+        (bin_dir / "git").symlink_to(found.stdout.strip())
+        os.environ["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+
+
 if __name__ == "__main__":
-    sys.exit(pytest.main([__file__, "-q"]))
+    with tempfile.TemporaryDirectory() as bin_dir:
+        _skip_git_shim(Path(bin_dir))
+        # Each test spawns some 80 git processes, so they run side by side.
+        sys.exit(pytest.main([__file__, "-q", "-n", "6", *sys.argv[1:]]))
