@@ -292,7 +292,11 @@ impl App {
                 if !head.is_empty() {
                     head += "· ";
                 }
-                self.titled_box(&format!("{head}message chief"))
+                let mut f = self.titled_box(&format!("{head}message chief"));
+                if !self.chief_ta.is_blank() {
+                    f.s = Some(Screen::ChiefKept);
+                }
+                f
             }
             Screen::Refile => {
                 let n = &self.refile_note;
@@ -301,9 +305,11 @@ impl App {
             Screen::Thread => self.view_thread(),
             Screen::Delivery => self.view_delivery(),
             Screen::DeliveryEntry => self.view_entry(),
-            Screen::Confirm | Screen::Locked | Screen::FreeBlank | Screen::ConfirmManual => {
-                self.view_confirm()
-            }
+            Screen::Confirm
+            | Screen::Locked
+            | Screen::FreeBlank
+            | Screen::ConfirmManual
+            | Screen::ChiefKept => self.view_confirm(),
         }
     }
 

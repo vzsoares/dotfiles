@@ -445,6 +445,7 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("?", "help"),
         ],
         Screen::Chief => &[("ctrl+d", "send"), ("enter", "newline"), ("esc", "cancel")],
+        Screen::ChiefKept => &[("ctrl+d", "send"), ("enter", "newline"), ("esc", "back")],
         Screen::Thread => &[
             ("↑↓", ""),
             ("tab", "next"),
@@ -515,6 +516,7 @@ fn is_box(s: Screen) -> bool {
             | Screen::ReviewNote
             | Screen::Reply
             | Screen::Chief
+            | Screen::ChiefKept
             | Screen::Refile
             | Screen::Model
     )

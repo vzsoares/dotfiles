@@ -88,11 +88,12 @@ pub(crate) enum Screen {
     Refile,
     Delivery,
     DeliveryEntry,
-    /// The last three are never the current screen: they name the footer of a
+    /// The last four are never the current screen: they name the footer of a
     /// locked prod ask, an empty free-text box and a manual ask's confirm.
     Locked,
     FreeBlank,
     ConfirmManual,
+    ChiefKept,
 }
 
 /// Work off the UI thread; None has nothing to report.
@@ -476,6 +477,8 @@ pub(crate) struct App {
     chief_ta: TextBox,
     free_id: String,
     free_rev: i64,
+    /// What the free-text box held when it opened.
+    free_was: String,
     md: Md,
     home: PathBuf,
     paste: paste::Paste,
@@ -649,6 +652,7 @@ impl App {
             chief_ta: tb("message to chief"),
             free_id: String::new(),
             free_rev: 0,
+            free_was: String::new(),
             md: Md::default(),
             home: ctx.home.clone(),
             paste: paste::Paste::default(),

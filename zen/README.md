@@ -158,6 +158,12 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   +L lines]` chip, expanded on send, and a chat or note reply over the send
   limit goes as a pointer to a file in `~/.cache/zen/cockpit/`, `[Attached: …]`
   lines included (the Go panel refuses it).
+- **Erasing a saved answer.** Emptying the free-text box and pressing esc drops
+  the draft (the Go panel brings the old text back). An unedited box changes
+  nothing.
+- **Chief footer.** With something in the box it reads `esc back`, because esc
+  keeps it (the Go panel says `esc cancel`). The `type:any news?` frame of the
+  three `thread-*` goldens is edited to match, so `record.sh` would undo it.
 - **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
   panel, so do a `~/.cache/zen/proof/<task>/` folder where nothing changed for
   14 days, unless the board lists the task as open, and every copy past the

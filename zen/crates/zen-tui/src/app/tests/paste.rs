@@ -269,7 +269,7 @@ fn a_free_answer_keeps_the_copy_its_draft_points_at() {
     let line = attached(&d, "keep.txt", "4 B");
     d.key("esc");
     assert_eq!(d.db(Inbox::drafts)["570.1"].text.trim_end(), line);
-    d.keys(&["f", "ctrl+u", "esc"]);
+    d.keys(&["f", "esc"]);
     assert_eq!(copies(&d), ["keep.txt"], "reopening the box keeps it");
     d.keys(&["f", "ctrl+d"]);
     assert_eq!(d.db(Inbox::drafts)["570.1"].text.trim_end(), line);
@@ -628,4 +628,102 @@ fn a_sent_message_names_its_files_without_their_paths() {
     d.key("enter");
     d.shows("[File: r.txt · 4 B]");
     d.hides("[Attached:");
+}
+
+/// A panel with a text draft on 570.1, its box closed.
+fn drafted(name: &str) -> Drv {
+    let mut d = Drv::open(name, "rich");
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "f", "type:maybe", "esc"]);
+    assert_eq!(d.db(Inbox::drafts)["570.1"].text, "maybe");
+    d
+}
+
+#[test]
+fn an_erased_answer_stays_gone_after_a_restart() {
+    if !pinned("paste::an_erased_answer_stays_gone_after_a_restart") {
+        return;
+    }
+    let mut d = drafted("erase");
+    d.keys(&["f", "ctrl+u", "esc"]);
+    assert_eq!(d.app.scr, Screen::Walk);
+    d.hides("draft:");
+    assert!(d.db(Inbox::drafts).is_empty());
+    assert_eq!(d.ask("570.1").status, "open");
+    assert!(d.fake.w().sends.is_empty());
+
+    let mut app = App::new(&d.ctx, &user(), d.dir.join("state.json"));
+    app.quiet_scans();
+    app.start(92, 29);
+    d.app = app;
+    d.settle();
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter"]);
+    d.hides("draft:");
+    d.key("f");
+    d.shows("answer (empty cancels)");
+}
+
+#[test]
+fn an_answer_erased_down_to_a_chip_keeps_the_chip() {
+    if !pinned("paste::an_answer_erased_down_to_a_chip_keeps_the_chip") {
+        return;
+    }
+    let mut d = drafted("erase-chip");
+    d.keys(&["f", "ctrl+u"]);
+    let a = file(&d, "a.png", 5);
+    paste(&mut d, &a);
+    let line = attached(&d, "a.png", "5 B");
+    d.key("esc");
+    assert_eq!(d.db(Inbox::drafts)["570.1"].text.trim_end(), line);
+    assert_eq!(copies(&d), ["a.png"]);
+}
+
+#[test]
+fn esc_without_an_edit_changes_nothing() {
+    if !pinned("paste::esc_without_an_edit_changes_nothing") {
+        return;
+    }
+    let mut d = drafted("unedited");
+    let stamp =
+        |d: &Drv| d.db(|ib| ib.strings("SELECT rev || updated_at FROM decision_drafts", []));
+    d.sql("UPDATE decision_drafts SET updated_at = 'before'");
+    d.sql("UPDATE decisions SET rev = rev + 1 WHERE id = '570.1'");
+    let before = stamp(&d);
+    d.keys(&["f", "esc"]);
+    assert_eq!(d.app.scr, Screen::Walk);
+    assert_eq!(stamp(&d), before, "a stale draft stays stale");
+}
+
+#[test]
+fn an_empty_box_over_a_picked_option_leaves_the_pick() {
+    if !pinned("paste::an_empty_box_over_a_picked_option_leaves_the_pick") {
+        return;
+    }
+    let mut d = Drv::open("erase-pick", "rich");
+    d.focus_on("#570 ");
+    d.keys(&[
+        "enter",
+        "enter",
+        "a",
+        "left",
+        "f",
+        "type:x",
+        "backspace",
+        "esc",
+    ]);
+    assert_eq!(d.db(Inbox::drafts)["570.1"].option, "a");
+}
+
+#[test]
+fn the_chief_footer_says_back_while_the_box_keeps_something() {
+    if !pinned("paste::the_chief_footer_says_back_while_the_box_keeps_something") {
+        return;
+    }
+    let mut d = Drv::open("chief-foot", "rich");
+    d.key("c");
+    d.shows("esc cancel");
+    d.key("type:x");
+    d.shows("esc back");
+    d.hides("esc cancel");
 }

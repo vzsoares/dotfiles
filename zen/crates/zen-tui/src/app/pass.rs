@@ -861,16 +861,22 @@ impl App {
         if let Some(text) = typed.map(|(s, _)| s.text.clone()) {
             self.ta.set(&text);
         }
+        self.free_was = self.ta.value();
         self.hush();
         self.scr = Screen::Free;
     }
 
     /// Leaves the free-text box: send stages the text and goes on, else it is
-    /// kept as a draft; a blank box saves nothing. A question that changed
+    /// kept as a draft, and an erased one drops the draft. Esc on an unedited
+    /// box, or send on a blank one, saves nothing. A question that changed
     /// under the text keeps the box open until the next press.
     pub(super) fn save_free(&mut self, send: bool) {
         let d = self.walk_decision().map(|d| (d.id.clone(), d.rev));
-        let Some((id, rev)) = d.filter(|_| !self.ta.is_blank()) else {
+        let edited = self.ta.value() != self.free_was;
+        if !send && edited && self.ta.is_blank() {
+            self.drop_text_draft();
+        }
+        let Some((id, rev)) = d.filter(|_| !self.ta.is_blank() && (send || edited)) else {
             self.scr = Screen::Walk;
             self.hush();
             return;
@@ -897,6 +903,21 @@ impl App {
             p.staged.insert(id.clone(), s.clone());
         }
         self.save_draft(id, s);
+    }
+
+    /// The text draft of the box's question; a picked option stays.
+    fn drop_text_draft(&mut self) {
+        let text = |d: &Decision| self.draft(d).is_some_and(|(s, _)| s.kind == "text");
+        if !self.walk_decision().is_some_and(text) {
+            return;
+        }
+        self.ta.keep();
+        let id = self.free_id.clone();
+        if let Some(p) = &mut self.p {
+            p.staged.remove(&id);
+        }
+        self.drafts.remove(&id);
+        self.queue_draft(DraftOp::Delete(id));
     }
 
     pub(super) fn key_review(&mut self, k: &str) {
