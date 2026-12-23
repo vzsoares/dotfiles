@@ -483,8 +483,44 @@ fn rows_of(b: &Buffer) -> Vec<String> {
     .collect()
 }
 
+/// A buffer as `parse` reads it.
+fn ansi(b: &Buffer) -> String {
+    let w = usize::from(b.area.width).max(1);
+    let row = |r: &[Cell]| {
+        let (mut out, mut last) = (String::new(), None);
+        for c in r {
+            let st = (c.fg, c.bg, c.modifier);
+            if last != Some(st) {
+                let mut codes = vec!["0".to_owned()];
+                let mods = [
+                    (Modifier::BOLD, "1"),
+                    (Modifier::DIM, "2"),
+                    (Modifier::ITALIC, "3"),
+                    (Modifier::UNDERLINED, "4"),
+                    (Modifier::REVERSED, "7"),
+                    (Modifier::CROSSED_OUT, "9"),
+                ];
+                let on = mods.iter().filter(|(m, _)| c.modifier.contains(*m));
+                codes.extend(on.map(|(_, code)| (*code).to_owned()));
+                if let Color::Indexed(n) = c.fg {
+                    codes.push(format!("38;5;{n}"));
+                }
+                if let Color::Indexed(n) = c.bg {
+                    codes.push((u16::from(n) + if n < 8 { 40 } else { 92 }).to_string());
+                }
+                out += &format!("\x1b[{}m", codes.join(";"));
+                last = Some(st);
+            }
+            out += c.symbol();
+        }
+        out + "\x1b[0m"
+    };
+    b.content.chunks(w).map(row).collect::<Vec<_>>().join("\n")
+}
+
 /// Every recorded frame of the Go panel, text and colours, from the same db,
-/// sessions, clock and keys.
+/// sessions, clock and keys. A step this panel shows differently on purpose is
+/// kept in `frames-rust/`; `ZEN_FRAMES_WRITE=1` rewrites those.
 #[test]
 fn frames_match_the_go_panel() {
     if !pinned("frames_match_the_go_panel") {
@@ -509,25 +545,48 @@ fn frames_match_the_go_panel() {
             };
             let mut d = Drv::new(&name, s("seed"), w.into(), h.into(), &access);
             let golden = read(&format!("frames/{name}.ansi"));
+            let own = Path::new(DATA).join(format!("frames-rust/{name}.ansi"));
+            let owned = std::fs::read_to_string(&own).unwrap_or_default();
+            let rewrite = std::env::var_os("ZEN_FRAMES_WRITE").is_some();
+            let mut kept = String::new();
+            let mut index = 0;
             let mut frames = golden.split("=== ");
             assert_eq!(frames.next(), Some(""), "{name}");
             let mut check = |d: &Drv, step: &str| {
                 let want = frames.next().and_then(|f| f.split_once('\n'));
                 assert_eq!(want.map(|f| f.0), Some(step), "{name}: the golden is stale");
-                let want = parse(want.map_or("", |f| f.1), w, h);
+                let mut want = parse(want.map_or("", |f| f.1), w, h);
                 let got = d.cells();
                 seen += 1;
-                let at = (0..want.content.len()).find(|&i| {
-                    let (a, b) = (&want.content[i], &got.content[i]);
-                    // Go tints the text box's rows; here they stay plain.
-                    let boxed = want.content[i - i % usize::from(w)].symbol() == "┃";
-                    if boxed {
-                        a.symbol() != b.symbol()
-                    } else {
-                        look(a) != look(b)
+                index += 1;
+                let differs = |want: &Buffer| {
+                    (0..want.content.len()).find(|&i| {
+                        let (a, b) = (&want.content[i], &got.content[i]);
+                        // Go tints the text box's rows; here they stay plain.
+                        let boxed = want.content[i - i % usize::from(w)].symbol() == "┃";
+                        if boxed {
+                            a.symbol() != b.symbol()
+                        } else {
+                            look(a) != look(b)
+                        }
+                    })
+                };
+                if rewrite {
+                    if differs(&want).is_some() {
+                        kept += &format!("=== {index} {step}\n{}\n", ansi(&got));
                     }
-                });
-                if let Some(i) = at {
+                    return;
+                }
+                let head = format!("{index} {step}\n");
+                let mine = owned.split("=== ").find_map(|f| f.strip_prefix(&head));
+                if let Some(f) = mine {
+                    assert!(
+                        differs(&want).is_some(),
+                        "{name} after {step}: frames-rust is not needed"
+                    );
+                    want = parse(f, w, h);
+                }
+                if let Some(i) = differs(&want) {
                     let (x, y) = (i % usize::from(w), i / usize::from(w));
                     bad.push(format!(
                         "{name} after {step}, at {x},{y}: want {:?}, got {:?}\n--- want\n{}\n--- got\n{}",
@@ -555,6 +614,13 @@ fn frames_match_the_go_panel() {
                 let k = k.as_str().unwrap_or_default();
                 d.key(k);
                 check(&d, k);
+            }
+            if rewrite && kept.is_empty() {
+                let _ = std::fs::remove_file(&own);
+            } else if rewrite {
+                let made = std::fs::create_dir_all(Path::new(DATA).join("frames-rust"))
+                    .and_then(|()| std::fs::write(&own, kept));
+                assert!(made.is_ok(), "{made:?}");
             }
         }
     }
@@ -1004,7 +1070,7 @@ fn a_panel_that_is_not_the_users_answers_no_prod_ask() {
     let mut d = Drv::new("locked", "rich", 92, 29, &access);
     d.focus_on("#680 ");
     d.keys(&["enter", "enter", "a", "y", "f", "type:no", "ctrl+d"]);
-    d.shows("prod approvals only from the cockpit terminal (CLAUDECODE is set)");
+    d.shows("prod approvals only from the cockpit terminal (this panel runs inside an agent session)");
     assert!(d.db(Inbox::drafts).is_empty());
     // The store refuses too, whatever the panel does.
     let r = d
@@ -1280,9 +1346,9 @@ fn a_failed_delivery_is_retried_from_its_row() {
     }
     let mut d = Drv::open("retry", "down");
     d.shows("✕ delivery failed · spec-old +1 · r retry");
-    d.focus_on("retry reply n1");
+    d.focus_on("retry reply to");
     d.key("enter");
-    d.shows("n1");
+    d.shows("reply waiting: no live session named report-s8");
     d.focus_on("retry spec-old");
     d.key("R");
     d.shows("sent 12.1 to chief");

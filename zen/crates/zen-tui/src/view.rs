@@ -375,9 +375,9 @@ pub fn note_label(n: &Note, at: Now, room: usize, with_task: bool) -> String {
     fit(build, &plain(&n.title), room)
 }
 
-/// The note screen's first line: n12 · #707 · chief · 5m.
+/// The note screen's first line: #707 · chief · 5m.
 pub fn note_head(n: &Note, at: Now) -> String {
-    let mut parts = vec![n.label()];
+    let mut parts = Vec::new();
     if !n.task.is_empty() {
         parts.push(format!("#{}", n.task));
     }
@@ -636,7 +636,7 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter) -> Vec<L> {
     match it {
         ThreadItem::Note(n) => {
             let ago = age(&n.created_at, at);
-            let mut out = head(format!("{} · {} · {ago}", n.label(), n.session_name));
+            let mut out = head(format!("note · {} · {ago}", n.session_name));
             let from = out.len();
             out.extend(note_lines(n, width, at, p));
             if n.unread() {

@@ -172,3 +172,69 @@ fn a_send_that_opens_a_note_still_says_sent() {
     assert_eq!(d.app.scr, Screen::Note, "{}", d.view());
     d.shows("sent 7.1 to spec-s1");
 }
+
+/// No note or chat id, session target or environment variable name.
+fn no_internal_names(d: &Drv) {
+    let text = d.text();
+    let internal = text.split_whitespace().find(|w| {
+        let id = w.strip_prefix(['n', 'c']).is_some_and(|n| {
+            !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+        });
+        id || w.starts_with("am_") || w.contains("AGENT_MANAGER") || w.contains("CLAUDECODE")
+    });
+    assert_eq!(internal, None, "\n{}", d.view());
+}
+
+#[test]
+fn note_screens_and_lines_show_no_ids() {
+    if !pinned("faults::note_screens_and_lines_show_no_ids") {
+        return;
+    }
+    let mut d = Drv::open("ids", "rich");
+    d.focus_on("Swept");
+    d.keys(&["enter"]);
+    no_internal_names(&d);
+    d.keys(&["f"]);
+    d.shows("reply to chief");
+    no_internal_names(&d);
+    d.keys(&["esc", "T"]);
+    no_internal_names(&d);
+    d.keys(&["ctrl+d"]);
+    no_internal_names(&d);
+    d.keys(&["esc"]);
+    d.focus_on("#843 ");
+    d.keys(&["o"]);
+    no_internal_names(&d);
+    d.keys(&["esc"]);
+    // A reply that fails, its row and its retry.
+    d.fake.w().send_error = "refused".into();
+    d.focus_on("Swept");
+    d.keys(&["f", "type:hi", "ctrl+d"]);
+    no_internal_names(&d);
+    d.keys(&["esc", "r"]);
+    no_internal_names(&d);
+}
+
+#[test]
+fn a_locked_panel_names_no_variable() {
+    if !pinned("faults::a_locked_panel_names_no_variable") {
+        return;
+    }
+    let access = Access {
+        reason: "AGENT_MANAGER_SESSION_ID is set; AGENT_MANAGER_AGENT_PID is set".into(),
+        ..Access::default()
+    };
+    let mut d = Drv::new("locked-names", "rich", 92, 29, &access);
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter"]);
+    d.shows("only from the cockpit terminal (this panel runs inside an agent session)");
+    no_internal_names(&d);
+}
+
+#[test]
+fn a_stopped_agent_is_named_by_its_name() {
+    let got = crate::app::talk::popup_failed("spec-s1", "s1", "agent session am_s1 is not running");
+    assert_eq!(got, "talk popup failed: spec-s1 is not running; c to chat with the agent");
+    let got = crate::app::talk::popup_failed("spec-s1", "s1", "no terminal client attached");
+    assert!(got.ends_with("or attach: tmux -L agentmgr attach -t 'am_s1'") || got.ends_with("attach -t am_s1"), "{got}");
+}

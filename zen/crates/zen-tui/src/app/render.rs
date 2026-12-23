@@ -282,7 +282,7 @@ impl App {
             Screen::Note => self.view_note(),
             Screen::Reply => self.titled_box(&format!(
                 "reply to {}  {}",
-                self.note.label(),
+                self.note.session_name,
                 self.note.title
             )),
             Screen::Chief => {
@@ -296,7 +296,7 @@ impl App {
             }
             Screen::Refile => {
                 let n = &self.refile_note;
-                self.titled_box(&format!("refile {}  {}", n.label(), n.title))
+                self.titled_box(&format!("refile note  {}", n.title))
             }
             Screen::Thread => self.view_thread(),
             Screen::Delivery => self.view_delivery(),

@@ -8,6 +8,25 @@ use super::list::Target;
 use super::{App, Msg, Screen, Snap};
 use crate::input::fit;
 
+/// The store's line for a send, without the ids and the command that only
+/// the command line takes.
+pub(super) fn screen_line(s: &str) -> String {
+    let mut words: Vec<&str> = Vec::new();
+    for w in s.split(' ') {
+        let id = w
+            .strip_prefix(['n', 'c'])
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
+        if !(id && matches!(words.last(), Some(&("reply" | "message")))) {
+            words.push(w);
+        }
+    }
+    let line = words.join(" ");
+    match line.split_once("; zen-inbox retry ") {
+        Some((head, _)) => format!("{head}; r retries it"),
+        None => line,
+    }
+}
+
 impl App {
     /// Takes the open note's latest row. A note the db no longer holds sends
     /// its screen back to where it was opened.
@@ -80,10 +99,10 @@ impl App {
         match k {
             "m" => self.mark(vec![n.id], n.unread()),
             "f" if n.delivery == "waiting" => {
-                let (label, name) = (n.label(), &n.session_name);
+                let name = &n.session_name;
                 self.say(
                     format!(
-                        "{label} has a reply waiting for {name}; it is sent when {name} is back"
+                        "this note has a reply waiting for {name}; it is sent when {name} is back"
                     ),
                     false,
                 );
@@ -184,7 +203,7 @@ impl App {
         } else if res.waiting {
             format!("reply queued: sent when {name} is back")
         } else {
-            res.describe()
+            screen_line(&res.describe())
         };
         self.leave_note(&flash, res.ok || res.waiting);
         self.clamp_cursor();
@@ -225,7 +244,7 @@ impl App {
                 } else {
                     format!("#{}", n.task)
                 };
-                let flash = format!("{} → {to}", n.label());
+                let flash = format!("note → {to}");
                 if self.note.id == n.id {
                     self.note.task = n.task;
                 }

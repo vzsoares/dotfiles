@@ -7,6 +7,17 @@ use zen_inbox::text::clip;
 use super::pass::NOTE_HINT;
 use super::{App, Msg, Screen, Snap};
 
+/// Why the popup did not open. Attaching by hand only helps a running agent.
+pub(super) fn popup_failed(name: &str, sid: &str, error: &str) -> String {
+    if error == format!("agent session am_{sid} is not running") {
+        return format!("talk popup failed: {name} is not running; c to chat with the agent");
+    }
+    format!(
+        "talk popup failed: {error}; c to chat with the agent, or attach: {}",
+        attach_command(sid)
+    )
+}
+
 /// How a talk ended.
 #[derive(Debug)]
 pub(crate) struct Talked {
@@ -126,11 +137,7 @@ impl App {
         };
         let open: Vec<Decision> = m.open.into_iter().filter(|d| !self.locked(d)).collect();
         if !m.error.is_empty() {
-            let flash = format!(
-                "talk popup failed: {}; c to chat with the agent, or attach: {}",
-                m.error,
-                attach_command(&self.sid)
-            );
+            let flash = popup_failed(&self.sname, &self.sid, &m.error);
             self.finish_talk(&[], flash);
         } else if open.is_empty() {
             self.finish_talk(&[], "nothing open".into());

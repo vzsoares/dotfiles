@@ -11,6 +11,7 @@ use zen_inbox::pass::Outcome;
 use zen_inbox::send::is_deferred;
 use zen_inbox::store::{Inbox, age, parse_stamp};
 
+use super::notes::screen_line;
 use super::{App, CHIEF_POLL_EVERY, FLASH, Msg, Screen, Snap, since};
 use crate::input::fit;
 use crate::view::{LOST, Now};
@@ -128,7 +129,7 @@ fn pass_flash(outcomes: &[Outcome]) -> (String, bool) {
     let mut parts: Vec<String> = outcomes
         .iter()
         .filter(|o| o.failed)
-        .map(|o| o.text.clone())
+        .map(|o| screen_line(&o.text))
         .collect();
     let sent: Vec<String> = outcomes
         .iter()
@@ -359,7 +360,7 @@ impl App {
                 Err(e) => (Vec::new(), Err(e)),
                 Ok(ib) => ib.pass(),
             };
-            let lines: Vec<&str> = outcomes.iter().map(|o| o.text.as_str()).collect();
+            let lines: Vec<String> = outcomes.iter().map(|o| screen_line(&o.text)).collect();
             let ok = done.is_ok() && pass_flash(&outcomes).1;
             let flash = match done {
                 Err(e) => e.msg,

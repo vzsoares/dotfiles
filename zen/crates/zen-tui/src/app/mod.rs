@@ -536,6 +536,18 @@ fn key_name(k: &KeyEvent) -> String {
     mods + &base
 }
 
+/// The guard's reason in the user's words: it names environment variables.
+fn plain_why(why: &str) -> String {
+    let mut parts: Vec<&str> = why.split("; ").collect();
+    for p in &mut parts {
+        if p.ends_with(" is set") {
+            *p = "this panel runs inside an agent session";
+        }
+    }
+    parts.dedup();
+    parts.join("; ")
+}
+
 fn since(at: Option<Now>, now: Now) -> i64 {
     at.map_or(i64::MAX, |t| (now - t).num_seconds())
 }
@@ -604,7 +616,7 @@ impl App {
             talk_told: String::new(),
             talk_open: Vec::new(),
             marked: HashSet::new(),
-            prod_block: access.reason.clone(),
+            prod_block: plain_why(&access.reason),
             cockpit: access.via_cockpit,
             confirm: String::new(),
             confirm_rev: 0,
@@ -1021,6 +1033,7 @@ impl App {
     /// A refusal locks prod asks until a restart and drops the staged picks
     /// that rested on it; a failed check changes nothing.
     fn reject_cockpit(&mut self, (verdict, why): (Cockpit, String)) {
+        let why = plain_why(&why);
         let text = if verdict == Cockpit::Refused {
             self.user.store(false, Ordering::Relaxed);
             self.cockpit = false;

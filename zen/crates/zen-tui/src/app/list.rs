@@ -12,6 +12,7 @@ use zen_inbox::store::{Decision, KIND_MANUAL, age, compare_id};
 use zen_inbox::text::plain;
 
 use super::layout::Key;
+use super::notes::screen_line;
 use super::{App, Msg, Screen, state};
 use crate::line::{BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, PLAIN, clip};
 use crate::view::{self, Row, ThreadHead, plural};
@@ -426,7 +427,7 @@ impl App {
             out.push(WaitRow {
                 target: Target::Reply(n.id),
                 name: n.session_name.clone(),
-                label: format!("waiting reply {} to {}", n.label(), n.session_name),
+                label: format!("waiting reply to {}", n.session_name),
                 reason: n.delivery_error.clone(),
                 oldest: n.replied_at.clone(),
                 n: 1,
@@ -480,7 +481,7 @@ impl App {
             failed(Target::Answers(b.session_id.clone()), &label);
         }
         for n in &self.snap.failed_notes {
-            let mut label = format!("retry reply {} to {}", n.label(), n.session_name);
+            let mut label = format!("retry reply to {}", n.session_name);
             if !n.delivery_error.is_empty() {
                 label += &format!(" · {}", n.delivery_error);
             }
@@ -949,20 +950,21 @@ impl App {
     fn retry_row(&mut self, row: &Target) {
         match row {
             Target::Answers(sid) => {
-                let sid = sid.clone();
-                let busy = format!("Retrying delivery to {}…", self.undelivered_name(&sid));
+                let (sid, name) = (sid.clone(), self.undelivered_name(sid));
+                let busy = format!("Retrying delivery to {name}…");
                 self.retry_with(busy, move |ib| {
                     let Some(res) = ib.retry(&sid)? else {
-                        return Ok((format!("no failed delivery for session {sid}"), false));
+                        return Ok((format!("no failed delivery for {name}"), false));
                     };
-                    Ok((ib.describe(Some(&res), &sid, "", "")?, res.ok))
+                    let line = ib.describe(Some(&res), &sid, "", &name)?;
+                    Ok((screen_line(&line), res.ok))
                 });
             }
             Target::Reply(id) => {
                 let id = *id;
-                self.retry_with(format!("Retrying reply n{id}…"), move |ib| {
+                self.retry_with("Retrying reply…".into(), move |ib| {
                     let res = ib.retry_note(id)?;
-                    Ok((res.describe(), res.ok))
+                    Ok((screen_line(&res.describe()), res.ok))
                 });
             }
             Target::Chats => self.pass_now(),

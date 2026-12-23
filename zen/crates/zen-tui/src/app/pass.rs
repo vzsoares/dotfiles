@@ -10,6 +10,7 @@ use zen_inbox::store::{ANSWER_NOTE, Decision, Inbox, KIND_MANUAL, Result, compar
 use zen_inbox::text::plain;
 
 use super::layout::{Item, item, question_menu};
+use super::notes::screen_line;
 use super::{App, Msg, Screen, Snap, Then};
 use crate::line::clip;
 use crate::view::{self, plural};
@@ -580,7 +581,7 @@ impl App {
             let done = c
                 .inbox()
                 .and_then(|ib| record(&ib, &mut m, &staged, &sid, &name, &note));
-            m.flash = done.unwrap_or_else(|e| e.msg);
+            m.flash = screen_line(&done.unwrap_or_else(|e| e.msg));
             m.snap = c.load(&w);
             Some(Msg::Sent(m))
         });
