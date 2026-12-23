@@ -76,7 +76,7 @@
 [0;2mFailed deliveries, one thread per task (prod first) holding its asks and notes, notes[0m       [0m
 [0;2mwithout a task, then held answers, most urgent first. S opens every agent session, including[0m
 [0;2mroles without an open ask. enter opens the row under the cursor (a thread opens its[0m         [0m
-[0;2mtimeline), z or →← folds a thread, a answers a session's asks (on a thread header, that[0m     [0m
+[0;2mtimeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that[0m
 [0;2mthread's), f replies to a note, m marks a note read or unread (a thread: all its notes[0m      [0m
 [0;2mread), M marks them all read, T moves a note to another task, r retries a failed delivery, c[0m
 [0;2mwrites to chief (about the thread under the cursor).[0m                                        [0m

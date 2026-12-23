@@ -202,11 +202,14 @@ fn a_typed_note_is_named_in_every_round_and_an_emptied_one_ends_on_its_thread() 
     // The session's round holds the same approval: it must not send silently.
     full_round(&mut d);
     d.keys(&["a", "a", "y", "a"]);
-    d.shows("typed note not sent: Send with note sends it");
+    d.shows("typed note from #10 not sent: Send with note sends it");
+    d.keys(&["n"]);
+    d.shows("from #10 · note for");
+    d.keys(&["esc"]);
     leave(&mut d);
     d.focus_on("#20 ");
     d.keys(&["o", "a"]);
-    d.shows("typed note not sent");
+    d.shows("typed note from #10 not sent");
     // The round's last asks close elsewhere: back on the thread.
     d.sql("UPDATE decisions SET status = 'withdrawn' WHERE task = '20'");
     assert_eq!(d.app.scr, Screen::Thread, "{}", d.view());

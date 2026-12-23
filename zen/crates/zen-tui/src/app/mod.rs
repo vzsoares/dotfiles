@@ -486,6 +486,8 @@ pub(crate) struct App {
     /// Unsent text stays with the note, session or task it was typed on.
     reply: Kept<i64>,
     review_note: Kept<String>,
+    /// Per session, the thread of the round its note was typed in.
+    note_task: HashMap<String, Option<String>>,
     chief_box: Kept<String>,
     /// q was refused once over unsent text.
     quit_asked: bool,
@@ -665,6 +667,7 @@ impl App {
             ti: tb(pass::NOTE_HINT),
             reply: Kept::new(tb(notes::REPLY_HINT)),
             review_note: Kept::new(tb(pass::NOTE_HINT)),
+            note_task: HashMap::new(),
             chief_box: Kept::new(tb(chief::HINT)),
             quit_asked: false,
             free_id: String::new(),

@@ -41,8 +41,8 @@
 [0;2mmost urgent first. S opens every agent session, including[0m   [0m
 [0;2mroles without an open ask. enter opens the row under the[0m    [0m
 [0;2mcursor (a thread opens its timeline), z or →← folds a[0m       [0m
-[0;2mthread, a answers a session's asks (on a thread header, that[0m
-[0;2mthread's), f replies to a note, m marks a note read or[0m      [0m
+[0;2mthread, a answers a session's asks (on a header offering it,[0m
+[0;2mthat thread's), f replies to a note, m marks a note read or[0m [0m
 [0;2munread (a thread: all its notes read), M marks them all[0m     [0m
 [0;2mread, T moves a note to another task, r retries a failed[0m    [0m
 [0;2mdelivery, c writes to chief (about the thread under the[0m     [0m

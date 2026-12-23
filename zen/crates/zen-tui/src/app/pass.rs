@@ -1041,6 +1041,10 @@ impl App {
                 let root = zen_inbox::attach::root(&self.home);
                 self.review_note
                     .open(&self.sid, || TextBox::new(NOTE_HINT, root));
+                if self.review_note.now.is_blank() {
+                    let task = self.p.as_ref().and_then(|p| p.task.clone());
+                    self.note_task.insert(self.sid.clone(), task);
+                }
                 self.scr = Screen::ReviewNote;
             }
             "change" => self.open_jump(),
@@ -1055,6 +1059,19 @@ impl App {
         let noted = !self.review_note.now.is_blank();
         let at = REVIEW_MENU.iter().position(|(_, v)| *v == "note");
         self.cursor = at.filter(|_| noted).unwrap_or(0);
+    }
+
+    /// Where the session's typed note came from, when not this round.
+    pub(super) fn note_origin(&self) -> Option<String> {
+        if !self.has_typed_note() {
+            return None;
+        }
+        let typed = self.note_task.get(&self.sid)?;
+        let here = self.p.as_ref().and_then(|p| p.task.as_ref());
+        (typed.as_ref() != here).then(|| match typed {
+            Some(task) => format!("from #{task}"),
+            None => "from the whole session".into(),
+        })
     }
 
     /// Whether the session holds a typed note: every one of its rounds says so.

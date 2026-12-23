@@ -284,7 +284,13 @@ impl App {
                 &self.talk_open,
             ),
             Screen::TalkNote => self.titled_box("note (optional)"),
-            Screen::ReviewNote => self.titled_box(&self.note_prompt()),
+            Screen::ReviewNote => {
+                let title = match self.note_origin() {
+                    Some(origin) => format!("{origin} · {}", self.note_prompt()),
+                    None => self.note_prompt(),
+                };
+                self.titled_box(&title)
+            }
             Screen::Note => self.view_note(),
             Screen::Reply => {
                 let to = format!("reply to {}  {}", self.note.session_name, self.note.title);
@@ -723,8 +729,11 @@ impl App {
         };
         let mut full = lines(wrap_rest(&head, self.w, "", "  "), PLAIN);
         if self.has_typed_note() {
-            let kept = "typed note not sent: Send with note sends it";
-            full.extend(lines(wrap_rest(kept, self.w, "", "  "), BANNER));
+            let from = self
+                .note_origin()
+                .map_or(String::new(), |o| format!(" {o}"));
+            let kept = format!("typed note{from} not sent: Send with note sends it");
+            full.extend(lines(wrap_rest(&kept, self.w, "", "  "), BANNER));
         }
         for warning in self.hold_warnings() {
             full.extend(lines(wrap_rest(&warning, self.w, "", "  "), BANNER));
