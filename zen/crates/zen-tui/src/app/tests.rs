@@ -480,10 +480,6 @@ fn look(c: &Cell) -> (String, Color, Color, Modifier) {
     if blank {
         (m, fg) = (Modifier::empty(), Color::Reset);
     }
-    // Go colours code by token, this panel in one colour.
-    if c.bg == Color::Indexed(8) {
-        fg = Color::Reset;
-    }
     (c.symbol().to_owned(), fg, c.bg, m)
 }
 
@@ -532,16 +528,16 @@ fn ansi(b: &Buffer) -> String {
     b.content.chunks(w).map(row).collect::<Vec<_>>().join("\n")
 }
 
-/// Every recorded frame of the Go panel, text and colours, from the same db,
-/// sessions, clock and keys. A step this panel shows differently on purpose is
-/// kept in `frames-rust/`; `ZEN_FRAMES_WRITE=1` rewrites those.
+/// Every recorded frame, text and colours, from the same db, sessions, clock
+/// and keys. `ZEN_FRAMES_WRITE=1` rewrites them after an intended change.
 #[test]
-fn frames_match_the_go_panel() {
-    if !pinned("frames_match_the_go_panel") {
+fn frames_match_the_recorded_screens() {
+    if !pinned("frames_match_the_recorded_screens") {
         return;
     }
     let cases: Value = serde_json::from_str(&read("scenarios.json")).unwrap_or_default();
     let only = std::env::var("ZEN_FRAME").unwrap_or_default();
+    let rewrite = std::env::var_os("ZEN_FRAMES_WRITE").is_some();
     let (mut seen, mut bad) = (0, Vec::new());
     for c in cases.as_array().into_iter().flatten() {
         let s = |k: &str| c[k].as_str().unwrap_or_default();
@@ -558,49 +554,24 @@ fn frames_match_the_go_panel() {
                 reason: "CLAUDECODE is set".into(),
             };
             let mut d = Drv::new(&name, s("seed"), w.into(), h.into(), &access);
-            let golden = read(&format!("frames/{name}.ansi"));
-            let own = Path::new(DATA).join(format!("frames-rust/{name}.ansi"));
-            let owned = std::fs::read_to_string(&own).unwrap_or_default();
-            let rewrite = std::env::var_os("ZEN_FRAMES_WRITE").is_some();
+            let file = Path::new(DATA).join(format!("frames/{name}.ansi"));
+            let golden = std::fs::read_to_string(&file).unwrap_or_default();
             let mut kept = String::new();
-            let mut index = 0;
             let mut frames = golden.split("=== ");
-            assert_eq!(frames.next(), Some(""), "{name}");
+            assert!(rewrite || frames.next() == Some(""), "{name}: no golden");
             let mut check = |d: &Drv, step: &str| {
-                let want = frames.next().and_then(|f| f.split_once('\n'));
-                assert_eq!(want.map(|f| f.0), Some(step), "{name}: the golden is stale");
-                let mut want = parse(want.map_or("", |f| f.1), w, h);
                 let got = d.cells();
                 seen += 1;
-                index += 1;
-                let differs = |want: &Buffer| {
-                    (0..want.content.len()).find(|&i| {
-                        let (a, b) = (&want.content[i], &got.content[i]);
-                        // Go tints the text box's rows; here they stay plain.
-                        let boxed = want.content[i - i % usize::from(w)].symbol() == "┃";
-                        if boxed {
-                            a.symbol() != b.symbol()
-                        } else {
-                            look(a) != look(b)
-                        }
-                    })
-                };
                 if rewrite {
-                    if differs(&want).is_some() {
-                        kept += &format!("=== {index} {step}\n{}\n", ansi(&got));
-                    }
+                    kept += &format!("=== {step}\n{}\n", ansi(&got));
                     return;
                 }
-                let head = format!("{index} {step}\n");
-                let mine = owned.split("=== ").find_map(|f| f.strip_prefix(&head));
-                if let Some(f) = mine {
-                    assert!(
-                        differs(&want).is_some(),
-                        "{name} after {step}: frames-rust is not needed"
-                    );
-                    want = parse(f, w, h);
-                }
-                if let Some(i) = differs(&want) {
+                let want = frames.next().and_then(|f| f.split_once('\n'));
+                assert_eq!(want.map(|f| f.0), Some(step), "{name}: the golden is stale");
+                let want = parse(want.map_or("", |f| f.1), w, h);
+                let differs = (0..want.content.len())
+                    .find(|&i| look(&want.content[i]) != look(&got.content[i]));
+                if let Some(i) = differs {
                     let (x, y) = (i % usize::from(w), i / usize::from(w));
                     bad.push(format!(
                         "{name} after {step}, at {x},{y}: want {:?}, got {:?}\n--- want\n{}\n--- got\n{}",
@@ -629,11 +600,8 @@ fn frames_match_the_go_panel() {
                 d.key(k);
                 check(&d, k);
             }
-            if rewrite && kept.is_empty() {
-                let _ = std::fs::remove_file(&own);
-            } else if rewrite {
-                let made = std::fs::create_dir_all(Path::new(DATA).join("frames-rust"))
-                    .and_then(|()| std::fs::write(&own, kept));
+            if rewrite {
+                let made = std::fs::write(&file, kept);
                 assert!(made.is_ok(), "{made:?}");
             }
         }
@@ -882,7 +850,7 @@ fn text_over_the_cap_goes_as_a_file() {
     let path = pointed(&sent, "[Long message: ", " (");
     assert_eq!(std::fs::read_to_string(path).ok(), Some(long.clone()));
 
-    // A reply too: the Go panel cut it at the cap.
+    // A reply too: it is never cut at the cap.
     d.focus_on("Swept");
     d.key("f");
     d.event(Event::Paste(long.clone()));
@@ -1133,6 +1101,73 @@ fn you_ran_it_is_recorded_only_for_the_text_that_was_copied() {
     d.keys(&["y", "1", "y"]);
     d.shows("recorded: you ran it");
     assert_ne!(d.ask("926.1").confirmed_at, "");
+}
+
+#[test]
+fn a_cockpit_is_verified_before_a_run_is_recorded() {
+    if !pinned("a_cockpit_is_verified_before_a_run_is_recorded") {
+        return;
+    }
+    for verdict in [None, Some(Cockpit::Refused), Some(Cockpit::Unknown)] {
+        let mut d = Drv::new("cockpit-ran", "rich", 92, 29, &cockpit());
+        d.focus_on("#926");
+        d.keys(&["enter", "enter", "y", "1"]);
+        d.fake.w().verdict = verdict.map(|v| (v, "why".into()));
+        d.key("y");
+        assert_eq!(d.fake.w().verified, 1);
+        assert_eq!(d.ask("926.1").confirmed_at.is_empty(), verdict.is_some());
+        assert_eq!(d.app.is_user(), verdict != Some(Cockpit::Refused));
+    }
+}
+
+#[test]
+fn what_changes_while_the_cockpit_is_checked_is_neither_approved_nor_recorded() {
+    if !pinned("what_changes_while_the_cockpit_is_checked_is_neither_approved_nor_recorded") {
+        return;
+    }
+    for (at, keys, change) in [
+        (
+            "#680 ",
+            &["enter", "enter", "a"][..],
+            "UPDATE decisions SET status = 'withdrawn', rev = 9 WHERE id = '680.1'",
+        ),
+        (
+            "#926",
+            &["enter", "enter", "y", "1"][..],
+            "UPDATE decisions SET rev = 9 WHERE id = '926.1'",
+        ),
+    ] {
+        let mut d = Drv::new("changed-mid-check", "rich", 92, 29, &cockpit());
+        d.focus_on(at);
+        d.keys(keys);
+        d.app
+            .update(Msg::Term(Event::Key(KeyCode::Char('y').into())));
+        let check: Vec<Cmd> = std::mem::take(&mut d.app.out);
+        d.db(|ib| ib.exec(change, []));
+        d.send(Msg::DbChanged);
+        d.app.out.extend(check);
+        d.settle();
+        assert_eq!(d.fake.w().verified, 1, "{at}");
+        assert!(d.db(Inbox::drafts).is_empty(), "{at}");
+        assert_eq!(d.ask("926.1").confirmed_at, "");
+        assert_eq!(d.ask("680.1").answer_option, "");
+    }
+}
+
+#[test]
+fn a_note_never_closes_a_prod_or_manual_ask() {
+    if !pinned("a_note_never_closes_a_prod_or_manual_ask") {
+        return;
+    }
+    let d = Drv::open("close-by-note", "rich");
+    for id in ["680.1", "929.1"] {
+        let r = d
+            .ctx
+            .inbox()
+            .and_then(|ib| ib.close_by_note(id, "n", None).map(drop));
+        assert!(r.is_err(), "{id}");
+        assert_eq!(d.ask(id).status, "open", "{id}");
+    }
 }
 
 // ------------------------------------------------------------------ events --

@@ -54,9 +54,6 @@ flameshot/    # screenshot tool (Catppuccin Mocha); i3 binds Print / mod+Shift+P
 gnupg/        # gpg-agent.conf; macos.conf / linux.conf are full per-OS files
               #   (gpg-agent.conf has no import directive, unlike alacritty's
               #   toml), linked to ~/.gnupg/gpg-agent.conf by ./link
-inbox/        # zen-inbox decision inbox (Go, Bubble Tea panel); the
-              #   inbox/zen-inbox launcher rebuilds into ~/.cache/zen/bin
-              #   when a source changed -- see its README
 launchd/      # macOS launchd agent for zen-report (local.zen.report, every minute);
               #   `launchd/link` renders the plist into ~/Library/LaunchAgents
 nanduti/      # nanduti (Rust agent-manager) config: settings, launch
@@ -104,15 +101,16 @@ zen/          # Rust workspace: one `zen` binary for the ported zen-* tools
               #   zen-git runs git for opt-in zen commit/merge/release.
               #   Keep LINKS on Python until each approved switch.
               #   Tests, 7-day soak and rollback in zen/README.md.
-              #   `zen telemetry`
-              #   and `zen inbox` (CLI and watch cockpit) built, LINKS still
-              #   on Go until the soak ends;
-              #   inbox cases: zen/tests/parity/gen/inbox.py); zen-am is its agent-manager
-              #   client crate, zen-flowdb its zen-flow.db access, zen-inbox the
-              #   inbox store and CLI, zen-tui the cockpit (`zen inbox watch`;
-              #   Go frames to match: zen/crates/zen-tui/testdata/record.sh); ./link-bin builds it
-              #   to ~/.cache/zen/bin/zen and links `name:zen:<script>` LINKS
-              #   entries to it; `ZEN_RUST=0 ./link-bin` relinks the scripts.
+              #   `zen telemetry` built, LINKS still on Go until the soak ends.
+              #   zen-inbox is `zen inbox` (CLI and `watch` cockpit; no
+              #   fallback script, docs in zen/README.md, parity cases from
+              #   gen/inbox.py check against goldens only). zen-am is its
+              #   agent-manager client crate, zen-flowdb its zen-flow.db
+              #   access, zen-inbox the inbox store and CLI, zen-tui the
+              #   cockpit (recorded screens: zen/crates/zen-tui/testdata/).
+              #   ./link-bin builds it to ~/.cache/zen/bin/zen and links
+              #   `name:zen[:<script>]` LINKS entries to it; `ZEN_RUST=0
+              #   ./link-bin` relinks the scripts.
               #   test: `cd zen && cargo test` (parity vs the old scripts);
               #   `bash scripts/test_link_bin.sh`
 zen.json      # personal settings (bell, git fetch, wrapup) read via

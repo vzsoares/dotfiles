@@ -1,4 +1,4 @@
-//! The fold state kept across restarts, in the file the Go panel also uses.
+//! The fold state kept across restarts.
 
 use std::fs;
 use std::io;

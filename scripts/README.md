@@ -33,7 +33,7 @@ or the same session for merge after rollback.
 | `lock.sh` | `zen-lock` | `zen-lock <name> [--wait SECS] -- <cmd>` runs cmd holding `~/.cache/zen/<name>.lock` (mkdir, owner file, released on exit/INT/TERM; stale owner taken over; a takeover guard left by a killed waiter expires after 60 s or when its pid dies; exit 75 on timeout). Waiters get the lock in arrival order: each drops a ticket in `~/.cache/zen/<name>.queue/` (session, pid, host, command) and only the oldest live ticket may take the lock; a ticket whose pid is gone is pruned by the next poll, and a waiter still on an older zen-lock (no ticket) is simply not ordered. Quiet by default: full output goes to `~/.cache/zen/lock-logs/*.log` (pruned past 7 days), only the last 40 lines plus `zen-lock: <name> exit N · waited Ns · ran Ns · log <path>` print, and the exit status passes through; each run appends a tab-separated line (UTC time, name, session, waited, ran, exit, command cut to 200) to `~/.cache/zen/lock-stats.tsv`. Don't pipe it through grep/head/tail. `status <name>` (holder, then the queue in order with session, wait so far and command; also reports a leftover guard), `break <name>` (also removes it). Tests: `bash scripts/test_lock.sh`. |
 | `resume-watch.sh` | `zen-resume-watch` | Always-on watcher in chief's `resume-watch` terminal: every minute revives a dead, unarchived `chief` (at most once per 5 min); every 5 min sends `agent-manager send` "limit has reset" to running claude sessions whose screen shows a usage limit, once a haiku probe passes (re-probed every 10 min; a passing probe at first sight ignores the screen); a failed send is retried at the next 3 scans without a probe, then dropped; every minute pass also runs `zen-rotate tick` (never while a confirmed limit is waited out; a failing or missing `zen-rotate` prints one line); every 5th pass runs `zen-inbox delivery scan`, the backstop for a closed cockpit (a failing or missing `zen-inbox` prints one line). `--once` runs one pass; `ZEN_RESUME_PROBE_WAIT` sets the probe interval; `ZEN_RESUME_STATE=<dir>` keeps the seen/pending state across runs. With `resume.limit_switch` true (off by default) the Rust watcher also offers `zen-resume-watch switch <id>`, which moves a limited session to Codex (`docs/wiki/architecture/limit-switch.md`); the script has no switch. Tests: `bash scripts/test_resume_watch.sh`. Ported to `zen/` (Rust); the script is the fallback until the soak ends. |
 | `rotate.py` | `zen-rotate` | Restarts chief and the orchestrator in place every 6 h (`zen.json` `rotate`, both roles off by default): asks the session for a handoff note in `~/.cache/zen/handoff/<role>/`, types `/clear` once it answers `HANDOFF_READY` at rest, and resumes it from the note plus its saved prompt; the session id never changes. `tick` (run by `zen-resume-watch`), `status [--json]`, `now <role>` / `now --session <id> [--saved <name>]`, `check-note <path>`, `resume <role>`. Tests: `uv run scripts/test_rotate.py`. See `docs/wiki/architecture/agent-rotation.md`. Ported to `zen/` (Rust); the script is the fallback until the soak ends. |
-| `../inbox/` (Go) | `zen-inbox` | Decision inbox: agents `ask`, a Bubble Tea watcher answers by pick, free text or talk; batched delivery. See `inbox/README.md`. |
+| `../zen/` (Rust) | `zen-inbox` | Decision inbox: agents `ask`, the `watch` cockpit answers by pick, free text or talk; batched delivery. See `zen/README.md`. |
 | `telemetry/` (Go) | `zen-telemetry` | Hook that logs every agent tool call to `zen-flow.db`; weekly time-sink report for chief; `fill` writes missing session meta (run by `zen-am-prune --apply`). |
 | `pgp.py` | `zen-pgp` | gum-driven `gpg` encrypt/decrypt helper (symmetric or to a recipient key). |
 | `env-build.py` | `zen-env` | Resolves `.env.example` parameters from AWS SSM Parameter Store. |
@@ -248,7 +248,7 @@ Answers, note replies and `c` chats for a session that is down (listed, not arch
 dead) are kept as `waiting` and sent by the panel's 15 s pass, or `retry --waiting`,
 once it is live again; an archived or missing asker is a failed delivery.
 Exit codes: 0 ok · 1 not found or wrong state · 2 usage · 3 recorded, delivery
-failed or waiting · 4 vault, db or Go unavailable. `approval use` consumes a prod-action ask
+failed or waiting · 4 vault or db unavailable. `approval use` consumes a prod-action ask
 once (exit 1 with the reason when it does not match); `check` never consumes; amend
 of a prod-action ask is refused. `--match` takes no id and picks the oldest approved
 unused ask bound to all four fields. `git/hooks/pre-push` (global `core.hooksPath`
@@ -261,15 +261,15 @@ the pushed commits (`git/secret-scan.sh`): gitleaks with `git/gitleaks.toml` and
 each pushed tip's own committed `.gitleaks.toml`/`.gitleaksignore` on every
 push, ggshield on `github.com/vzsoares/*` remotes (a skip line when it cannot
 run), and a finding refuses the push with ignore/rotate steps. `--no-verify` skips
-it; see `docs/wiki/architecture/release-tooling.md`. `watch` is a Bubble Tea panel: one row per
+it; see `docs/wiki/architecture/release-tooling.md`. `watch` is the cockpit panel: one row per
 asking session; opening one shows each task's title, brief and asker, then its
 questions. Answer walks them (`a`-`d` pick, `f` free text, `s` skip, `t` talk, `v`
 view full, `esc` back), a review screen sends them; nothing is recorded before Send.
 The open session updates live: amended questions show their new text, ones answered
 elsewhere leave the walk, new ones join it. Talk opens `tmux display-popup` on
 `tmux -L agentmgr attach -t am_<session>`, then asks which decisions it settled.
-It is a Go binary: `inbox/zen-inbox` rebuilds it into `~/.cache/zen/bin` when a
-source changed (see `inbox/README.md`). See `docs/wiki/architecture/decision-inbox.md`.
+It is part of the Rust `zen` binary, built and linked by `./link-bin` (see
+`zen/README.md`). See `docs/wiki/architecture/decision-inbox.md`.
 
 ### zen-board
 ```
@@ -389,7 +389,7 @@ bash scripts/test_bell.sh
 
 `scripts/conftest.py` gives every test a temp global git config with an empty `core.hooksPath`, so the user's global hooks never run in a temp repo.
 
-`zen-inbox` is Go: `cd inbox && go test -race ./...`.
+`zen-inbox` is in `zen/`: `cd zen && cargo test`.
 
 ### zen-config
 ```

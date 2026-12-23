@@ -79,7 +79,7 @@ impl App {
     }
 
     fn put_files(&mut self, paths: &[String]) {
-        // Draft folders and screenshot names carry local time, as the Go panel's.
+        // Draft folders and screenshot names carry local time.
         let now = self.now().with_timezone(&Local);
         let done = match self.scr {
             Screen::Model => return,

@@ -1,210 +1,210 @@
-=== start
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-[1;35m› Inbox · all clear[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
-=== ?
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-[1;35m› Inbox · all clear[0m
-[2mFailed deliveries, one thread per task (prod first) holding its asks and notes, notes[0m
-[2mwithout a task, then held answers, most urgent first. S opens every agent session, including[0m
-[2mroles without an open ask. enter opens the row under the cursor (a thread opens its[0m
-[2mtimeline), z or →← folds a thread, a answers a session's asks, f replies to a note, m marks[0m
-[2ma note read or unread (a thread: all its notes read), M marks them all read, T moves a note[0m
-[2mto another task, r retries a failed delivery, c writes to chief (about the thread under the[0m
-[2mcursor).[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
-=== ?
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-[1;35m› Inbox · all clear[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
-=== enter
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1m                               All clear · nothing to act on[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
-=== esc
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-[1;35m› Inbox · all clear[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
-=== c
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-message chief
-[40m[37m┃ [0m[0m[40m[7mm[0m[0m[40m[38;5;240message to chief[0m[0m                                                                          
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                                                                         
-
-
-[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m cancel
-=== esc
-[1mcockpit · all clear[0m                                                                [2mquota n/a[0m
-[1;35m› Inbox · all clear[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
+=== 1 start
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
+=== 2 ?
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
+[0;2mFailed deliveries, one thread per task (prod first) holding its asks and notes, notes[0m       [0m
+[0;2mwithout a task, then held answers, most urgent first. S opens every agent session, including[0m
+[0;2mroles without an open ask. enter opens the row under the cursor (a thread opens its[0m         [0m
+[0;2mtimeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that[0m
+[0;2mthread's), f replies to a note, m marks a note read or unread (a thread: all its notes[0m      [0m
+[0;2mread), M marks them all read, T moves a note to another task, r retries a failed delivery, c[0m
+[0;2mwrites to chief (about the thread under the cursor).[0m                                        [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                                           [0m
+=== 3 ?
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
+=== 4 enter
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                               [0;1mAll clear · nothing to act on[0m                                [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m back                                                    [0m
+=== 5 esc
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
+=== 6 c
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0mmessage chief                                                                               [0m
+[0m┃ [0;7mm[0;2message to chief[0m                                                                          [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m┃                                                                                           [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m cancel[0;2m · [0;1mctrl+v[0m paste                                     [0m
+=== 7 esc
+[0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m

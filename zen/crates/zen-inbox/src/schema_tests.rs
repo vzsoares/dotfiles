@@ -4,7 +4,7 @@ use zen_flowdb::rusqlite::{Connection, types::Value};
 
 use super::*;
 
-/// `sqlite3 .schema` of a database the Go zen-inbox created.
+/// `sqlite3 .schema` of a v19 database.
 const GO_SCHEMA: &str = include_str!("../testdata/go_schema_v19.sql");
 
 struct Dir(PathBuf);
@@ -73,7 +73,7 @@ fn layout(conn: &Connection) -> Vec<(String, Vec<String>)> {
 }
 
 #[test]
-fn a_fresh_database_has_the_go_schema() {
+fn a_fresh_database_has_the_recorded_schema() {
     let d = Dir::new("fresh");
     let conn = open(&d.0.join("new/zen-flow.db"));
     assert!(conn.is_ok(), "{conn:?}");
@@ -104,7 +104,7 @@ fn old_databases_move_to_the_current_version_with_their_rows() {
     ] {
         let d = Dir::new(name);
         let path = d.0.join("zen-flow.db");
-        // The Go binary that wrote these does not enforce foreign keys.
+        // The dumps were written without foreign keys enforced.
         let old = Connection::open(&path).and_then(|c| {
             c.execute_batch("PRAGMA foreign_keys = OFF")?;
             c.execute_batch(sql).map(|()| c)

@@ -1,210 +1,180 @@
-=== start
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-[1;35m› Inbox · 7 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m
-
-[33mNo task · 1 unread[0m
-[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
-[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mM[0m all read[2m · [0m[1mS[0m agents[2m · [0m[1m?[0m help[2m · [0m[1mq[0m quit
-=== open 926
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-#926
-asked by spec-s4 · waiting · 20m
-
-926.1  Run the deploy steps now?
-  Two commands:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust build[0m[100m [0m
-
-  then
-
-  [90m[2] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust deploy[0m[100m [0m
-a) Run
-b) Hold
-[1;35m› Answer[0m
-  Review all
-  Talk
-  Back
-
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mr[0m review[2m · [0m[1mt[0m talk[2m · [0m[1mS[0m account[2m · [0m[1mp[0m provider[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
-=== enter
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-[1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.
-#926
-asked by spec-s4 · waiting · 20m
-
-926.1  Run the deploy steps now?
-  Two commands:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust build[0m[100m [0m
-
-  then
-
-  [90m[2] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust deploy[0m[100m [0m
-a) Run
-b) Hold
-[1;35m› a[0m
-  b
-  Free text
-  Skip
-  Talk
-  View full
-  Back
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list
-[1m?[0m help
-=== y
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-[1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.
-[33m» copy which block? press its number[0m
-#926
-asked by spec-s4 · waiting · 20m
-
-926.1  Run the deploy steps now?
-  Two commands:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust build[0m[100m [0m
-
-  then
-
-  [90m[2] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust deploy[0m[100m [0m
-a) Run
-b) Hold
-[1;35m› a[0m
-  b
-  Free text
-  Skip
-  Talk
-  View full
-  Back
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list
-[1m?[0m help
-=== 2
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-[1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.
-[33m» copied 2 · Did you run it? type y (any other key: no, copy another)[0m
-#926
-asked by spec-s4 · waiting · 20m
-
-926.1  Run the deploy steps now?
-  Two commands:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust build[0m[100m [0m
-
-  then
-
-  [90m[2] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust deploy[0m[100m [0m
-a) Run
-b) Hold
-[1;35m› a[0m
-  b
-  Free text
-  Skip
-  Talk
-  View full
-  Back
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list
-[1m?[0m help
-=== y
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-[1;38;5;120mdecision[0m You ran it; the agent skips its run.
-[33m» recorded: you ran it; the agent skips its run[0m
-#926
-asked by spec-s4 · waiting · 20m
-
-926.1  Run the deploy steps now?
-  Two commands:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust build[0m[100m [0m
-
-  then
-
-  [90m[2] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust deploy[0m[100m [0m
-a) Run
-b) Hold
-[1;35m› a[0m
-  b
-  Free text
-  Skip
-  Talk
-  View full
-  Back
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip[2m · [0m[1mt[0m talk[2m · [0m[1mv[0m full[2m · [0m[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list
-[1m?[0m help
-=== a
-[1mcockpit · 2 prod[0m                                                                   [2mquota n/a[0m
-Review: Send records these answers.
-
-926.1  Run the deploy steps now? → a: Run
-[1;35m› Send[0m
-  Send with note
-  Change one
-  Cancel
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mn[0m note[2m · [0m[1m←[0m prev[2m · [0m[1ml[0m list[2m · [0m[1mesc[0m cancel[2m · [0m[1m?[0m help
+=== 1 start
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                                                                [0m
+[0m                                                                                            [0m
+[0;38;5;3mThreads · 5[0m                                                                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m                                    [0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]                                        [0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]                                       [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate                 [0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m                   [0m
+[0m                                                                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                                                                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m                                                [0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m                                                 [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
+=== 3 enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.                       [0m
+[0m#926                                                                                        [0m
+[0masked by spec-s4 · waiting · 20m                                                            [0m
+[0m                                                                                            [0m
+[0m926.1  Run the deploy steps now?                                                            [0m
+[0m  Two commands:                                                                             [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[1] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just build [0m                                                                              [0m
+[0m                                                                                            [0m
+[0m  then                                                                                      [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[2] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just deploy [0m                                                                             [0m
+[0mnothing marked: ↑↓ or a letter picks                                                        [0m
+[0ma) Run                                                                                      [0m
+[0mb) Hold                                                                                     [0m
+[0m  a                                                                                         [0m
+[0m  b                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 4 y
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.                       [0m
+[0;38;5;3m» copy which block? press its number[0m                                                        [0m
+[0m#926                                                                                        [0m
+[0masked by spec-s4 · waiting · 20m                                                            [0m
+[0m                                                                                            [0m
+[0m926.1  Run the deploy steps now?                                                            [0m
+[0m  Two commands:                                                                             [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[1] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just build [0m                                                                              [0m
+[0m                                                                                            [0m
+[0m  then                                                                                      [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[2] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just deploy [0m                                                                             [0m
+[0mnothing marked: ↑↓ or a letter picks                                                        [0m
+[0ma) Run                                                                                      [0m
+[0mb) Hold                                                                                     [0m
+[0m  a                                                                                         [0m
+[0m  b                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 5 2
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.                       [0m
+[0;38;5;3m» copied 2 · Did you run it? type y (any other key: no)[0m                                     [0m
+[0m#926                                                                                        [0m
+[0masked by spec-s4 · waiting · 20m                                                            [0m
+[0m                                                                                            [0m
+[0m926.1  Run the deploy steps now?                                                            [0m
+[0m  Two commands:                                                                             [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[1] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just build [0m                                                                              [0m
+[0m                                                                                            [0m
+[0m  then                                                                                      [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[2] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just deploy [0m                                                                             [0m
+[0mnothing marked: ↑↓ or a letter picks                                                        [0m
+[0ma) Run                                                                                      [0m
+[0mb) Hold                                                                                     [0m
+[0m  a                                                                                         [0m
+[0m  b                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 6 y
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;120mdecision[0m You ran it; the agent skips its run.                                               [0m
+[0;38;5;3m» recorded: you ran it; the agent skips its run[0m                                             [0m
+[0m#926                                                                                        [0m
+[0masked by spec-s4 · waiting · 20m                                                            [0m
+[0m                                                                                            [0m
+[0m926.1  Run the deploy steps now?                                                            [0m
+[0m  Two commands:                                                                             [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[1] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just build [0m                                                                              [0m
+[0m                                                                                            [0m
+[0m  then                                                                                      [0m
+[0m                                                                                            [0m
+[0m  [0;38;5;8m[2] copy[0m                                                                                  [0m
+[0m  [0;38;5;6;100m just deploy [0m                                                                             [0m
+[0mnothing marked: ↑↓ or a letter picks                                                        [0m
+[0ma) Run                                                                                      [0m
+[0mb) Hold                                                                                     [0m
+[0m  a                                                                                         [0m
+[0m  b                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== 7 a
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0mReview: Send records. 1 picked, not sent yet                                                [0m
+[0m                                                                                            [0m
+[0m926.1  Run the deploy steps now? → a: Run                                                   [0m
+[0;1;38;5;5m› Send[0m                                                                                      [0m
+[0m  Send with note                                                                            [0m
+[0m  Change one                                                                                [0m
+[0m  Cancel                                                                                    [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list[0;2m · [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                                 [0m

@@ -1,6 +1,5 @@
 //! What zen-inbox runs outside itself to deliver: agent-manager, zen-chief,
-//! tmux and the attention bell (Go `internal/am`). Each call's argv matches
-//! Go's, so the parity stubs log the same calls.
+//! tmux and the attention bell. The parity cases pin each call's argv.
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -454,6 +453,16 @@ mod tests {
         assert!(!paste_line("❯ [Pasted text #] "));
         assert!(!paste_line("❯ [Pasted text #1 +2] "));
         assert!(!paste_line("❯ hello"));
+        for other in [
+            "❯ 1. Yes",
+            "❯ [Pasted text #1 +12 lines] and more",
+            "❯ fix [Pasted text #1 +12 lines]",
+        ] {
+            assert!(!paste_line(other), "{other}");
+        }
+        assert!(!stuck_paste(
+            "❯ [Pasted text #1]\nworking on it\n──────\n❯ \n──────\n"
+        ));
         assert!(!paste_line("❯ "));
         let framed = "──────\n❯ [Pasted text #3 +4 lines]\n\n──────\n";
         assert!(stuck_paste(framed));

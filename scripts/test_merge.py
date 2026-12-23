@@ -1386,6 +1386,16 @@ def test_configured_checks_run_on_the_commit_that_lands(
     assert " · checks: ok · " in merge.summary_line(state)
 
 
+def test_checks_do_not_inherit_the_virtualenv(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "venv"))
+    _configure(setup, tmp_path, checks=_recipe(tmp_path, 'test -z "$VIRTUAL_ENV"'))
+    _commit(setup.main, "z.txt", "z\n")
+    state = merge.land("task", "dev")
+    assert " · checks: ok · " in merge.summary_line(state)
+
+
 def test_justfile_recipe_wins_over_the_config(
     setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

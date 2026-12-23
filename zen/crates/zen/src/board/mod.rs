@@ -198,7 +198,7 @@ fn wontdo(args: &[String]) -> Result<i32> {
     Ok(0)
 }
 
-/// The agent env variables of inbox/internal/guard: this stops habit, not an attacker.
+/// The agent env variables of zen-tui's guard: this stops habit, not an attacker.
 fn is_agent() -> bool {
     [
         "AGENT_MANAGER_SESSION_ID",

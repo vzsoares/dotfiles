@@ -1,4 +1,4 @@
-//! The Python string behaviour zen-inbox's output keeps (its Go pyfmt package).
+//! The Python string behaviour zen-inbox's output keeps.
 
 use std::sync::LazyLock;
 

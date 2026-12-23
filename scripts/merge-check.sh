@@ -158,11 +158,9 @@ map_path() {
   local p=$1 base stem t
   base="${p##*/}"
   case "$p" in
-    zen/*) zen_checks ;;
-    inbox/*)
-      [ ! -f inbox/go.mod ] || go_module inbox
-      parity
-      sh_test scripts/test_link_bin.sh
+    zen/*)
+      zen_checks
+      # Both drive the zen-inbox built from zen/.
       py_test scripts/test_prepush.py
       py_test scripts/test_release.py
       ;;

@@ -412,7 +412,7 @@ impl App {
         };
         let foot = self.foot_rows(self.scr);
         let room = self.rows().saturating_sub(top.len() + foot);
-        // As the Go panel: the keys keep some air when the pane has it.
+        // The keys keep some air when the pane has it.
         let h = room.min(self.rows().saturating_sub(4)).max(1);
         Frame {
             body: b.view(self.w, h),

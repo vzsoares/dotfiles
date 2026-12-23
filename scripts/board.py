@@ -187,7 +187,7 @@ HIGH = "High"
 AGENT_PRIORITIES = {"low": "Low", "medium": "Medium"}
 PRIORITY_ORDER = [HIGH, "Medium", "Low"]
 
-# Same variables as inbox/internal/guard: this stops habit, not an attacker.
+# Same variables as zen-tui's guard.rs: this stops habit, not an attacker.
 AGENT_ENV = ("AGENT_MANAGER_SESSION_ID", "AGENT_MANAGER_AGENT_PID", "CLAUDECODE")
 ASKING_ROLES = ("", "chief")
 WHY_LIMIT = 300

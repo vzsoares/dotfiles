@@ -154,5 +154,5 @@ restart. `zen-rotate now orchestrator` forces the first one while watching its p
 uv run scripts/test_rotate.py       # fake agent-manager, tmux, zen-inbox, gitleaks; pinned clock
 bash scripts/test_resume_watch.sh   # tick once per pass, none during a limit wait
 bash scripts/test_wrapup.sh         # the hook skips on clear plus marker
-cd inbox && go test -race ./...     # approval open
+cd zen && cargo test                # approval open
 ```

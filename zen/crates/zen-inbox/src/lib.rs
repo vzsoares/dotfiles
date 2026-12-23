@@ -1,6 +1,6 @@
-//! zen-inbox: the decision inbox's store and command line (Go `inbox/`).
-//! Agents ask, the user answers from the watch panel (crate zen-tui). Output and exit codes match the Go
-//! binary; cobra's own usage text does not.
+//! zen-inbox: the decision inbox's store and command line.
+//! Agents ask, the user answers from the watch panel (crate zen-tui). The parity cases pin output
+//! and exit codes.
 
 pub mod am;
 mod approval;

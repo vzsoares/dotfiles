@@ -14,10 +14,8 @@
 //! table's rows in place of the database files. An unswitched LINKS entry
 //! (`"zen-telemetry:scripts/telemetry/bin/zen-telemetry"`) is the old tool
 //! itself; build it with `go build -o bin/zen-telemetry .` before recording.
-//! A case with `"schema": "inbox"` also seeds zen-inbox's current schema. The Go
-//! zen-inbox's LINKS entry is its build launcher, so the old tool is the
-//! binary `cd inbox && go build -o bin/zen-inbox .` leaves; without it, cases
-//! check against their goldens only.
+//! A case with `"schema": "inbox"` also seeds zen-inbox's current schema.
+//! zen-inbox has no old tool: its cases check against their goldens only.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -234,14 +232,8 @@ fn diff(label: &str, want: &Value, got: &Value, compare: &Value, errs: &mut Vec<
     }
 }
 
-/// Old tools whose LINKS entry is a build launcher: the binary it builds.
-const BUILT: &[(&str, &str)] = &[("zen-inbox", "inbox/bin/zen-inbox")];
-
 /// The fallback script of `"zen-<tool>:zen:<script>"` in link-bin's LINKS, if it still exists.
 fn old_source(tool: &str) -> Result<Option<PathBuf>, String> {
-    if let Some((_, built)) = BUILT.iter().find(|(t, _)| *t == tool) {
-        return Ok(Some(Path::new(ROOT).join("..").join(built)).filter(|p| p.is_file()));
-    }
     let link_bin = Path::new(ROOT).join("../link-bin");
     let text = fs::read_to_string(&link_bin).map_err(|e| format!("{}: {e}", link_bin.display()))?;
     let prefix = format!("\"{tool}:");
@@ -283,7 +275,6 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
         fs::create_dir_all(root.join(d)).map_err(|e| e.to_string())?;
     }
     let exe = match which {
-        Impl::Old(src) if BUILT.iter().any(|(t, _)| *t == tool) => src.to_path_buf(),
         Impl::Old(src) => {
             // The script finds its siblings and zen.json from its own path, so it runs from a copy.
             let scripts = root.join("repo/scripts");

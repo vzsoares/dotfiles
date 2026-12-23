@@ -1,7 +1,8 @@
 """Writes the zen-inbox parity cases into zen/tests/parity/cases (stdlib only).
 
     python3 zen/tests/parity/gen/inbox.py
-    cd zen && cargo test --test parity -- --record inbox-   # goldens from the Go binary
+
+The goldens have no tool to record from: after an intended change, edit them by hand.
 """
 import json
 import pathlib

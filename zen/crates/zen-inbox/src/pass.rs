@@ -1,5 +1,4 @@
-//! Note replies, chats to chief and the delivery pass (Go `notes.go` reply
-//! half, `chats.go` send half and `pass.go`).
+//! Note replies, chats to chief and the delivery pass.
 
 use std::collections::HashSet;
 

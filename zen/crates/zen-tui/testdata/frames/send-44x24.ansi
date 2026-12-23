@@ -1,175 +1,150 @@
-=== start
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;35m› Inbox · 7 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 1 unread[0m
-[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
-[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
-
-
-
-
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
-=== open 570
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-#570 Zen board
-  Briefs live in the db today and are read
-  by every panel once a poll. The board has
-  them too.
-asked by spec-s1 (work, dotfiles) · working
-· 2h
-
-570.1  Where do [1mbriefs[0m live?[0m
-│ Both options keep the panel fast. The db
-│ is [36;100mWAL[0m and has one writer at a time, and[0m
-│ files need their own locks to be safe when
-│ two panels run.
-a) a file per task, written next to the db
-   and removed when the task closes
-b) keep them in the db  ← rec
-[2m↓ 7 more[0m
-[1;35m› Answer[0m
-  Review all
-  Talk
-  Back
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mr[0m review[2m · [0m[1mS[0m account
-[1mp[0m provider[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
-[1m^u/^d J/K[0m scroll[2m · [0m[1mg/G[0m top/bottom
-=== enter
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;146mFakeproj[0m ● [1;38;5;120mdecision[0m
-#570 Zen board
-asked by spec-s1 (work, dotfiles) · working
-· 2h
-
-570.1  Where do [1mbriefs[0m live?[0m
-│ Both options keep the panel fast. The db
-│ is [36;100mWAL[0m and has one writer at a time, and[0m
-│ files need their own locks to be safe when
-│ two panels run.
-a) a file per task, written next to the db
-   and removed when the task closes
-b) keep them in the db  ← rec
-[1;35m› a[0m
-  b  ← rec
-  Free text
-  Skip
-  Talk
-  View full
-  Back
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== b
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;146mFakeproj[0m ● [1;38;5;120mdecision[0m
-#570 Zen board
-  Briefs live in the db today and are read
-  by every panel once a poll. The board has
-  them too.
-asked by spec-s1 (work, dotfiles) · working
-· 1h
-
-570.2  Which cache?
-a) sqlite  ← rec
-b) redis
-c) none
-[1;35m› a  ← rec[0m
-  b
-  c
-  Free text
-  Skip
-  Talk
-  View full
-  Back
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== a
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m
-#570 Zen board
-  Briefs live in the db today and are read
-  by every panel once a poll. The board has
-  them too.
-asked by spec-s1 (work, dotfiles) · working
-· 1h
-
-570.g gate  Go ahead with the spec?
-[1;35m› Free text[0m
-  Skip
-  Talk
-  View full
-  Back
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== s
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-Review: Send records these answers.
-
-570.1  Where do [1mbriefs[0m live?[0m
-  → b: keep them in the db
-570.2  Which cache? → a: sqlite
-570.g gate  Go ahead with the spec?
-  → skipped
-[1;35m› Send[0m
-  Send with note
-  Change one
-  Cancel
-
-
-
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mn[0m note[2m · [0m[1m←[0m prev[2m · [0m[1ml[0m list
-[1mesc[0m cancel[2m · [0m[1m?[0m help
-=== enter
-[1mcockpit · 2 prod · 2 held[0m          [2mquota n/a[0m
-[33m» held until 570.g[0m
-[1;35m› Inbox · 5 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 1 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 1 unread[0m
-[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
-[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
-
-[33mHeld · sent when the task's asks close[0m
-[2m  spec-s1: 570.1, 570.2 held until 570.g[0m
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== 1 start
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
+=== 3 enter
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                         [0m
+[0m#570 Zen board                              [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 2h                                        [0m
+[0m                                            [0m
+[0m570.1  Where do [0;1mbriefs[0m live?                [0m
+[0m│ Both options keep the panel fast. The db  [0m
+[0m│ is [0;38;5;6;100mWAL[0m and has one writer at a time, and  [0m
+[0m│ files need their own locks to be safe when[0m
+[0m│ two panels run.                           [0m
+[0ma) a file per task, written next to the db  [0m
+[0m   and removed when the task closes         [0m
+[0mb) keep them in the db  ← rec               [0m
+[0m  a                                         [0m
+[0;1;38;5;5m› b  ← rec[0m                                  [0m
+[0m  Free text                                 [0m
+[0m  Skip                                      [0m
+[0m  Talk                                      [0m
+[0m  View full                                 [0m
+[0m  Back                                      [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip     [0m
+[0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help        [0m
+=== 4 b
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                         [0m
+[0;38;5;3m1 picked, not sent yet[0m                      [0m
+[0m#570 Zen board                              [0m
+[0m  Briefs live in the db today and are read  [0m
+[0m  by every panel once a poll. The board has [0m
+[0m  them too.                                 [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 1h                                        [0m
+[0m                                            [0m
+[0m570.2  Which cache?                         [0m
+[0ma) sqlite  ← rec                            [0m
+[0mb) redis                                    [0m
+[0mc) none                                     [0m
+[0;1;38;5;5m› a  ← rec[0m                                  [0m
+[0m  b                                         [0m
+[0m  c                                         [0m
+[0m  Free text                                 [0m
+[0m  Skip                                      [0m
+[0m  Talk                                      [0m
+[0m  View full                                 [0m
+[0m  Back                                      [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip     [0m
+[0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help        [0m
+=== 5 a
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                             [0m
+[0;38;5;3m2 picked, not sent yet[0m                      [0m
+[0m#570 Zen board                              [0m
+[0m  Briefs live in the db today and are read  [0m
+[0m  by every panel once a poll. The board has [0m
+[0m  them too.                                 [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 1h                                        [0m
+[0m                                            [0m
+[0m570.g gate  Go ahead with the spec?         [0m
+[0;1;38;5;5m› Free text[0m                                 [0m
+[0m  Skip                                      [0m
+[0m  Talk                                      [0m
+[0m  View full                                 [0m
+[0m  Back                                      [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip     [0m
+[0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help        [0m
+=== 6 s
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0mReview: Send records. 2 picked, not sent yet[0m
+[0;38;5;3mSend holds 570.1, 570.2 until 570.g is[0m      [0m
+[0;38;5;3m  answered; with a typed note it sends now[0m  [0m
+[0;38;5;3m  and closes 570.g.[0m                         [0m
+[0m                                            [0m
+[0m570.1  Where do [0;1mbriefs[0m live?                [0m
+[0m  → b: keep them in the db                  [0m
+[0m570.2  Which cache? → a: sqlite             [0m
+[0m570.g gate  Go ahead with the spec?         [0m
+[0m  → skipped                                 [0m
+[0;1;38;5;5m› Send[0m                                      [0m
+[0m  Send with note                            [0m
+[0m  Change one                                [0m
+[0m  Cancel                                    [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list       [0m
+[0;1mesc[0m cancel[0;2m · [0;1m?[0m help                         [0m
+=== 7 enter
+[0;1mcockpit · 2 prod · 2 held[0m          [0;2mquota n/a[0m
+[0;38;5;3m» held until 570.g[0m                          [0m
+[0m#570 Zen board                              [0m
+[0m  Briefs live in the db today and are read  [0m
+[0m  by every panel once a poll. The board has [0m
+[0m  them too.                                 [0m
+[0masked by spec-s1 (work, dotfiles) · working [0m
+[0m· 1h                                        [0m
+[0m                                            [0m
+[0m570.g gate  Go ahead with the spec?         [0m
+[0;1;38;5;5m› Answer[0m                                    [0m
+[0m  Review all                                [0m
+[0m  Talk                                      [0m
+[0m  Back                                      [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account  [0m
+[0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help              [0m

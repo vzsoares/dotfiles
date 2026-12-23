@@ -38,7 +38,7 @@ LINKS=(
     "zen-lock:scripts/lock.sh"
     "zen-resume-watch:zen:scripts/resume-watch.sh"
     "zen-rotate:zen:scripts/rotate.py"
-    "zen-inbox:zen:inbox/zen-inbox"
+    "zen-inbox:zen"
     "zen-cockpit:scripts/cockpit.sh"
     # Ported into zen (`zen board`), not switched: "zen-board:zen:scripts/board.py"
     "zen-board:scripts/board.py"

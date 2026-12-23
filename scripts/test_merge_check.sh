@@ -50,7 +50,6 @@ for t in scripts/test_link_bin.sh scripts/test_lock.sh scripts/test_resume_watch
   file "$t" "#!/usr/bin/env bash
 echo \"$t\" >>\"\$FAKE_LOG\""
 done
-file inbox/go.mod
 file agents/test/test_pi_refresh.py
 for t in scripts/lock.sh scripts/config.sh scripts/resume-watch.sh scripts/npmrc-unscope.sh aerospace/link.sh \
   pi-box/doctor/doctor.sh; do
@@ -126,11 +125,9 @@ run scripts/lib/sessions.py
 check "scripts/lib runs every Python test" $?
 
 shards="zen: parity 0/6|zen: parity 1/6|zen: parity 2/6|zen: parity 3/6|zen: parity 4/6|zen: parity 5/6"
-maps zen/crates/a/src/lib.rs "zen: clippy|zen: fmt|$shards|zen: unit"
+maps zen/crates/a/src/lib.rs "scripts/test_prepush.py|scripts/test_release.py|zen: clippy|zen: fmt|$shards|zen: unit"
 grep -q -- "--lib --bins --test env_ssm$" "$FAKE_LOG"
 check "zen unit takes the integration tests, not parity" $?
-maps inbox/main.go \
-  "inbox: go test|inbox: go vet|scripts/test_link_bin.sh|scripts/test_prepush.py|scripts/test_release.py|$shards"
 maps scripts/telemetry/db.go "scripts/telemetry: go test|scripts/telemetry: go vet"
 maps scripts/telemetry/jobs.json \
   "scripts/telemetry: go test|scripts/telemetry: go vet|zen: clippy|zen: fmt|$shards|zen: unit"

@@ -265,3 +265,7 @@ Pages updated: none
 ## [2026-12-23] feat | limit switch to Codex, off by default (#1404)
 With `resume.limit_switch` true, `zen-resume-watch` prints the command that moves a limited session to Codex; `zen-resume-watch switch <id>` runs it for the user only, and the watcher then does not resume that session.
 Pages updated: architecture/limit-switch.md
+
+## [2026-12-23] chore | Go inbox deleted (#1409)
+`inbox/` is gone: `zen-inbox` is the Rust `zen` binary only, with no fallback script. Its user docs moved to `zen/README.md`, and its parity cases check against recorded goldens. The way back is `git revert` of the delete and the switch, `./link-bin` and a cockpit restart.
+Pages updated: architecture/decision-inbox.md, architecture/agent-rotation.md, architecture/zen-rust-rest.md

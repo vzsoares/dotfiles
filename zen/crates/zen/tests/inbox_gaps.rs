@@ -1,0 +1,579 @@
+//! zen-inbox behaviour the one-process-at-a-time parity cases cannot reach:
+//! races between processes, and delivery and attachment edges. Every run is on
+//! a temp HOME and db, with stub `agent-manager` and `zen-chief`.
+
+use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::PathBuf;
+use std::process::{Child, Command, Output, Stdio};
+
+use rusqlite::Connection;
+use zen_flowdb::INBOX_MIGRATIONS;
+
+const AM: &str = r#"#!/bin/sh
+case "$1" in
+sessions) cat "$STUB/sessions.json" ;;
+send)
+  printf '%s\n' "$2" >>"$STUB/sends"
+  printf '%s\n' "$3" >>"$STUB/bodies"
+  sleep 0.2
+  [ -f "$STUB/refuse" ] && { cat "$STUB/refuse"; exit 1; }
+  echo '{"message_id":"m-1"}' ;;
+*) exit 1 ;;
+esac
+"#;
+const CHIEF: &str = r#"#!/bin/sh
+printf 'chief\n' >>"$STUB/sends"
+sleep 0.2
+[ -f "$STUB/refuse" ] && { cat "$STUB/refuse" >&2; exit 1; }
+echo '{"id":"q-1"}'
+"#;
+const SESSIONS: &str = r#"[{"id":"s1","name":"spec-s1","status":"idle","running":true},
+{"id":"c1","name":"chief","status":"idle","running":true}]"#;
+const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+const NOW: &str = "2026-11-10T12:00:00Z";
+const T1: &str = "2026-11-10T11:00:00+00:00";
+
+struct Sandbox(PathBuf);
+
+impl Sandbox {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("zen-gaps-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for d in ["bin", "home"] {
+            fs::create_dir_all(root.join(d)).expect("create sandbox dir");
+        }
+        for (script, body) in [("agent-manager", AM), ("zen-chief", CHIEF)] {
+            let p = root.join("bin").join(script);
+            fs::write(&p, body).expect("write stub");
+            fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).expect("chmod stub");
+        }
+        fs::write(root.join("sessions.json"), SESSIONS).expect("write sessions");
+        symlink(env!("CARGO_BIN_EXE_zen"), root.join("bin/zen-inbox")).expect("link binary");
+        Sandbox(root)
+    }
+
+    fn path(&self, rel: &str) -> PathBuf {
+        self.0.join(rel)
+    }
+
+    fn command(&self, session: &str, now: &str, args: &[&str]) -> Command {
+        let mut c = Command::new(self.path("bin/zen-inbox"));
+        c.args(args)
+            .current_dir(&self.0)
+            .env_clear()
+            .env(
+                "PATH",
+                format!("{}:/usr/bin:/bin", self.path("bin").display()),
+            )
+            .env("HOME", self.path("home"))
+            .env("XDG_CACHE_HOME", self.path("home/.cache"))
+            .env("STUB", &self.0)
+            .env("TZ", "UTC")
+            .env("ZEN_FLOW_DB", self.path("zen-flow.db"))
+            .env("ZEN_AM_STATE_DB", self.path("state.db"))
+            .env("ZEN_CLAUDE_PROJECTS", self.path("projects"))
+            .env("ZEN_INBOX_NOW", now)
+            .env("ZEN_INBOX_NO_SPAWN", "1")
+            .env("AGENT_MANAGER_SESSION_ID", session)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        c
+    }
+
+    fn run_at(&self, session: &str, now: &str, args: &[&str]) -> Output {
+        self.command(session, now, args)
+            .output()
+            .expect("run zen-inbox")
+    }
+
+    fn run(&self, session: &str, args: &[&str]) -> String {
+        let out = self.run_at(session, NOW, args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    /// Starts every command before waiting on any.
+    fn race(&self, runs: &[(String, Vec<String>)]) -> Vec<Output> {
+        let children: Vec<Child> = runs
+            .iter()
+            .map(|(session, args)| {
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                self.command(session, NOW, &args)
+                    .spawn()
+                    .expect("spawn zen-inbox")
+            })
+            .collect();
+        children
+            .into_iter()
+            .map(|c| c.wait_with_output().expect("wait for zen-inbox"))
+            .collect()
+    }
+
+    fn db(&self) -> Connection {
+        Connection::open(self.path("zen-flow.db")).expect("open db")
+    }
+
+    fn sql(&self, sql: &str) {
+        self.db().execute_batch(sql).expect(sql);
+    }
+
+    fn rows(&self, sql: &str) -> Vec<String> {
+        let db = self.db();
+        let mut q = db.prepare(sql).expect(sql);
+        let rows = q.query_map([], |r| r.get::<_, String>(0)).expect(sql);
+        rows.map(|r| r.expect(sql)).collect()
+    }
+
+    fn lines(&self, name: &str) -> Vec<String> {
+        fs::read_to_string(self.path(name))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn ask(&self, task: &str) -> String {
+        self.run(
+            "s1",
+            &["ask", task, "-q", "Ship it?", "-o", "Yes", "-o", "No"],
+        )
+    }
+
+    /// A prod ask answered Approve the way the panel writes it.
+    fn approved(&self, action: &str) -> String {
+        let id = self.run(
+            "s1",
+            &[
+                "ask", "796", "--prod", action, "--repo", "r", "--branch", "main", "--sha", SHA,
+            ],
+        );
+        self.sql(&format!(
+            "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'a', \
+             delivery = 'sent', answered_at = '{T1}' WHERE id = '{id}'"
+        ));
+        id
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn args(a: &[&str]) -> Vec<String> {
+    a.iter().map(|s| (*s).to_owned()).collect()
+}
+
+fn codes(outs: &[Output]) -> Vec<i32> {
+    outs.iter().filter_map(|o| o.status.code()).collect()
+}
+
+fn won(outs: &[Output], refusal: &str) {
+    assert_eq!(codes(outs).iter().filter(|c| **c == 0).count(), 1);
+    for o in outs.iter().filter(|o| !o.status.success()) {
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(1), "{err}");
+        assert!(err.contains(refusal), "{err}");
+    }
+}
+
+const BOUND: [&str; 8] = [
+    "--action", "push", "--repo", "r", "--branch", "main", "--sha", SHA,
+];
+
+#[test]
+fn one_of_many_racing_calls_consumes_an_approval() {
+    let s = Sandbox::new("consume");
+    for by_id in [false, true] {
+        let id = s.approved("push");
+        let mut call = vec!["approval", "use"];
+        call.push(if by_id { &id } else { "--match" });
+        call.extend(BOUND);
+        let runs: Vec<_> = (0..8).map(|i| (format!("w{i}"), args(&call))).collect();
+        let refusal = if by_id {
+            "already used"
+        } else {
+            "no approved unused ask"
+        };
+        won(&s.race(&runs), refusal);
+    }
+}
+
+#[test]
+fn one_of_many_racing_calls_records_a_release_push() {
+    let s = Sandbox::new("push");
+    let id = s.approved("release");
+    let mut used = BOUND;
+    used[1] = "release";
+    let mut call = vec!["approval", "use", &id];
+    call.extend(used);
+    s.run("rel", &call);
+    let push = [
+        "approval", "push", &id, "--repo", "r", "--branch", "main", "--sha", SHA,
+    ];
+    let runs: Vec<_> = (0..6).map(|i| (format!("w{i}"), args(&push))).collect();
+    won(&s.race(&runs), "already pushed");
+}
+
+#[test]
+fn a_locked_db_refuses_a_push_with_exit_4() {
+    let s = Sandbox::new("locked");
+    let id = s.approved("release");
+    let mut used = BOUND;
+    used[1] = "release";
+    let mut call = vec!["approval", "use", &id];
+    call.extend(used);
+    s.run("rel", &call);
+    let push = [
+        "approval", "push", &id, "--repo", "r", "--branch", "main", "--sha", SHA,
+    ];
+    let holder = s.db();
+    holder.execute_batch("BEGIN EXCLUSIVE").expect("lock");
+    assert_eq!(s.run_at("w1", NOW, &push).status.code(), Some(4));
+    holder.execute_batch("ROLLBACK").expect("unlock");
+    s.run("w1", &push);
+}
+
+#[test]
+fn an_approval_used_before_pushes_were_recorded_counts_as_pushed() {
+    let s = Sandbox::new("v7");
+    for step in &INBOX_MIGRATIONS[..7] {
+        s.sql(step);
+    }
+    s.sql(&format!(
+        "PRAGMA user_version = 7;
+         INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, created_at, updated_at)
+           VALUES ('9.1', '9', 1, 0, 's1', 'spec-s1', 'Q?', 'answered', '{T1}', '{T1}');
+         INSERT INTO prod_actions (decision_id, action, repo, branch, sha, used_at, used_by)
+           VALUES ('9.1', 'release', 'r', 'main', '{SHA}', '{T1}', 'rel');"
+    ));
+    s.run("s1", &["list"]);
+    assert_eq!(
+        s.rows("SELECT pushed_at || ' ' || pushed_by FROM prod_actions"),
+        [format!("{T1} schema v8")]
+    );
+}
+
+#[test]
+fn two_answers_at_once_flush_one_message() {
+    let s = Sandbox::new("answers");
+    let (a, b) = (s.ask("7"), s.ask("7"));
+    let runs = [
+        ("w1".to_owned(), args(&["answer", &a, "a"])),
+        ("w2".to_owned(), args(&["answer", &b, "b"])),
+    ];
+    assert_eq!(codes(&s.race(&runs)), [0, 0]);
+    assert_eq!(s.lines("sends"), ["s1"]);
+    let body = s.lines("bodies").join("\n");
+    assert!(body.contains(&a) && body.contains(&b), "{body}");
+}
+
+#[test]
+fn passes_at_once_send_what_waits_once() {
+    let s = Sandbox::new("passes");
+    let id = s.ask("7");
+    s.sql(&format!(
+        "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'a', \
+           delivery = 'waiting', answered_at = '{T1}' WHERE id = '{id}';
+         INSERT INTO notes (id, session_id, session_name, title, created_at, delivery, replied_at, reply) \
+           VALUES (1, 's2', 'worker-2', 'Heads up', '{T1}', 'waiting', '{T1}', 'r');
+         INSERT INTO note_replies (note_id, text, replied_at) VALUES (1, 'r', '{T1}');
+         INSERT INTO chats (text, sent_at, status) VALUES ('hello', '{T1}', 'waiting');"
+    ));
+    fs::write(
+        s.path("sessions.json"),
+        SESSIONS.replace(
+            "[{",
+            r#"[{"id":"s2","name":"worker-2","status":"idle","running":true},{"#,
+        ),
+    )
+    .expect("write sessions");
+    let runs: Vec<_> = (0..4)
+        .map(|i| (format!("w{i}"), args(&["retry", "--waiting"])))
+        .collect();
+    s.race(&runs);
+    let mut sends = s.lines("sends");
+    sends.sort();
+    assert_eq!(sends, ["chief", "s1", "s2"]);
+}
+
+fn chat(s: &Sandbox, text: &str) {
+    s.sql(&format!(
+        "INSERT INTO chats (text, sent_at, status) VALUES ('{text}', '{T1}', 'waiting')"
+    ));
+}
+
+const REFUSALS: &str = "SELECT substr(source_id, 1, instr(source_id, ':') - 1) || ' ' || state || ' ' || resolution \
+     FROM delivery_log ORDER BY id";
+
+#[test]
+fn a_chat_that_lands_closes_the_refused_ones() {
+    let s = Sandbox::new("chat-closes");
+    s.run("s1", &["list"]);
+    fs::write(s.path("refuse"), "message is too long").expect("write");
+    chat(&s, "first");
+    s.run_at("w1", NOW, &["retry", "--waiting"]);
+    assert_eq!(s.rows(REFUSALS), ["chat open "]);
+    fs::remove_file(s.path("refuse")).expect("remove");
+    chat(&s, "second");
+    s.run("w1", &["retry", "--waiting"]);
+    assert_eq!(s.rows(REFUSALS), ["chat resolved retried"]);
+}
+
+#[test]
+fn a_chat_refused_twice_stays_one_entry() {
+    let s = Sandbox::new("chat-twice");
+    s.run("s1", &["list"]);
+    fs::write(s.path("refuse"), "too many messages").expect("write");
+    chat(&s, "hello");
+    s.run_at("w1", NOW, &["retry", "--waiting"]);
+    let first = s.rows("SELECT reason FROM delivery_log");
+    s.run_at("w1", "2026-11-10T12:00:20Z", &["retry", "--waiting"]);
+    s.run_at("w1", "2026-11-10T12:01:00Z", &["retry", "--waiting"]);
+    let second = s.rows("SELECT reason FROM delivery_log");
+    assert_eq!((first.len(), second.len()), (1, 1), "{first:?} {second:?}");
+    assert_ne!(first, second);
+}
+
+#[test]
+fn two_messages_refused_in_one_chain_keep_their_own_entries() {
+    let s = Sandbox::new("chain");
+    let (a, b) = (s.ask("7"), s.ask("8"));
+    fs::write(s.path("refuse"), "too many messages").expect("write");
+    s.run_at("w1", NOW, &["answer", &a, "a"]);
+    s.run_at("w1", "2026-11-10T12:01:00Z", &["answer", &b, "a"]);
+    let bodies = s.rows("SELECT body FROM delivery_log ORDER BY id");
+    assert_eq!(bodies.len(), 2, "{bodies:?}");
+    assert!(
+        bodies[0].contains(&a) && bodies[1].contains(&b),
+        "{bodies:?}"
+    );
+}
+
+/// agent-manager's state: sessions `(id, name, agent id, archived)` in one cwd
+/// and messages `(id, recipient, body)` sent ten minutes ago and dropped.
+fn state(s: &Sandbox, sessions: &[(&str, &str, &str, u8)], messages: &[(i64, &str, &str)]) {
+    let db = Connection::open(s.path("state.db")).expect("open state");
+    db.execute_batch(
+        "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, tool TEXT, cwd TEXT, status TEXT, \
+           archived INTEGER, agent_session_id TEXT, retired_agent_session_id TEXT, released_agent_session_id TEXT);
+         CREATE TABLE session_inbox (id INTEGER PRIMARY KEY, session_id TEXT, sender_id TEXT, sender_name TEXT, \
+           body TEXT, sent_at INTEGER, delivered_at INTEGER, dropped_at INTEGER);",
+    )
+    .expect("state schema");
+    for (id, name, agent, archived) in sessions {
+        db.execute(
+            "INSERT INTO sessions VALUES (?1, ?2, 'claude', '/w/repo', 'idle', ?3, ?4, '', '')",
+            rusqlite::params![id, name, archived, agent],
+        )
+        .expect("session");
+    }
+    for (id, to, body) in messages {
+        db.execute(
+            "INSERT INTO session_inbox VALUES (?1, ?2, 'w1', 'w', ?3, 1794311400, 0, 1)",
+            rusqlite::params![id, to, body],
+        )
+        .expect("message");
+    }
+}
+
+fn transcript(s: &Sandbox, agent: &str, body: &str) {
+    let dir = s.path("projects/-w-repo");
+    fs::create_dir_all(&dir).expect("projects");
+    let line = format!(
+        r#"{{"type":"user","timestamp":"2026-11-10T11:55:00+00:00","message":{{"content":[{{"type":"text","text":"[agent-manager] Message from w: {body}"}}]}}}}"#
+    );
+    fs::write(dir.join(format!("{agent}.jsonl")), line + "\n").expect("transcript");
+}
+
+#[test]
+fn a_siblings_transcript_is_not_the_recipients() {
+    let s = Sandbox::new("sibling");
+    state(
+        &s,
+        &[("A", "wa", "aa", 0), ("B", "wb", "bb", 0)],
+        &[
+            (1, "A", "for sibling"),
+            (2, "A", "in own file"),
+            (3, "A", "in rotated file"),
+        ],
+    );
+    transcript(&s, "bb", "for sibling");
+    transcript(&s, "aa", "in own file");
+    transcript(&s, "rotated", "in rotated file");
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows("SELECT source_id || ' ' || kind FROM delivery_log ORDER BY source_id"),
+        ["1 lost", "2 false_drop", "3 false_drop"]
+    );
+}
+
+#[test]
+fn a_routine_reply_stays_lost_while_chief_is_down() {
+    let s = Sandbox::new("routine");
+    state(
+        &s,
+        &[("r1", "digest-1217", "ar", 1)],
+        &[(1, "r1", "synthetic reply")],
+    );
+    // Never marked dropped: lost by where it was sent, not by its transcript.
+    Connection::open(s.path("state.db"))
+        .and_then(|db| db.execute("UPDATE session_inbox SET dropped_at = 0", []))
+        .expect("state");
+    fs::write(s.path("sessions.json"), "[]").expect("write sessions");
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows("SELECT kind || ' ' || state FROM delivery_log"),
+        ["lost open"]
+    );
+    assert_eq!(s.lines("sends"), [""; 0]);
+}
+
+#[test]
+fn scans_at_once_keep_one_entry_a_message() {
+    let s = Sandbox::new("scans");
+    let messages: Vec<(i64, &str, &str)> = (1..=40).map(|i| (i, "gone", "synthetic")).collect();
+    state(&s, &[], &messages);
+    s.run("s1", &["list"]);
+    let runs: Vec<_> = (0..4)
+        .map(|i| (format!("w{i}"), args(&["delivery", "scan"])))
+        .collect();
+    assert_eq!(codes(&s.race(&runs)), [0; 4]);
+    assert_eq!(
+        s.rows("SELECT COUNT(*) || ' ' || COUNT(DISTINCT source_id) FROM delivery_log"),
+        ["40 40"]
+    );
+}
+
+#[test]
+fn a_refused_call_is_retried_only_by_its_sender_within_ten_minutes() {
+    let s = Sandbox::new("telemetry");
+    s.run("s1", &["list"]);
+    s.sql(zen_flowdb::TELEMETRY_SCHEMA);
+    // (sender, ok, time)
+    let calls = [
+        ("w1", 0, "11:00"),
+        ("w1", 1, "11:05"),
+        ("w2", 0, "11:00"),
+        ("w2", 1, "11:11"),
+        ("w3", 0, "11:00"),
+        ("w1", 1, "11:01"),
+    ];
+    for (i, (sender, ok, at)) in calls.iter().enumerate() {
+        s.sql(&format!(
+            "INSERT INTO tool_calls (id, session_id, tool_use_id, am_session, ts, tool, mcp_server, ok, error, source) \
+             VALUES ({i}, 'c', 'u{i}', '{sender}', '2026-11-10T{at}:00.000Z', 'send_session', 'agent-manager', {ok}, \
+             'refused', 'hook')"
+        ));
+    }
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows("SELECT sender || ' ' || state FROM delivery_log ORDER BY sender"),
+        ["w1 resolved", "w2 open", "w3 open"]
+    );
+}
+
+fn picture(s: &Sandbox, name: &str) -> String {
+    let p = s.path(name);
+    fs::write(&p, "x").expect("write picture");
+    p.display().to_string()
+}
+
+#[test]
+fn purge_finds_copies_made_under_another_home() {
+    let s = Sandbox::new("home");
+    let pic = picture(&s, "a.png");
+    let id = s.run(
+        "s1",
+        &[
+            "ask", "5", "-q", "Q?", "-o", "a", "-o", "b", "--attach", &pic,
+        ],
+    );
+    let copy = PathBuf::from(s.rows("SELECT path FROM attachments").remove(0));
+    assert!(copy.is_file());
+    s.run("w1", &["answer", &id, "a"]);
+    let other = s.path("other-home");
+    let out = s
+        .command("w1", NOW, &["delete", &id, "--purge"])
+        .env("HOME", &other)
+        .env("XDG_CACHE_HOME", other.join(".cache"))
+        .output()
+        .expect("run delete");
+    assert!(out.status.success(), "{out:?}");
+    assert!(!copy.exists());
+    assert!(copy.parent().is_some_and(|d| !d.exists()));
+}
+
+#[test]
+fn a_write_that_fails_removes_only_its_own_copies() {
+    let s = Sandbox::new("rollback");
+    let (keep, new) = (picture(&s, "keep.png"), picture(&s, "new.png"));
+    let id = s.run(
+        "s1",
+        &[
+            "ask", "5", "-q", "Q?", "-o", "a", "-o", "b", "--attach", &keep,
+        ],
+    );
+    let folder = PathBuf::from(s.rows("SELECT path FROM attachments").remove(0));
+    let folder = folder.parent().expect("owner folder");
+    s.sql("CREATE TRIGGER boom BEFORE UPDATE ON decisions BEGIN SELECT RAISE(ABORT, 'boom'); END");
+    let out = s.run_at("s1", NOW, &["attach", &id, &new]);
+    assert!(!out.status.success());
+    assert!(!folder.join("new.png").exists());
+    assert!(folder.join("keep.png").is_file());
+    assert_eq!(s.rows("SELECT name FROM attachments"), ["keep.png"]);
+}
+
+/// Returns `screen0`, `screen1`, ... to successive captures and logs key presses.
+const TMUX: &str = r#"#!/bin/sh
+case "$3" in
+capture-pane)
+  n=$(cat "$STUB/captures" 2>/dev/null || echo 0)
+  echo $((n + 1)) >"$STUB/captures"
+  cat "$STUB/screen$n" ;;
+send-keys) echo "$*" >>"$STUB/keys" ;;
+esac
+"#;
+
+/// Answers one ask whose session's pane shows `screens` in turn.
+fn answered_over(name: &str, screens: &[&str]) -> Vec<String> {
+    let s = Sandbox::new(name);
+    let tmux = s.path("bin/tmux");
+    fs::write(&tmux, TMUX).expect("write stub");
+    fs::set_permissions(&tmux, fs::Permissions::from_mode(0o755)).expect("chmod stub");
+    for (i, line) in screens.iter().enumerate() {
+        let rule = "──────────";
+        let screen = format!("output\n{rule}\n{line}\n{rule}\n");
+        fs::write(s.path(&format!("screen{i}")), screen).expect("write screen");
+    }
+    fs::write(
+        s.path("sessions.json"),
+        SESSIONS.replace(r#""name":"spec-s1""#, r#""name":"spec-s1","tool":"claude""#),
+    )
+    .expect("write sessions");
+    let id = s.ask("7");
+    s.run("w1", &["answer", &id, "a"]);
+    s.lines("keys")
+}
+
+const STUCK: &str = "❯ [Pasted text #1 +12 lines]";
+
+#[test]
+fn a_paste_stuck_twice_is_submitted_once() {
+    assert_eq!(
+        answered_over("stuck", &[STUCK, STUCK, "❯ "]),
+        ["-L agentmgr send-keys -t am_s1 Enter"]
+    );
+}
+
+#[test]
+fn a_paste_stuck_once_is_left_alone() {
+    assert_eq!(answered_over("cleared", &[STUCK, "❯ "]), [""; 0]);
+}

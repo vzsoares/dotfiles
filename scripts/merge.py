@@ -808,6 +808,8 @@ def run_recipe(state: State, recipe: list[str], lock: str, log: Path) -> int:
     process = subprocess.Popen(
         cmd,
         cwd=state.worktree,
+        # uv's env for this script would otherwise be taken for the recipe's.
+        env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         start_new_session=True,

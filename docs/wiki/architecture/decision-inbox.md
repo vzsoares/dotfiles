@@ -1,23 +1,21 @@
 ---
 title: Decision Inbox — zen-inbox
 category: architecture
-updated: 2026-12-21
+updated: 2026-12-23
 related: [overview, release-tooling, agent-rotation]
 ---
 
 # Decision Inbox — zen-inbox
 
-`zen-inbox` is a Go binary (`inbox/`, one binary for the CLI and a Bubble Tea panel)
-that collects agent decisions in one place, so they never interrupt chief's pane. It
-replaced `scripts/inbox.py` with the same commands, flags, output, exit codes and db.
-Spec-writers and the orchestrator run `zen-inbox ask` and end their turn; the user
-answers from a watcher terminal; the answers go back to the asking session in one
-message.
+`zen-inbox` collects agent decisions in one place, so they never interrupt chief's
+pane. Spec-writers and the orchestrator run `zen-inbox ask` and end their turn; the
+user answers from a watcher terminal; the answers go back to the asking session in
+one message.
 
-The Rust port lives in `zen/crates/zen-inbox` (store and CLI) and `zen/crates/zen-tui`
-(this panel, `zen inbox watch`, driven by db writes and nanduti events instead of the
-2 s poll; #1274). The Go binary stays the live one until the soak ends; see
-`zen/README.md` for what differs.
+It is part of the `zen` binary: `zen/crates/zen-inbox` (store and CLI) and
+`zen/crates/zen-tui` (the `watch` panel, driven by db writes and nanduti events).
+`zen/README.md` holds the panel's behaviour: threads, attachments, paste, waiting and
+delivery.
 
 ## Flow
 
@@ -106,8 +104,8 @@ The Rust port lives in `zen/crates/zen-inbox` (store and CLI) and `zen/crates/ze
 
 - **Drafts (#711).** Every staged answer (pick, free text with its text, skip) is
   written to `decision_drafts` as it is staged, so esc, the list, a talk, a restart
-  or a crash keep it. Writes run in a `tea.Cmd`, one batch at a time so they land in
-  order; `m.drafts` mirrors the table, and a poll that started before a local change
+  or a crash keep it. Writes run off the UI thread, one batch at a time so they land in
+  order; the panel mirrors the table, and a poll that started before a local change
   (`draftGen`) never overwrites it. Answer resumes at the first question with no
   draft, or the review when all have one. The store drops a draft when its decision
   closes (`closeOne`); an amend keeps it behind the decision's `rev`, and the panel
@@ -135,8 +133,8 @@ The Rust port lives in `zen/crates/zen-inbox` (store and CLI) and `zen/crates/ze
   After answering, the walk goes on at the first question with no draft. The walk
   footer drops `t talk · v full` (still menu items) when it would take more than two
   rows.
-- **Busy loader.** A send, retry, resolve or talk runs in a `tea.Cmd`; while it runs
-  the panel shows a spinner screen (`m.busy`, MiniDot spinner) instead of freezing,
+- **Busy loader.** A send, retry, resolve or talk runs off the UI thread; while it runs
+  the panel shows a spinner screen instead of freezing,
   and polls keep running.
 - **Cockpit layout (#785).** Every screen has a header row on top and its key footer
   pinned to the last rows. The header is `cockpit · » <busy text> ⠋` while busy,
@@ -164,7 +162,7 @@ The Rust port lives in `zen/crates/zen-inbox` (store and CLI) and `zen/crates/ze
   thread. A `--prod run` ask shows its `--cmd` as a block under the question, so it
   copies byte for byte (the y/N confirm keeps its own wrapped text). Each block is
   rendered alone at a wide width first, so a line longer than the pane breaks only
-  at the pane edge, never at glamour's word wrap. `y` then `1`-`9` copies that block's
+  at the pane edge, never at a word wrap. `y` then `1`-`9` copies that block's
   raw source by OSC 52 (plus `pbcopy` on a local Mac) and toasts `copied n`; another
   key cancels, an out-of-range number does nothing. No click-to-copy: the panel
   already captures the mouse, and a click target would not survive a drag.
@@ -202,7 +200,7 @@ The Rust port lives in `zen/crates/zen-inbox` (store and CLI) and `zen/crates/ze
   retries that one. It runs `zen-inbox retry`'s
   path, including the delivery check.
 - **Markdown (#611).** Question, body, context, option and brief text render through
-  glamour (`internal/md`) with a cut-down style on ANSI-16 colour indexes, so the
+  `zen-tui`'s `md.rs` with a cut-down style on ANSI-16 colour indexes, so the
   terminal's own palette applies; no margins, and under `NO_COLOR` (Ascii profile)
   no escape bytes at all. Lines are hard-wrapped (`ansi.Hardwrap`, escapes carried
   across breaks) so none exceeds the pane. Renders are cached per decision id, `rev`,
@@ -276,9 +274,9 @@ delete push to `prod`/`main`/`master` runs `check --match` for every gated ref, 
   prod-action ask; answer it in the decisions panel`, row left `open`. `withdraw`
   is unchanged (the asker's own, or `--force`). Chief can no longer record a chat
   "Approve" with `answer`.
-- **The bit.** `Inbox.User` is an in-process field; only `tui.Watch` sets it, from
-  `guard.Current()` at panel start. No flag, env var or file reaches it.
-- **Guard (`internal/guard`).** Refuses, with the reason, when any of
+- **The bit.** `Inbox.User` is an in-process field; only the watch panel sets it, from
+  the guard at panel start. No flag, env var or file reaches it.
+- **Guard (`zen-tui`'s `guard.rs`).** Refuses, with the reason, when any of
   `AGENT_MANAGER_SESSION_ID`, `AGENT_MANAGER_AGENT_PID`, `CLAUDECODE` is non-empty,
   or when walking parents with `ps -o ppid=,comm= -p <pid>` finds a `claude` or
   `codex` comm. A `ps` error or a walk past 256
@@ -345,7 +343,7 @@ against mistakes, not a security boundary). Titles are one line of at most 120 c
 - **Panel.** Notes with a task sit in that task's thread (Threads below); the rest
   under a `No task · n unread` header, one
   row per note (`● title · sender · #task · age`, bold unread, dim `○` read, `↩` once
-  replied). Enter opens the note screen (header, title, glamour body cached per note
+  replied). Enter opens the note screen (header, title, markdown body cached per note
   id and width, then each reply in order as `↩ [n · ]age: text`), which scrolls like View full. `m` toggles read on the
   list row or the note, `M` marks every visible note read; opening never marks read.
   Notes bind none of `←`, `→`, `shift+tab`, `l`.
@@ -424,7 +422,7 @@ with their replies, and in the thread screen also its closed decisions and chats
 A note or ask can carry pictures: files copied in with `--attach` or `zen-inbox attach` into
 `~/.cache/zen/attach/<owner>/` (table `attachments`, schema v19), and `mermaid` fences in its
 body. The row shows `▣ n`; `o` in the panel runs `zen-view <id>`, which builds one offline HTML
-page. Commands, types and caps: `inbox/README.md`.
+page. Commands, types and caps: `zen/README.md`, "Attachments".
 
 - Agents attach by default when a picture is cheap and shows what words do not (screen changes,
   flow decisions, visual choices); status, pushes and text-only changes get none. The full rule
@@ -551,7 +549,7 @@ phone (Blink/Termius) → Tailscale → sshd (key-only) → zsh → zen-cockpit 
   or unread note, next to the banner, to `${ZEN_NTFY_URL:-https://ntfy.sh}/$topic`.
   The body is counts only: `#<task> · <n> open` (`· PROD` for a prod ask) or
   `✉ <n> unread`; never question, option, brief or note text. `ZEN_NTFY_CLICK`
-  sets the optional `Click` header. 5 s timeout, runs in a `tea.Cmd`, a failure
+  sets the optional `Click` header. 5 s timeout, runs off the UI thread, a failure
   goes to stderr and is not retried.
 - **Security posture.** Tailscale: private tailnet, optional ACL so only the phone
   reaches port 22. sshd: Remote Login for the user only, key-only. Key: Secure
@@ -706,9 +704,9 @@ never flushed).
 
 Claude Code collapses a long multi-line message into `[Pasted text #1 +12 lines]`,
 and the Enter agent-manager types right after can be swallowed, leaving the answers
-unsent while `send` reported ok. After a successful `send`, `am.Exec.Followup` checks
+unsent while `send` reported ok. After a successful `send`, `zen-inbox`'s follow-up checks
 the asker's pane in the same command (the CLI blocks for it; the panel runs it inside
-the send's `tea.Cmd`), outside the inbox mutex:
+the send's background command), outside the inbox mutex:
 
 - Only for sessions whose `tool` is `claude` and that are not gone. It captures
   `tmux -L agentmgr capture-pane -p -t am_<sid>` every 1 s for up to 15 s and stops
@@ -739,43 +737,35 @@ the send's `tea.Cmd`), outside the inbox mutex:
   would run in that agent's process tree, where `--from` is refused and the fallback
   messages the agent itself. So `withdraw` prints the held-answers message on stdout,
   marks them `sent` with no message id and exits 0; a `--force` withdraw by another
-  session still sends. This is one deliberate difference from `inbox.py`.
+  session still sends.
 - **Answering inside the asking session sends nothing.** `Inbox.Self` is the CLI's
   `$AGENT_MANAGER_SESSION_ID`; any delivery to that session (answer, resolve, retry,
   withdraw) is handed back instead of sent, because agent-manager refuses a session
   messaging itself. The rows close as `sent` and `answer` prints `recorded <ids>;
   nothing sent to your own session`.
-- **Watcher refresh.** The panel reads the db every 2 s and `agent-manager sessions`
-  every 30 s, all inside `tea.Cmd`s, so `Update` never blocks; Bubble Tea redraws
-  only what changed. One tick chain only: a load from any path schedules the next
-  tick only when none is pending, and one `sessions` call is in flight at a time
-  (#1264; extra chains once fired ~53 parallel calls every 30 s). Sends, popups and bells run in commands too.
+- **Watcher refresh.** A write to the db's WAL, a line of `agent-manager __watch` or a
+  deadline wakes the panel; without the stream it polls `sessions --json` every 30 s.
 - **Popup socket.** `display-popup` goes to the watcher's own tmux server (first field
   of `$TMUX`), but the inner attach always uses `env -u TMUX tmux -L agentmgr attach -t
   am_<id>`: agent sessions live on agent-manager's server, so a watcher run in the
   user's own tmux still opens the right one. With no client the popup fails and the
   watcher prints that attach command instead.
 - **Screen fit.** The question, context and full option text sit above a menu of
-  short items (`a`, `b  ← rec`, `Free text`, …) and a key footer. `fitWalk()` cuts in
-  order: brief text, per-decision context (`… (View full)`), the asked-by line, the
-  `?` help, menu height (paged), the title line. When the question and options alone
-  overflow, the whole body scrolls (`pgup`/`pgdn`) instead: option text is never
-  clipped. Text is wrapped by a port of Python's `textwrap`, so `list` matches
-  `inbox.py` byte for byte; widths count code points, so wide (CJK, emoji) text can
-  overrun a pane.
-- **Build.** `inbox/zen-inbox` (linked by `link-bin`) rebuilds into `~/.cache/zen/bin`
-  when a source is newer than the binary; Go from PATH or mise's shims, else exit 4.
-  `modernc.org/sqlite` is pure Go, so `CGO_ENABLED=0` builds on both machines.
+  short items (`a`, `b  ← rec`, `Free text`, …) and a key footer. When the pane is
+  short, brief text, context, the asked-by line, help, menu height and title are cut
+  first; when the question and options alone overflow, the whole body scrolls
+  (`pgup`/`pgdn`): option text is never clipped.
+- **Build.** `./link-bin` builds the `zen` binary and links `zen-inbox` to it; a merged
+  change is live only after that run in the main checkout. Without a built binary the
+  name is not linked and the pre-push hook refuses prod pushes.
 - **Watcher start from chief.** agent-manager refuses `terminal send` to an un-nested
   terminal from inside a session, so chief starts it with `tmux -L agentmgr send-keys
   -t am_<terminal id> 'zen-inbox watch' Enter`.
+
 ## Tests
 
-`cd inbox && go test -race ./...`: temp db through `ZEN_FLOW_DB`, clock pinned with
-`ZEN_INBOX_NOW`; `agent-manager`, `tmux` and `zen-bell` are fake scripts on PATH that
-record their argv. Golden files hold `inbox.py`'s stdout, stderr, exit code and send
-argv for ~150 commands, captured before it was deleted (the waiting steps, 147 on, come
-from the Go binary); v1 and v2 dbs it wrote are
-committed as SQL dumps. Concurrency tests spawn real processes against one db. The
-panel is driven through `Update` with key and window-size messages at 92x29, 60x20
-and 40x15; the launcher tests rebuild a copy of the module.
+`cd zen && cargo test`: temp db through `ZEN_FLOW_DB`, clock pinned with
+`ZEN_INBOX_NOW`, fake `agent-manager` and friends on PATH. The `inbox-*` parity cases
+compare stdout, stderr, exit code, calls and rows with recorded goldens (macOS only);
+`crates/zen/tests/inbox_gaps.rs` races processes on one db; the panel is driven through
+its update loop against recorded screens.

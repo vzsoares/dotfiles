@@ -13,7 +13,7 @@ use serde_json::Value;
 /// The Go zen-telemetry's DDL. Only tests seed databases with it.
 pub const TELEMETRY_SCHEMA: &str = include_str!("telemetry_schema.sql");
 
-/// zen-inbox's schema, one step per `user_version`, the same SQL as the Go binary's.
+/// zen-inbox's schema, one step per `user_version`.
 pub const INBOX_MIGRATIONS: &[&str] = &[
     include_str!("inbox/v01.sql"),
     include_str!("inbox/v02.sql"),

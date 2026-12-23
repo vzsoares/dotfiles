@@ -21,7 +21,7 @@ pub fn open(path: &Path) -> Result<Connection, String> {
         .create(dir)
         .map_err(|e| format!("mkdir {}: {}", dir.display(), os_err(&e)))?;
     // Switching a new db to WAL returns SQLITE_BUSY without waiting, so first
-    // runs queue on the folder, as the Go binary does.
+    // runs queue on the folder.
     let lock = File::open(dir).map_err(|e| format!("open {}: {}", dir.display(), os_err(&e)))?;
     lock.lock()
         .map_err(|e| format!("lock {}: {}", dir.display(), os_err(&e)))?;

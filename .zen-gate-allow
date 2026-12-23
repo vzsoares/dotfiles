@@ -6,8 +6,6 @@ scripts/await.py timeout-bump
 # #914: test_await passes zen-await its own CLI wait limit, not a raised test limit
 scripts/test_await.py timeout-bump
 scripts/telemetry/parse_test.go timeout-bump
-# #587: ported to inbox/ (Go) and removed with inbox.py
-scripts/test_inbox.py test-deleted
 # worker-rules text defines the shortcut marker; not a code shortcut
 agent-manager/config.json shortcut
 # zen-bell's own -t flag (notification expire time), kept for parity
@@ -20,8 +18,6 @@ zen/tests/parity/golden/macos/await-*.json timeout-bump
 zen/crates/zen/src/telemetry/flags.rs skip-focus
 # shell-parse corpus inputs (`timeout 5 ...`) recorded from Go, not test limits
 zen/crates/zen/src/telemetry/testdata/* timeout-bump
-# zen inbox: watch points at the Go binary until phase 4c ports it
-zen/crates/zen/src/inbox/mod.rs shortcut
 # Iterator::skip over rows and asks, not a skipped test
 zen/crates/zen-tui/src/app/layout.rs skip-focus
 zen/crates/zen-tui/src/app/pass.rs skip-focus
@@ -37,3 +33,7 @@ agents/pi/extensions/copilot-auto-router/route.test.ts
 zen/tests/parity/golden/git/merge/followup.json shortcut
 # Iterator::skip past the newest copies, not a skipped test
 zen/crates/zen-tui/src/cleanup.rs skip-focus
+# #1409: the Go inbox and its frame recorder are deleted; Rust covers them
+inbox/** test-deleted
+zen/crates/zen-tui/testdata/record_test.go test-deleted
+zen/tests/parity/gen/test_git_flow.py test-deleted

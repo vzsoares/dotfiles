@@ -1,210 +1,63 @@
-=== start
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;35m› Inbox · 7 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 1 unread[0m
-[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
-[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
-
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
-=== open 929
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-#929
-asked by spec-s3 · idle · 30m
-
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-a) Done  ← rec
-b) Later
-[1;35m› Answer[0m
-  Review all
-  Talk
-  Back
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mr[0m review[2m · [0m[1mt[0m talk[2m · [0m[1mS[0m account
-[1mp[0m provider[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
-=== enter
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;220mhuman action[0m Run it yourself, then pick Done
-             and type y.
-#929
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-a) Done  ← rec
-b) Later
-[1;35m› a  ← rec  (1/7)[0m
-  b
-  Free text
-  Skip
-  Talk
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== y
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;220mhuman action[0m Run it yourself, then pick Done
-             and type y.
-[33m» copy which block? press its number[0m
-#929
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-a) Done  ← rec
-b) Later
-[1;35m› a  ← rec  (1/7)[0m
-  b
-  Free text
-  Skip
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== 1
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;220mhuman action[0m Run it yourself, then pick Done
-             and type y.
-[33m» copied 1[0m
-#929
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-a) Done  ← rec
-b) Later
-[1;35m› a  ← rec  (1/7)[0m
-  b
-  Free text
-  Skip
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== enter
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;220mhuman action[0m 929.1
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-[33m[0m
-[33mDid you run it? type y[0m
-
-
-
-
-
-
-
-
-[1my[0m I ran it[2m · [0m[1mn/esc[0m back[2m · [0m[1m↑↓[0m scroll
-=== x
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;220mhuman action[0m Run it yourself, then pick Done
-             and type y.
-#929
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[1] copy[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-a) Done  ← rec
-b) Later
-[1;35m› a  ← rec  (1/7)[0m
-  b
-  Free text
-  Skip
-  Talk
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1ma-d[0m pick[2m · [0m[1mf[0m free[2m · [0m[1ms[0m skip
-[1my[0m copy[2m · [0m[1m←→[0m move[2m · [0m[1mesc[0m list[2m · [0m[1m?[0m help
-=== a
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;220mhuman action[0m 929.1
-929.1 manual  Turn on the key in the
-  console?
-  1. Open the console
-  2. Run:
-
-  [90m[0m
-  [100m [36m[0m[100m[36m[0m[100m[36mjust enable --key main[0m[100m [0m
-[33m[0m
-[33mDid you run it? type y[0m
-
-
-
-
-
-
-
-
-[1my[0m I ran it[2m · [0m[1mn/esc[0m back[2m · [0m[1m↑↓[0m scroll
-=== y
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-Review: Send records these answers.
-
-929.1 manual  Turn on the key in the
-  console?
-  → a: Done
-[1;35m› Send[0m
-  Send with note
-  Change one
-  Cancel
-
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m[2m · [0m[1mn[0m note[2m · [0m[1m←[0m prev[2m · [0m[1ml[0m list
-[1mesc[0m cancel[2m · [0m[1m?[0m help
-=== esc
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[33m» cancelled: nothing recorded[0m
-[1;35m› Inbox · 7 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 1 unread[0m
-[1m  [0m[1;38;5;75mnote[0m[1m Swept 6 finished agents · chief · 10m[0m
-[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
-
-
-
-
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
+=== 1 start
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
+=== 9 y
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0mReview: Send records. 1 picked, not sent yet[0m
+[0m                                            [0m
+[0m929.1 manual  Turn on the key in the        [0m
+[0m  console?                                  [0m
+[0m  → a: Done                                 [0m
+[0;1;38;5;5m› Send[0m                                      [0m
+[0m  Send with note                            [0m
+[0m  Change one                                [0m
+[0m  Cancel                                    [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list       [0m
+[0;1mesc[0m cancel[0;2m · [0;1m?[0m help                         [0m
+=== 10 esc
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;38;5;3m» cancelled: nothing recorded; 929.1 Done is[0m
+[0;38;5;3m  picked, not sent: kept only while this[0m    [0m
+[0;38;5;3m  panel runs[0m                                [0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 1/…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m

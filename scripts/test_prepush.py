@@ -836,7 +836,7 @@ def rust_zen() -> Path:
     if given := os.environ.get("ZEN_BIN"):
         return Path(given).resolve()
     cargo = shutil.which("cargo")
-    assert cargo, "cargo builds the Rust zen-inbox for these tests; or set ZEN_BIN"
+    assert cargo, "cargo builds zen-inbox for these tests; or set ZEN_BIN"
     built = subprocess.run(
         [cargo, "build", "--locked", "-p", "zen", "--message-format=json"],
         cwd=ROOT / "zen",
@@ -848,18 +848,11 @@ def rust_zen() -> Path:
     return next(Path(exe) for exe in made if exe and Path(exe).name == "zen")
 
 
-@pytest.fixture(scope="session", params=["go", "rust"])
-def inbox_binary(
-    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
-) -> Path:
-    """The real zen-inbox, once per implementation; Rust picks the tool by file name."""
+@pytest.fixture(scope="session")
+def inbox_binary(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The real zen-inbox: the zen binary picks the tool by file name."""
     out = tmp_path_factory.mktemp("inbox-bin") / "zen-inbox"
-    if request.param == "rust":
-        shutil.copy(rust_zen(), out)
-        return out
-    go = shutil.which("go")
-    assert go, "go builds zen-inbox for these tests"
-    subprocess.run([go, "build", "-o", str(out), "."], cwd=ROOT / "inbox", check=True)
+    shutil.copy(rust_zen(), out)
     return out
 
 

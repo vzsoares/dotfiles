@@ -23,4 +23,4 @@ approved and has soaked on macOS and Manjaro.
 - **Parity.** `zen/tests/parity/gen/rest.py` writes about 180 cases recorded from
   the scripts; install, rollback and the soak are in `zen/README.md`.
 
-Deleting the scripts, `scripts/telemetry` and `inbox/` waits for the soak.
+Deleting the scripts and `scripts/telemetry` waits for the soak.

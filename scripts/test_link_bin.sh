@@ -41,7 +41,7 @@ check() { PATH=$1 ZEN_RUST=${2:-} "$REPO/link-bin" --check >"$TMP/out" 2>&1; }
 
 PATH=$NO_CARGO "$REPO/link-bin" >/dev/null 2>&1
 [ "$(target zen-config)" = "$REPO/scripts/config.sh" ] && ok "no cargo: old script linked" || bad "no cargo: $(target zen-config)"
-[ "$(target zen-inbox)" = "$REPO/inbox/zen-inbox" ] && ok "no cargo: zen-inbox -> Go launcher" || bad "no cargo: zen-inbox -> $(target zen-inbox)"
+[ ! -e "$HOME/.local/bin/zen-inbox" ] && ok "no cargo: zen-inbox not linked" || bad "no cargo: zen-inbox -> $(target zen-inbox)"
 if check "$NO_CARGO"; then bad "no cargo: --check passed"; else grep -q "zen not built" "$TMP/out" && ok "no cargo: --check reports zen not built" || bad "no cargo: $(cat "$TMP/out")"; fi
 
 PATH=$WITH_CARGO "$REPO/link-bin" >/dev/null 2>&1
@@ -57,7 +57,7 @@ if check "$WITH_CARGO"; then bad "stale: --check passed"; else grep -q "zen stal
 
 PATH=$WITH_CARGO ZEN_RUST=0 "$REPO/link-bin" >/dev/null 2>&1
 [ "$(target zen-hash)" = "$REPO/scripts/hash.sh" ] && ok "ZEN_RUST=0: old script linked" || bad "ZEN_RUST=0: $(target zen-hash)"
-[ "$(target zen-inbox)" = "$REPO/inbox/zen-inbox" ] && ok "ZEN_RUST=0: zen-inbox -> Go launcher" || bad "ZEN_RUST=0: zen-inbox -> $(target zen-inbox)"
+[ "$(target zen-inbox)" = "$ZEN" ] && ok "ZEN_RUST=0: zen-inbox stays on zen" || bad "ZEN_RUST=0: zen-inbox -> $(target zen-inbox)"
 check "$WITH_CARGO" 0 && ok "ZEN_RUST=0: --check clean" || bad "ZEN_RUST=0 --check: $(cat "$TMP/out")"
 if check "$WITH_CARGO"; then bad "rolled back but --check without ZEN_RUST=0 passed"; else grep -q "wrong target" "$TMP/out" && ok "rollback visible to a plain --check" || bad "plain --check: $(cat "$TMP/out")"; fi
 

@@ -66,12 +66,21 @@ fn decide(plain: Result<(), String>, verify: impl FnOnce() -> (Cockpit, String))
 pub fn cockpit(client: &dyn Client) -> (Cockpit, String) {
     let env = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
     let me = i64::from(std::os::unix::process::parent_id());
-    if !env(MARKER) {
+    cockpit_from(&env, &ps, me, || client.verify_cockpit())
+}
+
+fn cockpit_from(
+    is_set: &dyn Fn(&str) -> bool,
+    parent: Parent,
+    pid: i64,
+    verify: impl FnOnce() -> (Cockpit, String),
+) -> (Cockpit, String) {
+    if !is_set(MARKER) {
         return (Cockpit::Refused, "missing cockpit session ID".into());
     }
-    match check(&env, &ps, me, Some(MARKER)) {
+    match check(is_set, parent, pid, Some(MARKER)) {
         Err(why) => (Cockpit::Refused, why),
-        Ok(()) => client.verify_cockpit(),
+        Ok(()) => verify(),
     }
 }
 
@@ -303,5 +312,86 @@ mod tests {
         }
         let plain = decide(Ok(()), || unreachable!("a plain terminal needs no check"));
         assert!(plain.open && !plain.via_cockpit);
+    }
+
+    #[test]
+    fn each_refusal_names_its_reason() {
+        for v in ENV_VARS {
+            assert_eq!(
+                check(&|k| k == *v, &tree("tmux", "tmux"), 30, None),
+                Err(format!("{v} is set"))
+            );
+        }
+        for (args, agent) in [
+            ("claude-code --resume", "claude-code"),
+            (
+                "/usr/bin/node --no-warnings /x/@anthropic-ai/claude-code/cli.js",
+                "claude-code",
+            ),
+            (
+                "node /usr/lib/node_modules/@openai/codex/bin/codex.js",
+                "codex",
+            ),
+        ] {
+            assert_eq!(
+                verdict(args),
+                Err(format!("inside {agent} (pid 20)")),
+                "{args}"
+            );
+        }
+        for args in [
+            "/usr/bin/claude-notes-viewer",
+            "vim claude.txt",
+            "node /home/x/codex/server.js",
+            "vim /home/x/claude/notes.md",
+        ] {
+            assert_eq!(verdict(args), Ok(()), "{args}");
+        }
+    }
+
+    #[test]
+    fn an_ssh_session_alone_does_not_refuse() {
+        let ssh = |k: &str| k == "SSH_CONNECTION";
+        assert_eq!(check(&ssh, &tree("tmux", "tmux"), 30, None), Ok(()));
+    }
+
+    #[test]
+    fn ps_reads_this_process() {
+        let me = ps(i64::from(std::process::id()));
+        let parent = i64::from(std::os::unix::process::parent_id());
+        assert!(me.is_ok_and(|p| p.ppid == parent && !p.comm.is_empty() && !p.args.is_empty()));
+    }
+
+    #[test]
+    fn the_cockpit_exempts_only_its_session_marker() {
+        let yes = || (Cockpit::Verified, String::new());
+        let run = |set: &[&str], parent: Parent, verify: fn() -> (Cockpit, String)| {
+            cockpit_from(&|k| set.contains(&k), parent, 30, verify)
+        };
+        let clean = tree("tmux", "tmux");
+        let agent = tree("codex", "codex");
+        let gone = |_| Err("gone".to_owned());
+        let never = || unreachable!("a refused terminal asks nothing");
+        assert_eq!(
+            run(&[MARKER], &clean, yes),
+            (Cockpit::Verified, String::new())
+        );
+        assert_eq!(
+            run(&[MARKER], &clean, || (Cockpit::Unknown, "timeout".into())),
+            (Cockpit::Unknown, "timeout".into())
+        );
+        assert_eq!(
+            run(&[], &clean, never),
+            (Cockpit::Refused, "missing cockpit session ID".into())
+        );
+        for extra in ["AGENT_MANAGER_AGENT_PID", "CLAUDECODE"] {
+            assert_eq!(
+                run(&[MARKER, extra], &clean, never),
+                (Cockpit::Refused, format!("{extra} is set"))
+            );
+        }
+        for parent in [&agent as Parent, &gone] {
+            assert_eq!(run(&[MARKER], parent, never).0, Cockpit::Refused);
+        }
     }
 }

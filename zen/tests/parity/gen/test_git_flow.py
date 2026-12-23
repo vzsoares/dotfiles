@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pytest>=8", "typer>=0.12", "tomlkit>=0.13"]
 # ///
-"""Exercise zen release and both inbox CLIs with the real hook and only scratch Git objects."""
+"""Exercise zen release and zen-inbox with the real hook and only scratch Git objects."""
 
 import json
 import os
@@ -106,13 +106,6 @@ def test_once(repo):
     hook.write_commit(e, {"CHANGELOG.md": "again\n"})
     hook.assert_refused(e.run("push", "origin", "master"), "no approved unused ask")
     assert row(e) == after and e.remote_sha("master") == tip
-
-
-@pytest.mark.parametrize("inbox_binary", ["go"], indirect=True)
-def test_rust_consumes_an_ask_go_filed(repo):
-    repo.no_fake("zen-inbox")
-    (repo.bin / "zen-inbox").symlink_to(ZEN)
-    test_once(repo)
 
 
 @pytest.mark.parametrize(

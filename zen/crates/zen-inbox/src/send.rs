@@ -1,6 +1,5 @@
-//! Closing a decision and delivering answers (Go `ops.go`, `pace.go` and the
-//! send half of `delivery.go`): the message, its packing under agent-manager's
-//! cap, pacing and retry, and the refusal log.
+//! Closing a decision and delivering answers: the message, its packing under
+//! agent-manager's cap, pacing and retry, and the refusal log.
 
 use chrono::{DateTime, Utc};
 use zen_flowdb::rusqlite::{OptionalExtension, params};

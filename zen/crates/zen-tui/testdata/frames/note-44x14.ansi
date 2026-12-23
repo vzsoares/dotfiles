@@ -1,150 +1,150 @@
-=== start
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;35m› Inbox · 7 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 1 unread[0m
-[2m↓ 2 more[0m
-[1menter[0m open[2m · [0m[1mc[0m chief[2m · [0m[1mS[0m agents[2m · [0m[1mq[0m quit
-=== open loose
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1m  Inbox · 7 decisions · 2 notes[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 1 unread[0m
-[2m↓ 2 more[0m
-[1menter[0m open[2m · [0m[1mm[0m read[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
-=== enter
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;75mnote[0m [33mn3 · chief · 10m[0m [1;35m● unread[0m
-Swept 6 finished agents
-
-Kept 5.
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m read · back[2m · [0m[1mm[0m mark[2m · [0m[1mf[0m reply
-[1mT[0m refile[2m · [0m[1my[0m copy[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
-=== m
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;38;5;75mnote[0m [33mn3 · chief · 10m[0m [2m✓ read[0m
-Swept 6 finished agents
-
-Kept 5.
-
-
-
-
-
-
-
-[1m↑↓[0m[2m · [0m[1menter[0m read · back[2m · [0m[1mm[0m mark[2m · [0m[1mf[0m reply
-[1mT[0m refile[2m · [0m[1my[0m copy[2m · [0m[1mesc[0m back[2m · [0m[1m?[0m help
-=== f
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-reply to n3  Swept 6 finished agents
-[40m[37m┃ [0m[0m[40m[7mr[0m[0m[40m[38;5;240meply (empty cancels)[0m[0m                     
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-
-
-[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m back
-=== type:nice work
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-reply to n3  Swept 6 finished agents
-[40m[37m┃ [0m[0m[40mnice work[0m[40m[7m [0m[0m[40m[0m[40m                                [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-
-
-[1mctrl+d[0m send[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m back
-=== ctrl+d
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[2m↑ 3 more[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-  [1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[33mNo task · 0 unread[0m
-[1;35m› [0m[1;38;5;75mnote[0m[1;35m Swept 6 finished age… · chief · 10m ↩[0m
-[2m  [0m[1;38;5;75mnote[0m[2m Nightly report is ready · chief · 5h[0m
-[1menter[0m open[2m · [0m[1mm[0m unread[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
-=== T
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-refile n3  Swept 6 finished agents
-[40m[37m┃ [0m[0m[40m[7mt[0m[0m[40m[38;5;240mask (- or empty clears)[0m[0m                  
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-[38;5;240m[37m┃ [0m[0m[30m [0m                                         
-
-
-[1mctrl+d[0m save[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m cancel
-=== type:570
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-refile n3  Swept 6 finished agents
-[40m[37m┃ [0m[0m[40m570[0m[40m[7m [0m[0m[40m[0m[40m                                      [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-[37m┃ [0m[30m                                          [0m
-
-
-[1mctrl+d[0m save[2m · [0m[1menter[0m newline[2m · [0m[1mesc[0m cancel
-=== ctrl+d
-[1mcockpit · 2 prod[0m                   [2mquota n/a[0m
-[1;32m» n3 → #570[0m
-[1m  Inbox · 7 decisions · 1 note[0m
-[31m  Delivery · 2 open · 1 lost[0m
-
-[33mThreads · 5[0m
-[31m  [0m[1;38;5;203mapproval[0m[31m spec-s2 · #680 … · 2 open · 1h ·…[0m
-[1;35m› [0m[1;38;5;146mFakeproj[0m ● [1;38;5;213mgate[0m[1;35m ▸ #570 · 3 open · 4 items…[0m
-  [1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …
-  [1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…
-[1m  [0m[1;38;5;204mOtherproj[0m ● [1;38;5;75mnote[0m[1m ▸ #843 · 1 unread · 2 it…[0m
-
-[2m↓ 2 more[0m
-[1menter[0m expand[2m · [0m[1ma[0m answer[2m · [0m[1mc[0m chief[2m · [0m[1mq[0m quit
+=== 1 start
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;2m↓ 2 more[0m                                    [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
+=== 2 open loose
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;2m↓ 2 more[0m                                    [0m
+[0;1menter[0m open[0;2m · [0;1mm[0m read[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit  [0m
+=== 3 enter
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;75mnote[0m [0;38;5;3mchief · 10m[0m [0;1;38;5;5m● unread[0m                   [0m
+[0mSwept 6 finished agents                     [0m
+[0m                                            [0m
+[0mKept 5.                                     [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m read · back[0;2m · [0;1mm[0m mark[0;2m · [0;1mf[0m reply   [0m
+[0;1mT[0m refile[0;2m · [0;1my[0m copy[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
+=== 4 m
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;75mnote[0m [0;38;5;3mchief · 10m[0m [0;2m✓ read[0m                     [0m
+[0mSwept 6 finished agents                     [0m
+[0m                                            [0m
+[0mKept 5.                                     [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m read · back[0;2m · [0;1mm[0m mark[0;2m · [0;1mf[0m reply   [0m
+[0;1mT[0m refile[0;2m · [0;1my[0m copy[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
+=== 5 f
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0mreply to chief  Swept 6 finished agents     [0m
+[0m┃ [0;7mr[0;2meply (empty cancels)[0m                     [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m                                            [0m
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back      [0m
+[0;1mctrl+v[0m paste                                [0m
+=== 6 type:nice work
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0mreply to chief  Swept 6 finished agents     [0m
+[0m┃ nice work[0;7m [0m                                [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m                                            [0m
+[0;1mctrl+d[0m send[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m back      [0m
+[0;1mctrl+v[0m paste                                [0m
+=== 7 ctrl+d
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;2m↑ 3 more[0m                                    [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 0 unread[0m                          [0m
+[0;1;38;5;5m› [0;1;38;5;75mnote[0;1;38;5;5m Swept 6 finished age… · chief · 10m ↩[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit[0m
+=== 8 T
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0mrefile note  Swept 6 finished agents        [0m
+[0m┃ [0;7mt[0;2mask (- or empty clears)[0m                  [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1mctrl+d[0m save[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m cancel    [0m
+=== 9 type:570
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0mrefile note  Swept 6 finished agents        [0m
+[0m┃ 570[0;7m [0m                                      [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m┃                                           [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1mctrl+d[0m save[0;2m · [0;1menter[0m newline[0;2m · [0;1mesc[0m cancel    [0m
+=== 10 ctrl+d
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;2m» note → #570[0m                               [0m
+[0;1m  Inbox · 7 decisions · 1 note[0m              [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0;1;38;5;5m ▸ #570 · 3 open · 4 items…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;2m↓ 2 more[0m                                    [0m
+[0;1menter[0m expand[0;2m · [0;1ma[0m answer[0;2m · [0;1mc[0m chief           [0m

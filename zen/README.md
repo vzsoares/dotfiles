@@ -15,7 +15,7 @@ they replace.
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks, and the inbox schema as one SQL file per version (`src/inbox/`), which zen-inbox runs and tests seed from; the telemetry DDL is shipped for tests only, since the Go writer still owns it |
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' paste chips, the clipboard read (osascript, wl-paste or xclip) and the cleanup at start |
-| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `zen-inbox` links to it, with the Go launcher `inbox/zen-inbox` as the fallback) |
+| `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `zen-inbox` links to it) |
 
 `zen merge` is behind `scripts/merge.py`: no first-use check (exit 9), no `first_use`
 output and no `archive --force` retry. Port them before linking `zen-merge`.
@@ -25,13 +25,14 @@ output and no `archive --force` retry. Port them before linking `zen-merge`.
 `./link-bin` builds `cargo build --release --locked`, copies the binary to
 `~/.cache/zen/bin/zen` (temp + rename) and links every `LINKS` entry of the
 form `name:zen:<old script>` to it. Without cargo or a built binary those names
-link to the old script. `./link-bin --check` reports a missing binary, or one
+link to the old script. `zen-inbox` has none: it is `name:zen`, so without a
+built binary it is not linked and the pre-push hook refuses prod pushes. `./link-bin --check` reports a missing binary, or one
 older than a file under `zen/`, as drift.
 
 Rollback, all ported tools at once: `ZEN_RUST=0 ./link-bin` (relinks the old
 scripts; `ZEN_RUST=0 ./link-bin --check` is then clean). Undo it with a plain
-`./link-bin`. The old scripts stay until their 7-day soak ends; `inbox/` stays
-only until the checks of its switch pass.
+`./link-bin`. The old scripts stay until their 7-day soak ends. `zen-inbox` stays
+on the binary either way.
 
 ## Built but not switched
 
@@ -63,7 +64,7 @@ current checkout. Merge uses the installed `zen-board` and `zen-release`
 commands. Full releases call `zen-inbox approval check` for dry runs and
 `use` for real approvals. Git pushes run the configured hooks.
 
-Run the Git fixtures from `zen/` with a built binary and Go available.
+Run the Git fixtures from `zen/` with a built binary.
 
 ```sh
 uv run tests/parity/gen/git_tools.py target/release/zen
@@ -74,8 +75,8 @@ The first command compares temporary argv[0] links against Python goldens
 in `tests/parity/golden/git/`. Use `--record` in place of the binary path to
 regenerate from Python. Git dates and identities are fixed. The runner
 normalizes temp paths, board command location, setup timestamps, Git version,
-and JSON object order. The second command uses a scratch database initialized
-by Go, each inbox CLI, the real global hook and local bare remotes only.
+and JSON object order. The second command uses a scratch database zen-inbox
+created, zen-inbox, the real global hook and local bare remotes only.
 
 Keep the three Python LINKS until each switch is approved. From the main
 dotfiles checkout, change just the approved entry in `link-bin` to its
@@ -142,11 +143,49 @@ Python/Go build steps of `link-bin` is a separate commit after it.
 
 ## The cockpit
 
-`zen-inbox watch` runs the Rust cockpit. Start it by that name, not as
-`zen inbox watch`: nanduti unlocks prod asks only for a process named
-`zen-inbox`. A Go panel still open next to it is safe: both take their claims in
-the db, so nothing is sent twice. Screens and keys are the Go panel's. What
-differs:
+Agents `ask`, the user answers from `zen-inbox watch`, and each session gets its
+answers back as one `agent-manager send`. Usage, exit codes and flow:
+`scripts/README.md` and `docs/wiki/architecture/decision-inbox.md`.
+
+Start the panel as `zen-inbox watch`, not as `zen inbox watch`: nanduti unlocks
+prod asks only for a process named `zen-inbox`. Two panels on one db are safe:
+both take their claims in it, so nothing is sent twice.
+
+In `zen-inbox watch`, press `S` to see every agent session. Select one and
+press `enter` or `a` to switch account profiles while resuming its conversation;
+press `p` to change providers and start a fresh conversation with Nanduti's
+automatic handoff. The session detail screen has the same `S` and `p` keys.
+
+In the session picker, `y` changes YOLO, `m` the model and `e` the effort of a
+running session that has a conversation. Each restarts the session on the same
+conversation (`agent-manager switch --expect-conversation`), one setting at a
+time. `y` opens Cancel (selected) and Enable or Disable; enabling asks for a
+typed `y`, disabling needs only enter. Model is free text prefilled with the
+current one (empty keeps it); effort lists the tool's levels from
+`agent-manager options --json`. Tools without a YOLO flag, and stopped or
+conversation-less sessions, say so and change nothing.
+
+A change waits until the session is idle: a busy session shows
+`YOLO on · waits for idle` on its row and the change applies on the first poll
+that finds it idle. `x` on the row cancels it; a new confirm replaces it. It lives
+in this panel's memory only, so quitting the panel drops it. Nanduti refuses a
+busy session too, and the panel keeps waiting on that; any other refusal (stale
+conversation, stopped session, guard) drops the change with a message.
+
+Prod asks (run, push, tag, release, deploy) can be answered in a plain user
+terminal and in the cockpit that `agent-manager user-terminal` verifies (the
+socket peer's process ancestry, never env vars); an agent session, or a
+cockpit that fails verification, sees them locked. The cockpit is verified when
+the panel starts and again at the typed `y` of an Approve; a failure there locks
+the panel's prod asks for the rest of the run.
+
+Only the user changes YOLO: the watcher must run outside any agent, or in the
+cockpit that `agent-manager user-terminal` verifies, checked when the screen
+opens, at confirmation and again when a waiting change applies. A cockpit an
+agent recreated fails verification; restart it from Nanduti's startup
+terminals. Model and effort need no guard.
+
+### Panel behaviour
 
 - **Events, no poll.** A write to `zen-flow.db-wal` (kqueue or inotify), a line
   of `agent-manager __watch` (nanduti's event stream) or a deadline wakes it.
@@ -154,16 +193,14 @@ differs:
   `sessions --json` every 30 s; every 30 s it also rereads the db for the ages.
   Only the WAL file is watched, because closing a handle on the db file itself
   would drop sqlite's locks.
-- **Text boxes.** Pasting files, screenshots and text works as `inbox/README.md`
-  says under "Pasting files and screenshots into a text box". Differences: a
+- **Text boxes** (see "Pasting files and screenshots" below). A
   saved answer or note reopens with its chips (removing one there leaves the
   copy to the 14-day prune), and previews name the file, not its path; a paste over 800 bytes or 3 lines goes in as a `[Pasted text #N
   +L lines]` chip, expanded on send, and a chat or note reply over the send
   limit goes as a pointer to a file in `~/.cache/zen/cockpit/`, `[Attached: …]`
-  lines included (the Go panel refuses it).
+  lines included.
 - **Erasing a saved answer.** Emptying the free-text box and pressing esc drops
-  the draft (the Go panel brings the old text back). An unedited box changes
-  nothing.
+  the draft. An unedited box changes nothing.
 - **Box footers.** A box that takes files names `ctrl+v paste`. The chief box
   says `esc back` while it holds something. The free-text box says `ctrl+d next`:
   it drafts the answer, and Send on the review sends it. A free answer too long
@@ -178,16 +215,14 @@ differs:
 - **Review all and help.** `o` there opens only the marked question's pictures.
   `?` on a question too tall for the pane scrolls to the help.
 - **No recommendation.** No option is marked and Enter does nothing until an
-  arrow or a letter picks (the Go panel starts on the first option).
-- **After a copied command.** Any key but `y` only closes "Did you run it?"
-  (the Go panel also lets it act on the question, so enter answers it).
+  arrow or a letter picks.
+- **After a copied command.** Any key but `y` only closes "Did you run it?".
 - **Leaving after a confirmed Approve or Done.** It stays picked, in memory
   only, until the panel quits; `n` on its confirm drops it.
 - **After a send.** A thread's round ends on its thread (from the list's thread
   header, on the list). A session's round stays on the session while it has an
   open ask, a skipped one included. An answer too long for its message says the
-  agent reads the rest with `zen-inbox show`, and the message names the id (the
-  Go build writes `<id>`).
+  agent reads the rest with `zen-inbox show`, and the message names the id.
 - **Keys named.** A failed talk popup offers `c` only where `c` opens the chief
   box, and Delivery shows `r` and `R` only on an entry that can be resent.
 - **Cleanup at start.** Paste drafts older than 14 days go. In the user's own
@@ -204,23 +239,247 @@ differs:
   items hang under their text, tables are as wide as their content, and lines do
   not break at hyphens.
 
-- **Pictures.** `▣ n` and `o` work as in the Go panel; notes are not named by
-  their id. Rust also marks a task's grouped row and the questions of the
-  session and Review all screens, and `o` works in Review all.
-- **First-use fixes, Rust only.** The cursor starts on the recommended option;
-  review warns before an answer is held; `esc` closes the help first; leaving a
-  reply opened with `f` returns to its row; after a send the `sent` line stays,
-  and the panel moves on only once that session has nothing open; a thread
-  opened again loads; note ids, agents' tmux names and environment variable
-  names are not shown; `?` on any screen scrolls to its help;
-  "drafted" leaves out skips; the send-with-note prompt counts held answers; a
-  locked Approve or Done says why.
+- **Picks and replies.** The cursor starts on the recommended option; review
+  warns before an answer is held; `esc` closes the help first; leaving a reply
+  opened with `f` returns to its row; after a send the `sent` line stays, and the
+  panel moves on only once that session has nothing open; note ids, agents' tmux
+  names and environment variable names are not shown; `?` on any screen scrolls
+  to its help; "drafted" leaves out skips; the send-with-note prompt counts held
+  answers; a locked Approve or Done says why.
 
-`crates/zen-tui/testdata/record.sh` records the Go panel's frames for
-`scenarios.json` (text and colours); a test replays the same keys on the same db
-and compares every cell. A step that differs on purpose is kept in
-`testdata/frames-rust/`; `ZEN_FRAMES_WRITE=1` rewrites those, so read the diff.
-`ZEN_FRAME=<case>` limits the compare to one case.
+### Writing for the cockpit
+
+Note bodies, briefs, and an ask's question, body, context and options render as
+markdown in a ~92x29 pane (titles and list rows stay one plain line):
+
+- Open with a **bold lead line**: the outcome or the call, in one sentence.
+- Then short bullets, one fact each; no walls of text.
+- Commands, paths, IDs and flags in `code spans`.
+- Fenced blocks for anything to copy, every line 70 chars or less.
+- Headings (`##`) only in long notes; tables for comparisons.
+- An ask: a one-sentence question, then short options that each carry their
+  consequence (`-o "Keep glamour: no new code"`). Commands, lists and anything to
+  copy go in `--body` (markdown, `--body -` reads stdin, 16 KiB at most), shown
+  under the question; `amend --body` replaces it and `--body ""` clears it.
+- A step the user runs by hand (a Human Only step) is `ask <task> --manual -q
+  "<the step>"` with its commands in `--body`: the options are fixed (Done, Later),
+  Done opens a confirm that shows the step again and takes a typed `y`, and the
+  asker gets `a: Done (confirmed)`. `zen-inbox answer` refuses Done on one.
+- A `--body` with a command fence (untagged, or sh, bash, zsh, shell, console)
+  must say who runs it, or `ask` exits 2 with `--body has a code block: add
+  --manual (the user runs it) or --agent-runs (you run it after the answer); tag
+  an example's fence with its language`. A fence tagged sql, json, ts, diff and
+  the like is an example and passes. `--prod` asks are exempt.
+  `--agent-runs` is for the asker: the panel shows "The agent runs this after you
+  answer. Don't run it yourself." If the user copies a block anyway (`y`, a number)
+  the panel asks "Did you run it? type y"; on `y` the answer reads `... (user ran
+  it; skip your run)` and `show <id> --json` has a non-empty `confirmed_at` with
+  `"kind": "agent-runs"`, so the asker skips its run. Without `-o` the options
+  are `Approve: an agent runs it` and `Later`, rec `a`.
+- Every list row and view header leads with `{project} ● {type}`, the project name
+  in its stable colour and the type in a fixed one: `note`, `decision` (an
+  `--agent-runs` ask is one and keeps its "The agent runs this" line), `gate`,
+  `human action` (a `--manual` ask, with its "Did you run it? type y" confirm) and
+  `approval` (a `--prod` ask). With no project the type shows alone. Colours are
+  adaptive: light shades on dark terminals, deep ones on light terminals.
+- `y` then a block's number copies its source exactly; a `--prod run` ask shows
+  its `--cmd` as such a block. A code line wider than the pane wraps at the pane
+  edge on screen only.
+
+### Threads
+
+The cockpit groups everything with one task ID into a collapsible `#task` thread:
+its asking sessions, visible notes (with replies), and in the thread screen
+(`o` on its row; `enter` folds it) the full timeline, closed decisions and your `c` chats to chief included.
+Notes without a task sit in `No task`; `zen-inbox refile <note> <task|->` or `T` on
+a note moves one in or out. `c` on a thread binds the message as `[#task title] …`
+and stores it in the `chats` table (schema v10). Every 15 s a pass sends what waits
+for a session that was down (see Waiting) and tracks the status of the undelivered chats.
+The top Inbox row is always shown (`Inbox · all clear` at zero); `enter` lists the unread notes and open decisions flat; finishing
+one opens the next. Expanded threads (`threads_open`) whose task has nothing left are dropped from the state file, except from an empty snapshot.
+
+### Project tag
+
+Every decision and note leads with its board project in its stable colour (list rows, walk
+and note headers). `zen-inbox projects [TASK]...` asks `zen-board project` and stores the
+answer in `task_projects`; with no task it is the backfill over every open decision and
+visible note without an answer. `ask`/`note` start it detached, and the panel retries
+every 5 minutes, so a failing board only leaves the name off. Answers are re-asked
+after 24 h. Tests set
+`ZEN_INBOX_NO_SPAWN=1` and `ZEN_BOARD_BIN`.
+
+### Note grants
+
+Notes come from chief. Any other session posts one only by consuming a grant:
+`zen-inbox note-grant <session id> [--task N] [--expires DUR]` (default `12h`,
+Go duration syntax) prints `g3`. Only chief or a caller with no
+`$AGENT_MANAGER_SESSION_ID` (launchd's zen-report, the user's shell) may issue one.
+A grant is good for one note by that session id, before it expires, on its task
+when `--task` was given; the note keeps the session's own name as sender. Without
+one, `note` exits 1 (`a routine session needs a grant from zen-report or chief`).
+`note --session <id>` naming a session other than the caller's is refused. Grants
+live in `note_grants` (schema v18); used and expired ones are pruned with notes.
+
+### Attachments
+
+`ask`, `note` and `amend` take `--attach <file|dir>` (repeatable); `zen-inbox attach <id> <path>...`
+adds later and `zen-inbox attachments <id> [--json]` lists them in attach order. `<id>` is an ask
+(`1399.1`) or a note (`n12`, or `12`); an unknown id exits 2.
+
+- Allowed: `png jpg jpeg gif webp svg` (image), `mmd` (diagram). A folder attaches its allowed files,
+  non-recursive, sorted by name. A symlink source is resolved and must be a regular file.
+- Caps: 10 MiB a file, 12 files and 25 MiB an item (what the item already holds counts). Every source and cap
+  is checked before anything is written: a refusal exits 2 naming the file and leaves no ask, note or copy.
+- Files are copied (never linked) into `~/.cache/zen/attach/<owner>/` (`d1399.1` or `n12`; folders 0700, files
+  0600); a taken name gets `-2`. The copy runs inside the write transaction, so a failed copy also rolls the row back.
+- A stored path that has vanished lists as `missing: <name>` (`"missing": true` in JSON); the rest still lists.
+- `attach` on an existing item follows amend's rule: the asker's open ask or the sender's note, else `--force`; it bumps the ask's `rev`.
+- `delete --purge` and the 30-day note prune delete the files named by the item's rows, only when they sit in
+  `attach/<owner>/` for that same owner, and the rows; a plain hide keeps the copies. Rows live in `attachments` (schema v19, additive: an older binary ignores the table and
+  so leaves the rows and copies behind when it purges).
+- The cockpit paste copies any type into `draft/<yyyymmdd-hhmmss>-<n>/` folders, pruned after 14 days.
+
+#### Pictures in the cockpit
+
+- A row or an opened item's header ends in ` ▣ n` when it holds pictures: its attachments plus the
+  ` ```mermaid ` fences in an ask's or note's body (never the question), the things `zen-view` draws.
+  Rows without pictures render as before. The counts come from one `GROUP BY` query per refresh, so
+  attaching to a note (no `rev` bump) shows on the next read. A session row sums its open asks; a task's
+  grouped row and the questions of the session and Review all screens are marked too.
+- `o` on a note or ask row, a session row or screen, the thread, note, walk and Review all screens runs
+  `zen-view <d1399.1|n12>` in a background command (one argv element, no shell); the panel stays usable.
+  A session row or thread opens the newest item that has pictures (in a thread, the focused entry first);
+  the `?` help names it. No pictures: `no pictures on this item`. `zen-view` missing: `zen-view not installed: run ./link-bin`;
+  a failing one shows its last stderr line.
+- In Review all `o` opens only the marked question's pictures. A thread header keeps `o` for opening the thread; in a text box `o` types an o; the Agents screen has no `o`.
+
+#### Pasting files and screenshots into a text box
+
+Every text box of the panel (message to chief, free-text answer, note reply, the talk and review
+notes, and refile for text only) takes files from the clipboard or the terminal. The model box does not.
+
+- **A pasted or dragged path** (bracketed paste, also Finder drag, `~/`, `file://`, quotes, `\ `
+  escapes; several by newline or spaces) becomes one chip per file: `[File #1: notes.txt · 10 B]`,
+  `[Image #2: shot.png · 214 KB]`. One path that does not exist, or a relative one, makes the whole
+  paste plain text, unchanged. A folder, a dangling link or a file over a cap is refused with one line
+  (`not pasted: big.bin: over the per-file cap (10 MiB)`) and nothing is inserted.
+- **`ctrl+v`**, or an empty paste (`cmd+v` of a non-text clipboard), reads the clipboard off the UI
+  thread, at most 5 s, as an image, then a list of files, then text. A line `reading clipboard…` shows
+  while it runs; the box stays usable. On macOS it is one `osascript` (JavaScript) call on the general
+  pasteboard; on Linux `wl-paste` or `xclip`. Failures are a line:
+  `nothing to paste: the clipboard has no image, file or text`, `clipboard read timed out after 5 s`,
+  `clipboard read failed: <program> exited N: ...`; under ssh (`SSH_CONNECTION` or `SSH_TTY`) the line
+  adds that the Mac's clipboard is read, not yours. A read whose box was left, sent or closed meanwhile
+  is dropped and its temp copy removed; it never lands in another message.
+- **Where the copy goes:** `~/.cache/zen/attach/draft/<yyyymmdd-hhmmss>-<n>/` (0700, files 0600), one
+  folder per message, made at its first paste. Caps count the folder: 10 MiB a file, 12 files and 25 MiB
+  a message. One backspace right after a chip removes it and its copy; editing the label makes it plain
+  text and its copy goes. Clearing or leaving a message for good removes its folder. A send keeps the
+  folder, because the receiver reads the file by path; a failed send keeps text, chips and files in the
+  box. A draft saved with esc (free-text answer) keeps its copy too. Folders older than 14 days are
+  pruned when the panel starts. Pasted files are never written to a note body, the board or a commit.
+- **What the receiver gets:** each chip becomes its own line, `[Attached: <absolute path> (214 KB)]`,
+  in the message text. File names are cleaned first: control characters, escape codes, brackets and
+  invisible formatting become `_`, so a name cannot break the line or reach the screen as a command.
+  A message with attachments that would pass the send limit is refused in the box: a reply is checked
+  against its header, the free answer and the notes against half the limit (the delivery adds other text).
+  A chip whose label has one character edited is kept until the message is sent or discarded, so the
+  edit can be undone.
+- Text pasted in is not turned into a file; a chip-less box behaves exactly as before.
+
+### Delete
+
+`zen-inbox delete [ID]... [--task N] [--purge] [--dry-run] [--json]` hides notes
+(`n12`), chats (`c151`) and closed decisions (`580.1`, `580.g`); `--purge` removes
+them and their children. `zen-inbox chats [TASK] [--json]` lists chat IDs. Guards,
+exit codes and the `--task` leniency: `docs/wiki/architecture/decision-inbox.md`.
+
+### Waiting
+
+A message for a session that is down is kept and sent when the session is back:
+
+- **Down** means it can come back: no live session named `chief` for a `c` chat or
+  a note reply; for answers, an asker still listed, not archived and dead. An
+  archived or missing asker, several live namesakes, a refusal or a timeout stay a
+  failed delivery with a manual `r`.
+- Answers go to the asking session while it is live, else to the one live session
+  with its name.
+- `R` (panel, on a failed or waiting answer or note-reply row, or in a Delivery entry) and
+  `retry SESSION --to-chief` / `delivery resend ID --to-chief` send to the one live
+  `chief` instead, headed as meant for the original recipient, whether it is gone,
+  down or refusing. `retry --to-chief` also takes that session's failed and
+  waiting note replies, one message each. They refuse, rows untouched, unless chief is exactly one.
+- The pass (the panel every 15 s and at start, or `zen-inbox retry
+  --waiting`) lists sessions once, claims each item in its own `BEGIN IMMEDIATE`
+  and sends at most one message per target: answers, then replies oldest first,
+  then the oldest chat. With nothing waiting it runs no command.
+- `chats.claimed_at` (schema v13) is the chat claim; a `sending` chat older than
+  60 s is taken over. A chat written while others wait or are being sent queues behind them.
+- Retry and pacing (schema v14, `send_log` / `send_retry`): a send agent-manager
+  refuses as transient (the per-minute limit, a timeout, the
+  manager not answering) stays `waiting` with `retrying (attempt n, next HH:MM:SS):
+  <error>` and is retried by the pass after 15 s, 30 s, then every 60 s, for 30
+  min, then shows as failed with its `r` key. A session that is gone fails at
+  once. Sends to one session are held to 4 a minute (agent-manager refuses a
+  sixth); a chat or answer past that waits for the window. `ZEN_INBOX_PACE=off`
+  skips pacing (tests with a frozen clock).
+- Answers submitted together in the panel are recorded then flushed
+  once per session (across tasks): one message, or the fewest
+  that fit the send limit unclipped. A refused group and the groups
+  after it stay `waiting` and the pass sends them again together. A send with
+  a note goes now even while the task has open
+  asks, and closes the skipped non-prod, non-manual asks (`answer_kind note`, held, stored and retried like an answer) so answers and
+  closures leave in one message; any send ahead of open asks in its tasks ends
+  in `Left open: <ids>` (recomputed on each retry). `--prod` and `--manual`
+  asks never close by a note.
+- A chat or reply delivered 10 minutes or more after it was written says so:
+  `(written 3h ago, queued while chief was down) …` when chief being down kept
+  the chat waiting, `(written 3h ago) …` when it only queued behind another chat
+  (a reply: `…: (written 3h ago)`).
+- The list shows a `Waiting` group and the header `◷ <name> is down · n queued`;
+  after 15 minutes the header turns red and one banner is posted per outage.
+
+### Delivery
+
+agent-manager's `dropped` is not proof of loss: a dropped message is often in the
+recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
+`UNIQUE (source, source_id)` so every write is an idempotent upsert.
+
+- **Scan** (`zen-inbox delivery scan`; the panel every 60 s, `zen-resume-watch` every
+  5 min) reads agent-manager's `state.db` read-only (`mode=ro`, `query_only`,
+  `ZEN_AM_STATE_DB` overrides the path) before its ~12 h of `session_inbox` rows age
+  out. A missing file, table or column records nothing and reports
+  `unavailable: <why>`.
+- **Kinds**: `false_drop` (dropped, body in a user turn of the recipient's Claude
+  transcript: logged closed, no body), `lost` (dropped and not there; or undelivered to
+  an archived or deleted session), `held` (undelivered 5+ min: a dialog, not running;
+  closes as `delivered_late`), `unverified` (a pi/codex recipient or no transcript),
+  `refused` (zen-inbox's own transient refusals per retry chain, closed `retried` by
+  the next success unless it gave up; failed chats and answers; agents' failed `send_session` calls
+  from `tool_calls`, closed when the same sender sends within 10 min).
+- **Transcripts** (`ZEN_CLAUDE_PROJECTS`, else `~/.claude/projects`): the files of the
+  current, retired and released agent session ids, plus any jsonl in those dirs or
+  the cwd's dir written after `sent_at` (a rotation clears in place). The first 200
+  runes of the body, whitespace folded, must sit in a user turn with
+  `[agent-manager] Message from`, stamped no earlier than a minute before `sent_at`;
+  tool results never count.
+- `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
+  `false drop`, `lost`, `held: <why>`, `unverified: <why>`, `unknown`, exit 1),
+  `dismiss <entry>`, `resend <entry>` (recipient if live, else its one live
+  namesake, through pacing; prefixed `(resent from the cockpit: <sender>'s message
+  <id> of HH:MM)`; exit 3 when down); all take `--json`.
+- Closed entries are pruned 30 days after `closed_at`. Bodies live only in the db.
+
+`ZEN_NTFY_TOPIC` (with optional `ZEN_NTFY_URL`, default `https://ntfy.sh`, and
+`ZEN_NTFY_CLICK`) makes the desk panel POST a counts-only alert per new decision
+or note; nothing is sent over SSH (see the wiki's "Phone access").
+
+### Recorded screens
+
+`crates/zen-tui/testdata/frames/` holds the screens of `scenarios.json` (text and
+colours); a test replays the same keys on the same db and compares every cell.
+After an intended change `ZEN_FRAMES_WRITE=1 cargo test -p zen-tui frames_match`
+rewrites them, so read the diff. `ZEN_FRAME=<case>` limits the run to one case.
 
 ## Tests
 
@@ -251,11 +510,13 @@ takes the same modes; `compare.dates` and `compare.stamps` mask dates and
 zen-inbox's current schema with `"schema": "inbox"`) also
 compares every table's rows, the short hostname written as `$HOST`. A tool whose
 `LINKS` entry is not yet switched (`zen-telemetry`) is tested against the old
-path that entry names; zen-inbox's fallback is a build launcher, so its old tool is
-`inbox/bin/zen-inbox` (`cd inbox && go build -o bin/zen-inbox .`). Its cases
-come from `tests/parity/gen/inbox.py`; the cases of the tools in "The rest" from
-`tests/parity/gen/rest.py`. With no golden
-for this OS (Linux, until recorded there) old and new must match each other.
+path that entry names. zen-inbox has no old tool: its cases (from
+`tests/parity/gen/inbox.py`) check against the recorded goldens, so they exist
+for macOS only and fail on Linux with `no golden`; after an intended change,
+edit the golden by hand. The cases of the tools in "The rest" come from
+`tests/parity/gen/rest.py`. With no golden for this OS (Linux, until recorded
+there) old and new must match each other. `crates/zen/tests/inbox_gaps.rs` runs
+zen-inbox processes side by side for the races a parity case cannot reach.
 
 Deliberate differences from the scripts: `zen-config` needs no `jq`;
 `zen-bell --help` strips the `# ` comment markers on macOS too (BSD sed kept
@@ -269,21 +530,17 @@ a payload with a duplicate key or invalid UTF-8 (Go keeps the last value and
 writes U+FFFD).
 `ZEN_TELEMETRY_NOW` (RFC 3339) pins the clock in both, for tests.
 `zen inbox` creates a missing `zen-flow.db` (and its folder) and migrates an
-older one, with the Go binary's SQL and folder lock; a newer one is left as is.
-Attachments follow `inbox/README.md` as the Go binary does, `ask --prod
---attach` included (only `attach` and `amend` refuse a prod ask). Unlike the Go
-binary, its connections enforce foreign keys.
-Help and cobra usage-error text is its own (exit codes match); the background
-board lookup after an ask or note starts in its own process group, not a new
-session (no `unsafe` for setsid); a `--body -` that is not UTF-8 is stored
-with U+FFFD, and an argument that is not UTF-8 exits 2 (`arguments must be
-UTF-8`). `--prod run` vets `--cmd` with Go's own `unicode.IsPrint` table
+older one under a folder lock; a newer one is left as is. `ask --prod --attach`
+is accepted (only `attach` and `amend` refuse a prod ask). Its connections
+enforce foreign keys. The background board lookup after an ask or note starts in
+its own process group, not a new session (no `unsafe` for setsid); a `--body -`
+that is not UTF-8 is stored with U+FFFD, and an argument that is not UTF-8 exits
+2 (`arguments must be UTF-8`). `--prod run` vets `--cmd` with the
+`unicode.IsPrint` table
 (Unicode 15.0.0, `crates/zen-inbox/src/print_ranges.rs`).
 `ZEN_INBOX_NOW` (RFC 3339) pins its clock and `ZEN_INBOX_NO_SPAWN` stops the
-background lookup, in both.
-The bell for a paste still stuck after an answer is
-sent runs as a detached child process (Go rings it from a goroutine that can
-die with the command).
+background lookup. The bell for a paste still stuck after an answer is sent runs
+as a detached child process.
 
 Bench: `uv run scripts/bench.py run -- ~/.cache/zen/bin/zen config get bell.enabled`.
 On macOS each `zen` process pays about 2 ms of wall time to load CoreFoundation. chrono's local time zone pulls it in, through iana-time-zone.
