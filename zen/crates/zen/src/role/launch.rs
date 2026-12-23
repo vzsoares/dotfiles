@@ -48,6 +48,14 @@ pub fn role_flags(role: &Role, args: &[OsString], run: &str) -> Result<Vec<OsStr
     {
         add("--autocompact", window.to_string().as_ref());
     }
+    let chosen = has_flag(args, "--chrome") || has_flag(args, "--no-chrome");
+    if role.chrome == Some(false) && !chosen {
+        flags.push("--no-chrome".into());
+    }
+    let mut add = |flag: &str, value: &OsStr| {
+        flags.push(flag.into());
+        flags.push(value.into());
+    };
     if !role.deny.is_empty() {
         add("--disallowedTools", role.deny.join(",").as_ref());
     }
@@ -250,4 +258,37 @@ pub fn launch(args: &[OsString]) -> Result<()> {
     let flags = argv(&name, rest)?;
     let error = Command::new(real).args(flags).exec();
     Err(format!("{}: {error}", real.to_string_lossy()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn flags(raw: serde_json::Value, args: &[&str]) -> Vec<OsString> {
+        let role = config::parse_role("r", &raw).unwrap();
+        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        role_flags(&role, &args, "R").unwrap()
+    }
+
+    #[test]
+    fn chrome_false_adds_no_chrome_unless_the_launch_chose() {
+        let off = json!({"saved": "chief", "chrome": false});
+        assert!(flags(off.clone(), &[]).contains(&"--no-chrome".into()));
+        for chosen in ["--chrome", "--no-chrome"] {
+            assert!(!flags(off.clone(), &[chosen]).contains(&"--no-chrome".into()));
+        }
+        for raw in [json!({"saved": "chief"}), json!({"saved": "chief", "chrome": true})] {
+            assert!(!flags(raw, &[]).contains(&"--no-chrome".into()));
+        }
+    }
+
+    #[test]
+    fn chrome_refuses_a_non_boolean() {
+        for value in [json!("no"), json!(0), json!(null)] {
+            let raw = json!({"saved": "chief", "chrome": value});
+            let error = config::parse_role("r", &raw).err();
+            assert_eq!(error.as_deref(), Some("r.chrome: must be true or false"));
+        }
+    }
 }

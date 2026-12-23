@@ -10,7 +10,7 @@ use zen_core::paths::{self, resolve};
 pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 const MIN_WINDOW: i64 = 100_000;
 pub const SYNCED_PREFIX: &str = "anthropic-skills:";
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 11] = [
     "saved",
     "model",
     "effort",
@@ -21,6 +21,7 @@ const KEYS: [&str; 10] = [
     "append",
     "isolate",
     "instructions",
+    "chrome",
 ];
 
 /// A role config problem; the message names the role and the key.
@@ -71,6 +72,7 @@ pub struct Role {
     pub append: Option<String>,
     pub isolate: bool,
     pub keep: Vec<String>,
+    pub chrome: Option<bool>,
 }
 
 fn names(at: &str, value: &Value) -> Result<Vec<String>> {
@@ -129,6 +131,7 @@ pub fn parse_role(name: &str, raw: &Value) -> Result<Role> {
         append: None,
         isolate: false,
         keep: Vec::new(),
+        chrome: None,
     };
     if let Some(v) = raw.get("model") {
         role.model = Some(string(&format!("{name}.model"), v)?);
@@ -197,6 +200,12 @@ pub fn parse_role(name: &str, raw: &Value) -> Result<Role> {
         role.isolate = v
             .as_bool()
             .ok_or_else(|| format!("{name}.isolate: must be true or false"))?;
+    }
+    if let Some(v) = raw.get("chrome") {
+        let chrome = v
+            .as_bool()
+            .ok_or_else(|| format!("{name}.chrome: must be true or false"))?;
+        role.chrome = Some(chrome);
     }
     if role.isolate {
         let Some(only) = &role.only else {

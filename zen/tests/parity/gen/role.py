@@ -108,6 +108,7 @@ BAD = {
     "isolate-section": {"saved": "chief", "isolate": True, "skills": {"only": ["wiki"]},
                         "instructions": {"keep": ["Nope"]}},
     "preset": {"saved": "nobody", "skills": {"only": ["ghost"]}},
+    "chrome-type": {"saved": "chief", "chrome": 0},
 }
 case("check-bad", ["check"], files={**roles(**BAD), "repo/agents/mcp.json": None})
 case("roles-missing", ["list"], files={f"{AM}/roles.json": None}, stderr="nonempty")
@@ -117,6 +118,8 @@ case("presets-bad", ["check"], files={f"{AM}/config.json": "{}"})
 for r in ("chief", "solo", "bare"):
     case(f"show-{r}", ["show", r])
     case(f"show-{r}-json", ["show", r, "--json"])
+QUIET = roles(quiet={"saved": "worker-rules", "chrome": False, "tools": {"deny": ["Bash"]}})
+case("show-quiet", ["show", "quiet"], files=QUIET)
 case("show-unknown", ["show", "nope"])
 case("no-command", [], stderr="nonempty")
 case("bad-command", ["frob"], stderr="nonempty")
@@ -137,6 +140,8 @@ launch("chief-inline", "chief", [f"--settings={{\"a\": 2}}", "--model", "sonnet"
                                   "--autocompact", "1", "p r\u00e9"])
 launch("solo", "solo", ["--settings", FILE, "--verbose"])
 launch("bare", "bare", [])
+launch("quiet", "quiet", ["do it"], files=QUIET)
+launch("quiet-chrome", "quiet", ["--chrome"], files=QUIET)
 launch("unknown-role", "nope", [])
 launch("no-role", "", [])
 launch("bad-launcher", "bare", ["--settings", "/no/file"], stderr="nonempty")
