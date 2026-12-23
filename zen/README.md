@@ -175,6 +175,7 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test                                  # unit tests + parity
 cargo test --test parity -- --record        # rewrite this OS's goldens from the old tools
 cargo test --test parity -- bell-chief      # only cases whose name contains it
+cargo test --test parity -- --shard 0/6     # one of 6 slices; run 0/6 to 5/6 side by side
 ```
 
 The parity runner (`tests/parity/`) runs each `cases/*.json` against the old

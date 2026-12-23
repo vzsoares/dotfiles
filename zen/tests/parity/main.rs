@@ -7,6 +7,7 @@
 //!   cargo test --test parity                 check
 //!   cargo test --test parity -- --record     rewrite this OS's goldens from the old tool
 //!   cargo test --test parity -- NAME...      only cases whose name contains NAME
+//!   cargo test --test parity -- --shard I/N  every Nth case, from the Ith (0..N)
 //!
 //! A case with `db` (SQL statements) starts from a zen-flow.db holding the
 //! Go zen-telemetry's schema plus those rows; the result then carries every
@@ -76,7 +77,14 @@ const REAL: &[&str] = &[
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let args = args.get(1..).unwrap_or_default();
+    let mut args = args.get(1..).unwrap_or_default().to_vec();
+    let shard = match take_shard(&mut args) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    };
     let record = args.iter().any(|a| a == "--record");
     let filters: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let dir = Path::new(ROOT).join("tests/parity");
@@ -89,6 +97,9 @@ fn main() {
         })
         .unwrap_or_default();
     cases.sort();
+    if let Some((i, n)) = shard {
+        cases = cases.into_iter().skip(i).step_by(n).collect();
+    }
     let mut failed = 0;
     let mut ran = 0;
     if let Err(e) = self_test_http() {
@@ -126,7 +137,8 @@ fn main() {
             }
         }
     }
-    println!("\n{ran} cases, {failed} failed");
+    let of = shard.map_or(String::new(), |(i, n)| format!(" (shard {i}/{n})"));
+    println!("\n{ran} cases, {failed} failed{of}");
     if failed > 0 || ran == 0 {
         std::process::exit(1);
     }
@@ -178,6 +190,23 @@ fn check(dir: &Path, name: &str, case: &Value, record: bool) -> Result<String, S
         (true, false) => " (new only: old tool gone)".into(),
         _ => format!(" (no {OS} golden: old vs new live)"),
     })
+}
+
+/// Removes `--shard I/N` from `args`, so its value is not read as a name filter.
+fn take_shard(args: &mut Vec<String>) -> Result<Option<(usize, usize)>, String> {
+    let Some(at) = args.iter().position(|a| a == "--shard") else {
+        return Ok(None);
+    };
+    let value = args.get(at + 1).cloned().unwrap_or_default();
+    let parsed = value
+        .split_once('/')
+        .and_then(|(i, n)| Some((i.parse().ok()?, n.parse().ok()?)))
+        .filter(|(i, n)| i < n);
+    let Some(shard) = parsed else {
+        return Err(format!("--shard wants I/N with I below N, got {value:?}"));
+    };
+    args.drain(at..at + 2);
+    Ok(Some(shard))
 }
 
 /// `compare` maps stdout or stderr to "ignore" or "nonempty"; the rest is exact.
