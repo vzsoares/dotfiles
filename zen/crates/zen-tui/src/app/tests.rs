@@ -16,6 +16,7 @@ use crate::line::text_of;
 
 mod faults;
 mod pictures;
+mod ported;
 mod round;
 mod unsent;
 
@@ -74,6 +75,9 @@ pub(crate) struct World {
     chief_status: String,
     limit: usize,
     busy: usize,
+    /// `configure` fails with this, or with `keeps` reports success unapplied.
+    refuses: String,
+    keeps: bool,
     /// None verifies.
     verdict: Option<(Cockpit, String)>,
     verified: usize,
@@ -148,6 +152,12 @@ impl Client for Fake {
         if w.busy > 0 {
             w.busy -= 1;
             return Err("agent-manager: session x is busy: working; try again".into());
+        }
+        if !w.refuses.is_empty() {
+            return Err(w.refuses.clone());
+        }
+        if w.keeps {
+            return Ok(conv.into());
         }
         let v = match s.kind {
             "yolo" => json!(s.value == "true"),
