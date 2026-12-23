@@ -144,6 +144,20 @@ impl Inbox {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// How many attachments each owner (`d<ask id>`, `n<note id>`) holds.
+    pub fn attachment_counts(&self) -> Result<HashMap<String, usize>> {
+        let mut q = self
+            .conn
+            .prepare("SELECT owner, COUNT(*) FROM attachments GROUP BY owner")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)?)))?;
+        let mut out = HashMap::new();
+        for row in rows {
+            let (owner, n) = row?;
+            out.insert(owner, usize::try_from(n).unwrap_or(0));
+        }
+        Ok(out)
+    }
+
     /// Each task's project tag, leaving out tasks with none.
     pub fn projects(&self) -> Result<HashMap<String, String>> {
         self.pairs("SELECT task, project FROM task_projects WHERE project != ''")

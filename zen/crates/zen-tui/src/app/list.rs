@@ -13,8 +13,9 @@ use zen_inbox::text::plain;
 
 use super::layout::Key;
 use super::notes::screen_line;
+use super::pictures::{fit_mark, marker};
 use super::{App, Msg, Screen, state};
-use crate::line::{BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, PLAIN, clip};
+use crate::line::{BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, PLAIN, cells, clip};
 use crate::view::{self, Row, ThreadHead, plural};
 
 /// An item's type, most urgent last; every row and header leads with one.
@@ -321,9 +322,11 @@ impl App {
     ) -> ListRow {
         let project = self.project_of(&n.task).to_owned();
         let room = room.saturating_sub(indent + lead_width(&project, Kind::Note));
+        let mark = fit_mark(marker(self.note_pics(n).n), room);
+        let room = room - cells(&mark);
         ListRow {
             target: Target::Note(n.id),
-            label: clip(&view::note_label(n, self.now(), room, !nested), room),
+            label: clip(&view::note_label(n, self.now(), room, !nested), room) + &mark,
             group,
             style: if n.unread() { BOLD } else { FAINT },
             lead: Some((project, Kind::Note)),
@@ -347,8 +350,10 @@ impl App {
             drafted: self.progress(&r.session_id).0,
             ..r.clone()
         };
+        let mark = fit_mark(marker(self.session_count(&r.session_id)), room);
+        let room = room - cells(&mark);
         ListRow {
-            label: clip(&view::row_label(&r, self.now(), room), room),
+            label: clip(&view::row_label(&r, self.now(), room), room) + &mark,
             target: Target::Session(r.session_id),
             group: Group::Threads,
             style: if r.prod { FAIL } else { PLAIN },
@@ -532,9 +537,10 @@ impl App {
             let label = format!("{} · #{} · {}", d.session_name, d.task, plain(&q));
             let (project, kind) = (self.project_of(&d.task).to_owned(), Kind::of(d));
             let room = room.saturating_sub(lead_width(&project, kind));
+            let mark = fit_mark(marker(self.ask_pics(d).n), room);
             out.push(ListRow {
                 target: Target::Session(d.session_id.clone()),
-                label: clip(&label, room),
+                label: clip(&label, room - cells(&mark)) + &mark,
                 group: Group::Inbox,
                 style: if d.prod.is_some() { FAIL } else { PLAIN },
                 lead: Some((project, kind)),
@@ -763,6 +769,9 @@ impl App {
                 }
             }
             None => {}
+        }
+        if self.open_target().is_some_and(|t| t.item.n > 0) {
+            keys.push((("o", "pictures"), 4));
         }
         if thread.is_some() && !matches!(row, Some(Target::Thread(_))) {
             keys.push((("←", "fold"), 6));

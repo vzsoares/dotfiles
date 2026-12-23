@@ -45,7 +45,12 @@ fn enter_records_the_recommended_option_wherever_it_is() {
         );
         d.focus_on("spec-s1");
         d.keys(&["enter", "enter"]);
-        assert_eq!(d.app.p.as_ref().map(|p| &*p.cur), Some("7.1"), "{}", d.view());
+        assert_eq!(
+            d.app.p.as_ref().map(|p| &*p.cur),
+            Some("7.1"),
+            "{}",
+            d.view()
+        );
         // The second Enter is on the next question's own cursor.
         d.keys(&["enter", "enter"]);
         let got = d.db(|ib| ib.drafts());
@@ -93,7 +98,10 @@ fn esc_closes_the_help_and_nothing_else() {
     for seed in ["rich", ""] {
         let mut d = Drv::open(&format!("help-{seed}"), seed);
         d.keys(&["?", "esc"]);
-        assert!(!d.app.quit && !d.app.quitting, "esc quit with the help open");
+        assert!(
+            !d.app.quit && !d.app.quitting,
+            "esc quit with the help open"
+        );
         d.hides("Failed deliveries, one thread");
         d.keys(&["esc"]);
         assert!(d.app.quit);
@@ -131,7 +139,10 @@ fn leaving_a_reply_returns_to_where_f_was_pressed() {
 /// spec-s1 asks 7.1 and 9.1 on two tasks; spec-s2 asks 8.1.
 fn two_sessions(name: &str) -> Drv {
     let ab: &[&str] = &["a", "b"];
-    let mut d = asks(name, &[("7.1", ab, "a"), ("9.1", ab, "a"), ("8.1", ab, "a")]);
+    let mut d = asks(
+        name,
+        &[("7.1", ab, "a"), ("9.1", ab, "a"), ("8.1", ab, "a")],
+    );
     d.sql("UPDATE decisions SET task = '9' WHERE id = '9.1'");
     d.sql("UPDATE decisions SET task = '8', session_id = 's2', session_name = 'spec-s2' WHERE id = '8.1'");
     d
@@ -153,7 +164,12 @@ fn a_send_says_sent_wherever_it_lands() {
     let mut d = two_sessions("send-next");
     d.focus_on("spec-s1");
     d.keys(&["enter", "enter", "a", "a", "enter"]);
-    assert_eq!((d.app.scr, &*d.app.sid), (Screen::Session, "s2"), "{}", d.view());
+    assert_eq!(
+        (d.app.scr, &*d.app.sid),
+        (Screen::Session, "s2"),
+        "{}",
+        d.view()
+    );
     d.shows("sent 7.1, 9.1 to spec-s1");
 }
 
@@ -177,9 +193,9 @@ fn a_send_that_opens_a_note_still_says_sent() {
 fn no_internal_names(d: &Drv) {
     let text = d.text();
     let internal = text.split_whitespace().find(|w| {
-        let id = w.strip_prefix(['n', 'c']).is_some_and(|n| {
-            !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
-        });
+        let id = w
+            .strip_prefix(['n', 'c'])
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
         id || w.starts_with("am_") || w.contains("AGENT_MANAGER") || w.contains("CLAUDECODE")
     });
     assert_eq!(internal, None, "\n{}", d.view());
@@ -234,7 +250,14 @@ fn a_locked_panel_names_no_variable() {
 #[test]
 fn a_stopped_agent_is_named_by_its_name() {
     let got = crate::app::talk::popup_failed("spec-s1", "s1", "agent session am_s1 is not running");
-    assert_eq!(got, "talk popup failed: spec-s1 is not running; c to chat with the agent");
+    assert_eq!(
+        got,
+        "talk popup failed: spec-s1 is not running; c to chat with the agent"
+    );
     let got = crate::app::talk::popup_failed("spec-s1", "s1", "no terminal client attached");
-    assert!(got.ends_with("or attach: tmux -L agentmgr attach -t 'am_s1'") || got.ends_with("attach -t am_s1"), "{got}");
+    assert!(
+        got.ends_with("or attach: tmux -L agentmgr attach -t 'am_s1'")
+            || got.ends_with("attach -t am_s1"),
+        "{got}"
+    );
 }

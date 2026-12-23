@@ -8,9 +8,10 @@ use zen_inbox::pass::chat_message;
 use zen_inbox::store::{Decision, KIND_AGENT_RUNS, KIND_MANUAL, ProdAction, age};
 use zen_inbox::text::{plain, rstrip};
 
-use super::layout::{Frame, WalkRoom, fit_walk, help_lines, item, menu, menu_rows, question_menu};
+use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
 use super::pass::{REVIEW_MENU, SESSION_MENU, items};
+use super::pictures::marker;
 use super::{App, Screen};
 use crate::line::{
     BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, OK, PLAIN, cells, clip, head as cut, line,
@@ -282,8 +283,7 @@ impl App {
             Screen::Note => self.view_note(),
             Screen::Reply => self.titled_box(&format!(
                 "reply to {}  {}",
-                self.note.session_name,
-                self.note.title
+                self.note.session_name, self.note.title
             )),
             Screen::Chief => {
                 let title = self.snap.titles.get(&self.chief_task);
@@ -440,7 +440,7 @@ impl App {
             msg.push(line(format!("last item closed {ago} ago"), FAINT));
         }
         let help = if self.show_help {
-            help_lines(Screen::List, self.w).len()
+            self.help_for(Screen::List).len()
         } else {
             0
         };
@@ -530,7 +530,7 @@ impl App {
             &self.md,
         ));
         let help = if self.show_help {
-            help_lines(Screen::Session, self.w).len()
+            self.help_for(Screen::Session).len()
         } else {
             0
         };
@@ -557,7 +557,11 @@ impl App {
 
     /// An ask's lead with what its kind means after it.
     fn tag_lines(&self, d: &Decision) -> Vec<L> {
-        let head: L = lead(self.project_of(&d.task), Kind::of(d), self.dark).into();
+        let mut head: L = lead(self.project_of(&d.task), Kind::of(d), self.dark).into();
+        let mark = marker(self.ask_pics(d).n);
+        if !mark.is_empty() {
+            head.spans.push(Span::raw(mark));
+        }
         let hint = hint(d);
         if hint.is_empty() {
             return vec![head];
@@ -616,7 +620,7 @@ impl App {
             items: options.len(),
             footer: self.foot_rows(s),
             help: if self.show_help {
-                help_lines(s, self.w).len()
+                self.help_for(s).len()
             } else {
                 0
             },
@@ -671,7 +675,7 @@ impl App {
         let mut body = self.banner();
         let mut taken = self.foot_rows(Screen::Review) + body.len();
         if self.show_help {
-            taken += help_lines(Screen::Review, self.w).len();
+            taken += self.help_for(Screen::Review).len();
         }
         let room = self.rows().saturating_sub(taken);
         // Each question whole when a menu row fits under them, else one row each.
@@ -827,10 +831,11 @@ impl App {
             ("✓ read", FAINT)
         };
         let mut spans = lead(self.project_of(&n.task), Kind::Note, self.dark);
-        let used = Line::from(spans.clone()).width() + cells(mark) + 2;
+        let pics = marker(self.note_pics(n).n);
+        let used = Line::from(spans.clone()).width() + cells(mark) + cells(&pics) + 2;
         let head = clip(&view::note_head(n, self.now()), self.w.saturating_sub(used));
         spans.push(Span::raw(" "));
-        spans.push(Span::styled(head, BANNER));
+        spans.push(Span::styled(head + &pics, BANNER));
         spans.push(Span::raw(" "));
         spans.push(Span::styled(mark, st));
         Frame {

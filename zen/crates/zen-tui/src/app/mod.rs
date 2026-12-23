@@ -8,6 +8,7 @@ mod layout;
 mod list;
 mod notes;
 mod pass;
+mod pictures;
 mod render;
 mod state;
 mod talk;
@@ -97,6 +98,8 @@ pub(crate) type Cmd = Box<dyn FnOnce(&Ctx) -> Option<Msg> + Send>;
 
 type Verify = Box<dyn Fn(&dyn Client) -> (Cockpit, String) + Send + Sync>;
 
+type Viewer = Box<dyn Fn(&str) -> std::result::Result<(), String> + Send + Sync>;
+
 /// What commands work with.
 pub struct Ctx {
     pub db: PathBuf,
@@ -113,6 +116,8 @@ pub struct Ctx {
     pub cache: PathBuf,
     /// Whether to ask the board for projects.
     pub board: bool,
+    /// Shows one owner's pictures; the error is one line.
+    pub viewer: Viewer,
     /// Open for the panel's life: sqlite then never deletes the WAL file the
     /// watcher follows.
     reader: Mutex<Option<Inbox>>,
@@ -131,6 +136,7 @@ impl Ctx {
             quota: (cache.join("quota.json"), cache.join("claude-quota.json")),
             cache: crate::input::cache_dir(),
             board: false,
+            viewer: Box::new(pictures::zen_view),
             reader: Mutex::default(),
         }
     }
@@ -193,6 +199,8 @@ pub(crate) struct Snapshot {
     waiting_chats: Vec<Chat>,
     /// A task's board project, and the tasks the board has not answered for.
     projects: HashMap<String, String>,
+    /// Attachments by owner key.
+    pics: HashMap<String, usize>,
     unresolved: Vec<String>,
     titles: HashMap<String, String>,
     thread: Option<Thread>,
@@ -226,6 +234,7 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         drafts: ib.drafts()?,
         // A failed read leaves rows untagged; it must not hide the inbox.
         projects: ib.projects().unwrap_or_default(),
+        pics: ib.attachment_counts().unwrap_or_default(),
         unresolved: ib.unresolved().unwrap_or_default(),
         notes: ib.notes(false)?,
         failed_notes: ib.failed_notes()?,
@@ -316,6 +325,11 @@ pub(crate) enum Msg {
     Sent(pass::Sent),
     DraftsSaved(std::result::Result<(), String>),
     Marked(String),
+    /// zen-view ran for an owner.
+    Opened {
+        owner: String,
+        res: std::result::Result<(), String>,
+    },
     Talked(talk::Talked),
     Resolved {
         ids: Vec<String>,
@@ -1130,6 +1144,7 @@ impl App {
                 self.copied = text;
                 self.reload();
             }
+            Msg::Opened { owner, res } => self.on_opened(&owner, res),
             Msg::Talked(m) => self.on_talked(m),
             Msg::Resolved { ids, flash, snap } => {
                 self.busy.clear();
@@ -1299,6 +1314,9 @@ impl App {
             self.show_help = false;
             return;
         }
+        if name == "o" && self.key_open() {
+            return;
+        }
         if self.jump_ends(&name) {
             return;
         }
@@ -1324,7 +1342,7 @@ impl App {
             return false;
         }
         let f = self.frame();
-        f.help && !layout::help_lines(f.s.unwrap_or(self.scr), self.w).is_empty()
+        f.help && !self.help_for(f.s.unwrap_or(self.scr)).is_empty()
     }
 
     fn key_screen(&mut self, k: &str) {

@@ -162,9 +162,20 @@ nothing is sent twice. Screens and keys are the Go panel's. What differs:
   items hang under their text, tables are as wide as their content, and lines do
   not break at hyphens.
 
+- **Pictures.** `▣ n` and `o` work as in the Go panel; notes are not named by
+  their id.
+- **First-use fixes, Rust only.** The cursor starts on the recommended option;
+  review warns before an answer is held; `esc` closes the help first; leaving a
+  reply opened with `f` returns to its row; after a send the `sent` line stays,
+  and the panel moves on only once that session has nothing open; a thread
+  opened again loads; note ids, session targets and environment variable names
+  are not shown.
+
 `crates/zen-tui/testdata/record.sh` records the Go panel's frames for
 `scenarios.json` (text and colours); a test replays the same keys on the same db
-and compares every cell. `ZEN_FRAME=<case>` limits the compare to one case.
+and compares every cell. A step that differs on purpose is kept in
+`testdata/frames-rust/`; `ZEN_FRAMES_WRITE=1` rewrites those, so read the diff.
+`ZEN_FRAME=<case>` limits the compare to one case.
 
 ## Tests
 

@@ -15,6 +15,7 @@ use super::*;
 use crate::line::text_of;
 
 mod faults;
+mod pictures;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata");
 const NOW: &str = "2026-12-01T12:00:00Z";
@@ -1070,7 +1071,9 @@ fn a_panel_that_is_not_the_users_answers_no_prod_ask() {
     let mut d = Drv::new("locked", "rich", 92, 29, &access);
     d.focus_on("#680 ");
     d.keys(&["enter", "enter", "a", "y", "f", "type:no", "ctrl+d"]);
-    d.shows("prod approvals only from the cockpit terminal (this panel runs inside an agent session)");
+    d.shows(
+        "prod approvals only from the cockpit terminal (this panel runs inside an agent session)",
+    );
     assert!(d.db(Inbox::drafts).is_empty());
     // The store refuses too, whatever the panel does.
     let r = d

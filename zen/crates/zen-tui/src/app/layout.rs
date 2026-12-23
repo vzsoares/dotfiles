@@ -61,7 +61,12 @@ impl super::App {
     /// A screen's key rows; the list's follow the cursor.
     pub(super) fn footer(&self, s: Screen, scroll: bool) -> Vec<L> {
         if s != Screen::List {
-            return footer_lines(s, self.w, scroll);
+            let extra: &[Key] = if self.has_pictures(s) {
+                &[("o", "pictures")]
+            } else {
+                &[]
+            };
+            return footer_lines(s, self.w, scroll, extra);
         }
         let mut keys = self.list_keys();
         if scroll {
@@ -83,7 +88,7 @@ impl super::App {
             self.md.number(part, &mut blocks);
         }
         if f.help && self.show_help {
-            body.extend(lines(help_lines(s, self.w), FAINT));
+            body.extend(lines(self.help_for(s), FAINT));
         }
         let cut = |v: Vec<L>| {
             v.into_iter()
@@ -548,8 +553,9 @@ fn pack_keys(keys: &[Key], width: usize) -> Vec<Vec<Key>> {
     rows
 }
 
-fn footer_lines(s: Screen, width: usize, scroll: bool) -> Vec<L> {
+fn footer_lines(s: Screen, width: usize, scroll: bool, extra: &[Key]) -> Vec<L> {
     let mut keys = footer_keys(s).to_vec();
+    keys.extend(extra);
     if scroll {
         keys.extend(scroll_keys(s));
     }
@@ -670,7 +676,7 @@ mod tests {
     fn footers_drop_whole_keys_and_fit() {
         for w in 24..120 {
             for s in [Screen::Walk, Screen::Thread, Screen::Delivery, Screen::Note] {
-                let f = footer_lines(s, w, true);
+                let f = footer_lines(s, w, true, &[]);
                 assert!(f.iter().all(|l| l.width() <= w), "{s:?} at {w}");
                 assert!(w < 44 || f.len() <= 3, "{s:?} at {w}: {}", f.len());
             }

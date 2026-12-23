@@ -32,5 +32,11 @@
   {"name": "delivery", "seed": "rich", "user": true, "sizes": [[92, 29], [44, 24]],
    "keys": ["down", "enter", "enter", "esc", "down", "r", "a", "x", "esc"]},
   {"name": "agents", "seed": "rich", "user": true, "sizes": [[92, 29], [92, 40]],
-   "keys": ["S", "enter", "esc", "p", "esc", "y", "down", "enter", "n", "e", "enter", "down", "e", "enter", "down", "x", "m", "type:-5", "ctrl+d", "esc"]}
+   "keys": ["S", "enter", "esc", "p", "esc", "y", "down", "enter", "n", "e", "enter", "down", "e", "enter", "down", "x", "m", "type:-5", "ctrl+d", "esc"]},
+  {"name": "pictures-list", "seed": "pictures", "user": true, "sizes": [[92, 29], [44, 24]],
+   "keys": ["G", "?", "?", "enter", "?", "?", "esc", "g", "enter", "down", "down", "esc"]},
+  {"name": "pictures-walk", "seed": "pictures", "user": true, "sizes": [[92, 29], [44, 24]], "start": "570",
+   "keys": ["?", "?", "enter", "?", "?", "right", "esc", "esc"]},
+  {"name": "pictures-thread", "seed": "pictures", "user": true, "sizes": [[92, 29], [44, 24]], "start": "843",
+   "keys": ["o", "?", "?", "g", "enter", "esc"]}
 ]
