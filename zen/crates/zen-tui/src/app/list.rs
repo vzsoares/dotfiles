@@ -777,7 +777,7 @@ impl App {
         if self.open_target().is_some_and(|t| t.item.n > 0) {
             keys.push((("o", "pictures"), 4));
         }
-        if thread.is_some() && !matches!(row, Some(Target::Thread(_))) {
+        if !self.inbox_open && thread.is_some() && !matches!(row, Some(Target::Thread(_))) {
             keys.push((("←", "fold"), 6));
         }
         let retries = self.snap.undelivered.len() + self.snap.failed_notes.len();
@@ -790,7 +790,13 @@ impl App {
         }
         keys.push((("S", "agents"), 4));
         keys.push((("?", "help"), 5));
-        keys.push((("q", "quit"), 3));
+        // With the help up, esc closes it.
+        keys.push(match (self.inbox_open, self.show_help) {
+            (true, false) => (("q/esc", "back"), 3),
+            (false, false) => (("q/esc", "quit"), 3),
+            (true, true) => (("q", "back"), 3),
+            (false, true) => (("q", "quit"), 3),
+        });
         keys
     }
 

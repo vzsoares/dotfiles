@@ -27,7 +27,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mr[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit               [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mr[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit           [0m
 === 2 down
 [0;38;5;1mcockpit · ✕ delivery failed · spec-old +1 · r retry[0m                                [0;2mquota n/a[0m
 [0;1;38;5;2m» sent to chief: 1 message[0m                                                                  [0m
@@ -57,7 +57,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m retry[0;2m · [0;1mR[0m to chief[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit           [0m
+[0;1m↑↓[0;2m · [0;1menter[0m retry[0;2m · [0;1mR[0m to chief[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
 === 3 down
 [0;38;5;1mcockpit · ✕ delivery failed · spec-old +1 · r retry[0m                                [0;2mquota n/a[0m
 [0;1;38;5;2m» sent to chief: 1 message[0m                                                                  [0m
@@ -87,7 +87,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                        [0m
+[0;1m↑↓[0;2m · [0;1menter[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                    [0m
 === 4 down
 [0;38;5;1mcockpit · ✕ delivery failed · spec-old +1 · r retry[0m                                [0;2mquota n/a[0m
 [0;1;38;5;2m» sent to chief: 1 message[0m                                                                  [0m
@@ -117,7 +117,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m retry[0;2m · [0;1mR[0m to chief[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit           [0m
+[0;1m↑↓[0;2m · [0;1menter[0m retry[0;2m · [0;1mR[0m to chief[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
 === 5 down
 [0;38;5;1mcockpit · ✕ delivery failed · spec-old +1 · r retry[0m                                [0;2mquota n/a[0m
 [0;1;38;5;2m» sent to chief: 1 message[0m                                                                  [0m
@@ -147,7 +147,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1ma[0m answer[0;2m · [0;1mr[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit    [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1ma[0m answer[0;2m · [0;1mr[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit[0m
 === 6 down
 [0;38;5;1mcockpit · ✕ delivery failed · spec-old +1 · r retry[0m                                [0;2mquota n/a[0m
 [0;1;38;5;2m» sent to chief: 1 message[0m                                                                  [0m
@@ -177,4 +177,4 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mT[0m refile[0;2m · [0;1mm[0m read[0;2m · [0;1mr[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit    [0m
+[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mT[0m refile[0;2m · [0;1mm[0m read[0;2m · [0;1mr[0m retry[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit[0m

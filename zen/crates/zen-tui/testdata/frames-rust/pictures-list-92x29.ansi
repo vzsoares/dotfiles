@@ -27,7 +27,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                         [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
 === 2 G
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                                                             [0m
@@ -57,7 +57,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mT[0m refile[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit  [0m
+[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit         [0m
 === 3 ?
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m                                                             [0m
@@ -117,7 +117,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mT[0m refile[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit  [0m
+[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit         [0m
 === 5 enter
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;75mnote[0m [0;38;5;3mchief · 5h[0m [0;2m✓ read[0m                                                                      [0m
@@ -237,7 +237,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mT[0m refile[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit  [0m
+[0;1menter[0m open[0;2m · [0;1mz[0m fold[0;2m · [0;1mm[0m unread[0;2m · [0;1mf[0m reply[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit         [0m
 === 9 g
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
@@ -267,7 +267,97 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                         [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
+=== 10 enter
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0;1;38;5;5m spec-s1 · #570 · Where do briefs live? ▣ 2[0m                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m spec-s1 · #570 · Which cache?                                         [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 · Go ahead with the spec?                                  [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 · release dotfiles prod@0123456789ab?[0m                             [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 · run in core: just migrate --env prod?[0m                           [0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · Run the deploy steps now?                                       [0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · Turn on the key in the console?                             [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m ▣ 2[0m                                            [0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m Phone step 2 · chief · #843 · 2h ▣ 1[0m                                     [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1menter[0m open[0;2m · [0;1ma[0m answer[0;2m · [0;1mo[0m pictures[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m back  [0m
+=== 11 down
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m spec-s1 · #570 · Where do briefs live? ▣ 2                            [0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0;1;38;5;5m spec-s1 · #570 · Which cache?[0m                                         [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 · Go ahead with the spec?                                  [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 · release dotfiles prod@0123456789ab?[0m                             [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 · run in core: just migrate --env prod?[0m                           [0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · Run the deploy steps now?                                       [0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · Turn on the key in the console?                             [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m ▣ 2[0m                                            [0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m Phone step 2 · chief · #843 · 2h ▣ 1[0m                                     [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1ma[0m answer[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m back          [0m
+=== 12 down
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m spec-s1 · #570 · Where do briefs live? ▣ 2                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m spec-s1 · #570 · Which cache?                                         [0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0;1;38;5;5m spec-s1 · #570 · Go ahead with the spec?[0m                                  [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 · release dotfiles prod@0123456789ab?[0m                             [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 · run in core: just migrate --env prod?[0m                           [0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · Run the deploy steps now?                                       [0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · Turn on the key in the console?                             [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m ▣ 2[0m                                            [0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m Phone step 2 · chief · #843 · 2h ▣ 1[0m                                     [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1ma[0m answer[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m back          [0m
 === 13 esc
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
@@ -297,4 +387,4 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                         [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m

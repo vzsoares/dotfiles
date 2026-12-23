@@ -22,7 +22,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
-[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq[0m quit    [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
 === 2 open 843
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
@@ -47,7 +47,7 @@
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
-[0;1menter[0m expand[0;2m · [0;1mm[0m read all[0;2m · [0;1mc[0m chief[0;2m · [0;1mq[0m quit[0m
+[0;1menter[0m expand[0;2m · [0;1mm[0m read all[0;2m · [0;1mc[0m chief         [0m
 === 3 o
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m

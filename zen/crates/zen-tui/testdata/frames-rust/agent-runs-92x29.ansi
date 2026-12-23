@@ -1,3 +1,33 @@
+=== 1 start
+[0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                                                             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                                                                [0m
+[0m                                                                                            [0m
+[0;38;5;3mThreads · 5[0m                                                                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 Ship it · 2 open · 1h · [idle][0m                                    [0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · [waiting]                                        [0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30m · [idle]                                       [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 Zen board · 3 open · 2h · [working] · gate                 [0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · Phone cockpit setup · 1 unread · 2 items · 2h[0m                   [0m
+[0m                                                                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                                                                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m                                                [0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m                                                 [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
 === 3 enter
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.                       [0m

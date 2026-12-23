@@ -380,3 +380,19 @@ fn the_session_screen_and_review_all_count_what_is_unsent() {
     d.key("r");
     d.shows("1 picked, not sent yet");
 }
+
+#[test]
+fn a_review_with_every_ask_skipped_says_there_is_nothing_to_send() {
+    if !pinned("round::a_review_with_every_ask_skipped_says_there_is_nothing_to_send") {
+        return;
+    }
+    let mut d = one_session("round-skipped", &user());
+    d.focus_on("#10 ");
+    d.keys(&["a", "s"]);
+    d.shows("Review: every ask is skipped; Send has nothing to send.");
+    // A note closes no prod ask, so it has nothing to go with either.
+    d.keys(&["n", "type:x", "esc"]);
+    d.shows("typed note not sent: nothing here for it to go with");
+    d.keys(&["n"]);
+    d.shows("note (optional); nothing here for it to go with");
+}

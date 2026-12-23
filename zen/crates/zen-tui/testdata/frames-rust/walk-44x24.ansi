@@ -1,3 +1,28 @@
+=== 1 start
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m
 === 3 enter
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                         [0m
@@ -53,15 +78,15 @@
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                         [0m
 [0m#570 Zen board                              [0m
 [0;2m↑ 8 more[0m                                    [0m
-[0;2ma-d picks, f writes free text, s skips, t[0m   [0m
-[0;2mtalks to the agent, v shows everything, y[0m   [0m
-[0;2mthen a number copies that code block. ← or[0m  [0m
-[0;2mshift+tab goes back a question, → forward,[0m  [0m
-[0;2mesc or l lists them all. Answers are[0m        [0m
-[0;2mrecorded only at Send and kept as drafts[0m    [0m
-[0;2macross restarts, a confirmed Approve or Done[0m
-[0;2monly while this panel runs. J/K scroll the[0m  [0m
-[0;2mquestion. Approve on a prod ask asks y/N[0m    [0m
+[0;2ma-d picks, f writes free text (never an[0m     [0m
+[0;2mapproval), s skips, t talks to the agent, v[0m [0m
+[0;2mshows everything, y then a number copies[0m    [0m
+[0;2mthat code block. ← or shift+tab goes back a[0m [0m
+[0;2mquestion, → forward, esc or l lists them[0m    [0m
+[0;2mall. Answers are recorded only at Send and[0m  [0m
+[0;2mkept as drafts across restarts, a confirmed[0m [0m
+[0;2mApprove or Done only while this panel runs.[0m [0m
+[0;2mJ/K scroll the question. Approve on a prod[0m  [0m
 [0;2m↓ 2 more[0m                                    [0m
 [0m  a                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                  [0m
@@ -523,3 +548,28 @@
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mn[0m note[0;2m · [0;1m←[0m prev[0;2m · [0;1ml[0m list       [0m
 [0;1mesc[0m cancel[0;2m · [0;1m?[0m help                         [0m
+=== 25 esc
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;38;5;3m» cancelled: nothing recorded, drafts kept[0m  [0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m  Delivery · 2 open · 1 lost[0m                [0m
+[0m                                            [0m
+[0;38;5;3mThreads · 5[0m                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m
+[0m  [0;1;38;5;120mdecision[0m spec-s4 · #926 · 1 open · 20m · …[0m
+[0m  [0;1;38;5;220mhuman action[0m spec-s3 · #929 · 1 open · 30…[0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open…[0m
+[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · 1 unread · 2 it…[0m
+[0m                                            [0m
+[0;38;5;3mNo task · 1 unread[0m                          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m
+[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1mq/esc[0m quit[0m

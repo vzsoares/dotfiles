@@ -731,19 +731,36 @@ impl App {
         }
     }
 
+    fn note_warning(&self, how: &str) -> Vec<L> {
+        let from = self
+            .note_origin()
+            .map_or(String::new(), |o| format!(" {o}"));
+        let kept = format!("typed note{from} not sent: {how}");
+        lines(wrap_rest(&kept, self.w, "", "  "), BANNER)
+    }
+
+    /// Whether Send with note would deliver anything: an answer, or a skipped
+    /// ask the note closes.
+    fn note_has_a_use(&self) -> bool {
+        let skipped = |(d, s): &(Decision, _)| Option::is_none(s) && d.note_closes();
+        let entries = self.entries();
+        entries.iter().any(|(_, s)| s.is_some()) || entries.iter().any(skipped)
+    }
+
     fn view_review(&self) -> Frame {
         let entries = self.entries();
         let head = match self.unsent_text() {
             Some(text) => format!("Review: Send records. {text}"),
-            None => "Review: Send records these answers.".into(),
+            None => "Review: every ask is skipped; Send has nothing to send.".into(),
         };
         let mut full = lines(wrap_rest(&head, self.w, "", "  "), PLAIN);
         if self.has_typed_note() {
-            let from = self
-                .note_origin()
-                .map_or(String::new(), |o| format!(" {o}"));
-            let kept = format!("typed note{from} not sent: Send with note sends it");
-            full.extend(lines(wrap_rest(&kept, self.w, "", "  "), BANNER));
+            let how = if self.note_has_a_use() {
+                "Send with note sends it"
+            } else {
+                "nothing here for it to go with"
+            };
+            full.extend(self.note_warning(how));
         }
         for warning in self.hold_warnings() {
             full.extend(lines(wrap_rest(&warning, self.w, "", "  "), BANNER));
@@ -908,6 +925,11 @@ impl App {
                 vec![heading(clip(&head, self.w))],
                 self.copied_lines(),
                 self.session_unsent(),
+                if self.has_typed_note() {
+                    self.note_warning("it is in the review's note box")
+                } else {
+                    Vec::new()
+                },
             ]
             .concat(),
             body,
@@ -935,6 +957,13 @@ impl App {
             0 => String::new(),
             h => format!("; it also sends {h} held"),
         };
+        if n == 0 {
+            return if closes.is_empty() {
+                "note (optional); nothing here for it to go with".into()
+            } else {
+                format!("note closes skipped {} (optional){held}", closes.join(", "))
+            };
+        }
         if closes.is_empty() {
             return match n {
                 1 => format!("note for 1 answer (optional){held}"),

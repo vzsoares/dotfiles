@@ -671,13 +671,13 @@ fn help_text(s: Screen) -> &'static str {
             "Every open decision of this session. ↑↓ moves the › mark, pgup/pgdn or J/K scroll; enter walks from the marked one, t talks to the agent about picked ones; y then a number copies that code block."
         }
         Screen::Walk => {
-            "a-d picks, f writes free text, s skips, t talks to the agent, v shows everything, y then a number copies that code block. ← or shift+tab goes back a question, → forward, esc or l lists them all. Answers are recorded only at Send and kept as drafts across restarts, a confirmed Approve or Done only while this panel runs. J/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you ran it."
+            "a-d picks, f writes free text (never an approval), s skips, t talks to the agent, v shows everything, y then a number copies that code block. ← or shift+tab goes back a question, → forward, esc or l lists them all. Answers are recorded only at Send and kept as drafts across restarts, a confirmed Approve or Done only while this panel runs. J/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you ran it."
         }
         Screen::Jump => {
             "Every decision of this round: ○ open, ● drafted, – skipped; changed: review means it was amended after you drafted it, so it is asked again before Send. Dimmed ones closed meanwhile. enter opens one on its draft; esc goes back."
         }
         Screen::Review => {
-            "Send records the staged answers; n or Send with note adds one note to every answer, delivered once; Cancel keeps them, unsent; Change one or l lists the questions to jump to one; ← goes back to the last."
+            "Send records the staged answers; n or Send with note adds one note to every answer, delivered once; Cancel keeps them, unsent, an Approve or Done only while the panel runs; Change one or l lists the questions to jump to one; ← goes back to the last."
         }
         Screen::Locked => {
             "This panel runs inside an agent session, so it cannot answer a prod ask; answer it from the cockpit terminal. y then a number copies that code block."

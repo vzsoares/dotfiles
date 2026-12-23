@@ -27,7 +27,7 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                         [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
 === 2 open 570
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0m#570 Zen board                                                                              [0m
@@ -161,11 +161,12 @@
 [0m│ need their own locks to be safe when two panels run.                                      [0m
 [0ma) a file per task, written next to the db and removed when the task closes                 [0m
 [0mb) keep them in the db  ← rec                                                               [0m
-[0;2ma-d picks, f writes free text, s skips, t talks to the agent, v shows everything, y then a[0m  [0m
-[0;2mnumber copies that code block. ← or shift+tab goes back a question, → forward, esc or l[0m     [0m
-[0;2mlists them all. Answers are recorded only at Send and kept as drafts across restarts, a[0m     [0m
-[0;2mconfirmed Approve or Done only while this panel runs. J/K scroll the question. Approve on a[0m [0m
-[0;2mprod ask asks y/N first, and Done on a manual ask asks whether you ran it.[0m                  [0m
+[0;2ma-d picks, f writes free text (never an approval), s skips, t talks to the agent, v shows[0m   [0m
+[0;2meverything, y then a number copies that code block. ← or shift+tab goes back a question, →[0m  [0m
+[0;2mforward, esc or l lists them all. Answers are recorded only at Send and kept as drafts[0m      [0m
+[0;2macross restarts, a confirmed Approve or Done only while this panel runs. J/K scroll the[0m     [0m
+[0;2mquestion. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you[0m   [0m
+[0;2mran it.[0m                                                                                     [0m
 [0;2mo opens this item's pictures in the browser.[0m                                                [0m
 [0m  a                                                                                         [0m
 [0;1;38;5;5m› b  ← rec[0m                                                                                  [0m
@@ -174,7 +175,6 @@
 [0m  Talk                                                                                      [0m
 [0m  View full                                                                                 [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
 [0;1m?[0m help[0;2m · [0;1mo[0m pictures                                                                         [0m
@@ -237,4 +237,4 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                         [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mM[0m all read[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                     [0m
