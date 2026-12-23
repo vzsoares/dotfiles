@@ -191,17 +191,22 @@ fn a_kept_pick_drops_when_amended_closed_or_refused() {
 }
 
 #[test]
-fn a_thread_round_keeps_its_own_note_and_ends_on_its_thread() {
-    if !pinned("round::a_thread_round_keeps_its_own_note_and_ends_on_its_thread") {
+fn a_typed_note_is_named_in_every_round_and_an_emptied_one_ends_on_its_thread() {
+    if !pinned("round::a_typed_note_is_named_in_every_round_and_an_emptied_one_ends_on_its_thread")
+    {
         return;
     }
-    let mut d = one_session("round-own", &user());
+    let mut d = one_session("round-note", &user());
     d.focus_on("#10 ");
     d.keys(&["a", "a", "y", "n", "type:only after five", "esc", "esc"]);
+    // The session's round holds the same approval: it must not send silently.
+    full_round(&mut d);
+    d.keys(&["a", "a", "y", "a"]);
+    d.shows("typed note not sent: Send with note sends it");
+    leave(&mut d);
     d.focus_on("#20 ");
-    d.keys(&["o", "a", "a", "a", "y"]);
-    d.shows("Review: Send records. 2 picked, not sent yet");
-    d.hides("typed note not sent");
+    d.keys(&["o", "a"]);
+    d.shows("typed note not sent");
     // The round's last asks close elsewhere: back on the thread.
     d.sql("UPDATE decisions SET status = 'withdrawn' WHERE task = '20'");
     assert_eq!(d.app.scr, Screen::Thread, "{}", d.view());
@@ -221,8 +226,8 @@ fn confirm_again(name: &str, manual: bool) -> Drv {
     } else {
         &["left", "left", "a"]
     });
-    d.shows("Already picked: n drops it, esc keeps it.");
-    d.shows("n drop pick");
+    d.shows("already picked");
+    d.shows("n drop · esc keep");
     d
 }
 

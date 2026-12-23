@@ -471,10 +471,10 @@ fn footer_keys(s: Screen) -> &'static [Key] {
         ],
         Screen::Confirm => &[("y", "approve"), ("n/esc", "back")],
         Screen::ConfirmManual => &[("y", "I ran it"), ("n/esc", "back"), ("↑↓", "scroll")],
-        Screen::ConfirmKept => &[("y", "approve"), ("n", "drop pick"), ("esc", "keep")],
+        Screen::ConfirmKept => &[("y", "approve"), ("n", "drop"), ("esc", "keep")],
         Screen::ConfirmManualKept => &[
             ("y", "I ran it"),
-            ("n", "drop pick"),
+            ("n", "drop"),
             ("esc", "keep"),
             ("↑↓", "scroll"),
         ],

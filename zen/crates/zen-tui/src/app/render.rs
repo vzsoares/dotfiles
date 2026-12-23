@@ -767,35 +767,37 @@ impl App {
             return Frame::default();
         };
         let kept = self.picks.contains_key(&d.id);
-        let drop = "Already picked: n drops it, esc keeps it.";
         if d.kind == KIND_MANUAL {
             let s = if kept {
                 Screen::ConfirmManualKept
             } else {
                 Screen::ConfirmManual
             };
-            let mut menu = vec![L::default(), line("Did you run it? type y", BANNER)];
-            if kept {
-                menu.extend(self.wrapped(drop));
-            }
+            let ask = if kept {
+                "Did you run it? type y · already picked"
+            } else {
+                "Did you run it? type y"
+            };
             return Frame {
                 s: Some(s),
                 top: vec![self.tag_head(d, &d.id)],
                 body: view::ask_lines(d, self.w, &self.md),
-                menu,
+                menu: vec![L::default(), line(ask, BANNER)],
                 ..Frame::default()
             };
         }
         let p = d.prod.clone().unwrap_or_default();
-        let mut menu = vec![L::default(), raw("Approve? y/N")];
-        if kept {
-            menu.extend(self.wrapped(drop));
-        }
+        // No extra row: a short pane would lose part of the sha.
+        let ask = if kept {
+            "Approve? y/N · already picked"
+        } else {
+            "Approve? y/N"
+        };
         Frame {
             s: kept.then_some(Screen::ConfirmKept),
             top: vec![self.tag_head(d, &format!("{}  prod approval", d.id))],
             body: lines(prod_lines(&p, self.w, true), PLAIN),
-            menu,
+            menu: vec![L::default(), raw(ask)],
             ..Frame::default()
         }
     }
