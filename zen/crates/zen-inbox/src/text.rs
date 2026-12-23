@@ -2,6 +2,8 @@
 
 use std::sync::LazyLock;
 
+use super::print_ranges::PRINT_RANGES;
+
 /// Python's `str.isspace` for one code point.
 pub fn is_space(c: char) -> bool {
     c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)
@@ -147,35 +149,11 @@ pub fn wrap(
 }
 
 /// Go's `unicode.IsPrint`: letters, marks, numbers, punctuation, symbols and
-/// ASCII space. Without Unicode category tables this rejects the controls,
-/// separators, format characters, private use and noncharacters.
+/// ASCII space.
 pub fn is_print(c: char) -> bool {
-    let u = c as u32;
-    if c == ' ' {
-        return true;
-    }
-    if c.is_control() || c.is_whitespace() {
-        return false;
-    }
-    !matches!(u,
-        0xAD
-        | 0x600..=0x605
-        | 0x61C
-        | 0x6DD
-        | 0x70F
-        | 0x180E
-        | 0x200B..=0x200F
-        | 0x202A..=0x202E
-        | 0x2060..=0x2064
-        | 0x2066..=0x206F
-        | 0xFEFF
-        | 0xFFF9..=0xFFFB
-        | 0xE000..=0xF8FF
-        | 0xFDD0..=0xFDEF
-        | 0xF0000..=0x10FFFF
-        | 0xE0001
-        | 0xE0020..=0xE007F
-    ) && u & 0xFFFE != 0xFFFE
+    let u = u32::from(c);
+    let after = PRINT_RANGES.partition_point(|r| r.0 <= u);
+    after > 0 && u <= PRINT_RANGES[after - 1].1
 }
 
 /// Python's `repr()` of a str.
@@ -236,5 +214,38 @@ mod tests {
         assert_eq!(first_line("abc\ndef", 60), "abc");
         assert!(is_print('é') && is_print('😀') && is_print(' '));
         assert!(!is_print('\u{2028}') && !is_print('\u{a0}') && !is_print('\u{200b}'));
+    }
+
+    #[test]
+    fn is_print_is_gos_table() {
+        let ordered = PRINT_RANGES.windows(2).all(|w| w[0].1 + 1 < w[1].0);
+        assert!(ordered && PRINT_RANGES.iter().all(|r| r.0 <= r.1));
+        // Go's count of printable code points.
+        let all = '\0'..=char::MAX;
+        assert_eq!(all.filter(|c| is_print(*c)).count(), 148_998);
+        for c in [
+            '\0',
+            '\u{7f}',
+            '\u{378}',
+            '\u{110bd}',
+            '\u{13430}',
+            '\u{1bca0}',
+            '\u{1d173}',
+            '\u{e0001}',
+            '\u{10ffff}',
+        ] {
+            assert!(!is_print(c), "{c:?}");
+        }
+        for c in [
+            '~',
+            '\u{a1}',
+            '\u{377}',
+            '\u{37a}',
+            '\u{323af}',
+            '\u{e0100}',
+            '\u{e01ef}',
+        ] {
+            assert!(is_print(c), "{c:?}");
+        }
     }
 }

@@ -271,6 +271,9 @@ case("prod-run-tab", prod("run", "--repo", "core", "--cmd", "ls\t-l"))
 case("prod-run-line-sep", prod("run", "--repo", "core", "--cmd", "ls\u2028rm"))
 case("prod-run-zero-width", prod("run", "--repo", "core", "--cmd", "l\u200bs"))
 case("prod-run-nbsp", prod("run", "--repo", "core", "--cmd", "ls\u00a0-l"))
+# Format and unassigned characters: U+0378 has no name in Unicode 15.
+for cp in (0x378, 0x110BD, 0x13430, 0x1BCA0, 0x1D173):
+    case(f"prod-run-hidden-{cp:x}", prod("run", "--repo", "core", "--cmd", f"l{chr(cp)}s"))
 case("prod-run-bad-repo", prod("run", "--repo", "co\x1bre", "--cmd", "ls"))
 case("prod-bad-task", ["ask", "x y", "--prod", "release", *REL])
 case("prod-no-session", prod("release", *REL), me=None)

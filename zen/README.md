@@ -221,9 +221,8 @@ Help and cobra usage-error text is its own (exit codes match); the background
 board lookup after an ask or note starts in its own process group, not a new
 session (no `unsafe` for setsid); a `--body -` that is not UTF-8 is stored
 with U+FFFD, and an argument that is not UTF-8 exits 2 (`arguments must be
-UTF-8`); `unicode.IsPrint`, which `--prod run` uses to vet `--cmd`, is
-approximated (controls, separators, format characters, private use and
-noncharacters are refused).
+UTF-8`). `--prod run` vets `--cmd` with Go's own `unicode.IsPrint` table
+(Unicode 15.0.0, `crates/zen-inbox/src/print_ranges.rs`).
 `ZEN_INBOX_NOW` (RFC 3339) pins its clock and `ZEN_INBOX_NO_SPAWN` stops the
 background lookup, in both.
 The bell for a paste still stuck after an answer is

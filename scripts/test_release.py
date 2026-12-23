@@ -26,6 +26,7 @@ from typing import Self
 
 import pytest
 import typer
+from test_prepush import inbox_binary  # noqa: F401 - fixture
 
 # Load release.py by path so tests work regardless of cwd / sys.path.
 _spec = importlib.util.spec_from_file_location(
@@ -76,20 +77,22 @@ def _reset_globals(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 REAL_CONFIRM_UNAPPROVED = release.confirm_unapproved
-INBOX_LAUNCHER = Path(__file__).resolve().parent.parent / "inbox" / "zen-inbox"
 
 
 @pytest.fixture(scope="session")
-def inbox_bin(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
-    """PATH dir with the real zen-inbox launcher and a fake agent-manager.
+def inbox_bin(
+    tmp_path_factory: pytest.TempPathFactory,
+    inbox_binary: Path,  # noqa: F811
+) -> tuple[Path, Path]:
+    """PATH dir with the real zen-inbox and a fake agent-manager.
 
     The fake keeps zen-inbox from reaching real sessions; the cache dir keeps
-    the launcher's build out of ~/.cache.
+    its files out of ~/.cache.
     """
     root = tmp_path_factory.mktemp("inbox")
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    (bin_dir / "zen-inbox").symlink_to(INBOX_LAUNCHER)
+    (bin_dir / "zen-inbox").symlink_to(inbox_binary)
     fake = bin_dir / "agent-manager"
     fake.write_text('#!/bin/sh\n[ "$1" = sessions ] && echo "[]" && exit 0\nexit 1\n')
     fake.chmod(0o755)
@@ -104,6 +107,7 @@ def _own_terminal(
     bin_dir, cache = inbox_bin
     monkeypatch.delenv("AGENT_MANAGER_SESSION_ID", raising=False)
     monkeypatch.setenv("ZEN_FLOW_DB", str(tmp_path / "zen-flow.db"))
+    monkeypatch.setenv("ZEN_INBOX_NO_SPAWN", "1")
     monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(release, "stdin_is_tty", lambda: True)

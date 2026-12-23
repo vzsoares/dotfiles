@@ -13,6 +13,7 @@ mod delivery_state;
 pub mod notes;
 pub mod panel;
 pub mod pass;
+mod print_ranges;
 pub mod schema;
 pub mod send;
 pub mod store;

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pytest>=8", "typer>=0.12", "tomlkit>=0.13"]
 # ///
-"""Exercise both inbox CLIs with the real hook and only scratch Git objects."""
+"""Exercise zen release and both inbox CLIs with the real hook and only scratch Git objects."""
 
 import json
 import os
@@ -24,8 +24,8 @@ live = hook.live
 ZEN = Path(os.environ["ZEN_BIN"]).resolve()
 
 
-@pytest.fixture(params=["go", "rust"])
-def repo(live, request):
+@pytest.fixture
+def repo(live):
     e = live
     e.vars.update(
         GIT_ALLOW_PROTOCOL="file",
@@ -48,9 +48,6 @@ def repo(live, request):
         },
     )
     e.vars["ASK"] = hook.approved_ask(e, "release", e.git("rev-parse", "HEAD"))
-    if request.param == "rust":
-        e.no_fake("zen-inbox")
-        (e.bin / "zen-inbox").symlink_to(ZEN)
     return e
 
 

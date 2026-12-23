@@ -13,6 +13,7 @@ Run with:  uv run scripts/test_prepush.py
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -827,15 +828,38 @@ def test_repo_token_and_ledger_grant_nothing(env: Env) -> None:
 # Real zen-inbox                                                               #
 # --------------------------------------------------------------------------- #
 
-INBOX_DIR = Path(__file__).resolve().parent.parent / "inbox"
+ROOT = Path(__file__).resolve().parent.parent
 
 
-@pytest.fixture(scope="session")
-def inbox_binary(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def rust_zen() -> Path:
+    """$ZEN_BIN, or a debug build of this checkout."""
+    if given := os.environ.get("ZEN_BIN"):
+        return Path(given).resolve()
+    cargo = shutil.which("cargo")
+    assert cargo, "cargo builds the Rust zen-inbox for these tests; or set ZEN_BIN"
+    built = subprocess.run(
+        [cargo, "build", "--locked", "-p", "zen", "--message-format=json"],
+        cwd=ROOT / "zen",
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    made = [json.loads(line).get("executable") for line in built.stdout.splitlines()]
+    return next(Path(exe) for exe in made if exe and Path(exe).name == "zen")
+
+
+@pytest.fixture(scope="session", params=["go", "rust"])
+def inbox_binary(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Path:
+    """The real zen-inbox, once per implementation; Rust picks the tool by file name."""
     out = tmp_path_factory.mktemp("inbox-bin") / "zen-inbox"
+    if request.param == "rust":
+        shutil.copy(rust_zen(), out)
+        return out
     go = shutil.which("go")
     assert go, "go builds zen-inbox for these tests"
-    subprocess.run([go, "build", "-o", str(out), "."], cwd=INBOX_DIR, check=True)
+    subprocess.run([go, "build", "-o", str(out), "."], cwd=ROOT / "inbox", check=True)
     return out
 
 
@@ -857,6 +881,7 @@ def zen(env: Env, *args: str, session: str = "s1") -> str:
             "HOME": str(env.tmp),
             "ZEN_FLOW_DB": env.vars["ZEN_FLOW_DB"],
             "AGENT_MANAGER_SESSION_ID": session,
+            "ZEN_INBOX_NO_SPAWN": "1",
         },
         capture_output=True,
         text=True,
