@@ -15,15 +15,17 @@ MERGE_WORKERS=4
 
 # Fails only on shellcheck findings the branch adds, not on old ones in a touched file.
 lint() {
-  local mb=$1 old=0 bad=0 f
+  local mb=$1 old=0 bad=0 f was
   shift
   tmp="$(mktemp -d)"
   # Global: the trap runs after lint has returned.
   trap 'rm -rf "$tmp"' EXIT
   for f in "$@"; do
     : >"$tmp/base"
-    if git cat-file -e "$mb:$f" 2>/dev/null; then
-      git show "$mb:$f" | shellcheck -f gcc - >"$tmp/base" || [ $? = 1 ]
+    # A renamed file is compared with what it was under its old name.
+    was="$(git diff -M --name-status "$mb" | awk -F '\t' -v f="$f" '/^R/ && $3 == f { print $2 }')"
+    if git cat-file -e "$mb:${was:-$f}" 2>/dev/null; then
+      git show "$mb:${was:-$f}" | shellcheck -f gcc - >"$tmp/base" || [ $? = 1 ]
     fi
     shellcheck -f gcc - <"$f" >"$tmp/head" || [ $? = 1 ]
     sed 's/^[^:]*:[0-9]*:[0-9]*: //' "$tmp/base" | sort >"$tmp/a"
@@ -164,6 +166,11 @@ map_path() {
       py_test scripts/test_prepush.py
       py_test scripts/test_release.py
       ;;
+    scripts/telemetry/jobs.json | scripts/telemetry/testdata/*)
+      # zen compiles these in too.
+      go_module scripts/telemetry
+      zen_checks
+      ;;
     scripts/telemetry/*) go_module scripts/telemetry ;;
     scripts/lib/* | scripts/conftest.py) all_py_tests ;;
     scripts/test_*.py | agents/test/test_*.py | pi-box/*/test_*.py) py_test "$p" ;;
@@ -171,12 +178,24 @@ map_path() {
     scripts/*.py)
       stem="${base%.py}"
       py_test "scripts/test_${stem//-/_}.py"
-      [ "$p" != scripts/role.py ] || roles
+      # Tests of other scripts that run this one.
+      case "$p" in
+        scripts/role.py) roles ;;
+        scripts/route.py) py_test scripts/test_report.py ;;
+      esac
       ;;
     scripts/npmrc-unscope.sh | zsh/codeartifact.zsh) sh_test scripts/test_codeartifact.sh ;;
     scripts/*.sh)
       stem="${base%.sh}"
       sh_test "scripts/test_${stem//-/_}.sh"
+      case "$p" in
+        scripts/lock.sh) py_test scripts/test_report.py ;;
+        scripts/config.sh)
+          sh_test scripts/test_bell.sh
+          sh_test scripts/test_wrapup.sh
+          py_test scripts/test_commit.py
+          ;;
+      esac
       ;;
     agent-manager/config.json)
       roles
@@ -193,9 +212,22 @@ map_path() {
       sh_test agents/test/mcp-env.sh
       sh_test agents/test/link.sh
       ;;
-    agents/link | agents/settings.json) sh_test agents/test/link.sh ;;
-    nanduti/link | nanduti/config.json) sh_test nanduti/test/link.sh ;;
-    pi-box/link | pi-box/agent/*) sh_test pi-box/test/link.sh ;;
+    agents/link) sh_test agents/test/link.sh ;;
+    agents/settings.json)
+      sh_test agents/test/link.sh
+      sh_test pi-box/test/link.sh
+      ;;
+    nanduti/link) sh_test nanduti/test/link.sh ;;
+    nanduti/config.json)
+      sh_test nanduti/test/link.sh
+      py_test scripts/test_route.py
+      ;;
+    pi-box/link | pi-box/bin/*) sh_test pi-box/test/link.sh ;;
+    pi-box/agent/*)
+      sh_test pi-box/test/link.sh
+      sh_test pi-box/test/wrapper.sh
+      ;;
+    pi-box/doctor/*) sh_test pi-box/test/wrapper.sh ;;
     pi-box/wrapper) sh_test pi-box/test/wrapper.sh ;;
     pi-box/test/link.sh | pi-box/test/wrapper.sh) sh_test "$p" ;;
     pi-box/spend.py | pi-box/contract.py) py_test pi-box/test/test_spend.py ;;
@@ -203,7 +235,7 @@ map_path() {
     launchd/*) py_test scripts/test_report.py ;;
     git/*) py_test scripts/test_prepush.py ;;
     link-bin | link-bin.pinned) sh_test scripts/test_link_bin.sh ;;
-    .claude/skills/pi/scripts/*) py_test agents/test/test_pi_refresh.py ;;
+    .claude/skills/pi/*) py_test agents/test/test_pi_refresh.py ;;
     .claude/skills/clawd-status/rs/*) ;;
     .claude/skills/clawd-status/*)
       for t in .claude/skills/clawd-status/scripts/test_*.sh; do sh_test "$t"; done
@@ -212,9 +244,10 @@ map_path() {
 }
 
 SHEBANG='^#!.*[ /](ba)?sh( |$)'
-# Full test_merge first, so the preset rule above sees it.
-if grep -qz -e '^scripts/merge\.py$' -e '^scripts/test_merge\.py$' -e '^scripts/lib/' \
-  -e '^scripts/conftest\.py$' "$TMP/changed"; then
+# Full test_merge first, so the preset rule above sees it. merge.py loads or runs
+# the other scripts listed.
+if grep -qzE '^scripts/((test_)?merge\.py|gate\.py|first_use\.py|lock\.sh|lib/|conftest\.py)' \
+  "$TMP/changed"; then
   py_test scripts/test_merge.py
 fi
 

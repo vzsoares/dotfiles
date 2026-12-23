@@ -39,19 +39,21 @@ file() {
   printf '%s\n' "${2:-x}" >"$REPO/$1"
 }
 git init -q -b dev "$REPO"
-for t in merge gate role route report release prepush first_use; do
+for t in merge gate role route report release prepush first_use commit; do
   file "scripts/test_$t.py" 'if __name__ == "__main__": pass'
 done
 file scripts/test_bench.py
 file scripts/lib/test_sessions.py '__main__'
 for t in scripts/test_link_bin.sh scripts/test_lock.sh scripts/test_resume_watch.sh \
-  scripts/test_codeartifact.sh agent-manager/test/link.sh agent-manager/test/shim.sh \
+  scripts/test_codeartifact.sh scripts/test_bell.sh scripts/test_wrapup.sh pi-box/test/wrapper.sh agent-manager/test/link.sh agent-manager/test/shim.sh \
   agents/test/link.sh agents/test/mcp-env.sh nanduti/test/link.sh pi-box/test/link.sh; do
   file "$t" "#!/usr/bin/env bash
 echo \"$t\" >>\"\$FAKE_LOG\""
 done
 file inbox/go.mod
-for t in scripts/lock.sh scripts/resume-watch.sh scripts/npmrc-unscope.sh aerospace/link.sh; do
+file agents/test/test_pi_refresh.py
+for t in scripts/lock.sh scripts/config.sh scripts/resume-watch.sh scripts/npmrc-unscope.sh aerospace/link.sh \
+  pi-box/doctor/doctor.sh; do
   file "$t" '#!/usr/bin/env bash'
 done
 file zen/crates/zen/tests/env_ssm.rs
@@ -85,14 +87,17 @@ maps() { # path, expected parts
 }
 has() { grep -qF -- "$1" "$TMP/out"; }
 
-maps scripts/gate.py "scripts/test_gate.py"
+maps scripts/gate.py "scripts/test_gate.py|scripts/test_merge.py"
 maps scripts/test_gate.py "scripts/test_gate.py"
-maps scripts/first_use.py "scripts/test_first_use.py"
+maps scripts/first_use.py "scripts/test_first_use.py|scripts/test_merge.py"
 maps scripts/bench.py "scripts/test_bench.py"
 grep -q "python -m pytest test_bench.py" "$FAKE_LOG"
 check "a test with no __main__ runs under pytest" $?
 maps scripts/merge.py "scripts/test_merge.py"
-maps scripts/lock.sh "scripts/test_lock.sh|shellcheck"
+maps scripts/lock.sh "scripts/test_lock.sh|scripts/test_merge.py|scripts/test_report.py|shellcheck"
+maps scripts/config.sh \
+  "scripts/test_bell.sh|scripts/test_commit.py|scripts/test_wrapup.sh|shellcheck"
+maps scripts/route.py "scripts/test_report.py|scripts/test_route.py"
 maps scripts/resume-watch.sh "scripts/test_resume_watch.sh|shellcheck"
 maps scripts/npmrc-unscope.sh "scripts/test_codeartifact.sh|shellcheck"
 maps zsh/codeartifact.zsh "scripts/test_codeartifact.sh"
@@ -100,8 +105,12 @@ maps link-bin "scripts/test_link_bin.sh"
 maps git/hooks/pre-push "scripts/test_prepush.py"
 maps agents/routing.json "scripts/test_route.py"
 maps agents/mcp.json "agents/test/link.sh|agents/test/mcp-env.sh"
-maps nanduti/config.json "nanduti/test/link.sh"
-maps pi-box/agent/mcp.json "pi-box/test/link.sh"
+maps nanduti/config.json "nanduti/test/link.sh|scripts/test_route.py"
+maps agents/settings.json "agents/test/link.sh|pi-box/test/link.sh"
+maps pi-box/agent/mcp.json "pi-box/test/link.sh|pi-box/test/wrapper.sh"
+maps pi-box/bin/abb-mcp "pi-box/test/link.sh"
+maps pi-box/doctor/doctor.sh "pi-box/test/wrapper.sh|shellcheck"
+maps .claude/skills/pi/references/SOURCES.json "agents/test/test_pi_refresh.py"
 roles="agent-manager/test/link.sh|agent-manager/test/shim.sh|scripts/test_role.py"
 maps agent-manager/roles.json "$roles|zen-role check"
 maps agent-manager/config.json \
@@ -111,9 +120,9 @@ run agent-manager/config.json scripts/merge.py
 has "  scripts/test_merge.py  ok" && ! has "-k preset"
 check "a full test_merge replaces the preset run" $?
 
-all="$(for t in scripts/test_*.py scripts/lib/test_*.py; do echo "$t"; done)"
+all="scripts/test_*.py scripts/lib/test_*.py agents/test/test_*.py"
 run scripts/lib/sessions.py
-[ "$(parts)" = "$(cd "$REPO" && for t in $all; do [ -f "$t" ] && echo "$t"; done | sort | paste -sd '|' -)" ]
+[ "$(parts)" = "$(cd "$REPO" && for t in $all; do echo "$t"; done | sort | paste -sd '|' -)" ]
 check "scripts/lib runs every Python test" $?
 
 shards="zen: parity 0/6|zen: parity 1/6|zen: parity 2/6|zen: parity 3/6|zen: parity 4/6|zen: parity 5/6"
@@ -123,6 +132,8 @@ check "zen unit takes the integration tests, not parity" $?
 maps inbox/main.go \
   "inbox: go test|inbox: go vet|scripts/test_link_bin.sh|scripts/test_prepush.py|scripts/test_release.py|$shards"
 maps scripts/telemetry/db.go "scripts/telemetry: go test|scripts/telemetry: go vet"
+maps scripts/telemetry/jobs.json \
+  "scripts/telemetry: go test|scripts/telemetry: go vet|zen: clippy|zen: fmt|$shards|zen: unit"
 
 maps docs/note.md ""
 has "no check: docs/note.md" && has "nothing to run"
@@ -152,7 +163,7 @@ has "no check: scripts/test_lock.sh"
 check "a deleted test is named" $?
 
 FAKE_RED=test_gate run scripts/gate.py scripts/route.py
-[ $? = 1 ] && has "boom from uv" && has "1 of 2 parts FAILED" &&
+[ $? = 1 ] && has "boom from uv" && has "1 of 4 parts FAILED" &&
   [ "$(tail -n 1 "$TMP/out")" = "  scripts/test_gate.py" ] && has "scripts/test_route.py  ok"
 check "a failing test exits 1, shows its output, and stays last" $?
 
@@ -173,6 +184,12 @@ printf '#!/bin/sh\necho $1\n' >"$REPO/new.sh"
 (cd "$REPO" && bash "$HERE/merge-check.sh" start) >"$TMP/out" 2>&1
 [ $? = 1 ] && has "new.sh: new findings:"
 check "a finding in an untracked new script fails" $?
+
+git -C "$REPO" reset -q --hard start && git -C "$REPO" clean -qfd
+git -C "$REPO" mv old.sh moved.sh
+(cd "$REPO" && bash "$HERE/merge-check.sh" start) >"$TMP/out" 2>&1
+[ $? = 0 ] && has "shellcheck  ok"
+check "a renamed file keeps its old findings" $?
 
 git -C "$REPO" reset -q --hard start && git -C "$REPO" clean -qfd
 (cd "$REPO" && bash "$HERE/merge-check.sh" --all) >"$TMP/out" 2>&1
