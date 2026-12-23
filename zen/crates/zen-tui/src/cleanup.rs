@@ -39,7 +39,8 @@ impl Item {
 }
 
 pub fn at_start(home: &Path, disk: bool) {
-    let _ = attach::prune_drafts(&attach::root(home), &zen_inbox::store::now());
+    let now = zen_inbox::store::now().with_timezone(&Local);
+    let _ = attach::prune_drafts(&attach::root(home), &now);
     if disk {
         let bin = std::env::var("ZEN_BOARD_BIN")
             .ok()

@@ -6,6 +6,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use chrono::Local;
 use zen_inbox::send::SEND_MARGIN;
 
 use super::{App, Msg, Screen};
@@ -76,7 +77,8 @@ impl App {
     }
 
     fn put_files(&mut self, paths: &[String]) {
-        let now = self.now();
+        // Draft folders and screenshot names carry local time, as the Go panel's.
+        let now = self.now().with_timezone(&Local);
         let done = match self.scr {
             Screen::Model => return,
             Screen::Refile => Err("a task takes text, not files".into()),
@@ -146,7 +148,8 @@ impl App {
             Ok(Data {
                 image: Some(png), ..
             }) => {
-                let name = format!("screenshot-{}.png", self.now().format("%H%M%S"));
+                let at = self.now().with_timezone(&Local).format("%H%M%S");
+                let name = format!("screenshot-{at}.png");
                 let named = png.with_file_name(name);
                 let png = if std::fs::rename(&png, &named).is_ok() {
                     named

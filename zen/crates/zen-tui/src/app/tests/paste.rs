@@ -531,3 +531,21 @@ fn a_starting_panel_drops_old_drafts_only() {
     assert!(cmd(&d.ctx).is_none());
     assert!(!old.exists() && fresh.exists() && item.exists());
 }
+
+#[test]
+fn drafts_and_screenshots_are_named_in_local_time() {
+    if !pinned_in(
+        "paste::drafts_and_screenshots_are_named_in_local_time",
+        "Etc/GMT+3",
+    ) {
+        return;
+    }
+    let mut d = Drv::open("paste-zone", "rich");
+    d.key("c");
+    holds(&mut d, Ok(Data::default()), 10);
+    d.key("ctrl+v");
+    d.shows("[Image #1: screenshot-090000.png");
+    let dir = draft_dirs(&d).remove(0);
+    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned());
+    assert_eq!(name.as_deref(), Some("20261201-090000-1"));
+}

@@ -25,6 +25,11 @@ mod paste;
 /// Runs `test` again in a child whose clock is pinned to [`NOW`]; true in
 /// that child, which then does the work.
 fn pinned(test: &str) -> bool {
+    pinned_in(test, "UTC")
+}
+
+/// [`pinned`] under another time zone.
+fn pinned_in(test: &str, zone: &str) -> bool {
     if std::env::var_os("ZEN_INBOX_NOW").is_some() {
         return true;
     }
@@ -32,7 +37,7 @@ fn pinned(test: &str) -> bool {
         Command::new(exe)
             .args([&format!("app::tests::{test}"), "--exact", "--nocapture"])
             .env("ZEN_INBOX_NOW", NOW)
-            .env("TZ", "UTC")
+            .env("TZ", zone)
             .env("ZEN_AM_STATE_DB", "/nonexistent/state.db")
             .env_remove("SSH_CONNECTION")
             .output()
