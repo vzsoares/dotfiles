@@ -1298,8 +1298,12 @@ impl App {
 
     fn on_key(&mut self, k: KeyEvent) {
         let name = key_name(&k);
-        if !matches!(name.as_str(), "q" | "esc" | "ctrl+c") {
-            self.quit_asked = false;
+        if !matches!(name.as_str(), "q" | "esc" | "ctrl+c")
+            && std::mem::take(&mut self.quit_asked)
+            && self.flash.text.contains(" again ")
+        {
+            // The warning no longer holds: the next quit asks again.
+            self.hush();
         }
         if name == "ctrl+c" {
             if self.quitting {
@@ -1560,7 +1564,13 @@ impl App {
         }
         self.quit_asked = true;
         let them = if picked == 1 { "it" } else { "them" };
-        let drops = format!("{picked} picked, not sent: {key} again quits and drops {them}");
+        let what = if picked == 1 {
+            "Approve or Done"
+        } else {
+            "Approves or Dones"
+        };
+        let drops =
+            format!("{picked} confirmed {what} not sent: {key} again quits and drops {them}");
         let text = match (typed, picked) {
             (true, 0) => format!("unsent text: {key} again to quit"),
             (true, _) => format!("unsent text; {drops}"),

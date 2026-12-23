@@ -360,6 +360,16 @@ impl App {
         out
     }
 
+    /// [`Self::unsent_text`] of the session on screen, off a round.
+    fn session_unsent(&self) -> Vec<L> {
+        let n = self.progress(&self.sid).0;
+        let row = |text: String| line(clip(&text, self.w), BANNER);
+        (n > 0)
+            .then(|| row(format!("{n} picked, not sent yet")))
+            .into_iter()
+            .collect()
+    }
+
     fn unsent_text(&self) -> Option<String> {
         let n = self.p.as_ref().map_or(0, super::pass::Pass::answers);
         (n > 0).then(|| format!("{n} picked, not sent yet"))
@@ -564,7 +574,7 @@ impl App {
     }
 
     fn view_session(&self) -> Frame {
-        let top = self.copied_lines();
+        let top = [self.copied_lines(), self.session_unsent()].concat();
         let marks = self.markers.iter();
         let mut body: Vec<L> = marks
             .map(|m| line(clip(&format!("» {m}"), self.w), BANNER))
@@ -894,7 +904,12 @@ impl App {
         }
         let head = format!("Review all · {} · {} open", self.sname, open.len());
         Frame {
-            top: [vec![heading(clip(&head, self.w))], self.copied_lines()].concat(),
+            top: [
+                vec![heading(clip(&head, self.w))],
+                self.copied_lines(),
+                self.session_unsent(),
+            ]
+            .concat(),
             body,
             cur,
             help: true,

@@ -312,7 +312,7 @@ fn quitting_over_a_pick_is_refused_once() {
         pick_and_leave(&mut d);
         d.key(key);
         assert!(!d.app.quit);
-        d.shows("1 picked, not sent: q again quits and drops it");
+        d.shows("1 confirmed Approve or Done not sent: q again quits and drops it");
         d.key(key);
         assert!(d.app.quit);
     }
@@ -349,5 +349,34 @@ fn a_pick_made_after_a_refused_quit_is_asked_about_again() {
     leave(&mut d);
     d.key("q");
     assert!(!d.app.quit);
-    d.shows("2 picked, not sent: q again quits and drops them");
+    d.shows("2 confirmed Approves or Dones not sent: q again quits and drops them");
+}
+
+#[test]
+fn a_quit_warning_goes_with_the_next_key() {
+    if !pinned("round::a_quit_warning_goes_with_the_next_key") {
+        return;
+    }
+    let mut d = one_session("round-quit-stale", &user());
+    pick_and_leave(&mut d);
+    d.keys(&["q", "down"]);
+    d.hides("again quits");
+    d.key("q");
+    assert!(!d.app.quit);
+    d.shows("again quits");
+}
+
+#[test]
+fn the_session_screen_and_review_all_count_what_is_unsent() {
+    if !pinned("round::the_session_screen_and_review_all_count_what_is_unsent") {
+        return;
+    }
+    let mut d = one_session("round-overview", &user());
+    pick_and_leave(&mut d);
+    d.app.inbox_open = true;
+    d.focus_on("spec-s1 · #");
+    d.key("enter");
+    d.shows("1 picked, not sent yet");
+    d.key("r");
+    d.shows("1 picked, not sent yet");
 }
