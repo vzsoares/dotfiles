@@ -848,7 +848,7 @@ impl App {
             "f" => {
                 if let Some(n) = self.cursor_note() {
                     self.open_note(n.id);
-                    self.key_note("f");
+                    self.reply_from_row();
                 }
             }
             "enter" => match row {

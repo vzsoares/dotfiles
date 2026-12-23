@@ -461,6 +461,8 @@ pub(crate) struct App {
 
     note: Note,
     reply_for: i64,
+    /// f opened the reply from a list or thread, so leaving it goes back there.
+    reply_direct: bool,
     refile_note: Note,
     refile_from: Screen,
     chief: Option<ChiefMsg>,
@@ -609,6 +611,7 @@ impl App {
             confirm_id: String::new(),
             note: Note::default(),
             reply_for: 0,
+            reply_direct: false,
             refile_note: Note::default(),
             refile_from: Screen::List,
             chief: None,
@@ -1364,7 +1367,7 @@ impl App {
     fn cancel(&mut self) {
         match self.scr {
             Screen::Free => self.save_free(false),
-            Screen::Reply => self.scr = Screen::Note,
+            Screen::Reply => self.close_reply(),
             Screen::TalkNote => self.resolve(String::new()),
             Screen::ReviewNote => {
                 self.scr = Screen::Review;

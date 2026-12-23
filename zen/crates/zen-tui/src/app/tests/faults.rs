@@ -106,3 +106,24 @@ fn esc_closes_the_help_and_nothing_else() {
     d.keys(&["esc"]);
     assert_eq!(d.app.scr, Screen::Jump);
 }
+
+#[test]
+fn leaving_a_reply_returns_to_where_f_was_pressed() {
+    if !pinned("faults::leaving_a_reply_returns_to_where_f_was_pressed") {
+        return;
+    }
+    let mut d = Drv::open("reply-back", "rich");
+    // Esc, and ctrl+d on an empty box.
+    for leave in ["esc", "ctrl+d"] {
+        d.focus_on("Swept");
+        let at = d.app.cursor;
+        d.keys(&["f", leave]);
+        assert_eq!((d.app.scr, d.app.cursor), (Screen::List, at), "{leave}");
+        d.keys(&["enter", "f", leave]);
+        assert_eq!(d.app.scr, Screen::Note, "{leave}");
+        d.keys(&["esc"]);
+    }
+    d.focus_on("#843 ");
+    d.keys(&["o", "f", "esc"]);
+    assert_eq!(d.app.scr, Screen::Thread);
+}

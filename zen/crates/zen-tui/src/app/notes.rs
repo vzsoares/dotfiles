@@ -98,6 +98,7 @@ impl App {
                     self.reply_for = n.id;
                 }
                 self.ta.placeholder = "reply (empty cancels)";
+                self.reply_direct = false;
                 self.scr = Screen::Reply;
                 self.hush();
             }
@@ -120,9 +121,23 @@ impl App {
         }
     }
 
+    /// f on a list or thread row: the note screen is only passed through.
+    pub(super) fn reply_from_row(&mut self) {
+        self.key_note("f");
+        self.reply_direct = self.scr == Screen::Reply;
+    }
+
+    pub(super) fn close_reply(&mut self) {
+        if self.reply_direct {
+            self.leave_note("", false);
+        } else {
+            self.scr = Screen::Note;
+        }
+    }
+
     pub(super) fn send_reply(&mut self) {
         if self.ta.is_blank() {
-            self.scr = Screen::Note;
+            self.close_reply();
             return;
         }
         let (n, text, w) = (self.note.clone(), self.ta.value(), self.watch());

@@ -239,7 +239,7 @@ impl App {
                 if let Some(n) = marked.or(newest).cloned() {
                     self.leave_thread();
                     self.show_note(n, Screen::Thread);
-                    self.key_note("f");
+                    self.reply_from_row();
                 }
             }
             "m" => {
