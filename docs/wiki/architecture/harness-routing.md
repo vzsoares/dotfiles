@@ -20,12 +20,14 @@ launching anything. A missing provider CLI exits 3; unavailable models or effort
 and other routing errors exit 2.
 
 `--model <id>` (on `spawn` and `resolve`) pins one session to another allowlisted
-model of the same provider and keeps the tier's effort, so `complex` plus
-`claude-opus-5-6` is `claude-opus-5-6` at high. It is refused on providers that are not
+model of the same provider and keeps the tier's effort, so `normal` plus
+`claude-opus-5-6` is `claude-opus-5-6` at medium. It is refused on providers that are not
 allowlist-based (Codex), for ids outside the allowlist, when repeated, and without
 a value. It never changes a tier or the default, so the weekly review is unchanged.
 Using it needs the user's approval each time a model above the current complex tier is
-involved (one session per approval). Opus 5.6 (`claude-opus-5-6`, see
+involved (one session per approval); a model at or below it (the tier defaults and the
+5.5 ids) is a plain pin. Claude defaults are haiku-5-5 (routine), sonnet-5-6 (normal)
+and opus-5-6 (complex), the older 5.5 ids stay allowlisted. Opus 5.6 (`claude-opus-5-6`, see
 <https://platform.claude.com/docs/en/models/opus-5-6/overview>) is allowlisted from
 2026-12-22 on the user's answer to ask 329.7. Sonnet 5.6 (`claude-sonnet-5-6`, see
 <https://platform.claude.com/docs/en/models/sonnet-5-6/overview>) is allowlisted the

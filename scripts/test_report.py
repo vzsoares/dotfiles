@@ -410,7 +410,7 @@ def test_due_job_spawns_once_and_grants_a_note(spawn_env: dict[str, str]) -> Non
         "role-worker",
         "routine",
     ]
-    assert flag(argv, "--model") == "claude-sonnet-5-5"
+    assert flag(argv, "--model") == "claude-sonnet-5-6"
     assert flag(argv, "--tool") == "claude"
     assert flag(argv, "--effort") == "medium"
     assert "--worktree=false" in argv
@@ -441,8 +441,8 @@ def test_weekly_jobs_spawn_without_grant(spawn_env: dict[str, str]) -> None:
     weekly = spawns(spawn_env, "survey") + spawns(spawn_env, "board-sweep")
     assert [flag(a, "--name") for a in weekly] == ["survey-1123", "board-sweep-1123"]
     assert [flag(a, "--model") for a in weekly] == [
-        "claude-sonnet-5-5",
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
+        "claude-sonnet-5-6",
     ]
     [prune] = spawns(spawn_env, "am-prune")
     assert flag(prune, "--name") == "am-prune-1122"
@@ -596,7 +596,7 @@ def test_legacy_spawn_keys_are_ignored(
     result = zr(spawn_env, at, "tick")
     assert result.returncode == 0, result.stderr
     [argv] = spawns(spawn_env)
-    assert flag(argv, "--model") == "claude-sonnet-5-5"
+    assert flag(argv, "--model") == "claude-sonnet-5-6"
     assert flag(argv, "--effort") == "medium"
     assert state(spawn_env)["x"]["via"] == "spawn"
     logged = log_text(spawn_env)

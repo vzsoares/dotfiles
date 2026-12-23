@@ -58,8 +58,8 @@ def spawn(env, *args):
 TIER_ROUTES = {
     "claude": {
         "routine": ("claude-haiku-5-5", "low"),
-        "normal": ("claude-sonnet-5-5", "medium"),
-        "complex": ("claude-opus-5-5", "high"),
+        "normal": ("claude-sonnet-5-6", "medium"),
+        "complex": ("claude-opus-5-6", "high"),
     },
     "codex": {
         "routine": ("gpt-6-luna", "low"),
@@ -110,7 +110,7 @@ def test_default_provider_is_claude(launch_env):
         "--tool",
         "claude",
         "--model",
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
         "--effort",
         "medium",
     ]
@@ -351,7 +351,12 @@ def test_review_records_evidence_without_raw_tool_data(
     assert "refresh local catalog" in content
 
 
-PINNED_MODELS = ["claude-opus-5-6", "claude-sonnet-5-6"]
+PINNED_MODELS = [
+    "claude-opus-5-5",
+    "claude-opus-5-6",
+    "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
+]
 EFFORTS = {tier: effort for tier, (_, effort) in TIER_ROUTES["claude"].items()}
 TIERS = list(EFFORTS)
 
@@ -384,7 +389,7 @@ def test_spawn_without_model_keeps_default(launch_env):
     result = spawn(launch_env, "complex")
     assert result.stdout.splitlines()[-4:] == [
         "--model",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--effort",
         "high",
     ]
@@ -415,8 +420,8 @@ def test_resolve_model(launch_env, model, tier):
 
 
 def test_resolve_without_model_keeps_default(launch_env):
-    assert "claude-opus-5-5" in resolve(launch_env, "complex").stdout
-    assert "claude-sonnet-5-5 --effort medium" in resolve(launch_env, "normal").stdout
+    assert "claude-opus-5-6" in resolve(launch_env, "complex").stdout
+    assert "claude-sonnet-5-6 --effort medium" in resolve(launch_env, "normal").stdout
 
 
 @pytest.mark.parametrize(
