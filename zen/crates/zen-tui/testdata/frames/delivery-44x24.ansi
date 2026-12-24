@@ -150,11 +150,14 @@
 [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help    [0m
 === r
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
-[0;1mDelivery · 1 open · 1 false drop this week[0m  [0m
+[0;1mDelivery · 2 open · 1 false drop this week[0m  [0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
 [0;38;5;1m  /nonexistent/state.db[0m                     [0m
-[0;1;38;5;2m» resent entry 1 to spec-s1 as message 42[0m   [0m
-[0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
+[0;38;5;3m» could not check where message 90 stands:[0m  [0m
+[0;38;5;3m  no agent-manager state.db at[0m              [0m
+[0;38;5;3m  /nonexistent/state.db; nothing sent[0m       [0m
+[0m  refused · spec-s2 → ? · 1h · send_session…[0m
+[0;1;38;5;5m› lost · chief → spec-s1 · 1h · dropped; no…[0m
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
@@ -168,45 +171,42 @@
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
-[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mr[0m resend[0;2m · [0;1mR[0m to chief     [0m
+[0;1mx[0m dismiss[0;2m · [0;1ma[0m closed[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help    [0m
 === a
+[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
+[0;1mDelivery · 2 open · 1 false drop this week …[0m
+[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
+[0;38;5;1m  /nonexistent/state.db[0m                     [0m
+[0;38;5;3m» could not check where message 90 stands:[0m  [0m
+[0;38;5;3m  no agent-manager state.db at[0m              [0m
+[0;38;5;3m  /nonexistent/state.db; nothing sent[0m       [0m
+[0m  refused · spec-s2 → ? · 1h · send_session…[0m
+[0;1;38;5;5m› lost · chief → spec-s1 · 1h · dropped; no…[0m
+[0;2m  false drop at 09:21 · chief → spec-s2 · 2h[0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mr[0m resend[0;2m · [0;1mR[0m to chief     [0m
+[0;1mx[0m dismiss[0;2m · [0;1ma[0m closed[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help    [0m
+=== x
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1mDelivery · 1 open · 1 false drop this week …[0m
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
 [0;38;5;1m  /nonexistent/state.db[0m                     [0m
-[0;1;38;5;2m» resent entry 1 to spec-s1 as message 42[0m   [0m
-[0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
-[0;2m  false drop at 09:21 · chief → spec-s2 · 2h[0m
-[0;2m  resent at 12:00 · chief → spec-s1 · 1h · …[0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mx[0m dismiss[0;2m · [0;1ma[0m closed      [0m
-[0;1mesc[0m back[0;2m · [0;1m?[0m help                           [0m
-=== x
-[0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
-[0;1mDelivery · 0 open · 1 false drop this week …[0m
-[0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
-[0;38;5;1m  /nonexistent/state.db[0m                     [0m
-[0;1;38;5;2m» dismissed entry 2[0m                         [0m
+[0;1;38;5;2m» dismissed entry 1[0m                         [0m
+[0m  refused · spec-s2 → ? · 1h · send_session…[0m
 [0;2m› false drop at 09:21 · chief → spec-s2 · 2h[0m
-[0;2m  dismissed at 12:00 · spec-s2 → ? · 1h[0m     [0m
-[0;2m  resent at 12:00 · chief → spec-s1 · 1h · …[0m
+[0;2m  dismissed at 12:00 · chief → spec-s1 · 1h…[0m
 [0m                                            [0m
 [0m                                            [0m
 [0m                                            [0m
@@ -226,7 +226,7 @@
 === esc
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
-[0;1;38;5;5m› Delivery · 0 open · 3 closed today[0m        [0m
+[0;1;38;5;5m› Delivery · 1 open[0m                         [0m
 [0m                                            [0m
 [0;38;5;3mThreads · 5[0m                                 [0m
 [0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 … · 2 open · 1h ·…[0m

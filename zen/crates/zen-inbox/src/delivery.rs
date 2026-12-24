@@ -12,7 +12,7 @@ use super::{
 };
 use super::{
     am,
-    delivery_state::{Message, Session, State, Withdrawn, state_path, transcript_verdict},
+    delivery_state::{Message, Session, State, Withdrawn, transcript_verdict},
     send::Outgoing,
     store::{Inbox, Result, age, err, now, parse_stamp, stamp, stamp_of},
 };
@@ -212,6 +212,7 @@ fn routine(s: &Session) -> bool {
 enum Holds {
     Closed,
     Dialog,
+    Errored,
     Busy,
     /// Idle or finished with its window open.
     Rest,
@@ -223,6 +224,8 @@ fn holds(s: &Session, running: Option<bool>) -> Holds {
     let st = s.status.to_lowercase();
     if s.archived || running == Some(false) || st == "dead" {
         Holds::Closed
+    } else if st == "errored" {
+        Holds::Errored
     } else if ["wait", "input", "permission", "dialog", "ask"]
         .iter()
         .any(|x| st.contains(x))
@@ -284,6 +287,7 @@ fn classify(
                 let why = match holds(s, is_running(live, &m.session_id)) {
                     Holds::Closed => "not running".into(),
                     Holds::Dialog => "a dialog on screen".into(),
+                    Holds::Errored => "stopped on an error".into(),
                     Holds::Busy | Holds::Rest => format!("not delivered yet ({})", s.status),
                 };
                 ("held", why)
@@ -696,7 +700,7 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
     let Ok(mid) = e.source_id.parse::<i64>() else {
         return Ok(());
     };
-    if !["am_inbox", "status_poll"].contains(&e.source.as_str()) || !state_path().exists() {
+    if !["am_inbox", "status_poll"].contains(&e.source.as_str()) {
         return Ok(());
     }
     let read = State::open().and_then(|st| {
@@ -706,6 +710,8 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
     });
     let (mut rows, sessions) = match read {
         Ok(read) => read,
+        // A closed entry is not resent either way, and says why itself.
+        Err(_) if e.state != "open" => return Ok(()),
         Err(why) => {
             return err(
                 3,
@@ -714,7 +720,16 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
         }
     };
     let Some(m) = rows.pop() else {
-        return Ok(());
+        if e.state != "open" {
+            return Ok(());
+        }
+        return err(
+            3,
+            format!(
+                "message {mid} can no longer be checked: nanduti has dropped it from its log, \
+                 so a copy could arrive twice; nothing sent"
+            ),
+        );
     };
     let Some(w) = m.withdrawn else {
         // A dropped message is never typed in again; a closed entry says so itself.
@@ -741,6 +756,9 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
                 ", which is closed: it does not arrive until you open {to} again; nothing sent"
             ),
             Holds::Dialog => ", which needs an answer on its screen first; nothing sent".into(),
+            Holds::Errored => {
+                ", which stopped on an error; look at its screen; nothing sent".into()
+            }
             Holds::Busy => format!(
                 ": it arrives when {to} is free; only {} can withdraw it: nothing sent",
                 e.sender

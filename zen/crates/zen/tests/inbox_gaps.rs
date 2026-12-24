@@ -1191,6 +1191,13 @@ fn a_queued_message_is_listed_and_refused_by_the_same_cause() {
             "a dialog on screen",
             "which needs an answer on its screen first",
         ),
+        (
+            "errored",
+            true,
+            0,
+            "stopped on an error",
+            "which stopped on an error; look at its screen",
+        ),
         ("idle", false, 1, "recipient is archived", closed),
     ] {
         state
@@ -1211,6 +1218,38 @@ fn a_queued_message_is_listed_and_refused_by_the_same_cause() {
         refused(&s, &id, why);
     }
     assert_eq!(s.lines("sends"), [""; 0]);
+}
+
+#[test]
+fn a_message_that_cannot_be_checked_is_not_sent() {
+    for gone in ["row", "file"] {
+        let s = Sandbox::new(&format!("uncheckable-{gone}"));
+        let state = cancellable(&s, &[(1, "s1")]);
+        s.run("s1", &["delivery", "scan"]);
+        let id = s
+            .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
+            .remove(0);
+        let why = if gone == "row" {
+            state
+                .execute_batch("DELETE FROM session_inbox")
+                .expect("age out");
+            "message 1 can no longer be checked: nanduti has dropped it from its log, \
+             so a copy could arrive twice; nothing sent"
+        } else {
+            drop(state);
+            fs::remove_file(s.path("state.db")).expect("remove state");
+            "could not check where message 1 stands"
+        };
+        for chief in [&[][..], &["--to-chief"]] {
+            let args = [&["delivery", "resend"], chief, &[id.as_str()]].concat();
+            let out = s.run_at("s1", NOW, &args);
+            let err = String::from_utf8_lossy(&out.stderr);
+            assert_eq!(out.status.code(), Some(3), "{gone}: {err}");
+            assert!(err.contains(why), "{gone}: {err}");
+        }
+        assert_eq!(s.lines("sends"), [""; 0]);
+        assert_eq!(s.rows(LOG), ["1 held open "]);
+    }
 }
 
 #[test]
