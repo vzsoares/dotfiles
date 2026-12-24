@@ -206,6 +206,9 @@ Triage, block, reopen and title/body edits stay on MCP.
 - **note** — append `**YYYY-MM-DD:** …` at the end of the page with `insert_content`;
   Done notes carry the release tag and commits.
 
+Read a task page with `zen-board page <id>` (title, status, url, body as markdown); it
+needs no connector. The MCP `notion-fetch` is the second way.
+
 ### Write permissions
 
 - Status changes, reopen and note: do it, then report what changed. A dated

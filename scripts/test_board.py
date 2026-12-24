@@ -1623,3 +1623,88 @@ def test_three_429s_exit_1(fake: Fake) -> None:
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# == page ==================================================================== #
+
+
+def block(kind: str, value: str = "", *, ident: str = "", **data: object) -> Json:
+    payload: Json = {"rich_text": [{"plain_text": value}], **data}
+    out: Json = {"id": ident or "b", "type": kind, kind: payload}
+    if ident:
+        out["has_children"] = True
+    return out
+
+
+def row(*cells: str) -> Json:
+    return block("table_row", cells=[[{"plain_text": c}] for c in cells])
+
+
+def test_page_prints_nested_blocks_tables_and_what_it_left_out(fake: Fake) -> None:
+    fake.push(page(570, board.TODO))
+    fake.push(
+        results(
+            block("heading_2", "Goal"),
+            block("bulleted_list_item", "outer", ident="list"),
+            block("to_do", "open"),
+            block("to_do", "shut", checked=True),
+            block("numbered_list_item", "one"),
+            block("numbered_list_item", "two"),
+            block("image"),
+            block("table", ident="tab"),
+            cursor="next",
+        )
+    )
+    fake.push(
+        results(
+            block("code", "a\nb", language="python"),
+            block("quote", "said"),
+            block("toggle", "more", ident="tog"),
+            block("child_page", ident="sub"),
+        )
+    )
+    # Both pages of the body first, then children in the order of their parents.
+    fake.push(results(block("paragraph", "inner")))
+    fake.push(results(row("k", "v"), row("a|b", "1")))
+    fake.push(results(block("paragraph", "hidden")))
+    code, out, _ = run("page", PAGE)
+    assert code == 0
+    assert out == (
+        "# task 570\n"
+        f"status: {board.TODO}\n"
+        f"url: https://app.notion.com/p/{PAGE}\n\n"
+        "## Goal\n\n"
+        "- outer\n  inner\n- [ ] open\n- [x] shut\n1. one\n2. two\n\n"
+        "| k | v |\n| --- | --- |\n| a\\|b | 1 |\n\n"
+        "```python\na\nb\n```\n\n"
+        "> said\n\n"
+        "- more\n  hidden\n\n"
+        "left out: child_page x1, image x1\n"
+    )
+    assert {method for method, _, _ in fake.calls} == {"GET"}
+    assert "start_cursor=next" in fake.calls[2][1]
+
+
+def test_page_json_and_an_empty_page(fake: Fake) -> None:
+    for _ in range(2):
+        fake.push(page(570))
+        fake.push(results())
+    data = board.obj(json.loads(run("page", PAGE, "--json")[1]))
+    assert (data["status"], data["body"], data["left_out"]) == ("Inbox", "", {})
+    assert "(the page has no text)" in run("page", PAGE)[1]
+
+
+def test_page_prints_nothing_when_a_read_fails(fake: Fake) -> None:
+    fake.push(page(570))
+    fake.push(results(block("paragraph", "first"), block("toggle", "t", ident="x")))
+    fake.push({"message": "boom"}, status=500)
+    code, out, err = run("page", PAGE)
+    assert (code, out) == (board.EXIT_API, "")
+    assert "boom" in err
+
+
+def test_page_unknown_number_exits_2(fake: Fake) -> None:
+    fake.push(results())
+    code, out, err = run("page", "999")
+    assert (code, out) == (board.EXIT_USAGE, "")
+    assert "no task #999" in err

@@ -41,6 +41,7 @@
 #      zen-board checklist <task> <item> [--check] [--json]
 #      zen-board stale [--days N] [--json]
 #      zen-board project <task> [--json]
+#      zen-board page <task> [--json]
 #
 #  OPTIONS
 #      <task>         570, #570, a Notion page URL, or a page UUID.
@@ -99,6 +100,9 @@
 #      project the task's board project: prints its display tag (the vault
 #              projects[].tag, else the project name); empty when the task
 #              has no mapped project. --json: {id, project, tag}
+#      page    read-only: title, status, url and the page body as markdown
+#              (nested blocks and tables too), then the block kinds left out.
+#              --json: {id, title, status, url, body, left_out}
 #
 #      NOTION_TOKEN comes from the env, else from ~/.zshrc.local. Board and
 #      project IDs and next_order come from the vault config/zen-flow.json,
@@ -713,6 +717,87 @@ def day_of(iso: str) -> date | None:
         return date.fromisoformat(iso[:10])
     except ValueError:
         return None
+
+
+LIST_KINDS = ("bulleted_list_item", "numbered_list_item", "to_do", "toggle")
+TEXT_KINDS = ("paragraph", "quote", "callout", "code", "divider", "table", *LIST_KINDS)
+# Layout only: their children are the content.
+CONTAINERS = ("column_list", "column", "synced_block")
+
+
+def table_lines(rows: list[Json]) -> list[str]:
+    def cell(value: object) -> str:
+        joined = plain({"type": "c", "c": {"rich_text": value}})
+        return joined.replace("|", "\\|").replace("\n", " ")
+
+    out: list[str] = []
+    for row in rows:
+        cells = [cell(c) for c in arr(obj(row.get("table_row")).get("cells"))]
+        out.append(f"| {' | '.join(cells)} |")
+        if len(out) == 1:
+            out.append(f"|{' --- |' * len(cells)}")
+    return out
+
+
+def block_lines(block: Json, kind: str, number: int, nested: list[str]) -> list[str]:
+    """One block and its already rendered children."""
+    body = plain(block)
+    data = obj(block.get(kind))
+    if kind == "code":
+        fence = "```"
+        while fence in body:
+            fence += "`"
+        language = text(data.get("language")).replace("plain text", "")
+        return [f"{fence}{language}", *body.split("\n"), fence, *nested]
+    if kind in ("quote", "callout"):
+        inner = [*body.split("\n"), *nested]
+        return [f"> {line}".rstrip() for line in inner]
+    if kind == "divider":
+        return ["---"]
+    mark = ""
+    if kind.startswith("heading_"):
+        mark = "#" * int(kind.removeprefix("heading_")) + " "
+    elif kind == "numbered_list_item":
+        mark = f"{number}. "
+    elif kind == "to_do":
+        mark = "- [x] " if data.get("checked") is True else "- [ ] "
+    elif kind in LIST_KINDS:
+        mark = "- "
+    pad = " " * (3 if kind == "numbered_list_item" else 2)
+    first, *rest = body.split("\n")
+    own = [f"{mark}{first}".rstrip(), *(f"{pad}{line}" for line in rest)]
+    return [*own, *(f"{pad}{line}".rstrip() for line in nested)]
+
+
+def markdown(client: Notion, blocks: list[Json], left_out: dict[str, int]) -> list[str]:
+    """The blocks as markdown lines; counts what it cannot render in `left_out`."""
+    out: list[str] = []
+    number, previous = 0, ""
+    for block in blocks:
+        kind = text(block.get("type"))
+        known = kind in TEXT_KINDS or re.fullmatch(r"heading_\d", kind)
+        container = kind in CONTAINERS and block.get("has_children") is True
+        if not known and not container:
+            left_out[kind] = left_out.get(kind, 0) + 1
+            continue
+        below = (
+            children(client, text(block.get("id")))
+            if block.get("has_children") is True
+            else []
+        )
+        if kind == "table":
+            lines = table_lines(below)
+        else:
+            nested = markdown(client, below, left_out)
+            number = number + 1 if kind == "numbered_list_item" else 0
+            lines = nested if container else block_lines(block, kind, number, nested)
+        if not any(lines):
+            continue
+        if out and not (kind in LIST_KINDS and previous in LIST_KINDS):
+            out.append("")
+        out.extend(lines)
+        previous = kind
+    return out
 
 
 @dataclass
@@ -2047,6 +2132,38 @@ def project(task: str, as_json: bool = JSON_OPT) -> None:
         emit({"id": found.id, "project": name, "tag": tag})
     else:
         print(tag)
+
+
+@app.command("page")
+def page_(task: str, as_json: bool = JSON_OPT) -> None:
+    """Print the task's title, status, url and page body as markdown."""
+    left_out: dict[str, int] = {}
+    try:
+        client, cfg = connect()
+        found = task_of(client, cfg, task)
+        # All of it is read before anything prints: never half a page.
+        lines = markdown(client, children(client, found.page_id), left_out)
+    except BoardError as exc:
+        raise fail(exc) from exc
+    status = found.status or "Inbox"
+    body = "\n".join(lines)
+    if as_json:
+        emit(
+            {
+                "id": found.id,
+                "title": found.title,
+                "status": status,
+                "url": found.url,
+                "body": body,
+                "left_out": left_out,
+            }
+        )
+        return
+    print(f"# {found.title}\nstatus: {status}\nurl: {found.url}\n")
+    print(body or "(the page has no text)")
+    if left_out:
+        kinds = ", ".join(f"{k} x{n}" for k, n in sorted(left_out.items()))
+        print(f"\nleft out: {kinds}")
 
 
 @app.command()

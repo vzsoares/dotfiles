@@ -49,11 +49,11 @@ every spec you hand the orchestrator, in list order: `forgotten`, `stale-check`,
 - Start a `core` task only while `core_live` is below `core_cap`.
 - `stop_new`: start nothing. Running work finishes.
 
-Starting a task: read its page (the JSON cannot show a spec, or whose steps are left). No spec:
-spawn its spec-writer and add to its prompt "Night shift. Take the recommended option on a choice
-that is easy to undo and list it. If the page holds a written wait, send chief `SKIP <id> <why>`
-instead of a spec." A written wait on the page: mark `skipped`. The page holds a spec: no spawn,
-hand it over in the orchestrator line:
+Starting a task: read its page with `zen-board page <id>` (the JSON cannot show a spec, or whose
+steps are left). No spec: spawn its spec-writer and add to its prompt "Night shift. Take the
+recommended option on a choice that is easy to undo and list it. If the page holds a written wait,
+send chief `SKIP <id> <why>` instead of a spec." A written wait on the page: mark `skipped`. The
+page holds a spec: no spawn, hand it over in the orchestrator line:
 `SPEC_READY <id> — <page url> — repo: <repo> — tier: <tier> (<reason>)`.
 
 Then close before starting, list by list:
