@@ -200,6 +200,8 @@ fn off_runs_exactly_todays_commands() {
         "agent-manager sessions --json",
         "agent-manager sessions --json",
         "agent-manager read w1",
+        // Its transcript is looked up.
+        "agent-manager sessions --json",
         "claude -p --model haiku Reply with the single word OK.",
         "claude -p --model haiku Reply with the single word OK.",
         "agent-manager sessions --json",

@@ -146,6 +146,35 @@ late 1 "$STOPPED
 {\"type\":\"user\",\"message\":{\"content\":\"never mind\"}}"
 if [ "$(calls)" = "$SEND" ]; then ok "a session that moved on after the limit is left alone"; else bad "a session that moved on after the limit is left alone"; fi
 
+# The limit texts current transcripts hold, and the older ones.
+ONE='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false,"agent_session_id":"c-w1"}]'
+for text in "You've hit your 5-hour limit · resets 4pm (America/Sao_Paulo)" \
+	"You've hit your session limit · resets 12:20pm (America/Sao_Paulo)" \
+	"You've hit your Opus 5.6 limit · resets Nov 24 at 4pm (America/Sao_Paulo)" \
+	"You've hit your limit" "You've hit your usage limit" "Claude usage limit reached"; do
+	reset
+	rm -f "$HOME"/.claude/projects/p/*.jsonl
+	echo "$ONE" >"$STUB_DIR/sessions.json"
+	echo "$text" >"$STUB_DIR/screen-w1"
+	STUB_PROBE_FAILS=1 bash "$WATCH" --once >/dev/null
+	if [ "$(calls)" = "$SEND" ]; then ok "resumes on: $text"; else bad "resumes on: $text"; fi
+done
+
+# The first scan too: the transcript decides, the screen only without one.
+reset
+echo "$ONE" >"$STUB_DIR/sessions.json"
+echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
+echo "$QUOTED" >"$HOME/.claude/projects/p/c-w1.jsonl"
+STUB_PROBE_FAILS=1 bash "$WATCH" --once >"$TMP/out"
+if [ -z "$(calls)" ] && [ ! -s "$TMP/out" ] && [ ! -e "$STUB_DIR/probes" ]; then ok "a screen only quoting the limit is no limited session"; else bad "a screen only quoting the limit is no limited session"; fi
+reset
+echo "$ONE" >"$STUB_DIR/sessions.json"
+echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
+echo "$STOPPED" >"$HOME/.claude/projects/p/c-w1.jsonl"
+STUB_PROBE_FAILS=1 bash "$WATCH" --once >/dev/null
+if [ "$(calls)" = "$SEND" ]; then ok "a screen and transcript both stopped are resumed"; else bad "a screen and transcript both stopped are resumed"; fi
+rm -f "$HOME"/.claude/projects/p/*.jsonl
+
 RUNNING='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false}]'
 
 reset

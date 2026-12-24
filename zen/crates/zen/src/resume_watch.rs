@@ -53,7 +53,7 @@ const CONTINUE_MSG: &str = "The Claude usage limit has reset. Continue exactly w
 
 static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)(usage|claude|5-hour|weekly|session) limit (reached|hit)|hit your (usage )?limit|limit will reset at|limit reached.{0,40}reset",
+        r"(?i)(usage|claude|5-hour|weekly|session) limit (reached|hit)|hit your (\S+ ){0,3}limit|limit will reset at|limit reached.{0,40}reset",
     )
     .expect("static pattern")
 });
@@ -223,9 +223,9 @@ fn screen_tail(id: &str) -> String {
     tail.trim_end_matches('\n').to_string()
 }
 
-/// Whether the session's last message is a limit stop, which quoted text never
-/// is.
-fn stopped_by_limit(id: &str) -> bool {
+/// Whether the session has a transcript that does not end on a limit stop: its
+/// screen then only quotes the text.
+fn only_quotes_limit(id: &str) -> bool {
     let (_, out) = agent_manager(&["sessions", "--json"]);
     let rows = session_rows(&out).unwrap_or_default();
     let Some(conversation) = rows
@@ -240,12 +240,13 @@ fn stopped_by_limit(id: &str) -> bool {
         .filter(|v| !v.is_empty())
         .map_or_else(|| paths::home().join(".claude/projects"), PathBuf::from);
     let file = format!("{conversation}.jsonl");
-    fs::read_dir(root)
+    let mut found = fs::read_dir(root)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|dir| fs::read(dir.path().join(&file)).ok())
-        .any(|bytes| ends_on_limit(&String::from_utf8_lossy(&bytes)))
+        .peekable();
+    found.peek().is_some() && !found.any(|bytes| ends_on_limit(&String::from_utf8_lossy(&bytes)))
 }
 
 fn ends_on_limit(transcript: &str) -> bool {
@@ -368,7 +369,7 @@ impl Watch {
         let mut limited: Vec<String> = Vec::new();
         let mut tails: Vec<String> = Vec::new();
         let offers = switch::enabled();
-        self.find_limited(offers, false, &mut limited, &mut tails);
+        self.find_limited(offers, &mut limited, &mut tails);
         if limited.is_empty() {
             return;
         }
@@ -416,27 +417,17 @@ impl Watch {
     }
 
     /// Appends each running session newly showing a limit, and its screen tail.
-    /// With `strict`, screen text alone is not enough.
-    fn find_limited(
-        &mut self,
-        offers: bool,
-        strict: bool,
-        limited: &mut Vec<String>,
-        tails: &mut Vec<String>,
-    ) {
+    fn find_limited(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
         for id in sessions_where(Mode::Running) {
             if limited.contains(&id) {
                 continue;
             }
             let tail = screen_tail(&id);
-            if !LIMIT.is_match(&tail) {
+            if !LIMIT.is_match(&tail) || only_quotes_limit(&id) {
                 // A leftover offer must not count for a later limit.
                 if offers && !tail.is_empty() {
                     switch::withdraw(&id);
                 }
-                continue;
-            }
-            if strict && !stopped_by_limit(&id) {
                 continue;
             }
             let key = format!("{id} {}", cksum(tail.as_bytes()));
@@ -454,7 +445,7 @@ impl Watch {
     /// [`Self::find_limited`] during a wait: the limit is already confirmed.
     fn find_added(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
         let known = limited.len();
-        self.find_limited(offers, true, limited, tails);
+        self.find_limited(offers, limited, tails);
         if limited.len() > known {
             say(&format!(
                 "limit confirmed for {}",
@@ -632,6 +623,15 @@ mod tests {
         assert!(LIMIT.is_match("Claude usage limit reached"));
         assert!(LIMIT.is_match("You hit your limit"));
         assert!(LIMIT.is_match("5-hour limit hit"));
+        for text in [
+            "You've hit your 5-hour limit · resets 4pm (America/Sao_Paulo)",
+            "You've hit your session limit · resets 12:20pm (America/Sao_Paulo)",
+            "You've hit your Opus 5.6 limit · resets Nov 24 at 4pm (America/Sao_Paulo)",
+            "You've hit your limit",
+        ] {
+            assert!(LIMIT.is_match(text), "{text}");
+        }
         assert!(!LIMIT.is_match("all fine"));
+        assert!(!LIMIT.is_match("hit your head on the upper shelf, no limit"));
     }
 }

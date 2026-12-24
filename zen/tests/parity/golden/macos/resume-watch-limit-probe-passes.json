@@ -10,9 +10,11 @@
     "agent-manager [sessions] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [read] [s1]",
+    "agent-manager [sessions] [--json]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
     "zen-rotate [tick]",
     "zen-inbox [delivery] [scan]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

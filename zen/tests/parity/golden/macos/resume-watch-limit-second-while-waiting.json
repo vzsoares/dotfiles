@@ -11,6 +11,7 @@
     "agent-manager [sessions] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [read] [s1]",
+    "agent-manager [sessions] [--json]",
     "agent-manager [read] [s2]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",

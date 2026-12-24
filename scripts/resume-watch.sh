@@ -59,7 +59,7 @@ switch)
 	;;
 esac
 
-LIMIT_RE='(usage|claude|5-hour|weekly|session) limit (reached|hit)|hit your (usage )?limit|limit will reset at|limit reached.{0,40}reset'
+LIMIT_RE='(usage|claude|5-hour|weekly|session) limit (reached|hit)|hit your ([^ ]+ ){0,3}limit|limit will reset at|limit reached.{0,40}reset'
 PROBE_WAIT="${ZEN_RESUME_PROBE_WAIT:-600}"
 if [ -n "${ZEN_RESUME_STATE:-}" ]; then
 	STATE="$ZEN_RESUME_STATE"
@@ -158,15 +158,17 @@ retry_pending() {
 	mv "$next" "$PENDING"
 }
 
-# Whether the session's last message is a limit stop, which quoted text never is.
-stopped_by_limit() {
+# Whether the session has a transcript that does not end on a limit stop: its
+# screen then only quotes the text.
+only_quotes_limit() {
 	agent-manager sessions --json 2>/dev/null | python3 -I -c '
 import glob, json, os, sys
 data = json.load(sys.stdin)
 rows = data if isinstance(data, list) else data.get("sessions", [])
 conv = next((s.get("agent_session_id") for s in rows if s.get("id") == sys.argv[1]), None)
 root = os.environ.get("ZEN_CLAUDE_PROJECTS") or os.path.expanduser("~/.claude/projects")
-for path in glob.glob(os.path.join(root, "*", glob.escape(conv) + ".jsonl")) if conv else []:
+paths = glob.glob(os.path.join(root, "*", glob.escape(conv) + ".jsonl")) if conv else []
+for path in paths:
     last = {}
     for line in open(path, errors="replace"):
         try:
@@ -176,20 +178,19 @@ for path in glob.glob(os.path.join(root, "*", glob.escape(conv) + ".jsonl")) if 
         if row.get("type") in ("user", "assistant") and not (row.get("isSidechain") or row.get("isMeta")):
             last = row
     if last.get("isApiErrorMessage") and last.get("error") == "rate_limit":
-        sys.exit(0)
-sys.exit(1)
+        sys.exit(1)
+sys.exit(0 if paths else 1)
 ' "$1"
 }
 
-# Appends each newly limited session to the caller's `limited`. With `strict`,
-# screen text alone is not enough.
+# Appends each newly limited session to the caller's `limited`.
 find_limited() {
 	local id tail_text key
 	for id in $(sessions_where running); do
 		case " ${limited[*]:-} " in *" $id "*) continue ;; esac
 		tail_text=$(agent-manager read "$id" 2>/dev/null | tail -15)
 		printf '%s' "$tail_text" | grep -qiE "$LIMIT_RE" || continue
-		[ "${1:-}" != strict ] || stopped_by_limit "$id" || continue
+		! only_quotes_limit "$id" || continue
 		key="$id $(printf '%s' "$tail_text" | cksum | cut -d' ' -f1)"
 		grep -qxF "$key" "$SEEN" && continue
 		echo "$key" >>"$SEEN"
@@ -216,12 +217,12 @@ scan_limits() {
 		sleep "$PROBE_WAIT"
 		revive_chief
 		known=${#limited[@]}
-		find_limited strict
+		find_limited
 		say_added "$known"
 	done
 	echo "$(stamp) limit cleared"
 	known=${#limited[@]}
-	find_limited strict
+	find_limited
 	say_added "$known"
 	for id in "${limited[@]}"; do
 		if send_continue "$id"; then

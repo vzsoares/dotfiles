@@ -295,6 +295,18 @@ mod tests {
                 "11:30pm",
             ),
             ("Weekly limit reached · resets Oct 6 at 5pm", "Oct 6 at 5pm"),
+            (
+                "You've hit your 5-hour limit · resets 4pm (America/Sao_Paulo)",
+                "4pm",
+            ),
+            (
+                "You've hit your session limit · resets 12:20pm (America/Sao_Paulo)",
+                "12:20pm",
+            ),
+            (
+                "You've hit your Opus limit · resets Nov 24 at 4pm (America/Sao_Paulo)",
+                "Nov 24 at 4pm",
+            ),
             ("usage limit reached", "time not shown"),
             ("limit will reset at 3pm\npress esc to reset input", "3pm"),
         ] {
