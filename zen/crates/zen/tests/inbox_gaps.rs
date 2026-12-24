@@ -978,3 +978,174 @@ fn a_long_reply_redirected_to_chief_is_cut_inside_the_limit() {
     );
     assert!(sent.len() < 1000 && sent.ends_with('é'), "{}", sent.len());
 }
+
+/// Ten minutes before [`NOW`], and the minute after it, in nanduti's ns.
+const SENT: i64 = 1_794_311_400_000_000_000;
+const GONE: i64 = SENT + 60_000_000_000;
+
+/// nanduti's state with cancel columns: recipients s1 (live) and d1
+/// (archived), sender w1, and messages `(id, recipient)` queued by w1.
+fn cancellable(s: &Sandbox, messages: &[(i64, &str)]) -> Connection {
+    let db = Connection::open(s.path("state.db")).expect("open state");
+    db.execute_batch(
+        "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, tool TEXT, cwd TEXT, status TEXT, \
+           archived INTEGER, agent_session_id TEXT, retired_agent_session_id TEXT, released_agent_session_id TEXT);
+         CREATE TABLE session_inbox (id INTEGER PRIMARY KEY, session_id TEXT, sender_id TEXT, sender_name TEXT, \
+           body TEXT, fingerprint TEXT DEFAULT '', sent_at INTEGER, delivered_at INTEGER DEFAULT 0, \
+           dropped_at INTEGER DEFAULT 0, cancelled_at INTEGER DEFAULT 0, replaced_by INTEGER DEFAULT 0, \
+           auto INTEGER DEFAULT 0);
+         INSERT INTO sessions VALUES ('s1', 'spec-s1', 'claude', '/w', 'idle', 0, 'a1', '', ''),
+           ('d1', 'spec-d1', 'claude', '/w', 'dead', 1, 'a2', '', ''),
+           ('w1', 'w', 'claude', '/w', 'working', 0, 'a3', '', '');",
+    )
+    .expect("state schema");
+    for (id, to) in messages {
+        db.execute(
+            "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at) \
+             VALUES (?1, ?2, 'w1', 'w', 'made-up text', ?3)",
+            rusqlite::params![id, to, SENT],
+        )
+        .expect("message");
+    }
+    db
+}
+
+fn cancel(db: &Connection, id: i64, replaced_by: i64) {
+    db.execute(
+        "UPDATE session_inbox SET cancelled_at = ?2, delivered_at = ?2, replaced_by = ?3 WHERE id = ?1",
+        rusqlite::params![id, GONE, replaced_by],
+    )
+    .expect("cancel");
+}
+
+/// What nanduti does when `id`'s recipient ends first: a notice to the sender.
+fn bounce(db: &Connection, id: i64, from: &str) {
+    cancel(db, id, 0);
+    db.execute(
+        "INSERT INTO session_inbox (session_id, sender_id, sender_name, body, fingerprint, sent_at, auto) \
+         VALUES ('w1', ?1, 'spec-d1', 'returned: made-up text', 'bounce ' || ?1, ?2, 1)",
+        rusqlite::params![from, GONE],
+    )
+    .expect("notice");
+}
+
+const LOG: &str = "SELECT source_id || ' ' || kind || ' ' || state || ' ' || resolution \
+                   FROM delivery_log ORDER BY CAST(source_id AS INTEGER)";
+
+fn refused(s: &Sandbox, entry: &str, why: &str) {
+    let out = s.run_at("s1", NOW, &["delivery", "resend", entry]);
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    assert!(err.contains(why), "{err}");
+}
+
+#[test]
+fn a_message_withdrawn_between_scan_and_resend_is_not_sent() {
+    let s = Sandbox::new("withdrawn");
+    let state = cancellable(&s, &[(6479, "s1"), (6491, "s1")]);
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(s.rows(LOG), ["6479 held open ", "6491 held open "]);
+    cancel(&state, 6479, 0);
+    cancel(&state, 6491, 0);
+    let ids = s.rows("SELECT CAST(id AS TEXT) FROM delivery_log ORDER BY id");
+    for id in &ids {
+        refused(&s, id, "withdrawn by w at 11:51");
+        // The entry is closed by the refusal, and still says why.
+        refused(&s, id, "withdrawn by w at 11:51");
+    }
+    assert_eq!(s.lines("sends"), [""; 0]);
+    assert_eq!(
+        s.rows(LOG),
+        [
+            "6479 held resolved cancelled by sender",
+            "6491 held resolved cancelled by sender"
+        ]
+    );
+}
+
+#[test]
+fn a_scan_closes_cancelled_and_replaced_entries_and_opens_none() {
+    let s = Sandbox::new("cancelled");
+    let state = cancellable(&s, &[(1, "s1"), (2, "s1"), (3, "s1"), (4, "d1")]);
+    // Withdrawn before the first scan, even towards an archived session.
+    cancel(&state, 4, 0);
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows(LOG),
+        ["1 held open ", "2 held open ", "3 held open "]
+    );
+    cancel(&state, 1, 0);
+    cancel(&state, 2, 9);
+    // Dropped, then replaced: never cancelled, still superseded.
+    state
+        .execute_batch("UPDATE session_inbox SET dropped_at = 1, delivered_at = 1, replaced_by = 9 WHERE id = 3")
+        .expect("drop");
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows(LOG),
+        [
+            "1 held resolved cancelled by sender",
+            "2 held resolved replaced by 9",
+            "3 held resolved replaced by 9"
+        ]
+    );
+    assert_eq!(s.run("s1", &["delivery", "check", "2"]), "replaced by 9");
+    assert_eq!(
+        s.run("s1", &["delivery", "check", "4"]),
+        "cancelled by sender"
+    );
+    state
+        .execute_batch("DELETE FROM session_inbox")
+        .expect("age out");
+    assert_eq!(
+        s.run("s1", &["delivery", "check", "1"]),
+        "cancelled by sender"
+    );
+}
+
+#[test]
+fn a_returned_message_is_neither_failed_nor_resent() {
+    let s = Sandbox::new("returned");
+    let state = cancellable(&s, &[(1, "d1")]);
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(s.rows(LOG), ["1 lost open "]);
+    bounce(&state, 1, "d1");
+    let id = s
+        .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
+        .remove(0);
+    // Its recipient is down, and it still says it was returned.
+    refused(&s, &id, "returned to w at 11:51, never typed in");
+    assert_eq!(s.rows(LOG), ["1 held resolved returned to sender"]);
+    // The notice waiting for its busy sender is no problem either.
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(s.rows(LOG), ["1 held resolved returned to sender"]);
+    assert_eq!(s.lines("sends"), [""; 0]);
+    // The sender ended before reading the notice: that one is lost.
+    state
+        .execute_batch("UPDATE sessions SET archived = 1 WHERE id = 'w1'")
+        .expect("archive");
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(
+        s.rows(LOG),
+        ["1 held resolved returned to sender", "2 lost open "]
+    );
+}
+
+#[test]
+fn a_state_db_without_cancel_columns_still_resends() {
+    let s = Sandbox::new("oldstate");
+    state(
+        &s,
+        &[("s1", "spec-s1", "a1", 0)],
+        &[(1, "s1", "made-up text")],
+    );
+    Connection::open(s.path("state.db"))
+        .and_then(|db| db.execute("UPDATE session_inbox SET dropped_at = 0", []))
+        .expect("state");
+    s.run("s1", &["delivery", "scan"]);
+    let id = s
+        .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
+        .remove(0);
+    s.run("s1", &["delivery", "resend", &id]);
+    assert_eq!(s.lines("sends"), ["s1"]);
+}

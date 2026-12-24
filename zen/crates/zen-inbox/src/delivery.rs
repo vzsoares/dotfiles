@@ -12,7 +12,7 @@ use super::{
 };
 use super::{
     am,
-    delivery_state::{Message, Session, State, transcript_verdict},
+    delivery_state::{Message, Session, State, Withdrawn, state_path, transcript_verdict},
     send::Outgoing,
     store::{Inbox, Result, age, err, now, parse_stamp, stamp, stamp_of},
 };
@@ -66,22 +66,34 @@ impl Entry {
         self.kind.replace("false_drop", "false drop")
     }
 
+    /// Closed because the message was withdrawn, returned or replaced.
+    fn withdrawn(&self) -> bool {
+        ["cancelled by sender", "returned to sender"].contains(&self.resolution.as_str())
+            || self.resolution.starts_with("replaced by ")
+    }
+
     /// Kind, sender → recipient, age, reason, then a body preview; a closed
-    /// one ends with how it closed.
+    /// one ends with how it closed. A withdrawn one leads with that instead,
+    /// where a clipped row still shows it.
     pub fn line(&self, at: DateTime<Utc>) -> String {
+        let withdrawn = self.withdrawn();
         let mut parts = vec![
-            self.kind_text(),
+            if withdrawn {
+                self.resolution.clone()
+            } else {
+                self.kind_text()
+            },
             format!("{} → {}", self.sender, self.recipient()),
             age(self.when(), at),
         ];
-        if !self.reason.is_empty() {
+        if !withdrawn && !self.reason.is_empty() {
             parts.push(self.reason.clone());
         }
         let preview = self.body.split_whitespace().collect::<Vec<_>>().join(" ");
         if !preview.is_empty() {
             parts.push(format!("“{preview}”"));
         }
-        if !self.is_open() {
+        if !self.is_open() && !withdrawn {
             parts.push(self.resolution.clone());
         }
         parts.join(" · ")
@@ -131,12 +143,30 @@ fn resolve(ib: &Inbox, resolution: &str, source: &str, source_id: &str) -> Resul
     ib.exec("UPDATE delivery_log SET state='resolved', resolution=?1, closed_at=?2, last_seen=?2 WHERE state='open' AND source=?3 AND source_id=?4",params![resolution,stamp(),source,source_id])?;
     Ok(())
 }
+fn resolution(w: Withdrawn) -> String {
+    match w {
+        Withdrawn::Cancelled(_) => "cancelled by sender".into(),
+        Withdrawn::Returned(_) => "returned to sender".into(),
+        Withdrawn::Replaced(id) => format!("replaced by {id}"),
+    }
+}
+/// Closes a withdrawn message's entry; "lost" would read as a failure.
+fn close_withdrawn(ib: &Inbox, w: Withdrawn, source: &str, source_id: &str) -> Result<()> {
+    ib.exec(
+        "UPDATE delivery_log SET kind=CASE kind WHEN 'lost' THEN 'held' ELSE kind END WHERE state='open' AND source=?1 AND source_id=?2",
+        params![source, source_id],
+    )?;
+    resolve(ib, &resolution(w), source, source_id)
+}
 fn routine(s: &Session) -> bool {
     regex::Regex::new(r"^.+-(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$")
         .expect("valid regex")
         .is_match(&s.name)
 }
 fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String, bool) {
+    if let Some(w) = m.withdrawn {
+        return ("cancelled".into(), resolution(w), false);
+    }
     let s = sessions.get(&m.session_id);
     let (kind, reason) = if m.dropped {
         match s {
@@ -179,11 +209,9 @@ fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String
             }
         }
     };
-    (
-        kind.into(),
-        reason,
-        kind == "held" && now() - m.sent < Duration::minutes(5),
-    )
+    // A return notice waits for a busy sender; only its loss is a failure.
+    let pending = kind == "held" && (m.notice || now() - m.sent < Duration::minutes(5));
+    (kind.into(), reason, pending)
 }
 fn record(
     ib: &Inbox,
@@ -196,6 +224,9 @@ fn record(
         return Ok(());
     }
     let id = m.id.to_string();
+    if let Some(w) = m.withdrawn {
+        return close_withdrawn(ib, w, "am_inbox", &id);
+    }
     if kind == "delivered" {
         return resolve(ib, "delivered_late", "am_inbox", &id);
     }
@@ -382,6 +413,7 @@ fn status(kind: &str, reason: &str) -> String {
     match kind {
         "false_drop" => "false drop".into(),
         "lost" => "lost".into(),
+        "cancelled" => reason.into(),
         "held" | "unverified" | "refused" => format!("{kind}: {reason}"),
         _ => "delivered".into(),
     }
@@ -432,6 +464,8 @@ pub fn check(ib: &Inbox, mid: &str) -> Result<std::result::Result<Check, String>
     {
         c.status = if e.resolution == "delivered_late" {
             "delivered".into()
+        } else if e.withdrawn() {
+            e.resolution.clone()
         } else {
             status(&e.kind, &e.reason)
         };
@@ -516,18 +550,13 @@ pub fn dismiss(ib: &Inbox, id: i64) -> Result<Entry> {
     })
 }
 
-/// Sends an open entry's body again, to its recipient or to chief, and closes
-/// it as resent.
-pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
-    let mut e = open_entry(ib, id)?;
-    if e.body.is_empty() {
-        return err(1, format!("delivery entry {id} has no body to resend"));
-    }
+/// The session a resend goes to, with the name sent to and the one reported.
+fn pick_target(ib: &Inbox, e: &Entry, to_chief: bool) -> Result<(String, String, String)> {
     let sessions = ib.am.sessions();
     if sessions.is_none() {
         return err(3, "agent-manager could not list sessions");
     }
-    let (target, name, label) = if to_chief {
+    Ok(if to_chief {
         let chief = am::live_named(&sessions, am::CHIEF_NAME);
         if chief.len() != 1 {
             return err(
@@ -538,7 +567,7 @@ pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
                 ),
             );
         }
-        (chief[0].clone(), "chief", "chief")
+        (chief[0].clone(), "chief".into(), "chief".into())
     } else {
         let target = if !e.recipient_id.is_empty() && am::live(am::find(&sessions, &e.recipient_id))
         {
@@ -559,8 +588,56 @@ pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
                 }
             }
         };
-        (target, e.recipient_name.as_str(), e.recipient())
+        (target, e.recipient_name.clone(), e.recipient().into())
+    })
+}
+
+/// Reads the entry's message again: refuses, and closes the entry, when it was
+/// withdrawn since the last scan.
+fn refuse_withdrawn(ib: &Inbox, e: &Entry) -> Result<()> {
+    let Ok(mid) = e.source_id.parse::<i64>() else {
+        return Ok(());
     };
+    if !["am_inbox", "status_poll"].contains(&e.source.as_str()) || !state_path().exists() {
+        return Ok(());
+    }
+    let read = State::open().and_then(|st| st.rows(Some(mid)).map_err(|x| x.to_string()));
+    let mut rows = match read {
+        Ok(rows) => rows,
+        Err(why) => {
+            return err(
+                3,
+                format!("could not check whether message {mid} was withdrawn: {why}; nothing sent"),
+            );
+        }
+    };
+    let Some(w) = rows.pop().and_then(|m| m.withdrawn) else {
+        return Ok(());
+    };
+    close_withdrawn(ib, w, &e.source, &e.source_id)?;
+    let hm = |t: DateTime<Utc>| t.with_timezone(&Local).format("%H:%M").to_string();
+    err(
+        1,
+        match w {
+            Withdrawn::Cancelled(t) => format!("withdrawn by {} at {}", e.sender, hm(t)),
+            Withdrawn::Returned(t) => {
+                format!("returned to {} at {}, never typed in", e.sender, hm(t))
+            }
+            Withdrawn::Replaced(new) => format!("replaced by message {new} from {}", e.sender),
+        },
+    )
+}
+
+/// Sends an open entry's body again, to its recipient or to chief, and closes
+/// it as resent.
+pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
+    // Also first: a closed or unreachable entry still says it was withdrawn.
+    refuse_withdrawn(ib, &entry(ib, id)?)?;
+    let mut e = open_entry(ib, id)?;
+    if e.body.is_empty() {
+        return err(1, format!("delivery entry {id} has no body to resend"));
+    }
+    let (target, name, label) = pick_target(ib, &e, to_chief)?;
     let at = parse_stamp(e.when()).map_or("?".into(), |t| {
         t.with_timezone(&Local).format("%H:%M").to_string()
     });
@@ -576,10 +653,11 @@ pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
         };
         msg = msg.replacen(" of ", &format!(", meant for {meant}, of "), 1);
     }
+    refuse_withdrawn(ib, &e)?;
     let (ok, mid, error, _) = ib.attempt(
         &target,
         &Outgoing {
-            name,
+            name: &name,
             body: &msg,
             key: format!("resend:{id}"),
         },

@@ -606,3 +606,62 @@ fn a_dropped_chief_message_is_checked_against_the_transcript() {
         assert!(status.contains("lost"), "{status}");
     }
 }
+
+/// Withdrawn after the panel listed it, then `r`: nothing is sent and the row
+/// closes. Runs in a child with its own state.db.
+#[test]
+fn a_withdrawn_message_is_not_resent_from_the_panel() {
+    let name = "app::tests::gaps::a_withdrawn_message_is_not_resent_from_the_panel";
+    let Ok(state) = std::env::var("ZEN_WITHDRAWN_DB").map(PathBuf::from) else {
+        let dir = std::env::temp_dir().join(format!("zen-withdrawn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::create_dir_all(&dir).is_ok());
+        // Sent ten minutes before NOW, still queued.
+        let made = zen_flowdb::rusqlite::Connection::open(dir.join("state.db")).and_then(|c| {
+            c.execute_batch(
+                "CREATE TABLE session_inbox (id INTEGER, session_id, sender_id, sender_name, body, fingerprint DEFAULT '', sent_at, delivered_at DEFAULT 0, dropped_at DEFAULT 0, cancelled_at DEFAULT 0, replaced_by DEFAULT 0, auto DEFAULT 0);
+                 CREATE TABLE sessions (id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, released_agent_session_id);
+                 INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at) VALUES
+                   (6479, 's1', 'o1', 'orchestrator', 'Start the second part now.', 1796125800),
+                   (6491, 's1', 'o1', 'orchestrator', 'Skip the old branch.', 1796125860);
+                 INSERT INTO sessions VALUES ('s1', 'spec-s1', 'claude', '/w', 'working', 0, 'a1', '', '');",
+            )
+        });
+        assert!(made.is_ok(), "{made:?}");
+        let out = std::env::current_exe().and_then(|exe| {
+            Command::new(exe)
+                .args([name, "--exact", "--nocapture"])
+                .env("ZEN_AM_STATE_DB", dir.join("state.db"))
+                .env("ZEN_WITHDRAWN_DB", dir.join("state.db"))
+                .env("ZEN_INBOX_NOW", NOW)
+                .env("TZ", "UTC")
+                .output()
+        });
+        let ok = out.as_ref().is_ok_and(|o| {
+            o.status.success() && String::from_utf8_lossy(&o.stdout).contains("1 passed")
+        });
+        assert!(ok, "{out:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    };
+    let mut d = Drv::open("withdrawn", "");
+    d.pass(61);
+    d.focus_on("Delivery · 2 open");
+    d.key("enter");
+    d.shows("held · orchestrator → spec-s1");
+    let made = zen_flowdb::rusqlite::Connection::open(&state).and_then(|c| {
+        c.execute_batch(
+            "UPDATE session_inbox SET cancelled_at = 1796126400, delivered_at = 1796126400",
+        )
+    });
+    assert!(made.is_ok(), "{made:?}");
+    d.key("r");
+    d.shows("withdrawn by orchestrator at 12:00");
+    d.shows("1 open");
+    d.key("R");
+    d.shows("withdrawn by orchestrator at 12:00");
+    d.shows("Nothing open");
+    d.key("a");
+    d.shows("cancelled by sender · orchestrator → spec-s1");
+    assert!(d.fake.w().sends.is_empty() && d.fake.w().chiefs.is_empty());
+}

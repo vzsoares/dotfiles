@@ -463,6 +463,9 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   runes of the body, whitespace folded, must sit in a user turn with
   `[agent-manager] Message from`, stamped no earlier than a minute before `sent_at`;
   tool results never count.
+- **Withdrawn**: a message nanduti marks cancelled, replaced or returned to its sender
+  closes its entry with that resolution and is never resent; `resend` reads it again
+  right before sending.
 - `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
   `false drop`, `lost`, `held: <why>`, `unverified: <why>`, `unknown`, exit 1),
   `dismiss <entry>`, `resend <entry>` (recipient if live, else its one live

@@ -29,13 +29,24 @@ pub struct Message {
     pub sent: DateTime<Utc>,
     pub delivered: bool,
     pub dropped: bool,
+    pub withdrawn: Option<Withdrawn>,
+    /// nanduti's own notice carrying returned messages back to their sender.
+    pub notice: bool,
+}
+/// Why a message must never be sent again.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Withdrawn {
+    Cancelled(DateTime<Utc>),
+    /// The recipient ended first and nanduti gave it back to its sender.
+    Returned(DateTime<Utc>),
+    Replaced(i64),
 }
 fn env_path(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
 }
-fn state_path() -> PathBuf {
+pub fn state_path() -> PathBuf {
     if let Some(p) = env_path("ZEN_AM_STATE_DB") {
         return p;
     }
@@ -107,8 +118,52 @@ impl State {
         Ok(Self { conn })
     }
     pub fn rows(&self, id: Option<i64>) -> rusqlite::Result<Vec<Message>> {
-        let mut stmt = self.conn.prepare("SELECT id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at FROM session_inbox WHERE (?1 IS NULL OR id = ?1) ORDER BY id")?;
+        // Older nanduti (and agent-manager) lack these columns.
+        let has = |col: &str| -> rusqlite::Result<bool> {
+            self.conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('session_inbox') WHERE name = ?1)",
+                [col],
+                |r| r.get(0),
+            )
+        };
+        let cancelled = if has("cancelled_at")? {
+            "m.cancelled_at"
+        } else {
+            "0"
+        };
+        let replaced = if has("replaced_by")? {
+            "m.replaced_by"
+        } else {
+            "0"
+        };
+        let (returned, notice) = if cancelled != "0" && has("auto")? && has("fingerprint")? {
+            (
+                "m.cancelled_at > 0 AND EXISTS(SELECT 1 FROM session_inbox n WHERE n.session_id = m.sender_id \
+                 AND n.sender_id = m.session_id AND n.sent_at = m.cancelled_at AND n.auto = 1 \
+                 AND instr(n.fingerprint, 'bounce ') = 1)",
+                "m.auto = 1 AND instr(m.fingerprint, 'bounce ') = 1",
+            )
+        } else {
+            ("0", "0")
+        };
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT m.id, m.session_id, m.sender_id, m.sender_name, m.body, m.sent_at, m.delivered_at, \
+             m.dropped_at, {cancelled}, {replaced}, {returned}, {notice} \
+             FROM session_inbox m WHERE (?1 IS NULL OR m.id = ?1) ORDER BY m.id"
+        ))?;
         stmt.query_map([id], |r| {
+            let delivered = r.get::<_, i64>(6)? > 0;
+            let dropped = r.get::<_, i64>(7)? > 0;
+            let cancelled: i64 = r.get(8)?;
+            let replaced: i64 = r.get(9)?;
+            // A replaced message that was typed in stays delivered.
+            let withdrawn = if replaced > 0 && (cancelled > 0 || dropped || !delivered) {
+                Some(Withdrawn::Replaced(replaced))
+            } else if cancelled > 0 && r.get::<_, bool>(10)? {
+                Some(Withdrawn::Returned(timestamp(cancelled)))
+            } else {
+                (cancelled > 0).then(|| Withdrawn::Cancelled(timestamp(cancelled)))
+            };
             Ok(Message {
                 id: r.get(0)?,
                 session_id: r.get(1)?,
@@ -116,8 +171,10 @@ impl State {
                 sender_name: r.get(3)?,
                 body: r.get(4)?,
                 sent: timestamp(r.get(5)?),
-                delivered: r.get::<_, i64>(6)? > 0,
-                dropped: r.get::<_, i64>(7)? > 0,
+                delivered,
+                dropped,
+                withdrawn,
+                notice: r.get(11)?,
             })
         })?
         .collect()
