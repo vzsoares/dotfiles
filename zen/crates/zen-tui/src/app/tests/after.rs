@@ -115,3 +115,24 @@ fn a_pass_shows_who_could_not_be_told() {
     );
     assert!(d.fake.w().sends.is_empty());
 }
+
+#[test]
+fn done_reaches_the_asker_though_it_opened_its_next_ask() {
+    if !pinned("after::done_reaches_the_asker_though_it_opened_its_next_ask") {
+        return;
+    }
+    let mut d = chain("after-same-task");
+    d.sql(
+        "UPDATE decisions SET task = '7', seq = 2, session_id = 's1', session_name = 'spec-s1' \
+         WHERE id = '8.1'",
+    );
+    d.send(Msg::DbChanged);
+    d.focus_on("#7");
+    d.keys(&["enter", "enter", "a", "type:y", "enter"]);
+    assert_eq!(d.ask("8.1").status, "open", "{}", d.view());
+    let sends = d.fake.w().sends.clone();
+    assert_eq!(sends.len(), 1, "{sends:?}");
+    assert!(sends[0].1.contains("a: Done (confirmed)"), "{sends:?}");
+    assert!(!sends[0].1.contains("Left open"), "{sends:?}");
+    assert_eq!(d.ask("7.1").delivery, "sent");
+}

@@ -648,3 +648,45 @@ fn an_ask_opened_by_a_prod_step_says_its_result_is_not_checked() {
         )
     );
 }
+
+#[test]
+fn the_ask_a_step_opens_does_not_hold_the_answer_of_the_step() {
+    let s = Sandbox::new("after-same-task");
+    let a = s.file("s1", "9", "Which name?", &["-o", "Red", "-o", "Blue"]);
+    let b = s.after(&a);
+    let o = s.run("", &["answer", &a, "a"]);
+    assert_eq!(s.status(&b), "open");
+    assert!(o.contains("sent 9.1 to"), "{o}");
+    assert_eq!(s.lines("sends"), ["s1"]);
+    assert!(!s.told().contains("Left open"), "{}", s.told());
+
+    // It holds every other answer of the task, as any open ask does.
+    let other = s.file("s1", "9", "Which colour?", &[]);
+    let o = s.run("", &["answer", &other, "--text", "red"]);
+    assert_eq!(o, format!("held until {b}"));
+    assert_eq!(s.lines("sends").len(), 1);
+    s.run("", &["answer", &b, "--text", "yes"]);
+    assert_eq!(s.lines("sends").len(), 2);
+
+    // And any other open ask still holds the step's answer.
+    let c = s.file("s1", "9", "Install it?", &[]);
+    s.file("s1", "9", "And now?", &["--after", &c]);
+    let more = s.file("s1", "9", "One more?", &[]);
+    let o = s.run("", &["answer", &c, "--text", "yes"]);
+    assert_eq!(o, format!("held until {more}"));
+}
+
+#[test]
+fn a_step_answer_left_unsent_is_found_while_its_ask_is_open() {
+    let s = Sandbox::new("after-same-task-retry");
+    let a = s.file("s1", "9", "Install it", &["--manual"]);
+    let b = s.after(&a);
+    s.panel(&a, "a");
+    s.sql(&format!(
+        "UPDATE decisions SET delivery = 'held' WHERE id = '{a}'"
+    ));
+    assert_eq!(s.status(&b), "open");
+    s.run("", &["retry", "s1"]);
+    assert_eq!(s.lines("sends"), ["s1"]);
+    assert!(s.told().contains("a: Done (confirmed)"), "{}", s.told());
+}

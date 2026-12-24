@@ -413,8 +413,8 @@ the ask that took its place.
 - **Changing one.** `amend`, `attach` and `withdraw` work; answering, `resolve` and
   `delete` do not, and a step that a hidden ask waits for cannot be deleted.
 - `zen-am-prune` keeps a session that has a hidden ask.
-- When a plain step's answer opens the next ask of the same session and task, that
-  answer is held until the next one is answered, as for any two open asks.
+- An open ask holds back the other answers of its session and task, but not the answer
+  of the step it was filed after: the asker gets that one at once.
 
 ## Notes (#707)
 

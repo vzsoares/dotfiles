@@ -96,15 +96,23 @@ fn not_prod(col: &str) -> String {
     format!("NOT EXISTS (SELECT 1 FROM prod_actions p WHERE p.decision_id = {col})")
 }
 
-/// Failed, crashed mid-send, or held with nothing left open in its session
-/// and task; `?{n}` is the stale cutoff.
+/// A held answer with no open non-prod ask of its session and task to wait for.
+/// An ask filed `--after` the answered one does not count: the answer opened it.
+fn free_sql() -> String {
+    format!(
+        "delivery = 'held' AND NOT EXISTS (SELECT 1 FROM decisions o \
+         WHERE o.session_id = decisions.session_id AND o.task = decisions.task \
+         AND o.status = 'open' AND o.after_id != decisions.id AND {})",
+        not_prod("o.id")
+    )
+}
+
+/// Failed, crashed mid-send, or held with nothing to wait for; `?{n}` is the
+/// stale cutoff.
 pub fn undelivered_sql(n: usize) -> String {
     format!(
-        "(delivery = 'failed' OR (delivery = 'sending' AND updated_at < ?{n}) \
-         OR (delivery = 'held' AND NOT EXISTS (SELECT 1 FROM decisions o \
-         WHERE o.session_id = decisions.session_id AND o.task = decisions.task \
-         AND o.status = 'open' AND {})))",
-        not_prod("o.id")
+        "(delivery = 'failed' OR (delivery = 'sending' AND updated_at < ?{n}) OR ({}))",
+        free_sql()
     )
 }
 
@@ -483,15 +491,17 @@ impl Inbox {
         Ok(())
     }
 
-    /// The open non-prod asks of one session in one task.
-    pub fn open_ids(&self, sid: &str, task: &str) -> Result<Vec<String>> {
-        let ds = self.select(
+    /// The open non-prod asks of one session in one task, without those that
+    /// only follow the `answers`.
+    fn open_ids(&self, sid: &str, task: &str, answers: &[&str]) -> Result<Vec<String>> {
+        let mut ds = self.select(
             &format!(
                 "session_id = ?1 AND task = ?2 AND status = 'open' AND {}",
                 not_prod("decisions.id")
             ),
             [sid, task],
         )?;
+        ds.retain(|o| answers.is_empty() || answers.iter().any(|a| *a != o.after_id));
         Ok(ids(&ds))
     }
 
@@ -508,21 +518,19 @@ impl Inbox {
                 continue;
             }
             seen.push(&d.task);
-            out.extend(self.open_ids(sid, &d.task)?);
+            let same = batch.iter().filter(|b| b.task == d.task);
+            let answers: Vec<&str> = same.map(|b| b.id.as_str()).collect();
+            out.extend(self.open_ids(sid, &d.task, &answers)?);
         }
         out.sort_by(|a, b| compare_id(a, b));
         Ok(out)
     }
 
-    /// Sends a session's held answers for one task once none of its non-prod
-    /// asks there are open.
+    /// Sends a session's held answers for one task that no open ask holds.
     fn flush(&self, sid: &str, task: &str, own: bool) -> Result<Option<Delivery>> {
         let held = self.immediate(|ib| {
-            if !ib.open_ids(sid, task)?.is_empty() {
-                return Ok(Vec::new());
-            }
             let ds = ib.select(
-                "session_id = ?1 AND task = ?2 AND delivery = 'held'",
+                &format!("session_id = ?1 AND task = ?2 AND {}", free_sql()),
                 [sid, task],
             )?;
             let held = ids(&ds);
@@ -543,21 +551,12 @@ impl Inbox {
     /// with a note).
     pub fn flush_session(&self, sid: &str, all: bool) -> Result<Option<Delivery>> {
         let held = self.immediate(|ib| {
-            let mut held = Vec::new();
-            let mut blocked: Vec<(String, bool)> = Vec::new();
-            for d in ib.select("session_id = ?1 AND delivery = 'held'", [sid])? {
-                let stop = match blocked.iter().find(|(t, _)| *t == d.task) {
-                    Some((_, b)) => *b,
-                    None => {
-                        let b = !all && !ib.open_ids(sid, &d.task)?.is_empty();
-                        blocked.push((d.task.clone(), b));
-                        b
-                    }
-                };
-                if !stop {
-                    held.push(d.id);
-                }
-            }
+            let free = if all {
+                "delivery = 'held'".to_owned()
+            } else {
+                free_sql()
+            };
+            let held = ids(&ib.select(&format!("session_id = ?1 AND {free}"), [sid])?);
             ib.claim(&held)?;
             Ok(held)
         })?;
@@ -909,7 +908,13 @@ impl Inbox {
         name: &str,
     ) -> Result<String> {
         let Some(res) = res else {
-            let waiting = self.open_ids(sid, task)?;
+            let held = self.strings(
+                "SELECT id FROM decisions WHERE session_id = ?1 AND task = ?2 \
+                 AND delivery = 'held'",
+                [sid, task],
+            )?;
+            let held: Vec<&str> = held.iter().map(String::as_str).collect();
+            let waiting = self.open_ids(sid, task, &held)?;
             return Ok(if waiting.is_empty() {
                 "nothing to send".into()
             } else {
