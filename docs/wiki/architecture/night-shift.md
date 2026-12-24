@@ -21,6 +21,8 @@ measures; the sessions act.
 - No session polls or sleeps. The orchestrator's `zen-await` waiters move work on; the
   rounds are the safety net, so one lost round does not stop the night.
 - `zen-night round` never writes to the board or touches a session.
+- chief reads no task page in a round. One read-only `night-pages` explorer judges the
+  forgotten, new and stale tasks and answers once; chief acts on that message.
 - `report-06` picks with `zen-night status --json | jq -e`: a shift running, stopped or
   ended in the last 12 h. Anything else, a missing `zen-night` included, gives the day
   plan.
