@@ -555,7 +555,10 @@ writes U+FFFD).
 `ZEN_TELEMETRY_NOW` (RFC 3339) pins the clock in both, for tests.
 `zen inbox` creates a missing `zen-flow.db` (and its folder) and migrates an
 older one under a folder lock; a newer one is left as is. `ask --prod --attach`
-is accepted (only `attach` and `amend` refuse a prod ask). Its connections
+is accepted (only `attach` and `amend` refuse a prod ask). `ask --prod push`
+closes the open push asks for that repo and branch in its own transaction
+(schema v20, `replaced_by`), and `ask --prod release` runs `git rev-parse` to
+find the repo's `zen-release.json` (`crates/zen-inbox/src/release.rs`). Its connections
 enforce foreign keys. The background board lookup after an ask or note starts in
 its own process group, not a new session (no `unsafe` for setsid); a `--body -`
 that is not UTF-8 is stored with U+FFFD, and an argument that is not UTF-8 exits

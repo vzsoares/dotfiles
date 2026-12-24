@@ -216,7 +216,8 @@ zen-inbox ask <task> -q "<question>" -o a -o b --rec a   # prints 580.1 (--gate:
           [--title "<task title>"] [--brief "<1-3 lines>"]  # session+task context
           [--body "<md>" | --body -]  # markdown under the question: commands, lists
 zen-inbox ask <task> --manual -q "<step the user runs>" [--body ...]  # Done/Later; Done: typed y in the panel
-zen-inbox ask <task> --prod release --repo R --branch B --sha <40 hex>  # Approve/Hold
+zen-inbox ask <task> --prod release --repo R --branch B --sha <40 hex>  # Approve/Hold; exit 2 when R releases to another branch
+zen-inbox ask <task> --prod push --repo R --branch B --sha <40 hex>  # replaces the open push ask for R and B
 zen-inbox approval use|check <id> --action A --repo R --branch B --sha S [--by who]
 zen-inbox approval use|check --match --action A --repo R --branch B --sha S  # oldest approved unused
 zen-inbox ask <task> --prod run --repo R --cmd "<exact command>"  # prod script/migration

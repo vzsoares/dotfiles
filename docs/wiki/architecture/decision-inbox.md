@@ -221,6 +221,27 @@ bindings, and `--sha` must be 40 lowercase hex (exit 2). The bound fields live i
 `prod_actions`, so tools match on them, never on the question text. Amend is
 refused (withdraw and re-ask), so the bindings cannot drift from the question.
 
+**One open push ask per repo and branch (#1408).** `--prod push` closes every open push
+ask for the same repo and branch (`withdrawn`, with `replaced_by` set to the new id) and
+files the new one in the same transaction. The new context starts with `Replaces 1331.12
+(#1331)`, plus `; also covers #1290` for tasks whose asks the old one had replaced. The
+same commit as the open ask files nothing: it prints the open id, with a line on stderr,
+exit 0. An answered ask is never touched, and only `push` replaces. Another session's
+asker gets one message: `1331.12 was replaced by 1408.3; your commit is in that push.` If
+that send fails or the asker is down, the ask is still filed, stderr says so and Delivery
+lists the message. The text takes the old commit for part of the new one; nothing checks
+that. `show`, the panel and the approval refusals say `replaced by <id>`; an Approve given
+while the ask is replaced is refused like any changed ask.
+
+**Release asks are checked against the repo's release branch (#1408).** `--prod release`
+reads `branches.target` from `zen-release.json` in the repo's git dir: the current
+directory's repo when its main checkout's folder is called R, else the checkout with that
+name in the vault's `config/zen-merge.json` (`repos`) or `config/zen-flow.json`
+(`repos.release_routine`). Another branch exits 2 (`task-flow releases to prod, not dev`).
+With no saved target it follows `zen-release`: `prod` when the repo has local `dev` and
+`prod` branches, else `main` or `master`. A repo that is not found is allowed, with a
+warning on stderr; an unreadable config exits 2.
+
 `zen-inbox approval use <id> --action A --repo R --branch B --sha S [--by who]`
 checks and consumes it in one `BEGIN IMMEDIATE` transaction; `approval check` does
 the same matching without consuming. Valid means answered, kind `pick`, option text
@@ -677,7 +698,7 @@ names the lookup binary; `ZEN_INBOX_NO_SPAWN` stops the detached start (tests).
 
 `<vault>/config/zen-flow.db` (vault from `~/.claude/second-brain.json`, gitignored
 there); `ZEN_FLOW_DB` overrides it for tests. Schema version in `PRAGMA user_version`,
-now 17. Tables `decisions` and `decision_options` use generic names because the db is
+now 20. Tables `decisions` and `decision_options` use generic names because the db is
 meant to hold other zen-flow state later. v2 adds `decision_briefs (session_id, task,
 title, brief, updated_at)`, keyed by session and task; `connect()` migrates inside its
 `BEGIN IMMEDIATE` guard, so concurrent first opens are safe and a v1 reader keeps
@@ -708,6 +729,9 @@ v13 adds `chats.claimed_at` (default `''`), one `ALTER TABLE … ADD COLUMN`; `w
 (decisions, notes, chats) and `sending` (chats) are new values of existing TEXT
 columns. A v12 reader keeps working: it names its columns, and its panel neither
 shows nor sends waiting answers and replies.
+v20 adds `decisions.replaced_by` (default `''`), one `ALTER TABLE … ADD COLUMN`. A v19
+build keeps reading and writing a v20 db: it shows a replaced ask as plain withdrawn, and
+its own push asks replace nothing.
 
 Concurrency: WAL, `busy_timeout` 5000, and every ID allocation and open → closed
 transition in one `BEGIN IMMEDIATE` transaction, so two watchers can never both answer
