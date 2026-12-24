@@ -12,7 +12,7 @@ compaction or `/clear`, run `zen-night status`.
 
 Start:
 
-1. `zen-night start`, with `--until HH:MM` when the user named an hour (default 09:00).
+1. `zen-night start`, with `--until HH:MM` (on :00 or :30) when the user named an hour, else 09:00.
    - `already running`: say so and start nothing twice. `--until` is ignored then;
      to move the end on the user's word, `zen-night stop` and start again.
    - `missing rounds`: run `zen-night start` again.
