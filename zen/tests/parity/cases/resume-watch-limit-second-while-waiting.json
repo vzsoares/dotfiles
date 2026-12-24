@@ -47,7 +47,7 @@
       },
       {
         "match": "sessions",
-        "stdout": "[{\"id\": \"s1\", \"name\": \"w\", \"running\": true, \"tool\": \"claude\", \"archived\": false}, {\"id\": \"s2\", \"name\": \"w\", \"running\": true, \"tool\": \"claude\", \"archived\": false}]",
+        "stdout": "[{\"id\": \"s1\", \"name\": \"w\", \"running\": true, \"tool\": \"claude\", \"archived\": false, \"agent_session_id\": \"c-s1\"}, {\"id\": \"s2\", \"name\": \"w\", \"running\": true, \"tool\": \"claude\", \"archived\": false, \"agent_session_id\": \"c-s2\"}]",
         "exit": 0
       }
     ]
@@ -58,5 +58,8 @@
   },
   "compare": {
     "stamps": true
+  },
+  "files": {
+    "home/.claude/projects/p/c-s2.jsonl": "{\"type\": \"assistant\", \"isApiErrorMessage\": true, \"error\": \"rate_limit\", \"message\": {}}\n"
   }
 }

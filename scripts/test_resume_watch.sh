@@ -25,12 +25,16 @@ send)
 esac
 STUB
 # Fails the first STUB_PROBE_FAILS probes, then passes. At probe STUB_LATE_AT
-# (from 0) session w2 starts showing the limit.
+# (from 0) session w2 starts showing the limit, and with STUB_LATE_STOP (a
+# transcript line, default a limit stop) its conversation ends on it.
 cat >"$TMP/bin/claude" <<'STUB'
 #!/usr/bin/env bash
 n=$(cat "$STUB_DIR/probes" 2>/dev/null || echo 0)
 echo $((n + 1)) >"$STUB_DIR/probes"
-[ "$n" != "${STUB_LATE_AT:-}" ] || echo "usage limit reached" >"$STUB_DIR/screen-w2"
+if [ "$n" = "${STUB_LATE_AT:-}" ]; then
+	echo "usage limit reached" >"$STUB_DIR/screen-w2"
+	echo "$STUB_LATE_STOP" >"$HOME/.claude/projects/p/c-w2.jsonl"
+fi
 if [ "$n" -lt "${STUB_PROBE_FAILS:-0}" ]; then echo "usage limit reached"; else echo OK; fi
 STUB
 # Records the probe count at each tick; STUB_ROTATE_FAIL makes it fail.
@@ -69,6 +73,10 @@ STUB
 chmod +x "$TMP/bin/agent-manager" "$TMP/bin/claude" "$TMP/bin/zen-rotate" "$TMP/bin/sleep" "$TMP/bin/zen-inbox" "$TMP/bin/zen-config"
 
 export STUB_DIR="$TMP/state"
+# Transcripts are read from here, never the real ones.
+export HOME="$TMP/home"
+unset ZEN_CLAUDE_PROJECTS
+mkdir -p "$HOME/.claude/projects/p"
 export PATH="$TMP/bin:$PATH"
 export ZEN_RESUME_PROBE_WAIT=0
 
@@ -115,16 +123,28 @@ if [ "$(calls)" = "send w1 The Claude usage limit has reset. Continue exactly wh
 
 SEND="send w1 The Claude usage limit has reset. Continue exactly where you left off."
 # While the watcher waits (1), and between its last failed probe and the pass (2).
-for at in 1 2; do
+TWO='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false,"agent_session_id":"c-w1"},
+{"id":"w2","name":"worker","tool":"claude","running":true,"archived":false,"agent_session_id":"c-w2"}]'
+STOPPED='{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit","message":{}}'
+QUOTED='{"type":"assistant","message":{"content":[{"type":"text","text":"The log says: usage limit reached"}]}}'
+late() { # $1 = probe, $2 = w2's last transcript line
 	reset
-	echo '[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false},
-{"id":"w2","name":"worker","tool":"claude","running":true,"archived":false}]' >"$STUB_DIR/sessions.json"
+	rm -f "$HOME/.claude/projects/p/c-w2.jsonl"
+	echo "$TWO" >"$STUB_DIR/sessions.json"
 	echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 	echo "all quiet" >"$STUB_DIR/screen-w2"
-	STUB_PROBE_FAILS=2 STUB_LATE_AT=$at bash "$WATCH" --once >/dev/null
+	STUB_PROBE_FAILS=2 STUB_LATE_AT=$1 STUB_LATE_STOP=$2 bash "$WATCH" --once >/dev/null
+}
+for at in 1 2; do
+	late "$at" "$STOPPED"
 	if [ "$(calls)" = "$SEND
 ${SEND/w1/w2}" ]; then ok "a session limited at probe $at of a wait is resumed too"; else bad "a session limited at probe $at of a wait is resumed too"; fi
+	late "$at" "$QUOTED"
+	if [ "$(calls)" = "$SEND" ]; then ok "a session only quoting the limit at probe $at is left alone"; else bad "a session only quoting the limit at probe $at is left alone"; fi
 done
+late 1 "$STOPPED
+{\"type\":\"user\",\"message\":{\"content\":\"never mind\"}}"
+if [ "$(calls)" = "$SEND" ]; then ok "a session that moved on after the limit is left alone"; else bad "a session that moved on after the limit is left alone"; fi
 
 RUNNING='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false}]'
 

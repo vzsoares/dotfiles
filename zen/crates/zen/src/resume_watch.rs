@@ -16,7 +16,7 @@ use regex::Regex;
 use serde_json::Value;
 use zen_am::{Session, agent_manager, field};
 use zen_core::out::print;
-use zen_core::py;
+use zen_core::{paths, py};
 
 mod switch;
 
@@ -223,6 +223,44 @@ fn screen_tail(id: &str) -> String {
     tail.trim_end_matches('\n').to_string()
 }
 
+/// Whether the session's last message is a limit stop, which quoted text never
+/// is.
+fn stopped_by_limit(id: &str) -> bool {
+    let (_, out) = agent_manager(&["sessions", "--json"]);
+    let rows = session_rows(&out).unwrap_or_default();
+    let Some(conversation) = rows
+        .iter()
+        .find(|s| field(s, "id") == id)
+        .map(|s| field(s, "agent_session_id"))
+        .filter(|c| !c.is_empty())
+    else {
+        return false;
+    };
+    let root = std::env::var_os("ZEN_CLAUDE_PROJECTS")
+        .filter(|v| !v.is_empty())
+        .map_or_else(|| paths::home().join(".claude/projects"), PathBuf::from);
+    let file = format!("{conversation}.jsonl");
+    fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|dir| fs::read(dir.path().join(&file)).ok())
+        .any(|bytes| ends_on_limit(&String::from_utf8_lossy(&bytes)))
+}
+
+fn ends_on_limit(transcript: &str) -> bool {
+    transcript
+        .lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|row| {
+            matches!(row["type"].as_str(), Some("user" | "assistant"))
+                && row["isSidechain"] != true
+                && row["isMeta"] != true
+        })
+        .is_some_and(|row| row["isApiErrorMessage"] == true && row["error"] == "rate_limit")
+}
+
 fn send_continue(id: &str) -> bool {
     let mut cmd = Command::new("agent-manager");
     cmd.args(["send", id, CONTINUE_MSG])
@@ -330,7 +368,7 @@ impl Watch {
         let mut limited: Vec<String> = Vec::new();
         let mut tails: Vec<String> = Vec::new();
         let offers = switch::enabled();
-        self.find_limited(offers, &mut limited, &mut tails);
+        self.find_limited(offers, false, &mut limited, &mut tails);
         if limited.is_empty() {
             return;
         }
@@ -378,7 +416,14 @@ impl Watch {
     }
 
     /// Appends each running session newly showing a limit, and its screen tail.
-    fn find_limited(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
+    /// With `strict`, screen text alone is not enough.
+    fn find_limited(
+        &mut self,
+        offers: bool,
+        strict: bool,
+        limited: &mut Vec<String>,
+        tails: &mut Vec<String>,
+    ) {
         for id in sessions_where(Mode::Running) {
             if limited.contains(&id) {
                 continue;
@@ -389,6 +434,9 @@ impl Watch {
                 if offers && !tail.is_empty() {
                     switch::withdraw(&id);
                 }
+                continue;
+            }
+            if strict && !stopped_by_limit(&id) {
                 continue;
             }
             let key = format!("{id} {}", cksum(tail.as_bytes()));
@@ -406,7 +454,7 @@ impl Watch {
     /// [`Self::find_limited`] during a wait: the limit is already confirmed.
     fn find_added(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
         let known = limited.len();
-        self.find_limited(offers, limited, tails);
+        self.find_limited(offers, true, limited, tails);
         if limited.len() > known {
             say(&format!(
                 "limit confirmed for {}",
@@ -561,6 +609,22 @@ mod tests {
         // `printf '%s' hello | cksum` -> 3287646509
         assert_eq!(cksum(b"hello"), 3_287_646_509);
         assert_eq!(cksum(b""), 4_294_967_295);
+    }
+
+    #[test]
+    fn only_a_conversation_ending_on_a_limit_stop_counts() {
+        let stop = r#"{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit"}"#;
+        let quoted = r#"{"type":"assistant","message":{"content":"usage limit reached"}}"#;
+        let other = r#"{"type":"assistant","isApiErrorMessage":true,"error":"server_error"}"#;
+        let moved = r#"{"type":"user","message":{"content":"never mind"}}"#;
+        let aside = r#"{"type":"user","isMeta":true}"#;
+        let note = r#"{"type":"system"}"#;
+        assert!(ends_on_limit(&format!(
+            "{quoted}\n{stop}\n{aside}\n{note}\nnot json\n"
+        )));
+        for left in [quoted, other, "", &format!("{stop}\n{moved}")] {
+            assert!(!ends_on_limit(left), "{left}");
+        }
     }
 
     #[test]

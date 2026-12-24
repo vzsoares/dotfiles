@@ -158,13 +158,38 @@ retry_pending() {
 	mv "$next" "$PENDING"
 }
 
-# Appends each newly limited session to the caller's `limited`.
+# Whether the session's last message is a limit stop, which quoted text never is.
+stopped_by_limit() {
+	agent-manager sessions --json 2>/dev/null | python3 -I -c '
+import glob, json, os, sys
+data = json.load(sys.stdin)
+rows = data if isinstance(data, list) else data.get("sessions", [])
+conv = next((s.get("agent_session_id") for s in rows if s.get("id") == sys.argv[1]), None)
+root = os.environ.get("ZEN_CLAUDE_PROJECTS") or os.path.expanduser("~/.claude/projects")
+for path in glob.glob(os.path.join(root, "*", glob.escape(conv) + ".jsonl")) if conv else []:
+    last = {}
+    for line in open(path, errors="replace"):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("type") in ("user", "assistant") and not (row.get("isSidechain") or row.get("isMeta")):
+            last = row
+    if last.get("isApiErrorMessage") and last.get("error") == "rate_limit":
+        sys.exit(0)
+sys.exit(1)
+' "$1"
+}
+
+# Appends each newly limited session to the caller's `limited`. With `strict`,
+# screen text alone is not enough.
 find_limited() {
 	local id tail_text key
 	for id in $(sessions_where running); do
 		case " ${limited[*]:-} " in *" $id "*) continue ;; esac
 		tail_text=$(agent-manager read "$id" 2>/dev/null | tail -15)
 		printf '%s' "$tail_text" | grep -qiE "$LIMIT_RE" || continue
+		[ "${1:-}" != strict ] || stopped_by_limit "$id" || continue
 		key="$id $(printf '%s' "$tail_text" | cksum | cut -d' ' -f1)"
 		grep -qxF "$key" "$SEEN" && continue
 		echo "$key" >>"$SEEN"
@@ -191,12 +216,12 @@ scan_limits() {
 		sleep "$PROBE_WAIT"
 		revive_chief
 		known=${#limited[@]}
-		find_limited
+		find_limited strict
 		say_added "$known"
 	done
 	echo "$(stamp) limit cleared"
 	known=${#limited[@]}
-	find_limited
+	find_limited strict
 	say_added "$known"
 	for id in "${limited[@]}"; do
 		if send_continue "$id"; then
