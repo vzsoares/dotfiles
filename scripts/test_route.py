@@ -874,6 +874,89 @@ def test_stuck_session_is_named_until_restarted(world, tmp_path, launch_env):
     assert route.models(apply=True)["stuck"] == []
 
 
+def stuck_fleet(tmp_path, *rows, listing_only=False, **extra):
+    """Fake nanduti listing s1, s2.. on NEXT, each with a rejected transcript."""
+    manager = tmp_path / "bin" / "nanduti"
+    listing = json.dumps(
+        [
+            {
+                "id": i,
+                "name": f"w{i[1:]}",
+                "model": NEXT,
+                "agent_session_id": i,
+                **extra,
+            }
+            for i in rows
+        ]
+    )
+    manager.write_text(
+        '#!/bin/sh\nif [ "$1" = sessions ]; then\n'
+        f"echo '{listing}'\n"
+        'else printf "%s\\n" "$@"; fi\n'
+    )
+    project = tmp_path / "home/.claude/projects/p"
+    project.mkdir(parents=True, exist_ok=True)
+    for i in rows:
+        (project / f"{i}.jsonl").write_text(json.dumps(rejected(NEXT)) + "\n")
+
+
+def stuck(number):
+    return f"stuck: session w{number} (s{number}) needs a restart on claude-sonnet-5-6"
+
+
+def fell_back(world, tmp_path, *rows):
+    list_models(world, NEXT)
+    route.models(apply=True)
+    stuck_fleet(tmp_path, *rows)
+    assert route.settle()
+
+
+def test_a_later_stuck_session_is_named_too(world, tmp_path, launch_env):
+    fell_back(world, tmp_path, "s1")
+    stuck_fleet(tmp_path, "s1", "s2")
+    assert route.stuck_sessions() == [stuck(1), stuck(2)]
+
+
+def test_a_retry_keeps_the_stuck_sessions(world, tmp_path, launch_env):
+    fell_back(world, tmp_path, "s1")
+    route.apply_one("claude/normal")
+    assert route.stuck_sessions() == [stuck(1)]
+    # Failing again names the old one with the new one.
+    (tmp_path / "home/.claude/projects/p/s1.jsonl").unlink()
+    stuck_fleet(tmp_path, "s2")
+    (tmp_path / "bin/nanduti").write_text(
+        (tmp_path / "bin/nanduti")
+        .read_text()
+        .replace(
+            "echo '[",
+            f'echo \'[{{"id": "s1", "model": "{NEXT}"}}, ',
+        )
+    )
+    assert route.settle()
+    assert route.stuck_sessions() == [stuck(1), stuck(2)]
+
+
+def test_a_retry_that_runs_clears_the_stuck_line(world, tmp_path, launch_env):
+    fell_back(world, tmp_path, "s1")
+    route.apply_one("claude/normal")
+    sessions(world, tmp_path, launch_env, NEXT, reply(NEXT))
+    route.settle()
+    assert route.stuck_sessions() == []
+
+
+@pytest.mark.parametrize("left", [(), ("s1",)])
+def test_no_line_once_no_session_is_left(world, tmp_path, launch_env, left):
+    fell_back(world, tmp_path, "s1")
+    stuck_fleet(tmp_path, *left, archived=True)
+    assert route.stuck_sessions() == []
+
+
+def test_the_line_stays_when_nanduti_does_not_answer(world, tmp_path, launch_env):
+    fell_back(world, tmp_path, "s1")
+    (tmp_path / "bin/nanduti").write_text("#!/bin/sh\nexit 1\n")
+    assert route.stuck_sessions() == [stuck(1)]
+
+
 @pytest.mark.parametrize(
     ("row", "state"),
     [

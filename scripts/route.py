@@ -399,7 +399,6 @@ def switch(name: str, tier: str, entry: dict, model: str) -> str:
     with overlay_update() as data:
         extra = data.setdefault(name, {})
         extra.get("skip", {}).pop(model, None)
-        extra.get("stuck", {}).pop(model, None)
         if entry.get("availability") == "allowlist" and model not in entry["allowlist"]:
             extra.setdefault("allow", {})[model] = entry["allowlist"][previous]
         extra.setdefault("tiers", {})[tier] = {
@@ -431,7 +430,13 @@ def undo(
         }
     extra.setdefault("skip", {})[model] = reason
     if stuck:
-        extra.setdefault("stuck", {})[model] = {"previous": previous, "sessions": stuck}
+        records = extra.setdefault("stuck", {})
+        before = records.get(model, {})
+        records[model] = {
+            "previous": previous,
+            "sessions": before.get("sessions", {}) | stuck,
+            "since": before.get("since", change["at"]),
+        }
     if not any(row["model"] == model for row in extra["tiers"].values()):
         extra.get("allow", {}).pop(model, None)
     log_event(
@@ -501,7 +506,8 @@ def claude_verdict(
     return ("failed" if stuck else verdict), stuck
 
 
-def nanduti_sessions() -> list:
+def nanduti_sessions() -> list | None:
+    """None when nanduti did not answer."""
     try:
         result = subprocess.run(
             ["agent-manager", "sessions", "--all", "--json"],
@@ -514,7 +520,7 @@ def nanduti_sessions() -> list:
         rows = data["sessions"] if isinstance(data, dict) else data
         return [row for row in rows if isinstance(row, dict)]
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        return []
+        return None
 
 
 def settle(usage: bool = False) -> list[str]:
@@ -522,7 +528,7 @@ def settle(usage: bool = False) -> list[str]:
     waiting = pending()
     if not waiting:
         return []
-    sessions = nanduti_sessions()
+    sessions = nanduti_sessions() or []
     runs = telemetry("--by-model").get("current", []) if usage else []
     lines = []
     for name, tier, change in waiting:
@@ -543,6 +549,7 @@ def settle(usage: bool = False) -> list[str]:
                 continue
             if verdict == "confirmed":
                 row["state"] = "confirmed"
+                data[name].get("stuck", {}).pop(model, None)
             else:
                 _, previous = undo(data, name, tier, "failed", stuck)
                 lines.append(f"{model} failed to run, fell back to {previous}")
@@ -577,24 +584,33 @@ def pin_lines(model: str, previous: str) -> list[str]:
 def stuck_sessions() -> list[str]:
     """Rejected sessions not yet restarted on another model."""
     records = [
-        (model, record)
-        for extra in load_overlay().values()
+        (name, model, record)
+        for name, extra in load_overlay().items()
         for model, record in extra.get("stuck", {}).items()
     ]
     if not records:
         return []
-    live = {
-        (row.get("id"), row.get("model"))
-        for row in nanduti_sessions()
-        if not row.get("archived")
-    }
-    return [
-        stuck_line(label, record["previous"])
-        for model, record in records
-        for key, label in record["sessions"].items()
-        # An empty listing means nanduti did not answer: keep the line.
-        if not live or (key, model) in live
-    ]
+    sessions = nanduti_sessions()
+    live = None
+    if sessions is not None:
+        live = {
+            (row.get("id"), row.get("model"))
+            for row in sessions
+            if not row.get("archived")
+        }
+    lines = []
+    for name, model, record in records:
+        labels = dict(record["sessions"])
+        # A session can hit the rejected model after the fallback.
+        if name == "claude" and sessions and "since" in record:
+            since = datetime.fromisoformat(record["since"])
+            labels |= claude_verdict(model, since, sessions)[1]
+        lines += [
+            stuck_line(label, record["previous"])
+            for key, label in labels.items()
+            if live is None or (key, model) in live
+        ]
+    return lines
 
 
 def models(apply: bool) -> dict[str, list[str]]:
