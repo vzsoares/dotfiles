@@ -757,7 +757,7 @@ fn a_push_ask_for_the_same_commit_keeps_every_warning() {
     assert_eq!(push("s1", "70", &[]), "70.1");
     assert_eq!(push("c1", "71", &["--context", force]), "71.1");
     assert_eq!(s.rows(STATES), ["70.1 withdrawn 71.1", "71.1 open "]);
-    assert_eq!(context("71.1"), format!("Replaces 70.1 (#70)\n{force}"));
+    assert_eq!(context("71.1"), format!("{force}\nReplaces 70.1 (#70)"));
     // Nothing new to say, or the same again: the open ask stands.
     assert_eq!(push("s1", "72", &[]), "71.1");
     assert_eq!(push("s1", "72", &["--context", force]), "71.1");
@@ -766,7 +766,7 @@ fn a_push_ask_for_the_same_commit_keeps_every_warning() {
     assert_eq!(push("c1", "73", &["--body", "All **green**."]), "73.1");
     assert_eq!(
         context("73.1"),
-        format!("Replaces 72.1 (#72); also covers #71, #70\npush over\nFrom 71.1:\n{force}")
+        format!("{force}\nReplaces 72.1 (#72); also covers #71, #70\npush over")
     );
     assert_eq!(push("c1", "73", &["--body", "All **green**."]), "73.1");
     assert_eq!(push("c1", "74", &["--body", "Tag v2."]), "74.1");
@@ -774,10 +774,84 @@ fn a_push_ask_for_the_same_commit_keeps_every_warning() {
         s.rows("SELECT body FROM decisions WHERE id = '74.1'"),
         ["Tag v2.\n\nFrom 73.1:\n\nAll **green**."]
     );
-    assert!(context("74.1").ends_with(force));
+    assert!(context("74.1").starts_with(&format!("{force}\nReplaces 73.1 (#73)")));
+    // A warning below other words moves up; asked again, nothing is new.
+    let words = format!("Tests pass.\n{force}\nforce push over ffffffffffff");
+    assert_eq!(push("c1", "74", &["--context", &words]), "74.2");
+    assert!(context("74.2").starts_with(&format!(
+        "{force}\nforce push over ffffffffffff\nReplaces 74.1 (#74)"
+    )));
+    assert!(context("74.2").contains("\nTests pass.\n"));
+    assert_eq!(push("c1", "74", &["--context", &words]), "74.2");
     // Another commit is another push: its ask says only its own words.
     s.run("c1", &prod_ask("75", "push", ["r", "main", SHA2]));
     assert!(!context("75.1").contains(force));
+}
+
+#[test]
+fn a_merged_body_over_the_limit_points_at_the_old_ask() {
+    let s = Sandbox::new("same-commit-long");
+    let push = |task: &str, body: &str| {
+        let mut call = prod_ask(task, "push", ["r", "main", SHA]);
+        call.extend(["--body", body]);
+        s.run("s1", &call)
+    };
+    let body = |id: &str| {
+        s.rows(&format!("SELECT body FROM decisions WHERE id = '{id}'"))
+            .concat()
+    };
+    let (old, new) = ("o".repeat(16 * 1024), "n".repeat(16 * 1024));
+    assert_eq!(push("70", &old), "70.1");
+    assert_eq!(push("71", &new), "71.1");
+    assert_eq!(body("71.1"), format!("{new}\n\nFrom 70.1: see that ask"));
+    // A new ask with no body of its own keeps the old one whole.
+    let mut call = prod_ask("72", "push", ["r", "main", SHA]);
+    call.extend(["--context", "Tag v2."]);
+    assert_eq!(s.run("s1", &call), "72.1");
+    assert_eq!(body("72.1"), body("71.1"));
+}
+
+#[test]
+fn a_push_ask_for_the_same_commit_keeps_the_files() {
+    let s = Sandbox::new("same-commit-files");
+    let file = |name: &str, text: &str| {
+        let p = s.path(name);
+        fs::write(&p, text).expect("write file");
+        p.to_str().expect("utf-8 path").to_owned()
+    };
+    let push = |task: &str, sha: &str, files: &[String]| {
+        let mut call = prod_ask(task, "push", ["r", "main", sha]);
+        for f in files {
+            call.extend(["--attach", f]);
+        }
+        s.run("s1", &call)
+    };
+    let names = |id: &str| {
+        s.rows(&format!(
+            "SELECT name FROM attachments WHERE owner = 'd{id}' ORDER BY id"
+        ))
+    };
+    let (one, two) = (file("one.png", "one"), file("two.png", "two"));
+    assert_eq!(push("70", SHA, &[one.clone(), two]), "70.1");
+    let three = file("three.png", "three");
+    assert_eq!(push("71", SHA, &[one, three]), "71.1");
+    assert_eq!(names("71.1"), ["one.png", "three.png", "two.png"]);
+    let paths = s.rows("SELECT path FROM attachments");
+    assert_eq!(paths.len(), 5);
+    assert!(paths.iter().all(|p| fs::metadata(p).is_ok()), "{paths:?}");
+    // Over the file cap the ask is filed, and says what stayed behind.
+    let many: Vec<String> = (0..11)
+        .map(|i| file(&format!("m{i:02}.png"), &format!("m{i}")))
+        .collect();
+    assert_eq!(push("72", SHA, &many), "72.1");
+    assert_eq!(names("72.1").len(), 12);
+    assert_eq!(
+        s.rows("SELECT context FROM decisions WHERE id = '72.1'"),
+        ["Replaces 71.1 (#71); also covers #70\nFrom 71.1: 2 more attached, see that ask"]
+    );
+    // Another commit's pictures show something else.
+    assert_eq!(push("73", SHA2, &[]), "73.1");
+    assert!(names("73.1").is_empty());
 }
 
 #[test]

@@ -628,6 +628,11 @@ pub(crate) fn remove_copies(added: &[Attachment]) {
     }
 }
 
+/// Whether two readable files hold the same bytes.
+pub(crate) fn same_bytes(a: &Path, b: &Path) -> bool {
+    matches!((fs::read(a), fs::read(b)), (Ok(a), Ok(b)) if a == b)
+}
+
 /// Stored paths by owner, read before their rows go.
 pub(crate) type StoredPaths = BTreeMap<String, Vec<String>>;
 
@@ -688,6 +693,36 @@ impl Inbox {
             a.id = self.conn.last_insert_rowid();
         }
         Ok(())
+    }
+
+    /// Adds to `kept` the files of the ask `id` that neither `new` nor `kept`
+    /// has, within the caps. Returns how many the caps left out; a copy that
+    /// is gone from the disk is skipped.
+    pub(crate) fn carry_files(
+        &self,
+        id: &str,
+        new: &[Source],
+        kept: &mut Vec<Source>,
+    ) -> Result<usize> {
+        let mut left = 0;
+        for a in self.attachments(id)? {
+            let Ok(one) = resolve(&[a.path], Some(ITEM_TYPES), Usage::default()) else {
+                continue;
+            };
+            for f in one {
+                let mut all = new.iter().chain(&*kept);
+                if all.any(|x| same_bytes(&x.src, &f.src)) {
+                    continue;
+                }
+                let bytes: u64 = new.iter().chain(&*kept).map(|x| x.bytes).sum();
+                if new.len() + kept.len() >= MAX_COUNT || bytes + f.bytes > MAX_TOTAL {
+                    left += 1;
+                } else {
+                    kept.push(f);
+                }
+            }
+        }
+        Ok(left)
     }
 
     pub(crate) fn stored_paths(&self, cond: &str, p: impl Params) -> Result<StoredPaths> {

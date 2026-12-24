@@ -2,6 +2,7 @@
 //! key footers and the ? help.
 
 use ratatui::text::{Line, Span};
+use zen_inbox::ask::force_warnings;
 use zen_inbox::store::Decision;
 use zen_inbox::text::blank;
 
@@ -296,6 +297,10 @@ pub(super) fn fit_walk(
         question.extend(lines(wrap_rest(notice, w, "", "  "), PLAIN));
     }
     let ctx = view::context_lines(d, w, p);
+    // The force push warnings lead the context, and the clip mark cuts into a row.
+    let gutter = w.saturating_sub(2);
+    let warned = force_warnings(d).into_iter();
+    let least = 1 + warned.map(|l| wrap(&l, gutter, "").len()).sum::<usize>();
     let opts = view::option_lines(d, w, p);
     let gap = vec![L::default()];
     let all = r.items..=r.items;
@@ -326,7 +331,11 @@ pub(super) fn fit_walk(
                 + top.len()
                 + question.len()
                 + opts.len();
-            let need = if clips { ctx.len().min(1) } else { ctx.len() };
+            let need = if clips {
+                ctx.len().min(least)
+            } else {
+                ctx.len()
+            };
             if r.height < used + need {
                 continue;
             }

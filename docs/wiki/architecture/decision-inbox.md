@@ -229,7 +229,11 @@ same commit as the open ask files nothing when the new one adds no context, body
 it prints the open id, with a line on stderr, exit 0. The answer then goes only to the
 session that filed the open ask, so the second one has to look the id up. When it does add
 something, such as the hook's `force push over …`, it replaces the open ask and keeps that
-one's context and body under `From <id>:`. An answered ask is never touched, and only `push` replaces. Another session's
+one's context and body under `From <id>:`. Lines that start with `force push over` go
+first, above `Replaces …`, and the confirm screen shows them too. A merged body over 16 KiB
+keeps the new body and adds `From <id>: see that ask`. For the same commit the old ask's
+files are copied over as well, within the usual caps; the context says how many stayed
+behind. An answered ask is never touched, and only `push` replaces. Another session's
 asker gets one message: `1331.12 was replaced by 1408.3; check that your commit is in it.` If
 that send fails or the asker is down, the ask is still filed, stderr says so and Delivery
 lists the message. zen-inbox does not compare the commits. `show`, the panel and the approval refusals say `replaced by <id>`; an Approve given

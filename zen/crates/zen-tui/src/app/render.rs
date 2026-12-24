@@ -3,6 +3,7 @@
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use zen_am::field;
+use zen_inbox::ask::force_warnings;
 use zen_inbox::notes::Note;
 use zen_inbox::pass::chat_message;
 use zen_inbox::store::{Decision, KIND_AGENT_RUNS, KIND_MANUAL, ProdAction, age};
@@ -882,7 +883,12 @@ impl App {
             };
         }
         let p = d.prod.clone().unwrap_or_default();
-        // No extra row: a short pane would lose part of the sha.
+        let mut body: Vec<L> = force_warnings(d)
+            .iter()
+            .flat_map(|l| lines(wrap_rest(l, self.w, "", "  "), BANNER))
+            .collect();
+        body.extend(lines(prod_lines(&p, self.w, true), PLAIN));
+        // No other extra row: a short pane would lose part of the sha.
         let ask = if kept {
             "Approve? y/N · already picked"
         } else {
@@ -891,7 +897,7 @@ impl App {
         Frame {
             s: kept.then_some(Screen::ConfirmKept),
             top: vec![self.tag_head(d, &format!("{}  prod approval", d.id))],
-            body: lines(prod_lines(&p, self.w, true), PLAIN),
+            body,
             menu: vec![L::default(), raw(ask)],
             ..Frame::default()
         }

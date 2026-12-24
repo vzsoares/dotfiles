@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use zen_flowdb::rusqlite::params;
 
 use super::approval::{PUSH, check_prod};
-use super::attach::{self, Source, Usage};
+use super::attach::{self, Attachment, Source, Usage};
 use super::send::answer_target;
 use super::store::{
     Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, LETTERS, ProdAction, Result, err, stamp,
@@ -126,6 +126,49 @@ fn shown(old: &str, new: &str) -> bool {
     blank(new) || format!("\n{}\n", old.trim()).contains(&format!("\n{}\n", new.trim()))
 }
 
+/// How the pre-push hook starts the warning of a push that is not a fast-forward.
+const FORCE: &str = "force push over";
+
+/// The force push warnings in `context`, each once, and the text without them.
+fn split_force(context: &str) -> (Vec<String>, String) {
+    let is_force = |l: &&str| l.trim_start().starts_with(FORCE);
+    let mut force = Vec::new();
+    for l in context.lines().filter(is_force) {
+        add_line(&mut force, l.trim());
+    }
+    if force.is_empty() {
+        return (force, context.to_owned());
+    }
+    let rest: Vec<&str> = context.lines().filter(|l| !is_force(l)).collect();
+    (force, rest.join("\n").trim_matches('\n').to_owned())
+}
+
+fn add_line(to: &mut Vec<String>, line: &str) {
+    if !to.iter().any(|l| l == line) {
+        to.push(line.to_owned());
+    }
+}
+
+/// The force push warnings of a push ask, for the screens that must show them.
+pub fn force_warnings(d: &Decision) -> Vec<String> {
+    if d.prod.as_ref().is_some_and(|p| p.action == PUSH) {
+        split_force(&d.context).0
+    } else {
+        Vec::new()
+    }
+}
+
+/// Adds the body of the ask `id`, or only its name when both pass the limit.
+fn carry_body(body: &mut String, id: &str, old: &str) {
+    let mut both = body.clone();
+    carry(&mut both, id, old, "\n\n");
+    if both.len() > BODY_MAX && !blank(body) {
+        *body += &format!("\n\nFrom {id}: see that ask");
+    } else {
+        *body = both;
+    }
+}
+
 /// Adds what the ask `id` said to `text`, unless it is there already.
 fn carry(text: &mut String, id: &str, old: &str, gap: &str) {
     if blank(text) {
@@ -133,6 +176,12 @@ fn carry(text: &mut String, id: &str, old: &str, gap: &str) {
     } else if !shown(text, old) {
         *text += &format!("{gap}From {id}:{gap}{old}");
     }
+}
+
+/// `text` under the lines of `top`, blank parts left out.
+fn on_top(top: &[String], text: &str) -> String {
+    let parts = top.iter().map(String::as_str).chain([text]);
+    parts.filter(|p| !blank(p)).collect::<Vec<_>>().join("\n")
 }
 
 /// The question a prod-action ask shows.
@@ -213,21 +262,40 @@ impl Inbox {
         let mut added = Vec::new();
         let done = self.immediate(|ib| {
             let old = ib.open_pushes(a.prod.as_ref())?;
+            let (mut force, mut context) = if a.prod.as_ref().is_some_and(|p| p.action == PUSH) {
+                split_force(&a.context)
+            } else {
+                (Vec::new(), a.context.clone())
+            };
+            let says = |d: &Decision| {
+                let (had, rest) = split_force(&d.context);
+                force.iter().all(|l| had.contains(l)) && shown(&rest, &context)
+            };
             let sha = a.prod.as_ref().map(|p| p.sha.as_str());
             let same = |d: &&Decision| d.prod.as_ref().map(|o| o.sha.as_str()) == sha;
             if let [d] = old.as_slice()
                 && same(&d)
-                && shown(&d.context, &a.context)
+                && says(d)
                 && shown(&d.body, &a.body)
                 && ib.holds(&d.id, &files)?
             {
                 return Ok((d.id.clone(), Vec::new(), true));
             }
             // A warning about this commit, such as a force push, still applies.
-            let (mut context, mut body) = (a.context.clone(), a.body.clone());
+            let mut body = a.body.clone();
+            let mut kept = Vec::new();
             for d in old.iter().filter(same) {
-                carry(&mut context, &d.id, ib.own_context(d)?, "\n");
-                carry(&mut body, &d.id, &d.body, "\n\n");
+                let (had, own) = ib.own_context(d)?;
+                for l in &had {
+                    add_line(&mut force, l);
+                }
+                carry(&mut context, &d.id, &own, "\n");
+                carry_body(&mut body, &d.id, &d.body);
+                let left = ib.carry_files(&d.id, &files, &mut kept)?;
+                if left > 0 {
+                    let more = format!("From {}: {left} more attached, see that ask", d.id);
+                    context = on_top(&[context], &more);
+                }
             }
             let seq: i64 = ib.conn.query_row(
                 "SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ?1 AND gate = ?2), 0), \
@@ -241,7 +309,7 @@ impl Inbox {
                 (true, 1) => format!("{}.g", a.task),
                 (true, _) => format!("{}.g{seq}", a.task),
             };
-            let context = ib.replace(&old, &id, &context)?;
+            let context = on_top(&force, &ib.replace(&old, &id, &context)?);
             ib.exec(
                 "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, body, \
                  context, rec, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
@@ -270,7 +338,9 @@ impl Inbox {
                     params![id, p.action, p.repo, p.branch, p.sha, p.cmd],
                 )?;
             }
-            ib.store_attachments(&format!("d{id}"), &files, &mut added)?;
+            for files in [&files, &kept] {
+                ib.store_attachments(&format!("d{id}"), files, &mut added)?;
+            }
             if !a.title.is_empty() || !a.brief.is_empty() {
                 let some = |s: &String| (!s.is_empty()).then(|| s.clone());
                 ib.upsert_brief(&a.session_id, &a.task, some(&a.title), some(&a.brief))?;
@@ -308,20 +378,20 @@ impl Inbox {
             return Ok(true);
         }
         let kept = self.attachments(id)?;
-        let same = |path: &str, f: &Source| match (std::fs::read(path), std::fs::read(&f.src)) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
-        };
-        Ok(files.iter().all(|f| kept.iter().any(|k| same(&k.path, f))))
+        let same = |k: &Attachment, f: &Source| attach::same_bytes(k.path.as_ref(), &f.src);
+        Ok(files.iter().all(|f| kept.iter().any(|k| same(k, f))))
     }
 
-    /// The context `d` was filed with, without the line `replace` put on top.
-    fn own_context<'a>(&self, d: &'a Decision) -> Result<&'a str> {
+    /// The force push warnings `d` was filed with and the rest of its context,
+    /// without the line `replace` put on top.
+    fn own_context(&self, d: &Decision) -> Result<(Vec<String>, String)> {
+        let (force, rest) = split_force(&d.context);
         let replaced = "SELECT id FROM decisions WHERE replaced_by = ?1";
         if self.strings(replaced, [&d.id])?.is_empty() {
-            return Ok(&d.context);
+            return Ok((force, rest));
         }
-        Ok(d.context.split_once('\n').map_or("", |(_, own)| own))
+        let own = rest.split_once('\n').map_or("", |(_, own)| own);
+        Ok((force, own.to_owned()))
     }
 
     /// Closes `old` as replaced by `id`. Returns `context` under a line naming

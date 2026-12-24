@@ -1203,6 +1203,34 @@ fn a_push_ask_replaced_while_it_is_confirmed_is_not_approved() {
     assert!(sends.iter().all(|(_, m)| !m.contains("680.1")), "{sends:?}");
 }
 
+#[test]
+fn a_force_push_says_so_on_the_question_and_the_confirm() {
+    if !pinned("a_force_push_says_so_on_the_question_and_the_confirm") {
+        return;
+    }
+    let force = "force push over 0123456789ab";
+    let long: String = (0..13).map(|i| format!("\nLine {i} of it.")).collect();
+    let context = format!("{force}\nforce push over fedcba987654\nReplaces 570.1 (#570){long}");
+    for (w, h) in [(92, 29), (44, 24)] {
+        let mut d = Drv::new("force-shown", "push", w, h, &user());
+        d.sql(&format!(
+            "UPDATE decisions SET context = '{context}' WHERE id = '680.1'"
+        ));
+        d.focus_on("#680 ");
+        d.keys(&["enter", "enter"]);
+        d.shows("Approve");
+        d.shows(force);
+        d.shows("force push over fedcba987654");
+        d.key("a");
+        d.shows("Approve? y/N");
+        d.shows(force);
+        d.shows("force push over fedcba987654");
+        d.shows("0123456789abcdef0123456789abcdef01234567");
+        // Only the warning: the rest of the context stays on the question.
+        d.hides("Replaces 570.1");
+    }
+}
+
 /// What a second push ask for the same branch does to 680.1.
 const REPLACE: &str = "UPDATE decisions SET status = 'withdrawn', replaced_by = '680.2', rev = rev + 1 \
      WHERE id = '680.1'; \
