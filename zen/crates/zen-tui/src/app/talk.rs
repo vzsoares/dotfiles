@@ -142,6 +142,7 @@ impl App {
     pub(super) fn on_talked(&mut self, m: Talked) {
         self.busy.clear();
         self.take(m.snap);
+        let from = self.notes_len();
         self.talk_told = if m.told.is_empty() {
             String::new()
         } else {
@@ -162,6 +163,7 @@ impl App {
             self.cursor = 0;
         }
         self.follow();
+        self.one_note(from);
     }
 
     pub(super) fn key_talk_pick(&mut self, k: &str) {

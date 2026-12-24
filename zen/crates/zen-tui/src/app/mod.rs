@@ -491,6 +491,9 @@ pub(crate) struct App {
     lost: Vec<(String, String)>,
     /// The same for picks whose ask was replaced, as (old, new).
     lost_swaps: Vec<(String, String)>,
+    /// Questions of the round or session on screen that a read found
+    /// replaced, until a line says so.
+    replaced: Vec<String>,
     /// The ids of the send in flight, which reports on them itself.
     flying: HashSet<String>,
     /// A snapshot arrived while busy, so the screen has not followed it.
@@ -696,6 +699,7 @@ impl App {
             changed_under_note: false,
             lost: Vec::new(),
             lost_swaps: Vec::new(),
+            replaced: Vec::new(),
             flying: HashSet::new(),
             skipped_live: false,
             ran_ask: None,
@@ -832,9 +836,8 @@ impl App {
             ids.extend(p.order.iter().cloned());
         }
         ids.extend(self.talk_open.iter().map(|d| d.id.clone()));
-        if self.lists_questions() {
-            ids.extend(self.snap.open.iter().map(|d| d.id.clone()));
-        }
+        // All open ones: a screen may open on any of them while a read is out.
+        ids.extend(self.snap.open.iter().map(|d| d.id.clone()));
         ids.extend(self.glance.news().cloned());
         ids.extend(self.picks.keys().cloned());
         ids.sort_unstable();
@@ -950,9 +953,14 @@ impl App {
             Ok(s) => {
                 let focused = self.focused_row();
                 let had = self.inbox_count() != (0, 0);
+                let followed = self.followed();
                 let before = std::mem::replace(&mut self.snap, *s);
                 self.loaded = true;
                 self.drop_stale_picks(&before);
+                let gone =
+                    |id: &String| self.decision(id).is_some_and(|d| !d.replaced_by.is_empty());
+                let gone: Vec<String> = followed.into_iter().filter(gone).collect();
+                self.replaced.extend(gone);
                 if had {
                     self.close_empty_inbox();
                 }
@@ -1008,6 +1016,49 @@ impl App {
         }
     }
 
+    /// The questions [`Self::follow`] still answers for.
+    fn followed(&self) -> Vec<String> {
+        match &self.p {
+            Some(p) => {
+                let live = p.order.iter().filter(|id| !p.gone.contains(*id));
+                live.cloned().collect()
+            }
+            None => {
+                let live = self.known.iter().filter(|(_, live)| **live);
+                live.map(|(id, _)| id.clone()).collect()
+            }
+        }
+    }
+
+    /// Hands the replaced questions of a round or session that was left before
+    /// it was followed to the line on dropped picks.
+    fn lose_replaced(&mut self) {
+        let followed = self.followed();
+        for id in std::mem::take(&mut self.replaced) {
+            if followed.contains(&id) {
+                self.replaced.push(id);
+            } else if !self.glance.told(&id)
+                && let Some(d) = self.decision(&id)
+            {
+                let swap = self.swap(d);
+                self.lost_swaps.push(swap);
+            }
+        }
+    }
+
+    /// Whether the screen shows the line on the replaced questions.
+    fn shows_glance(&self) -> bool {
+        let line = &self.glance.line;
+        match self.scr {
+            Screen::List | Screen::Thread | Screen::Note => self.flash.text.contains(line),
+            Screen::Session => {
+                self.copied.contains(line) || self.markers.iter().any(|m| m.contains(line))
+            }
+            _ if self.copied.is_empty() => self.event().contains(line),
+            _ => self.copied.contains(line),
+        }
+    }
+
     /// The last thing that changed the walk, or the session off a walk.
     fn event(&self) -> String {
         let last = match &self.p {
@@ -1018,7 +1069,7 @@ impl App {
     }
 
     /// What waited for the command in flight.
-    fn once_idle(&mut self, was: &[String; 3]) {
+    fn once_idle(&mut self, was: &[String; 3], glance: &str) {
         if !self.busy.is_empty() {
             return;
         }
@@ -1026,6 +1077,7 @@ impl App {
             self.follow();
             self.clamp_cursor();
         }
+        self.lose_replaced();
         // Kept until a screen that draws them is up.
         let drawn = matches!(
             self.scr,
@@ -1036,11 +1088,20 @@ impl App {
                 | Screen::Walk
                 | Screen::Review
         );
-        let lost = if drawn {
+        let mut lost = if drawn {
             self.take_lost()
         } else {
             String::new()
         };
+        let line = &self.glance.line;
+        // What the action itself had to say took the line's place.
+        if drawn && line != glance && !lost.contains(line) && !self.shows_glance() {
+            lost = if lost.is_empty() {
+                line.clone()
+            } else {
+                format!("{line}; {lost}")
+            };
+        }
         if !lost.is_empty() {
             // Keep what this update said; an older line may still claim the pick.
             // The session screen shows its events beside this line.
@@ -1338,11 +1399,12 @@ impl App {
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         let key = matches!(msg, Msg::Term(_));
         let was = [self.flash.text.clone(), self.copied.clone(), self.event()];
+        let glance = self.glance.line.clone();
         let before = (self.on_screen(), self.shown_rev());
         self.handle(msg);
         // Read before once_idle, which may move the cursor itself.
         let moved = key && scr == Screen::Delivery && self.cursor != cursor;
-        self.once_idle(&was);
+        self.once_idle(&was, &glance);
         self.sync_delivery(moved);
         self.note_appeared(before);
         self.quit_once_done();
@@ -1427,8 +1489,10 @@ impl App {
             Msg::Resolved { ids, flash, snap } => {
                 self.busy.clear();
                 self.take(snap);
+                let from = self.notes_len();
                 self.finish_talk(&ids, flash);
                 self.follow();
+                self.one_note(from);
             }
             Msg::Retried { flash, ok, snap } => {
                 self.busy.clear();

@@ -233,7 +233,8 @@ one's context and body under `From <id>:`. An answered ask is never touched, and
 asker gets one message: `1331.12 was replaced by 1408.3; check that your commit is in it.` If
 that send fails or the asker is down, the ask is still filed, stderr says so and Delivery
 lists the message. zen-inbox does not compare the commits. `show`, the panel and the approval refusals say `replaced by <id>`; an Approve given
-while the ask is replaced is refused like any changed ask.
+while the ask is replaced is refused like any changed ask. The panel names the replacement
+on the next screen too when it learns of it from its own Send, talk or retry.
 
 **Release asks are checked against the repo's release branch (#1408).** `--prod release`
 reads `branches.target` from `zen-release.json` in the repo's git dir: the current

@@ -17,6 +17,7 @@ use crate::line::text_of;
 mod closing;
 mod faults;
 mod gaps;
+mod late;
 mod pictures;
 mod ported;
 mod round;

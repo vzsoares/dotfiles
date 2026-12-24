@@ -109,6 +109,8 @@ pub(crate) struct Sent {
     recorded: Vec<String>,
     closed: Vec<String>,
     amended: Vec<String>,
+    /// (old, new) of the answered asks a newer one replaced.
+    swaps: Vec<(String, String)>,
     notes: Vec<String>,
     res: Option<Delivery>,
     flash: String,
@@ -188,6 +190,8 @@ pub(super) fn swap(d: &Decision, get: impl Fn(&str) -> Option<Decision>) -> (Str
 #[derive(Debug, Default)]
 pub(super) struct Glance {
     swaps: Vec<(String, String)>,
+    /// Every question it told of, those in the middle of a chain too.
+    olds: HashSet<String>,
     pub line: String,
     at: Option<Now>,
 }
@@ -200,8 +204,8 @@ impl Glance {
         since(self.at, now) < Self::LASTS
     }
 
-    fn told(&self, old: &str) -> bool {
-        self.swaps.iter().any(|(o, _)| o == old)
+    pub(super) fn told(&self, old: &str) -> bool {
+        self.olds.contains(old)
     }
 
     /// The questions that took a replaced one's place.
@@ -234,6 +238,8 @@ impl App {
         }
         let g = &mut self.glance;
         for (old, end) in new {
+            g.swaps.retain(|(o, _)| *o != old);
+            g.olds.insert(old.clone());
             let mut chained = false;
             for s in g.swaps.iter_mut().filter(|s| s.1 == old) {
                 s.1.clone_from(&end);
@@ -302,8 +308,12 @@ impl App {
         }
         if !swaps.is_empty() {
             let (line, was) = self.tell_swaps(swaps);
-            self.markers.retain(|m| *m != was);
-            self.markers.push(line);
+            if !was.is_empty() && self.copied.contains(&was) {
+                self.copied = self.copied.replace(&was, &line);
+            } else {
+                self.markers.retain(|m| *m != was);
+                self.markers.push(line);
+            }
         }
         // The talk's pick keeps what it was opened with, and any typed note.
         let picking = matches!(self.scr, Screen::TalkPick | Screen::TalkNote);
@@ -857,7 +867,7 @@ impl App {
         let lost = std::mem::take(&mut self.lost).into_iter();
         let mut lost: Vec<String> = lost.map(|(_, line)| line).collect();
         if !swaps.is_empty() {
-            lost.push(self.tell_swaps(swaps).0);
+            lost.insert(0, self.tell_swaps(swaps).0);
         }
         lost.join("; ")
     }
@@ -921,6 +931,7 @@ impl App {
                 recorded: Vec::new(),
                 closed: Vec::new(),
                 amended: Vec::new(),
+                swaps: Vec::new(),
                 notes: Vec::new(),
                 res: prior,
                 flash: String::new(),
@@ -940,6 +951,9 @@ impl App {
         for id in m.recorded.iter().chain(&m.closed) {
             self.picks.remove(id);
         }
+        if m.snap.is_err() {
+            self.lost_swaps.extend(m.swaps);
+        }
         self.take(m.snap);
         self.flying.clear();
         self.busy.clear();
@@ -951,8 +965,12 @@ impl App {
             return;
         };
         let stored: HashSet<&String> = m.recorded.iter().chain(&m.closed).collect();
-        let answers = p.staged.iter().filter(|(_, s)| s.kind != "skip");
+        let (skips, answers): (Vec<_>, Vec<_>) =
+            p.staged.iter().partition(|(_, s)| s.kind == "skip");
+        let mut skips: Vec<String> = skips.into_iter().map(|(id, _)| id.clone()).collect();
+        skips.sort_by(|a, b| compare_id(a, b));
         let unsent: HashSet<String> = answers
+            .into_iter()
             .map(|(id, _)| id.clone())
             .filter(|id| !stored.contains(id))
             .collect();
@@ -976,16 +994,24 @@ impl App {
                     p.staged.insert(id.clone(), s.clone());
                 }
             }
+            let from = p.notes.len();
             p.notes
                 .push(format!("{} amended; shown again", m.amended.join(", ")));
             let before = self.on_screen();
             self.advance();
             self.unasked(before);
+            self.one_note(from);
             return;
         }
         // The note went with the answers.
         if noted && ok && unsent.is_empty() {
             self.review_note.now.reset();
+        }
+        for id in skips.iter().filter(|id| !p.gone.contains(*id)) {
+            let d = self.snap.by_id.get(id);
+            if let Some(d) = d.filter(|d| d.status != "open" && d.replaced_by.is_empty()) {
+                p.notes.push(closed_marker(d));
+            }
         }
         let mut flash = vec![m.flash];
         flash.append(&mut p.notes);
@@ -1030,6 +1056,22 @@ impl App {
         }
         for op in ops {
             self.queue_draft(op);
+        }
+    }
+
+    pub(super) fn notes_len(&self) -> usize {
+        self.p.as_ref().map_or(0, |p| p.notes.len())
+    }
+
+    /// Makes the walk's notes since `from` one, the last first: a screen shows
+    /// only the last note.
+    pub(super) fn one_note(&mut self, from: usize) {
+        if let Some(p) = &mut self.p {
+            let tail = p.notes.split_off(from.min(p.notes.len()));
+            if !tail.is_empty() {
+                let tail: Vec<String> = tail.into_iter().rev().collect();
+                p.notes.push(tail.join("; "));
+            }
         }
     }
 
@@ -1546,7 +1588,6 @@ fn record(
     note: &str,
 ) -> Result<String> {
     let mut task = String::new();
-    let mut swaps = Vec::new();
     for (id, s) in staged.iter().filter(|(_, s)| s.kind != "skip") {
         let (letter, text) = if s.kind == "pick" {
             (Some(s.option.as_str()), None)
@@ -1561,7 +1602,7 @@ fn record(
             Err(e) if e.amended(id) => m.amended.push(id.clone()),
             Err(e) => match ib.get(id) {
                 Ok(d) if !d.replaced_by.is_empty() => {
-                    swaps.push(swap(&d, |id| ib.get(id).ok()));
+                    m.swaps.push(swap(&d, |id| ib.get(id).ok()));
                 }
                 Ok(d) if d.status != "open" => {
                     m.notes.push(format!("{id} already {}", d.state()));
@@ -1569,9 +1610,6 @@ fn record(
                 _ => m.notes.push(format!("{id}: {}", e.msg)),
             },
         }
-    }
-    if !swaps.is_empty() {
-        m.notes.push(replaced_line(&swaps));
     }
     for (id, s) in staged.iter().filter(|(_, s)| s.kind == "skip") {
         if note.is_empty() {

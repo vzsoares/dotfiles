@@ -1,0 +1,244 @@
+//! Asks replaced in the db that the panel only learns of from its own action.
+use super::*;
+
+const SIZES: [(usize, usize); 2] = [(92, 29), (44, 24)];
+const GONE: &str = "7.1 was replaced by 7.3; nothing was sent for 7.1";
+const TWICE: &str = "7.1 was replaced by 7.4; nothing was sent for 7.1";
+
+/// A push ask 7.1 and an ordinary question 7.2, both of session s2.
+fn round(name: &str, (w, h): (usize, usize), access: &Access) -> Drv {
+    let mut d = Drv::new(&format!("late-{name}-{w}"), "", w, h, access);
+    d.sql_all(&(push_sql("7.1", "demo", "") + &question("7.2")));
+    d.focus_on("#7");
+    d
+}
+
+fn question(id: &str) -> String {
+    let (task, seq) = id.split_once('.').unwrap_or((id, "1"));
+    format!(
+        "INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at) \
+         VALUES ('{id}', '{task}', {seq}, 's2', 'spec-s2', 'Which colour?', 'open', '2026-12-01T11:31:00+00:00', ''); \
+         INSERT INTO decision_options (decision_id, letter, text) VALUES ('{id}', 'a', 'Red'), ('{id}', 'b', 'Blue');"
+    )
+}
+
+fn once() -> String {
+    push_sql("7.3", "demo", "7.1")
+}
+
+fn twice() -> String {
+    once() + &push_sql("7.4", "demo", "7.3")
+}
+
+/// Written with no refresh: the panel has not seen it.
+fn unseen(d: &Drv, sql: &str) {
+    d.db(|ib| Ok(ib.conn.execute_batch(sql)?));
+}
+
+/// Both lines are on screen, the replacement once and first.
+fn says_both(d: &Drv, replaced: &str, other: &str, what: &str) {
+    let text = d.text();
+    let at = (text.find(&format!("» {replaced}")), text.rfind(other));
+    assert!(
+        matches!(at, (Some(a), Some(b)) if a < b),
+        "{what}: {replaced:?} then {other:?} not in\n{}",
+        d.view()
+    );
+    assert_eq!(text.matches("was replaced by").count(), 1, "{}", d.view());
+    d.fits(what);
+}
+
+#[test]
+fn a_send_names_the_ask_replaced_before_the_refresh() {
+    if !pinned("late::a_send_names_the_ask_replaced_before_the_refresh") {
+        return;
+    }
+    let ways: &[(&str, &[&str], &str)] = &[
+        ("send", &[], "enter"),
+        ("note", &["n", "type:go on"], "ctrl+d"),
+    ];
+    for size in SIZES {
+        for (sql, line, new) in [(once(), GONE, "7.3 push"), (twice(), TWICE, "7.4 push")] {
+            for down in [false, true] {
+                for (way, before, send) in ways {
+                    let mut d = round(&format!("{way}-{down}-{}", &new[..3]), size, &user());
+                    if down {
+                        d.fake.w().send_error = "agent-manager not found".into();
+                    }
+                    d.keys(&["enter", "enter", "s", "a"]);
+                    d.shows("Review: Send");
+                    d.keys(before);
+                    unseen(&d, &sql);
+                    d.key(send);
+                    let sent = if down {
+                        "agent-manager not found"
+                    } else {
+                        "sent"
+                    };
+                    says_both(&d, line, sent, way);
+                    d.shows(new);
+                    assert_eq!(d.ask("7.2").answer_option, "a");
+                    assert_eq!(d.ask(&new[..3]).status, "open");
+                    let sends = d.fake.w().sends.clone();
+                    assert!(sends.iter().all(|(_, m)| !m.contains("7.1")), "{sends:?}");
+                    // The refresh that follows says nothing twice.
+                    d.send(Msg::DbChanged);
+                    says_both(&d, line, sent, "after the refresh");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_chain_that_goes_on_after_a_send_names_the_last() {
+    if !pinned("late::a_chain_that_goes_on_after_a_send_names_the_last") {
+        return;
+    }
+    for size in SIZES {
+        let mut d = round("chain", size, &user());
+        d.keys(&["enter", "enter", "s", "a"]);
+        unseen(&d, &once());
+        d.key("enter");
+        says_both(&d, GONE, "sent", "once");
+        d.sql_all(&push_sql("7.4", "demo", "7.3"));
+        says_both(&d, TWICE, "sent", "twice");
+    }
+}
+
+#[test]
+fn a_send_from_a_thread_or_with_nothing_left_names_the_replacement() {
+    if !pinned("late::a_send_from_a_thread_or_with_nothing_left_names_the_replacement") {
+        return;
+    }
+    // The newer push belongs to another session and task.
+    let away = push_sql("8.1", "demo", "7.1").replace("'s2', 'spec-s2'", "'s1', 'spec-s1'");
+    let gone = GONE.replace("7.3", "8.1");
+    let note = "INSERT INTO notes (session_id, session_name, task, title, body, created_at) \
+                VALUES ('s2', 'spec-s2', '7', 'Built', 'Ready.', '2026-12-01T11:10:00+00:00')";
+    for size in SIZES {
+        for (sql, line) in [(once(), GONE), (away.clone(), &*gone)] {
+            let mut d = round("list", size, &user());
+            d.keys(&["enter", "enter", "s", "a"]);
+            unseen(&d, &sql);
+            d.key("enter");
+            says_both(&d, line, "sent", "list");
+            let mut d = round("thread", size, &user());
+            d.sql(note);
+            d.focus_on("#7");
+            d.keys(&["a", "s", "a"]);
+            d.shows("Review: Send");
+            unseen(&d, &sql);
+            d.key("enter");
+            says_both(&d, line, "sent", "thread");
+        }
+    }
+}
+
+#[test]
+fn a_send_that_shows_a_question_again_names_the_replacement_too() {
+    if !pinned("late::a_send_that_shows_a_question_again_names_the_replacement_too") {
+        return;
+    }
+    let amend = "UPDATE decisions SET rev = rev + 1, question = 'Which shade?' WHERE id = '7.2';";
+    for size in SIZES {
+        let mut d = round("amended", size, &user());
+        d.keys(&["enter", "enter", "s", "a"]);
+        unseen(&d, &(once() + amend));
+        d.key("enter");
+        says_both(&d, GONE, "7.2 amended; shown again", "amended");
+        assert!(d.fake.w().sends.is_empty());
+    }
+}
+
+#[test]
+fn a_send_says_that_a_skipped_ask_was_withdrawn() {
+    if !pinned("late::a_send_says_that_a_skipped_ask_was_withdrawn") {
+        return;
+    }
+    let mut d = round("withdrawn", (44, 24), &user());
+    d.keys(&["enter", "enter", "s", "a"]);
+    unseen(
+        &d,
+        "UPDATE decisions SET status = 'withdrawn' WHERE id = '7.1'",
+    );
+    d.key("enter");
+    d.shows("7.1 withdrawn by spec-s2");
+}
+
+#[test]
+fn a_talk_that_leaves_the_session_names_the_replacement() {
+    if !pinned("late::a_talk_that_leaves_the_session_names_the_replacement") {
+        return;
+    }
+    for size in SIZES {
+        // The popup fails, from the session and from a question.
+        for (name, keys) in [
+            ("session", &["enter", "t"][..]),
+            ("question", &["enter", "enter", "t"][..]),
+        ] {
+            let mut d = round(&format!("talk-{name}"), size, &user());
+            d.fake.w().popup_fails = true;
+            d.keys(keys);
+            unseen(&d, &once());
+            d.key("enter");
+            says_both(&d, GONE, "popup", name);
+        }
+        // Review all has a line for each.
+        let mut d = round("talk-all", size, &user());
+        d.fake.w().popup_fails = true;
+        d.keys(&["enter", "r", "t"]);
+        unseen(&d, &once());
+        d.key("enter");
+        d.shows("» talk popup failed");
+        d.shows(&format!("» {GONE}"));
+        // The talk settles what is left.
+        let mut d = round("talk-settled", size, &user());
+        d.keys(&["enter", "t", "enter", "down", "space", "enter"]);
+        unseen(&d, &once());
+        d.key("ctrl+d");
+        says_both(&d, GONE, "resolved 7.2", "settled");
+    }
+}
+
+#[test]
+fn a_retry_from_the_open_inbox_names_the_replacement() {
+    if !pinned("late::a_retry_from_the_open_inbox_names_the_replacement") {
+        return;
+    }
+    for size in SIZES {
+        let mut d = round("retry", size, &user());
+        d.app.inbox_open = true;
+        unseen(&d, &once());
+        // What a retry's own read brings back.
+        let snap = d.ctx.load(&d.app.watch());
+        d.send(Msg::Retried {
+            flash: "sent 1 answer to spec-s2".into(),
+            ok: true,
+            snap,
+        });
+        says_both(&d, GONE, "sent 1 answer to spec-s2", "retry");
+    }
+}
+
+#[test]
+fn a_session_opened_while_a_read_is_out_names_the_replacement() {
+    if !pinned("late::a_session_opened_while_a_read_is_out_names_the_replacement") {
+        return;
+    }
+    for size in SIZES {
+        for (name, keys) in [("session", &["enter"][..]), ("inbox", &[][..])] {
+            let mut d = round(&format!("read-out-{name}"), size, &user());
+            unseen(&d, &once());
+            d.app.update(Msg::DbChanged);
+            let read: Vec<Cmd> = std::mem::take(&mut d.app.out);
+            if name == "inbox" {
+                d.app.inbox_open = true;
+            }
+            d.keys(keys);
+            d.app.out.extend(read);
+            d.settle();
+            d.shows(GONE);
+        }
+    }
+}
