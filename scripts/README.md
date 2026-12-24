@@ -311,9 +311,6 @@ zen-telemetry report [--days 7] [--slow 30s] [--json] [--due]   # --due: exit 10
 zen-telemetry report --by-model [--days 7] [--json]             # tokens by role, agent and model; import fills tool_usage
 zen-telemetry filed <week> <sink-key> <task-id> # chief records a filed task
 zen-telemetry mark-done <week>                  # chief closes the week
-zen-telemetry sink-task [<id> [--fold <id>]...] # print/set the rolling sink task; --fold
-                                                #   opens entries for an old task's sinks
-zen-telemetry entry add|close <sink-key>        # a sink's checklist item was appended/ticked
 ```
 A Go module in `scripts/telemetry/` (modernc sqlite, no cgo), built by `./link-bin` to
 `scripts/telemetry/bin/` (gitignored), because it runs on every tool call. It logs
@@ -322,7 +319,8 @@ tables of `zen-flow.db` beside zen-inbox, and never touches `user_version`. Secr
 redacted before storage; MCP inputs keep key names only; tool output keeps its size
 only. `report` ranks time sinks (Agent/Task, AskUserQuestion, ExitPlanMode and
 background runs excluded) and compares tools that do the same job per
-`scripts/telemetry/jobs.json`. See `docs/wiki/architecture/agent-telemetry.md`.
+`scripts/telemetry/jobs.json`. It never writes to the task board. See
+`docs/wiki/architecture/agent-telemetry.md`.
 `report` charges a Bash call to the first `primary` executable (jobs.json
 precedence list) among its chained exes, else the main exe. `rtk <cmd>` is
 unwrapped to `<cmd>`; rtk's own `read`, `recall` and `bypass` key as `bash:rtk <sub>`.

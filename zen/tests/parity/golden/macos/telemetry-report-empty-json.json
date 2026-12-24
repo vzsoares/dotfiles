@@ -1,6 +1,6 @@
 {
   "exit": 0,
-  "stdout": "{\n  \"week\": \"2026-W46\",\n  \"from\": \"2026-11-03T12:00:00Z\",\n  \"to\": \"2026-11-10T12:00:00Z\",\n  \"days\": 7,\n  \"note\": \"Totals are sums of call durations: parallel calls overlap, so they can exceed wall time. Import rows are approximate and include permission waits.\",\n  \"slow\": {\n    \"threshold_ms\": 30000,\n    \"count\": 0,\n    \"total_ms\": 0,\n    \"groups\": []\n  },\n  \"tools\": [],\n  \"jobs\": [],\n  \"background\": [],\n  \"sinks\": [],\n  \"byte_sinks\": [],\n  \"unmapped\": [],\n  \"checklist\": {\n    \"task\": \"\",\n    \"append\": [],\n    \"close\": []\n  }\n}\n",
+  "stdout": "{\n  \"week\": \"2026-W46\",\n  \"from\": \"2026-11-03T12:00:00Z\",\n  \"to\": \"2026-11-10T12:00:00Z\",\n  \"days\": 7,\n  \"note\": \"Totals are sums of call durations: parallel calls overlap, so they can exceed wall time. Import rows are approximate and include permission waits.\",\n  \"slow\": {\n    \"threshold_ms\": 30000,\n    \"count\": 0,\n    \"total_ms\": 0,\n    \"groups\": []\n  },\n  \"tools\": [],\n  \"jobs\": [],\n  \"background\": [],\n  \"sinks\": [],\n  \"byte_sinks\": [],\n  \"unmapped\": []\n}\n",
   "stderr": "",
   "files": {},
   "calls": [],

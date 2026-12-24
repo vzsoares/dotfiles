@@ -48,7 +48,8 @@ impl From<std::io::Error> for Fail {
     }
 }
 
-const USAGE: &str = "usage: zen-telemetry <hook | import | fill | report | filed | mark-done | sink-task | entry> [flags]
+const USAGE: &str =
+    "usage: zen-telemetry <hook | import | fill | report | filed | mark-done> [flags]
   hook                                   record one hook payload from stdin; always exits 0
   fill                                   write session meta (role, name, group, repo) for every
                                          session with calls and none; needs agent-manager
@@ -58,9 +59,6 @@ const USAGE: &str = "usage: zen-telemetry <hook | import | fill | report | filed
   report --by-model [--days 7] [--json]  tokens by role, agent and model, this window and the last
   filed <week> <sink-key> <task-id>      record a task filed for a sink
   mark-done <week>                       close the week's review
-  sink-task [<task-id> [--fold <id>]...] print or set the rolling sink task; --fold
-                                         opens entries for the sinks filed as <id>
-  entry add|close <sink-key>             mark a sink's checklist item open or ticked
 ";
 
 /// Now, or `$ZEN_TELEMETRY_NOW` (RFC 3339) for tests.
@@ -187,35 +185,6 @@ fn main(args: &[String], out: &mut impl Write, now: Now) -> i32 {
                 return usage_err();
             }
             sinks::run_mark_done(&home(), &rest[0], now)
-        }
-        "sink-task" => match rest.first() {
-            Some(task) if !task.starts_with('-') => {
-                let mut fs = FlagSet::new("sink-task");
-                fs.add(
-                    "fold",
-                    Val::Multi(Vec::new()),
-                    "fold the sinks filed as this task id (repeatable)",
-                );
-                let Some(f) = fs.parse(&rest[1..]).filter(|f| f.args.is_empty()) else {
-                    return 2;
-                };
-                let fold: Vec<String> = f
-                    .multi("fold")
-                    .iter()
-                    .map(|v| v.strip_prefix('#').unwrap_or(v).to_owned())
-                    .collect();
-                let task = task.strip_prefix('#').unwrap_or(task);
-                sinks::run_sink_task(&home(), task, &fold, out, now)
-            }
-            Some(_) => return usage_err(),
-            None => sinks::run_sink_task(&home(), "", &[], out, now),
-        },
-        "entry" => {
-            if rest.len() != 2 || !matches!(rest[0].as_str(), "add" | "close") || rest[1].is_empty()
-            {
-                return usage_err();
-            }
-            sinks::run_entry(&home(), &rest[0], &rest[1], out, now)
         }
         "-h" | "--help" | "help" => {
             let _ = out.write_all(USAGE.as_bytes());

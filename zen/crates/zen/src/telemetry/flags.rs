@@ -11,7 +11,6 @@ pub enum Val {
     Int(i64),
     /// Milliseconds.
     Duration(i64),
-    Multi(Vec<String>),
 }
 
 struct Def {
@@ -53,13 +52,6 @@ impl Parsed {
             _ => 0,
         }
     }
-
-    pub fn multi(&self, name: &str) -> &[String] {
-        match self.get(name) {
-            Some(Val::Multi(v)) => v,
-            _ => &[],
-        }
-    }
 }
 
 impl FlagSet {
@@ -75,7 +67,6 @@ impl FlagSet {
             Val::Bool(b) => b.to_string(),
             Val::Int(n) => n.to_string(),
             Val::Duration(ms) => gofmt::go_duration(*ms),
-            Val::Multi(v) => v.join(","),
         };
         self.defs.push(Def {
             name,
@@ -95,7 +86,6 @@ impl FlagSet {
                 Val::Bool(_) => ("", "false"),
                 Val::Int(_) => ("int", "0"),
                 Val::Duration(_) => ("duration", "0s"),
-                Val::Multi(_) => ("value", ""),
             };
             if !kind.is_empty() {
                 line.push(' ');
@@ -179,10 +169,6 @@ impl FlagSet {
                 Val::Duration(ms) => gofmt::parse_duration_ms(&value)
                     .map(|v| *ms = v)
                     .ok_or("parse error"),
-                Val::Multi(v) => {
-                    v.push(value.clone());
-                    Ok(())
-                }
                 Val::Bool(_) => Ok(()),
             };
             if let Err(why) = set {
@@ -253,7 +239,6 @@ mod tests {
         fs.add("days", Val::Int(7), "window in days before now");
         fs.add("slow", Val::Duration(30_000), "slow-call threshold");
         fs.add("json", Val::Bool(false), "print JSON");
-        fs.add("fold", Val::Multi(Vec::new()), "fold");
         fs
     }
 
@@ -263,14 +248,11 @@ mod tests {
 
     #[test]
     fn go_flag_forms() {
-        let p = set().parse(&args(&[
-            "--days=3", "-slow", "1m30s", "-json", "--fold", "a", "-fold=b", "x",
-        ]));
+        let p = set().parse(&args(&["--days=3", "-slow", "1m30s", "-json", "x"]));
         let Some(p) = p else { panic!("parse failed") };
         assert_eq!(p.int("days"), 3);
         assert_eq!(p.duration_ms("slow"), 90_000);
         assert!(p.bool("json"));
-        assert_eq!(p.multi("fold"), ["a", "b"]);
         assert_eq!(p.args, ["x"]);
         let p = set().parse(&args(&["--", "-json"]));
         assert!(p.is_some_and(|p| !p.bool("json") && p.args == ["-json"]));

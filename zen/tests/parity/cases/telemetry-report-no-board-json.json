@@ -1,5 +1,7 @@
 {
   "tool": "zen-telemetry",
+  "stubs": {"zen-board": [{"match": "", "stdout": ""}]},
+  "http": [],
   "args": [
     "report",
     "--json",

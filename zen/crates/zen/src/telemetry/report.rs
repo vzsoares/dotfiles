@@ -13,7 +13,7 @@ use super::call::len_i64;
 use super::exe::parse_command;
 use super::redact::truncate;
 use super::sessions::{self, AmSession};
-use super::sinks::{self, Checklist};
+use super::sinks;
 use super::{Fail, Now, gofmt, open_cli};
 
 const JOBS_JSON: &str = include_str!("../../../../../scripts/telemetry/jobs.json");
@@ -146,7 +146,6 @@ pub struct Report {
     pub sinks: Vec<Sink>,
     pub byte_sinks: Vec<Sink>,
     unmapped: Vec<(String, usize, i64)>,
-    checklist: Checklist,
 }
 
 fn iso_week(t: &Now) -> String {
@@ -398,15 +397,7 @@ fn report(
     let from = days_before(&now, o.days);
     fill_sessions(conn, home, &ts_param(&from), &now, &am())?;
     let rows = load_rows(conn, &from, &now, jobs)?;
-    let mut rep = build(conn, &rows, jobs, o, week, &from, &now)?;
-    let prev_rows = load_rows(conn, &days_before(&from, o.days), &from, jobs)?;
-    let excluded = |k: &str| jobs.excluded(k);
-    rep.checklist = sinks::build(
-        conn,
-        &rep,
-        &sinks::sink_totals(&rows, excluded),
-        &sinks::sink_totals(&prev_rows, excluded),
-    )?;
+    let rep = build(conn, &rows, jobs, o, week, &from, &now)?;
     let text = if o.json {
         gofmt::json(&rep.json())
     } else {
@@ -440,7 +431,6 @@ fn build(
         sinks: Vec::new(),
         byte_sinks: Vec::new(),
         unmapped: Vec::new(),
-        checklist: Checklist::default(),
     };
     let slow = by_key(rows, |r| r.dur_ms.is_some_and(|d| d > o.slow_ms));
     for (i, k) in sorted_by(&slow, total_ms).into_iter().enumerate() {
@@ -578,7 +568,6 @@ impl Report {
             "sinks": sinks(&self.sinks),
             "byte_sinks": sinks(&self.byte_sinks),
             "unmapped": self.unmapped.iter().map(|(k, n, t)| json!({"key": k, "calls": n, "total_ms": t})).collect::<Vec<_>>(),
-            "checklist": self.checklist.json(),
         })
     }
 }
@@ -710,29 +699,6 @@ fn render(r: &Report) -> String {
         "Output-sink candidates (by out bytes)",
         &r.byte_sinks,
     );
-
-    let c = &r.checklist;
-    let task = if c.task.is_empty() {
-        "not set (zen-telemetry sink-task <id>)".to_owned()
-    } else {
-        format!("#{}", c.task)
-    };
-    b.push_str(&format!("\n## Sink checklist\n\nRolling task: {task}\n\n"));
-    for a in &c.append {
-        b.push_str(&format!("- append: {}\n", a.item));
-    }
-    for x in &c.close {
-        b.push_str(&format!(
-            "- close: `{}` {} -> {} (-{:.1}%)\n",
-            x.key,
-            gofmt::fmt_dur(x.prev_ms),
-            gofmt::fmt_dur(x.cur_ms),
-            x.drop_pct
-        ));
-    }
-    if c.append.is_empty() && c.close.is_empty() {
-        b.push_str("Nothing to change.\n");
-    }
 
     b.push_str("\n## Unmapped tools\n\nNot in any job in jobs.json, by total time.\n\n");
     for (k, n, t) in &r.unmapped {

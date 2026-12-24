@@ -39,7 +39,7 @@ chrono's local time zone).
 | `tool_usage` | model and summed token usage per `(session, agent, model, UTC day)`; written by import only |
 | `telemetry_filed` | tasks chief filed per `(week, sink_key)` |
 | `telemetry_weeks` | ISO weeks whose review is done |
-| `telemetry_entries` | sinks with an open (or ticked) item on the rolling sink task |
+| `telemetry_entries` | unused: left from the removed rolling checklist task |
 | `telemetry_meta` | telemetry's own schema version |
 
 The db is shared with zen-inbox, which owns `PRAGMA user_version` and creates its
@@ -127,11 +127,6 @@ fills missing session metadata, then prints:
    output bytes (`total_out_bytes`, up to 6, zero-output keys skipped), so token sinks
    surface beside time sinks.
 6. Unmapped tools by total time, so the jobs map can grow.
-7. `checklist`: the rolling sink task (`telemetry_meta` key `sink_task`), up to 3 time
-   sinks plus up to 3 byte sinks with no open entry to `append` (each with its checklist
-   `item` text; a key in both lists appears once, in its time form), and open
-   entries to `close` because agent time and output bytes both fell 50% or more against
-   the previous window of the same length (`cur*2 <= prev` on each, at least one `prev > 0`).
 
 - **Group key:** the tool name, or `bash:<exe>`, where `<exe>` is the first `primary`
   entry (jobs.json, precedence order) found among the call's stored `exes`, else the
@@ -147,14 +142,11 @@ fills missing session metadata, then prints:
 
 ## Chief's weekly step
 
-At its first start each ISO week chief runs `zen-telemetry report --due --json`. On
-exit 10 it skips. Otherwise, on the rolling sink task, it appends each `append` item
-(`zen-board checklist <task> "<item>"`, then `zen-telemetry entry add <key>`) and ticks
-each `close` (`zen-board checklist <task> "<match>" --check`, then `zen-telemetry entry
-close <key>`), then runs `zen-telemetry mark-done <week>`. Items start with `<key> ·`,
-so `--check` never matches a longer key. `zen-telemetry sink-task <id> --fold <old>`
-sets the rolling task and opens entries for the sinks `filed` under an old per-sink
-task (how #760 folds in); `filed` and per-sink tasks are the pre-checklist history.
+At its first start each ISO week chief runs `zen-telemetry report --due`. On exit 10 it
+skips. Otherwise it passes the report's list of the largest time and output costs on as
+is and runs `zen-telemetry mark-done <week>`. Nothing is written to the board. The
+`telemetry_entries` table and the `telemetry_meta` row `sink_task` are left from the
+rolling checklist task and nothing reads them.
 
 ## Scale
 

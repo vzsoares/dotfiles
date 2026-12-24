@@ -1,7 +1,7 @@
 {
   "tool": "zen-telemetry",
   "args": [
-    "sink-task"
+    "report"
   ],
   "env": {
     "ZEN_TELEMETRY_NOW": "2026-11-10T12:00:00Z",

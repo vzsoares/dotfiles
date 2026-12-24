@@ -102,7 +102,7 @@ The relation is two-way, so one write links both pages.
 
 ### Checklist tasks
 
-Three kinds of work collect in one open task each instead of a task per item; items
+Two kinds of work collect in one open task each instead of a task per item; items
 are to-do blocks added with `zen-board checklist <id> "<item>"`, which prints the open
 count and the oldest open item's age.
 
@@ -112,7 +112,6 @@ count and the oldest open item's age.
    it holds 5+ open items or its oldest open item is 14+ days old, chief files the prod
    release ask (Write permissions).
 2. **Human Only** — one per project and kind (Tags).
-3. **Telemetry sinks** — one rolling task (Telemetry).
 
 A spec's later phases are checklist lines on the same task, landed with
 `zen-merge --phase N/M`.
@@ -499,14 +498,11 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
 A `PostToolUse`/`PostToolUseFailure` hook (`zen-telemetry hook`, async) logs every tool
 call of an agent-manager session into `zen-flow.db` (`tool_*` tables; secrets redacted,
 MCP inputs as key names only). Chief, at its first start each ISO week, runs
-`zen-telemetry report --due --json`: exit 10 means done, skip. Sinks live in one rolling
-task (`zen-telemetry sink-task` prints its id; set it with `zen-telemetry sink-task <id>
-[--fold <old task id>]`, which opens entries for the sinks filed under the old task and
-prints them). From the report's `checklist`: each `append` item goes on the rolling task
-with `zen-board checklist <task> "<item>"`, then `zen-telemetry entry add <key>`; each
-`close` (agent time down 50%+ on the week before) is ticked with `zen-board checklist
-<task> "<match>" --check`, then `zen-telemetry entry close <key>`. Then it runs
-`zen-telemetry mark-done <week>`, also when there is nothing to change or no data. The same-job map is `scripts/telemetry/jobs.json`.
+`zen-telemetry report --due`: exit 10 means done, skip. The list of the largest time and
+output costs stays in that report's text, which chief passes on as is. It writes nothing
+to the board: no checklist line, no rolling task, no reopened task. Then it runs
+`zen-telemetry mark-done <week>`, also when there is no data. The same-job map is
+`scripts/telemetry/jobs.json`.
 
 ### Decision inbox
 

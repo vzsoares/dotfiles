@@ -467,47 +467,5 @@
       "calls": 2,
       "total_ms": 1500
     }
-  ],
-  "checklist": {
-    "task": "",
-    "append": [
-      {
-        "key": "bash:bun",
-        "total_ms": 105000,
-        "total_out_bytes": 600,
-        "item": "bash:bun · 1m45s over 7 days (2026-W46)"
-      },
-      {
-        "key": "bash:curl",
-        "total_ms": 60000,
-        "total_out_bytes": 0,
-        "item": "bash:curl · 1m00s over 7 days (2026-W46)"
-      },
-      {
-        "key": "bash:agent-manager wait",
-        "total_ms": 31000,
-        "total_out_bytes": 0,
-        "item": "bash:agent-manager wait · 31.0s over 7 days (2026-W46)"
-      },
-      {
-        "key": "mcp__claude_ai_Notion__notion-fetch",
-        "total_ms": 3000,
-        "total_out_bytes": 9000,
-        "item": "mcp__claude_ai_Notion__notion-fetch · 8.8K out over 7 days (2026-W46)"
-      },
-      {
-        "key": "Grep",
-        "total_ms": 300,
-        "total_out_bytes": 5000,
-        "item": "Grep · 4.9K out over 7 days (2026-W46)"
-      },
-      {
-        "key": "bash:zen-board",
-        "total_ms": 800,
-        "total_out_bytes": 400,
-        "item": "bash:zen-board · 400B out over 7 days (2026-W46)"
-      }
-    ],
-    "close": []
-  }
+  ]
 }
