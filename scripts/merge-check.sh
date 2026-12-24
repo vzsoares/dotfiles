@@ -239,6 +239,7 @@ map_path() {
       ;;
     link-bin | link-bin.pinned) sh_test scripts/test_link_bin.sh ;;
     .claude/skills/pi/*) py_test agents/test/test_pi_refresh.py ;;
+    .claude/skills/zen-flow/human-part.md) py_test scripts/test_human_part.py ;;
     .claude/skills/clawd-status/rs/*) ;;
     .claude/skills/clawd-status/*)
       for t in .claude/skills/clawd-status/scripts/test_*.sh; do sh_test "$t"; done

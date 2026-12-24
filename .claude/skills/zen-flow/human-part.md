@@ -371,7 +371,7 @@ def out: ((.answer_text // "") | ascii_downcase
 [.[] | select(.status != "withdrawn")
   | select(.kind == "manual" or (.question|startswith("Check ")))
   | {w: (.created_at|ts|strftime("%G-W%V")), o: out,
-     m: (if .answered_at then ((.answered_at|ts)-(.created_at|ts))/60
+     m: (if (.answered_at // "") != "" then ((.answered_at|ts)-(.created_at|ts))/60
          else null end)}]
 | group_by(.w)[]
 | ([.[].m | numbers] | sort) as $m
