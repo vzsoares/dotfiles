@@ -701,7 +701,7 @@ fn help_text(s: Screen) -> &'static str {
             "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead; x dismisses it; a shows the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
         }
         Screen::DeliveryEntry => {
-            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead; x dismisses it. J/K scroll."
+            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead; a message still queued is not sent again. x dismisses it. J/K scroll."
         }
         // ? is a character in the text boxes and "no" on the confirm screens.
         _ => "",

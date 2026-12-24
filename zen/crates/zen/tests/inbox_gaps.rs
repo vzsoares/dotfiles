@@ -1140,6 +1140,51 @@ fn a_returned_message_is_neither_failed_nor_resent() {
 }
 
 #[test]
+fn a_message_still_queued_is_never_sent_a_second_time() {
+    let s = Sandbox::new("queued");
+    let state = cancellable(&s, &[(1, "s1")]);
+    s.run("s1", &["delivery", "scan"]);
+    assert_eq!(s.rows(LOG), ["1 held open "]);
+    let id = s
+        .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
+        .remove(0);
+    let why = "message 1 is still queued for spec-s1, which gets it when it is free; \
+               only w can withdraw it: nothing sent";
+    refused(&s, &id, why);
+    let out = s.run_at("s1", NOW, &["delivery", "resend", "--to-chief", &id]);
+    assert_eq!(out.status.code(), Some(1));
+    // Being typed in counts as queued still.
+    state
+        .execute_batch("ALTER TABLE session_inbox ADD COLUMN claimed_at INTEGER DEFAULT 0")
+        .and_then(|()| state.execute_batch("UPDATE session_inbox SET claimed_at = 1"))
+        .expect("claim");
+    refused(&s, &id, why);
+    assert_eq!(s.lines("sends"), [""; 0]);
+    assert!(s.lines("chiefs").is_empty());
+    assert_eq!(s.rows(LOG), ["1 held open "]);
+}
+
+#[test]
+fn a_message_delivered_before_the_resend_is_not_sent() {
+    let s = Sandbox::new("delivered");
+    let state = cancellable(&s, &[(1, "s1")]);
+    s.run("s1", &["delivery", "scan"]);
+    let id = s
+        .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
+        .remove(0);
+    state
+        .execute_batch("UPDATE session_inbox SET delivered_at = 1")
+        .expect("deliver");
+    refused(
+        &s,
+        &id,
+        "message 1 was delivered to spec-s1 meanwhile: nothing sent",
+    );
+    assert_eq!(s.lines("sends"), [""; 0]);
+    assert_eq!(s.rows(LOG), ["1 held resolved delivered_late"]);
+}
+
+#[test]
 fn a_state_db_without_cancel_columns_still_resends() {
     let s = Sandbox::new("oldstate");
     state(
@@ -1147,9 +1192,6 @@ fn a_state_db_without_cancel_columns_still_resends() {
         &[("s1", "spec-s1", "a1", 0)],
         &[(1, "s1", "made-up text")],
     );
-    Connection::open(s.path("state.db"))
-        .and_then(|db| db.execute("UPDATE session_inbox SET dropped_at = 0", []))
-        .expect("state");
     s.run("s1", &["delivery", "scan"]);
     let id = s
         .rows("SELECT CAST(id AS TEXT) FROM delivery_log")

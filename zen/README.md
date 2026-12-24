@@ -477,6 +477,9 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
 - **Withdrawn**: a message nanduti marks cancelled, replaced or returned to its sender
   closes its entry with that resolution and is never resent; `resend` reads it again
   right before sending.
+- **Still queued**: `resend` (`r` and `R`) sends nothing while the message is queued for a
+  session that can still get it, since only its sender can withdraw it and a copy would
+  arrive twice; delivered in the meantime, it sends nothing and closes the entry.
 - `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
   `false drop`, `lost`, `held: <why>`, `unverified: <why>`, `unknown`, exit 1),
   `dismiss <entry>`, `resend <entry>` (recipient if live, else its one live

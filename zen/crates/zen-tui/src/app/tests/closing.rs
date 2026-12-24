@@ -200,3 +200,26 @@ fn a_closed_row_or_entry_offers_no_dead_key() {
         d.key("?");
     }
 }
+
+#[test]
+fn r_on_a_message_still_queued_sends_nothing_and_says_why() {
+    let Some(state) = child("r_on_a_message_still_queued_sends_nothing_and_says_why") else {
+        return;
+    };
+    let mut d = on_message_one("queued");
+    for key in ["r", "R"] {
+        d.key(key);
+        d.shows("message 1 is still queued for spec-s1");
+        d.shows("only orchestrator can withdraw it: nothing sent");
+        sent_nothing(&d);
+    }
+    // Typed in since: the key says so and the entry closes.
+    let made = zen_flowdb::rusqlite::Connection::open(&state).and_then(|c| {
+        c.execute_batch("UPDATE session_inbox SET delivered_at = 1796126400 WHERE id = 1")
+    });
+    assert!(made.is_ok(), "{made:?}");
+    d.key("r");
+    d.shows("message 1 was delivered to spec-s1 meanwhile: nothing sent");
+    sent_nothing(&d);
+    d.shows("delivered late");
+}

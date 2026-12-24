@@ -653,26 +653,57 @@ fn pick_target(ib: &Inbox, e: &Entry, to_chief: bool) -> Result<(String, String,
     })
 }
 
-/// Reads the entry's message again: refuses, and closes the entry, when it was
-/// withdrawn since the last scan.
-fn refuse_withdrawn(ib: &Inbox, e: &Entry) -> Result<()> {
+/// Reads the entry's message again. Refuses, and closes the entry, when it was
+/// withdrawn or delivered since the last scan; refuses while it is still
+/// queued, since only its sender can withdraw it and a copy would arrive twice.
+fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
     let Ok(mid) = e.source_id.parse::<i64>() else {
         return Ok(());
     };
     if !["am_inbox", "status_poll"].contains(&e.source.as_str()) || !state_path().exists() {
         return Ok(());
     }
-    let read = State::open().and_then(|st| st.rows(Some(mid)).map_err(|x| x.to_string()));
-    let mut rows = match read {
-        Ok(rows) => rows,
+    let read = State::open().and_then(|st| {
+        let rows = st.rows(Some(mid)).map_err(|x| x.to_string())?;
+        let sessions = st.sessions().map_err(|x| x.to_string())?;
+        Ok((rows, sessions))
+    });
+    let (mut rows, sessions) = match read {
+        Ok(read) => read,
         Err(why) => {
             return err(
                 3,
-                format!("could not check whether message {mid} was withdrawn: {why}; nothing sent"),
+                format!("could not check where message {mid} stands: {why}; nothing sent"),
             );
         }
     };
-    let Some(w) = rows.pop().and_then(|m| m.withdrawn) else {
+    let Some(m) = rows.pop() else {
+        return Ok(());
+    };
+    let Some(w) = m.withdrawn else {
+        // A dropped message is never typed in again; a closed entry says so itself.
+        if m.dropped || e.state != "open" {
+            return Ok(());
+        }
+        let to = e.recipient();
+        if m.delivered {
+            resolve(ib, "delivered_late", &e.source, &e.source_id)?;
+            return err(
+                1,
+                format!("message {mid} was delivered to {to} meanwhile: nothing sent"),
+            );
+        }
+        // An archived recipient never gets it.
+        if sessions.get(&m.session_id).is_some_and(|s| !s.archived) {
+            return err(
+                1,
+                format!(
+                    "message {mid} is still queued for {to}, which gets it when it is free; \
+                     only {} can withdraw it: nothing sent",
+                    e.sender
+                ),
+            );
+        }
         return Ok(());
     };
     close_withdrawn(ib, w, &e.source, &e.source_id)?;
@@ -690,8 +721,8 @@ fn refuse_withdrawn(ib: &Inbox, e: &Entry) -> Result<()> {
 /// Sends an open entry's body again, to its recipient or to chief, and closes
 /// it as resent.
 pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
-    // Also first: a closed or unreachable entry still says it was withdrawn.
-    refuse_withdrawn(ib, &entry(ib, id)?)?;
+    // Also first: a closed or unreachable entry still says what became of it.
+    refuse_unsendable(ib, &entry(ib, id)?)?;
     let mut e = open_entry(ib, id)?;
     if e.body.is_empty() {
         return err(1, format!("delivery entry {id} has no body to resend"));
@@ -712,7 +743,7 @@ pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
         };
         msg = msg.replacen(" of ", &format!(", meant for {meant}, of "), 1);
     }
-    refuse_withdrawn(ib, &e)?;
+    refuse_unsendable(ib, &e)?;
     let (ok, mid, error, _) = ib.attempt(
         &target,
         &Outgoing {
