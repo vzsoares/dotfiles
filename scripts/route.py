@@ -206,7 +206,10 @@ def available(route: dict[str, str], models: dict[str, set[str]]) -> bool:
 
 
 def route_args(
-    tier: str, requested: str | None = None, models: list[str] | None = None
+    tier: str,
+    requested: str | None = None,
+    models: list[str] | None = None,
+    effort: str | None = None,
 ) -> list[str]:
     name, entry = provider(requested)
     if shutil.which(name) is None:
@@ -223,6 +226,8 @@ def route_args(
         if models[0] not in entry["allowlist"]:
             raise RouteError(f"{name}: {models[0]} is not in the allowlist")
         route = {"model": models[0], "effort": route["effort"]}
+    if effort:
+        route = {**route, "effort": effort}
     if not available(route, catalog(name, entry)):
         raise RouteError(
             f"{name}: {route['model']} / {route['effort']} unavailable "
@@ -251,6 +256,8 @@ def spawn(tier: str, args: list[str]) -> int:
         *valued,
         "--provider",
         "--model",
+        "--effort",
+        "--asked",
         "--worktree",
         "--no-worktree",
         "--worktree=false",
@@ -260,13 +267,21 @@ def spawn(tier: str, args: list[str]) -> int:
     passthrough: list[str] = []
     requested = None
     pins: list[str] = []
+    efforts: list[str] = []
+    asked: list[str] = []
     index = 0
     while index < len(args):
         flag = args[index]
         if flag in ("--worktree", "--no-worktree", "--worktree=false", "--json"):
             passthrough.append("--worktree=false" if flag == "--no-worktree" else flag)
             index += 1
-        elif flag in (*valued, "--provider", "--model") and index + 1 < len(args):
+        elif flag in (
+            *valued,
+            "--provider",
+            "--model",
+            "--effort",
+            "--asked",
+        ) and index + 1 < len(args):
             value = args[index + 1]
             if value in flags:
                 raise RouteError(f"missing value for {flag}")
@@ -274,6 +289,10 @@ def spawn(tier: str, args: list[str]) -> int:
                 requested = value
             elif flag == "--model":
                 pins.append(value)
+            elif flag == "--effort":
+                efforts.append(value)
+            elif flag == "--asked":
+                asked.append(value)
             else:
                 values[flag].append(value)
                 passthrough += [flag, value]
@@ -288,15 +307,33 @@ def spawn(tier: str, args: list[str]) -> int:
         for role in no_code_roles
     ):
         passthrough.append("--worktree=false")
+    if len(efforts) > 1 or len(asked) > 1:
+        raise RouteError("--effort / --asked given more than once")
+    words = " ".join(asked[0].split()) if asked else ""
+    if efforts and not words:
+        raise RouteError('--effort needs --asked "<the user\'s words>"')
+    if asked and not efforts:
+        raise RouteError("--asked goes with --effort")
     name, entry = provider(requested)
     check_roles(name, entry, values)
     if not pins:
         for line in settle():
             print(f"zen-route: {line}", file=sys.stderr)
-    launch = route_args(tier, name, pins)
+    launch = route_args(tier, name, pins, efforts[0] if efforts else None)
     manager = shutil.which("agent-manager")
     if not manager or not is_nanduti(manager):
         raise RouteError("agent-manager must resolve to Nanduti")
+    if efforts:
+        tier = ALIASES.get(tier, tier)
+        session = " ".join(values["--name"]) or "unnamed"
+        cache_dir().mkdir(parents=True, exist_ok=True)
+        log_event(
+            "effort",
+            f"{name}/{tier}",
+            config()["providers"][name]["tiers"][tier]["effort"],
+            efforts[0],
+            f'; session {session}; asked: "{words}"',
+        )
     os.execv(manager, [manager, "spawn", *passthrough, *launch])
     return 1
 

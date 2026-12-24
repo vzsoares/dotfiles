@@ -33,6 +33,12 @@ and opus-5-6 (complex), the older 5.5 ids stay allowlisted. Opus 5.6 (`claude-op
 <https://platform.claude.com/docs/en/models/sonnet-5-6/overview>) is allowlisted the
 same way (task 1400).
 
+`spawn --effort <level> --asked "<the user's words>"` sets the effort of one run.
+`--effort` without `--asked` (or the reverse) is refused, as is a level the model
+does not offer. The command adds an `effort <provider>/<tier> <default> -> <level>`
+line with the session name and the words to `~/.cache/zen/routing/overlay.log`.
+Tiers, defaults and role profiles do not change.
+
 Read-only roles (`explorer`, `reviewer`) are enforced by the role env profile
 (`role-<name>`, applied by the Claude shim). They must pass `--env role-<name>`, and a
 provider with `enforces_roles: false` (Codex) refuses them, whether named by `--env`

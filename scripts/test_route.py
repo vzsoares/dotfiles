@@ -271,6 +271,45 @@ def test_launch_overrides_rejected(launch_env, extra):
     assert not result.stdout
 
 
+ASKED = ("--asked", "use high for this one")
+
+
+def route_log(env):
+    path = Path(env["HOME"]) / ".cache/zen/routing/overlay.log"
+    return path.read_text() if path.exists() else ""
+
+
+def test_effort_for_one_run_is_passed_and_recorded(launch_env):
+    result = spawn(launch_env, "normal", "--name", "w1", "--effort", "high", *ASKED)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-2:] == ["--effort", "high"]
+    assert "--asked" not in result.stdout
+    (line,) = route_log(launch_env).splitlines()
+    assert "effort claude/normal medium -> high" in line
+    assert line.endswith('; session w1; asked: "use high for this one"')
+    plain = spawn(launch_env, "normal", "--name", "w2")
+    assert plain.stdout.splitlines()[-2:] == ["--effort", "medium"]
+    assert len(route_log(launch_env).splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--effort", "high"], "--effort needs --asked"),
+        (["--effort", "high", "--asked", "  "], "--effort needs --asked"),
+        (["--asked", "why"], "--asked goes with --effort"),
+        (["--effort", "enormous", *ASKED], "unavailable"),
+        (["--effort", "high", "--effort", "low", *ASKED], "given more than once"),
+    ],
+)
+def test_effort_is_refused(launch_env, extra, message):
+    result = spawn(launch_env, "normal", *extra)
+    assert result.returncode == 2
+    assert message in result.stderr
+    assert not result.stdout
+    assert not route_log(launch_env)
+
+
 def test_prompt_may_start_with_dashes(launch_env):
     result = spawn(launch_env, "routine", "--prompt", "--help me debug")
     assert result.returncode == 0, result.stderr

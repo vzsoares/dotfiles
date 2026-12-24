@@ -262,6 +262,10 @@ tier's effort; other providers and ids outside the allowlist are refused. Use it
 when the user approved that model for that session. Tier choices and defaults are
 unchanged.
 
+`zen-route spawn <tier> --effort <level> --asked "<the user's words>"` sets the
+effort for that one run, only on the user's own words; both go to
+`~/.cache/zen/routing/overlay.log`.
+
 | Work | Tier | Claude model | Effort |
 | --- | --- | --- | --- |
 | Bounded lookup, triage, routine summaries | routine | haiku | low |
