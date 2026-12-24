@@ -11,6 +11,7 @@
     "skills": {
       "only": [
         "zen-flow",
+        "night-shift",
         "pi",
         "second-brain",
         "wiki",
@@ -33,7 +34,7 @@
       },
       "enabledPlugins": { "figma@claude-plugins-official": false }
     },
-    "skills": { "only": ["zen-flow"] },
+    "skills": { "only": ["zen-flow", "night-shift"] },
     "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "spec-writer": {
@@ -80,7 +81,7 @@
         ]
       }
     },
-    "skills": { "only": ["zen-flow"] },
+    "skills": { "only": ["zen-flow", "night-shift"] },
     "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
   "designer": {

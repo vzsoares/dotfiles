@@ -364,7 +364,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   claim (check entries count) and never by stopping running workers, except that with the load over 60 and more
   than 3 workers live it parks the newest or least urgent (commit first, branch stays)
   instead of letting 5 or 6 run; all repos together at most 3 live workers while the load
-  is over 60; plus up to 2 dotfiles workers, which count toward that 3 (light: unit
+  is over 60, and 5 while it is 60 or less; plus up to 2 dotfiles workers, which count toward that 3 (light: unit
   tests, no browsers or dev servers); the core-heavy lock (2 slots in `~/.cache/zen`, one run per repo)
   covers browser runs, `just check`, tsc/tsgo, `just test` and builds; `list_reservations`
   before a second worker in one repo) and waits on them. When auto mode blocks a spawn it
@@ -420,6 +420,15 @@ the orchestrator as usual, and leaves a cockpit note
 "Started #N on my own: <title> (<why it was next>)". One proactive task is in flight
 at a time; proactive work never takes a prod action, a paid model or a Priority
 change, and never starts a Won't Do task.
+
+Night exception: while `zen-night status` says running, `QUEUE_EMPTY` goes at once,
+chief fills every free slot and leaves no "Started #N" note (Night shift).
+
+## Night shift
+
+"night shift" starts agents working the board until the morning: the `night-shift`
+skill holds the steps and `zen-night` the state (`scripts/README.md`). Approval, prod,
+permission and settings rules are the same at night.
 
 ### One task, one session
 
@@ -553,7 +562,7 @@ is back (`zen-inbox retry --waiting` runs the same pass); `answer` then prints
   the asker's (`--force` for chief).
 - Storage: `<vault>/config/zen-flow.db` (SQLite, gitignored in the vault).
 - Notes: chief sends them, `zen-inbox note [<task>] --title "<one line>" [--body
-  "<markdown>" | --body -]` (prints `n12`); they never ring. Any other session needs a
+  "<markdown>" | --body -]` (prints `n12`); they ring like asks (cockpit banner and phone push). Any other session needs a
   one-use grant: `zen-inbox note-grant <session id> [--task <id>] [--expires <dur>]`
   (prints `g3`; chief or a caller with no session issues it, default 12 h) lets that
   session post one note, under its own name; zen-report issues one to each report

@@ -25,7 +25,7 @@
       {
         "id": "report-06", "at": "06:00", "window_until": "12:00",
         "spawn": { "note": true },
-        "prompt": "Write the 06h report as a zen-inbox note: plan for the day and the path (board In Progress, To Do by priority, Human Only steps, open decisions). Also run `zen-route models --json` and quote every line of its `note` under a Models heading; skip the heading when it is empty. For a `different family` line, file a zen-inbox ask unless one already exists for that model; never apply it."
+        "prompt": "Write the 06h report as a zen-inbox note: plan for the day and the path (board In Progress, To Do by priority, Human Only steps, open decisions). Also run `zen-route models --json` and quote every line of its `note` under a Models heading; skip the heading when it is empty. For a `different family` line, file a zen-inbox ask unless one already exists for that model; never apply it. Night exception, check this before writing anything: run `zen-night status --json | jq -e '.shift | . != null and (.running or (.stopped_at // .end) > (now - 43200 | strflocaltime(\"%FT%T\")))'`. Exit 0: a night shift ran in the last 12 h, so write no day plan; write the night report instead, as the night-shift skill's Night report section says, and keep the Models heading above. Any other exit: write the report as above."
       },
       {
         "id": "report-12", "at": "12:00", "window_until": "18:00",

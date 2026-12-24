@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -1013,6 +1015,64 @@ def test_launchd_path_has_cargo_bin(tmp_path: Path) -> None:
     )
     plist = (tmp_path / "local.zen.report.plist").read_text()
     assert f"{tmp_path}/.cargo/bin" in plist
+
+
+# The 06h job as it reads outside a night.
+DAY_PROMPT = (
+    "Write the 06h report as a zen-inbox note: plan for the day and the path (board "
+    "In Progress, To Do by priority, Human Only steps, open decisions). Also run "
+    "`zen-route models --json` and quote every line of its `note` under a Models "
+    "heading; skip the heading when it is empty. For a `different family` line, file "
+    "a zen-inbox ask unless one already exists for that model; never apply it."
+)
+
+
+def shift(running: bool, ended: float, stopped: float | None = None) -> str:
+    """`zen-night status --json`, with the end and stop given in hours ago."""
+
+    def ago(hours: float) -> str:
+        moment = datetime.now() - timedelta(hours=hours)
+        return moment.replace(microsecond=0).isoformat()
+
+    stopped_at = None if stopped is None else ago(stopped)
+    return json.dumps(
+        {"shift": {"running": running, "end": ago(ended), "stopped_at": stopped_at}}
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "night"),
+    [
+        (shift(running=True, ended=-3), 0, True),
+        (shift(running=False, ended=1), 0, True),
+        (shift(running=False, ended=-3, stopped=8), 0, True),
+        (shift(running=False, ended=21), 0, False),
+        (shift(running=False, ended=1, stopped=13), 0, False),
+        (json.dumps({"shift": None}), 0, False),
+        ("", 1, False),
+    ],
+)
+def test_report_06_writes_the_night_report_only_after_a_shift(
+    tmp_path: Path, status: str, code: int, night: bool
+) -> None:
+    jobs = json.loads((SCRIPTS.parent / "zen.json").read_text())["report"]["jobs"]
+    [prompt] = [j["prompt"] for j in jobs if j["id"] == "report-06"]
+    assert prompt.startswith(DAY_PROMPT + " Night exception")
+    [check] = re.findall(r"`(zen-night status [^`]*)`", prompt)
+    (tmp_path / "status").write_text(status)
+    stub = tmp_path / "zen-night"
+    stub.write_text(f'#!/bin/sh\ncat "{tmp_path}/status"\nexit {code}\n')
+    stub.chmod(0o755)
+    jq = shutil.which("jq")
+    assert jq, "the 06h check needs jq"
+    (tmp_path / "jq").symlink_to(jq)
+    done = subprocess.run(
+        ["bash", "-c", check],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+        capture_output=True,
+        check=False,
+    )
+    assert (done.returncode == 0) is night, done.stderr
 
 
 if __name__ == "__main__":
