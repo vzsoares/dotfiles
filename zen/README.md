@@ -51,7 +51,8 @@ Differences from the scripts, besides help and usage-error wording:
   table, as board.py does.
 - `zen-lock`: the command is executed directly, so a shell builtin or function
   is "command not found". Lock, ticket and stats files are shared with lock.sh,
-  so both can run at once. `ZEN_BIN=<zen> bash scripts/test_lock.sh` runs its
+  so both can run at once; the slot rules are the same, and the binary needs
+  no `perl` for them. `ZEN_BIN=<zen> bash scripts/test_lock.sh` runs its
   tests against the binary.
 - `zen-role`: run-set files are written 0600, as before.
 

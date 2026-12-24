@@ -356,7 +356,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
   than 3 workers live it parks the newest or least urgent (commit first, branch stays)
   instead of letting 5 or 6 run; all repos together at most 3 live workers while the load
   is over 60; plus up to 2 dotfiles workers, which count toward that 3 (light: unit
-  tests, no browsers or dev servers); the core-heavy lock `~/.cache/zen/core-heavy.lock`
+  tests, no browsers or dev servers); the core-heavy lock (2 slots in `~/.cache/zen`, one run per repo)
   covers browser runs, `just check`, tsc/tsgo, `just test` and builds; `list_reservations`
   before a second worker in one repo) and waits on them. When auto mode blocks a spawn it
   files a gate (`zen-inbox ask <task> --gate`) telling the user to type `go #<id>` in
@@ -480,7 +480,7 @@ non-zero. Each takes `--json`; see `scripts/README.md`.
   `core.hooksPath` shadowing the prod gate (husky is only a note), and
   `branch-model` drift in personal repos.
 - `zen-lock <name> [--wait SECS] -- <cmd>` (worker): runs a core-heavy command under
-  `~/.cache/zen/<name>.lock`; releases on exit/INT/TERM, takes over a lock whose owner
+  `~/.cache/zen/<name>.lock` (`core-heavy` has 2 slots, one run per repo); releases on exit/INT/TERM, takes over a lock whose owner
   pid is gone, exits 75 on timeout. Output is quiet: the full stdout+stderr goes to
   `~/.cache/zen/lock-logs/` (pruned past 7 days) and it prints the last 40 lines plus
   `exit · waited · ran · log`; each run appends a line to `~/.cache/zen/lock-stats.tsv`.

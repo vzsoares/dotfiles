@@ -1,9 +1,12 @@
 //! zen-lock: run a command holding `<base>/<name>.lock`, waiting FIFO.
 //!
-//! The lock is a directory taken with mkdir holding an `owner` file whose first
+//! A slot is a directory taken with mkdir holding an `owner` file whose first
 //! line is "<session> <date>". A lock without a pid line (hand-made) is never
-//! stale. Waiters drop a ticket `<arrival>.<pid>` in `<name>.queue/` and only
-//! the oldest live ticket may take the lock. Formats are shared with lock.sh.
+//! stale. Slot 1 is `<name>.lock`, slot N `<name>.N.lock`; core-heavy has 2
+//! (`ZEN_LOCK_SLOTS`), other names 1. Waiters drop a ticket `<arrival>.<pid>` in
+//! `<name>.queue/` and the oldest ticket allowed to run goes next. Two holders
+//! never share a `repo=` line; an empty or missing one is exclusive. Formats and
+//! the flock on the lock folder are shared with lock.sh.
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
@@ -24,6 +27,9 @@ const TAIL_LINES: usize = 40;
 const TAIL_CHUNK: u64 = 64 * 1024;
 const LOG_KEEP: Duration = Duration::from_secs(8 * 86_400);
 const GUARD_TTL: i64 = 60;
+const MAX_SLOTS: usize = 9;
+/// Sorts ahead of every ticket.
+const FIRST_TICKET: &str = "0000000000000000";
 
 const USAGE: &str = "usage: zen-lock <name> [--wait SECS] -- <cmd...>
        zen-lock status <name>
@@ -201,60 +207,248 @@ fn hidden(ticket: &Path) -> PathBuf {
     ticket.with_file_name(dot)
 }
 
-fn enqueue(queue: &Path, cmdline: &str) -> io::Result<PathBuf> {
-    fs::create_dir_all(queue)?;
-    let pid = std::process::id();
-    let ticket = queue.join(format!("{:016}.{pid}", epoch().as_micros()));
-    let tmp = hidden(&ticket);
+fn write_ticket(ticket: &Path, repo: &str, cmdline: &str) -> io::Result<()> {
+    let tmp = hidden(ticket);
     fs::write(
         &tmp,
         format!(
-            "session={}\npid={pid}\nhost={}\nstarted={}\ncmd={}\n",
+            "session={}\npid={}\nhost={}\nstarted={}\nrepo={repo}\ncmd={}\n",
             session(),
+            std::process::id(),
             hostname(),
             epoch().as_secs(),
             one_line(cmdline)
         ),
     )?;
-    fs::rename(&tmp, &ticket)?;
+    fs::rename(&tmp, ticket)
+}
+
+fn enqueue(queue: &Path, repo: &str, cmdline: &str) -> io::Result<PathBuf> {
+    fs::create_dir_all(queue)?;
+    let ticket = queue.join(format!(
+        "{:016}.{}",
+        epoch().as_micros(),
+        std::process::id()
+    ));
+    write_ticket(&ticket, repo, cmdline)?;
     Ok(ticket)
 }
 
-/// True when `mine` is the oldest live ticket; prunes dead ones on the way.
-fn is_head(queue: &Path, mine: &Path) -> bool {
-    for t in tickets(queue) {
-        if t == mine {
-            return true;
-        }
-        if !t.exists() {
-            continue;
-        }
-        if ticket_stale(&t) {
-            let _ = fs::remove_file(&t);
-            continue;
-        }
-        return false;
+/// The git common dir of the cwd, the same for every worktree; empty outside git.
+fn repo_id() -> String {
+    let out = Command::new("git")
+        .args(["rev-parse", "--git-common-dir"])
+        .stderr(Stdio::null())
+        .output();
+    let Ok(out) = out else {
+        return String::new();
+    };
+    let dir = String::from_utf8_lossy(&out.stdout);
+    let dir = dir.trim_end_matches('\n');
+    if !out.status.success() || dir.is_empty() {
+        return String::new();
     }
-    false
+    fs::canonicalize(dir)
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn slot_path(base: &Path, name: &str, slot: usize) -> PathBuf {
+    match slot {
+        1 => base.join(format!("{name}.lock")),
+        n => base.join(format!("{name}.{n}.lock")),
+    }
+}
+
+/// The held slots, with their numbers.
+fn slot_dirs(base: &Path, name: &str) -> Vec<(usize, PathBuf)> {
+    (1..=MAX_SLOTS)
+        .map(|n| (n, slot_path(base, name, n)))
+        .filter(|(_, d)| d.is_dir())
+        .collect()
+}
+
+#[derive(Default)]
+struct Holders {
+    pids: Vec<String>,
+    repos: Vec<String>,
+    count: usize,
+    exclusive: bool,
+}
+
+/// Reads the held slots, taking over the stale ones.
+fn scan_holders(base: &Path, name: &str) -> Holders {
+    let mut holders = Holders::default();
+    for (_, dir) in slot_dirs(base, name) {
+        if is_stale(&dir) || with_suffix(&dir, ".reap").is_dir() {
+            reap_stale(&dir);
+            if !dir.is_dir() {
+                continue;
+            }
+        }
+        holders.count += 1;
+        let pid = owner_field(&dir, "pid");
+        if !pid.is_empty() {
+            holders.pids.push(pid);
+        }
+        let repo = owner_field(&dir, "repo");
+        if repo.is_empty() {
+            holders.exclusive = true;
+        } else {
+            holders.repos.push(repo);
+        }
+    }
+    holders
+}
+
+struct Waiter<'a> {
+    base: &'a Path,
+    name: &'a str,
+    queue: PathBuf,
+    ticket: PathBuf,
+    slots: usize,
+    repo: String,
+    /// The env var a holder leaves for the runs nested in it.
+    repo_var: String,
+    cmdline: &'a str,
+}
+
+impl Waiter<'_> {
+    /// True when the admission lock was had and it is this waiter's turn.
+    fn try_acquire(&mut self, holding: &mut Holding) -> io::Result<bool> {
+        // One waiter at a time reads the holders and takes a slot.
+        let admit = File::open(self.base)?;
+        for _ in 0..40 {
+            if admit.try_lock().is_ok() {
+                return self.take_slot(holding);
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        Ok(false)
+    }
+
+    fn take_slot(&mut self, holding: &mut Holding) -> io::Result<bool> {
+        let holders = scan_holders(self.base, self.name);
+        // A nested run counts as its holder's repo, so it waits as it did with one slot.
+        if let Ok(var) = std::env::var(&self.repo_var)
+            && let Some((pid, repo)) = var.split_once(':')
+            && holders.pids.iter().any(|p| p == pid)
+        {
+            self.repo = repo.to_string();
+        }
+        let held = |repo: &str| holders.repos.iter().any(|r| r == repo);
+        if holders.count >= self.slots
+            || holders.exclusive
+            || (self.repo.is_empty() && holders.count > 0)
+            || held(&self.repo)
+        {
+            return Ok(false);
+        }
+        let mut found = false;
+        for t in tickets(&self.queue) {
+            if t == self.ticket {
+                found = true;
+                break;
+            }
+            if !t.exists() {
+                continue;
+            }
+            if ticket_stale(&t) {
+                let _ = fs::remove_file(&t);
+                continue;
+            }
+            // A holder of slot 2 keeps its tickets; it is not waiting.
+            if holders.pids.contains(&field(&t, "pid")) {
+                continue;
+            }
+            // Only a ticket blocked by its own repo may be passed.
+            let repo = field(&t, "repo");
+            if repo.is_empty() || !held(&repo) {
+                return Ok(false);
+            }
+        }
+        if !found {
+            return Ok(false);
+        }
+
+        let mut slot = 1;
+        while slot < MAX_SLOTS && slot_path(self.base, self.name, slot).is_dir() {
+            slot += 1;
+        }
+        let lock = slot_path(self.base, self.name, slot);
+        if fs::create_dir(&lock).is_err() {
+            return Ok(false);
+        }
+        holding.lock = Some(lock.clone());
+        let who = match session() {
+            s if s.is_empty() => "zen-lock".into(),
+            s => s,
+        };
+        fs::write(
+            lock.join("owner"),
+            format!(
+                "{who} {}\nsession={}\npid={}\nhost={}\nstarted={}\nrepo={}\ncmd={}\n",
+                date_line(),
+                session(),
+                std::process::id(),
+                hostname(),
+                epoch().as_secs(),
+                self.repo,
+                self.cmdline
+            ),
+        )?;
+        if slot == 1 {
+            holding.drop_ticket();
+        } else {
+            // A zen-lock without slots only waits its turn in the queue: stay at its
+            // head, so it cannot take slot 1 while this slot is held.
+            let blocker = self
+                .queue
+                .join(format!("{FIRST_TICKET}.{}", std::process::id()));
+            holding.blocker = Some(blocker.clone());
+            write_ticket(&blocker, &self.repo, self.cmdline)?;
+        }
+        Ok(true)
+    }
+}
+
+fn holders_line(base: &Path, name: &str) -> String {
+    let lines: Vec<String> = slot_dirs(base, name)
+        .iter()
+        .map(|(_, d)| describe(d))
+        .collect();
+    if lines.is_empty() {
+        "unknown owner".into()
+    } else {
+        lines.join(", ")
+    }
 }
 
 /// What this run holds; dropped on every exit path.
+#[derive(Default)]
 struct Holding {
     lock: Option<PathBuf>,
     ticket: Option<PathBuf>,
+    blocker: Option<PathBuf>,
+}
+
+fn drop_file(ticket: Option<PathBuf>) {
+    if let Some(t) = ticket {
+        let _ = fs::remove_file(&t);
+        let _ = fs::remove_file(hidden(&t));
+    }
 }
 
 impl Holding {
     fn drop_ticket(&mut self) {
-        if let Some(t) = self.ticket.take() {
-            let _ = fs::remove_file(&t);
-            let _ = fs::remove_file(hidden(&t));
-        }
+        drop_file(self.ticket.take());
     }
 }
 
 impl Drop for Holding {
     fn drop(&mut self) {
+        drop_file(self.blocker.take());
+        self.drop_ticket();
         // Never remove a lock someone else holds; an owner file not yet written is ours.
         if let Some(lock) = self.lock.take() {
             let pid = owner_field(&lock, "pid");
@@ -262,7 +456,6 @@ impl Drop for Holding {
                 let _ = fs::remove_dir_all(&lock);
             }
         }
-        self.drop_ticket();
     }
 }
 
@@ -304,9 +497,34 @@ fn watch_signals() -> io::Result<Shared> {
     Ok(shared)
 }
 
+/// " slot N" for every slot but the first.
+fn slot_label(slot: usize) -> String {
+    if slot == 1 {
+        String::new()
+    } else {
+        format!(" slot {slot}")
+    }
+}
+
+/// Reap guards, one per slot.
+fn guards(base: &Path, name: &str) -> Vec<PathBuf> {
+    (1..=MAX_SLOTS)
+        .map(|n| with_suffix(&slot_path(base, name, n), ".reap"))
+        .filter(|g| g.is_dir())
+        .collect()
+}
+
 fn status_of(name: &str) -> i32 {
-    let lock = base().join(format!("{name}.lock"));
-    if lock.is_dir() {
+    let base = base();
+    let held = slot_dirs(&base, name);
+    if held.is_empty() {
+        say("free");
+    }
+    let mut pids = Vec::new();
+    for (slot, lock) in held {
+        if slot > 1 {
+            say(&format!("slot {slot}:"));
+        }
         match fs::read(lock.join("owner")) {
             Ok(owner) => zen_core::out::print(&String::from_utf8_lossy(&owner)),
             Err(_) => say("held, no owner file"),
@@ -314,12 +532,14 @@ fn status_of(name: &str) -> i32 {
         if is_stale(&lock) {
             say(&format!("stale: pid {} is gone", owner_field(&lock, "pid")));
         }
-    } else {
-        say("free");
+        let pid = owner_field(&lock, "pid");
+        if !pid.is_empty() {
+            pids.push(pid);
+        }
     }
     let mut n = 0;
-    for t in tickets(&base().join(format!("{name}.queue"))) {
-        if !t.exists() || ticket_stale(&t) {
+    for t in tickets(&base.join(format!("{name}.queue"))) {
+        if !t.exists() || ticket_stale(&t) || pids.contains(&field(&t, "pid")) {
             continue;
         }
         n += 1;
@@ -335,8 +555,7 @@ fn status_of(name: &str) -> i32 {
             field(&t, "cmd")
         ));
     }
-    let guard = with_suffix(&lock, ".reap");
-    if guard.is_dir() {
+    for guard in guards(&base, name) {
         let stale = if guard_stale(&guard) { " (stale)" } else { "" };
         say(&format!("reap guard present{stale}"));
     }
@@ -344,17 +563,29 @@ fn status_of(name: &str) -> i32 {
 }
 
 fn break_lock(name: &str) -> i32 {
-    let lock = base().join(format!("{name}.lock"));
-    if lock.is_dir() {
-        say(&format!(
-            "zen-lock: breaking {name} held by: {}",
-            describe(&lock)
-        ));
-    } else {
+    let base = base();
+    if !slot_path(&base, name, 1).is_dir() {
         say(&format!("zen-lock: {name} is not held"));
     }
-    let _ = fs::remove_dir_all(with_suffix(&lock, ".reap"));
-    let _ = fs::remove_dir_all(&lock);
+    for (slot, lock) in slot_dirs(&base, name) {
+        say(&format!(
+            "zen-lock: breaking {name}{} held by: {}",
+            slot_label(slot),
+            describe(&lock)
+        ));
+        let pid = owner_field(&lock, "pid");
+        if !pid.is_empty() {
+            for t in tickets(&base.join(format!("{name}.queue"))) {
+                if t.extension().is_some_and(|x| x == pid.as_str()) {
+                    let _ = fs::remove_file(t);
+                }
+            }
+        }
+        let _ = fs::remove_dir_all(&lock);
+    }
+    for guard in guards(&base, name) {
+        let _ = fs::remove_dir_all(guard);
+    }
     0
 }
 
@@ -468,33 +699,38 @@ impl Run<'_> {
     }
 }
 
-fn execute(name: &str, wait: u64, cmd: &[OsString]) -> io::Result<i32> {
+fn execute(name: &str, slots: usize, wait: u64, cmd: &[OsString]) -> io::Result<i32> {
     let base = base();
     fs::create_dir_all(base.join("lock-logs"))?;
     let cmdline = cmd.join(OsStr::new(" ")).to_string_lossy().into_owned();
-    let lock = base.join(format!("{name}.lock"));
     let queue = base.join(format!("{name}.queue"));
+    // One slot means every run is exclusive, which needs no repo.
+    let repo = if slots == 1 { String::new() } else { repo_id() };
     let poll = std::env::var("ZEN_LOCK_POLL")
         .ok()
         .and_then(|p| Duration::try_from_secs_f64(p.parse().ok()?).ok())
         .unwrap_or(Duration::from_secs(5));
     let signals = watch_signals()?;
-    let mut holding = Holding {
-        lock: None,
-        ticket: None,
-    };
-    let ticket = enqueue(&queue, &cmdline)?;
+    let mut holding = Holding::default();
+    let ticket = enqueue(&queue, &repo, &cmdline)?;
     holding.ticket = Some(ticket.clone());
+    let mut waiter = Waiter {
+        base: &base,
+        name,
+        queue,
+        ticket,
+        slots,
+        repo,
+        repo_var: format!("ZEN_LOCK_REPO_{}", name.replace(['.', '-'], "_")),
+        cmdline: &cmdline,
+    };
     let start = Instant::now();
     let mut last = String::new();
-    while !(is_head(&queue, &ticket) && fs::create_dir(&lock).is_ok()) {
+    while !waiter.try_acquire(&mut holding)? {
         if let Some(signal) = locked(&signals).signal {
             return Ok(128 + signal);
         }
-        if reap_stale(&lock) {
-            continue;
-        }
-        let holder = describe(&lock);
+        let holder = holders_line(&base, name);
         if holder != last {
             eprintln!("zen-lock: waiting for {name}, held by: {holder}");
             last = holder;
@@ -510,26 +746,11 @@ fn execute(name: &str, wait: u64, cmd: &[OsString]) -> io::Result<i32> {
         }
     }
 
-    holding.lock = Some(lock.clone());
-    holding.drop_ticket();
     let waited = start.elapsed().as_secs();
     prune_logs(&base.join("lock-logs"));
     let (log, file) = new_log(&base.join("lock-logs"), name)?;
-    let who = match session() {
-        s if s.is_empty() => "zen-lock".into(),
-        s => s,
-    };
-    fs::write(
-        lock.join("owner"),
-        format!(
-            "{who} {}\nsession={}\npid={}\nhost={}\nstarted={}\ncmd={cmdline}\n",
-            date_line(),
-            session(),
-            std::process::id(),
-            hostname(),
-            epoch().as_secs()
-        ),
-    )?;
+    let nested = format!("{}:{}", std::process::id(), waiter.repo);
+    let repo_var = waiter.repo_var;
     if let Some(signal) = locked(&signals).signal {
         return Ok(128 + signal);
     }
@@ -544,6 +765,7 @@ fn execute(name: &str, wait: u64, cmd: &[OsString]) -> io::Result<i32> {
     // Its own process group, so a forwarded signal reaches the whole command tree.
     let spawned = Command::new(&cmd[0])
         .args(&cmd[1..])
+        .env(repo_var, nested)
         .stdin(Stdio::inherit())
         .stdout(file.try_clone()?)
         .stderr(file.try_clone()?)
@@ -583,6 +805,18 @@ fn execute(name: &str, wait: u64, cmd: &[OsString]) -> io::Result<i32> {
     Ok(status)
 }
 
+fn slot_count(name: &str) -> Result<usize, String> {
+    let given = std::env::var_os("ZEN_LOCK_SLOTS")
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    match given.as_bytes() {
+        [] => Ok(if name == "core-heavy" { 2 } else { 1 }),
+        [d @ b'1'..=b'9'] => Ok(usize::from(d - b'0')),
+        _ => Err(given),
+    }
+}
+
 fn run_args(name: &str, rest: &[OsString]) -> i32 {
     let mut wait = Some(DEFAULT_WAIT);
     let mut i = 0;
@@ -609,7 +843,14 @@ fn run_args(name: &str, rest: &[OsString]) -> i32 {
     if !valid_name(name) {
         return bad_name(name);
     }
-    execute(name, wait, cmd).unwrap_or_else(|e| {
+    let slots = match slot_count(name) {
+        Ok(n) => n,
+        Err(given) => {
+            eprintln!("zen-lock: ZEN_LOCK_SLOTS wants 1 to 9, got '{given}'");
+            return 2;
+        }
+    };
+    execute(name, slots, wait, cmd).unwrap_or_else(|e| {
         eprintln!("zen-lock: {e}");
         1
     })

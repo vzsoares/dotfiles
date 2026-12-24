@@ -269,3 +269,6 @@ Pages updated: architecture/limit-switch.md
 ## [2026-12-23] chore | Go inbox deleted (#1409)
 `inbox/` is gone: `zen-inbox` is the Rust `zen` binary only, with no fallback script. Its user docs moved to `zen/README.md`, and its parity cases check against recorded goldens. The way back is `git revert` of the delete and the switch, `./link-bin` and a cockpit restart.
 Pages updated: architecture/decision-inbox.md, architecture/agent-rotation.md, architecture/zen-rust-rest.md
+
+## [2026-12-24] feature | core-heavy takes two repos at once; parity on threads (#858)
+`zen-lock core-heavy` has 2 slots, one run per repo, in `lock.sh` and `zen lock`. Parity cases run on `PARITY_JOBS` threads (default 4; `merge-check.sh` shards use 1). Telemetry keys a chained `cargo` command as `bash:cargo`, and the weekly report no longer writes its list to the board.
