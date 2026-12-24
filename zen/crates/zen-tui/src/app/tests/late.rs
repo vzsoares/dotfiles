@@ -242,3 +242,27 @@ fn a_session_opened_while_a_read_is_out_names_the_replacement() {
         }
     }
 }
+
+#[test]
+fn the_answer_box_names_another_question_that_was_replaced() {
+    if !pinned("late::the_answer_box_names_another_question_that_was_replaced") {
+        return;
+    }
+    for size in SIZES {
+        for (sql, line) in [(once(), GONE), (twice(), TWICE)] {
+            let mut d = round("answer-box", size, &user());
+            d.keys(&["enter", "enter", "s", "f", "type:typed answer"]);
+            d.hides("»");
+            d.sql_all(&sql);
+            d.shows(&format!("» {line}"));
+            d.keys(&["type: here"]);
+            d.shows("typed answer here");
+            d.shows(&format!("» {line}"));
+            d.fits("answer box");
+            // The text still stages for its own question.
+            d.key("ctrl+d");
+            assert_eq!(d.db(|ib| ib.drafts())["7.2"].text, "typed answer here");
+            assert!(d.fake.w().sends.is_empty());
+        }
+    }
+}

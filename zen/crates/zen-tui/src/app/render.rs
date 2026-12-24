@@ -417,9 +417,13 @@ impl App {
     fn titled_box(&self, title: &str) -> Frame {
         let mut top = vec![raw(clip(title, self.w))];
         top.extend(self.toast(&self.flash.text, BANNER));
-        top.extend(self.copied_lines());
-        if matches!(self.scr, Screen::ReviewNote | Screen::TalkNote) {
-            top.extend(self.last_event());
+        if matches!(
+            self.scr,
+            Screen::Free | Screen::ReviewNote | Screen::TalkNote
+        ) {
+            top.extend(self.banner());
+        } else {
+            top.extend(self.copied_lines());
         }
         self.view_box(top)
     }
