@@ -29,7 +29,7 @@ usage: zen-board <command> [args] [--json]
   relate <task> <task>...
   note <task> <text>
   wontdo <task> --note TEXT
-  checklist <task> <item> [--check]
+  checklist <task> <item> [--check] [--mine]
   stale [--days N]
   project <task>
 
@@ -337,7 +337,7 @@ fn checklist(args: &[String]) -> Result<i32> {
     let p = parse(
         args,
         &["TASK", "ITEM"],
-        &["--check", "--json", "--help"],
+        &["--check", "--mine", "--json", "--help"],
         &[],
     )?;
     if p.flag("--help") {
@@ -347,9 +347,19 @@ fn checklist(args: &[String]) -> Result<i32> {
     if item.trim().is_empty() {
         return Err(Error::usage("item is empty"));
     }
+    if p.flag("--mine") && p.flag("--check") {
+        return Err(Error::usage("--mine adds an item; not with --check"));
+    }
     let (client, cfg) = connect()?;
     let page = ops::resolve(&client, &cfg, &p.pos[0])?;
-    let result = ops::checklist_item(&client, &cfg, &page, item, p.flag("--check"))?;
+    let result = ops::checklist_item(
+        &client,
+        &cfg,
+        &page,
+        item,
+        p.flag("--check"),
+        p.flag("--mine"),
+    )?;
     if p.flag("--json") {
         emit(&result.to_json());
         return Ok(0);

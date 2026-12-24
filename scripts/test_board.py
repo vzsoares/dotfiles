@@ -1416,6 +1416,87 @@ def test_checklist_check_without_match_exits_2(fake: Fake) -> None:
     assert run("checklist", "900", "bash:for", "--check")[0] == board.EXIT_USAGE
 
 
+def head(level: int, text_: str, bid: str) -> Json:
+    kind = f"heading_{level}"
+    return {"id": bid, "type": kind, kind: {"rich_text": [{"plain_text": text_}]}}
+
+
+def line(bid: str) -> Json:
+    return {**para("x"), "id": bid}
+
+
+PART = head(2, "Your part (Human Only)", "part")
+
+
+@pytest.mark.parametrize(
+    ("blocks", "after", "makes_now"),
+    [
+        # The end of the Now group, before a divider and the next group.
+        (
+            [
+                PART,
+                line("sum"),
+                head(3, "Now", "now"),
+                todo("a", bid="t1"),
+                {"id": "d", "type": "divider", "divider": {}},
+                head(3, "Waiting", "w"),
+            ],
+            "t1",
+            False,
+        ),
+        ([PART, head(3, "Now", "now"), head(2, "History", "h")], "now", False),
+        # No Now: made before the section's next heading.
+        (
+            [PART, line("sum"), head(3, "Waiting", "w"), todo("a", bid="t1")],
+            "sum",
+            True,
+        ),
+        (
+            [line("i"), PART, head(2, "History", "h"), head(3, "Now", "old")],
+            "part",
+            True,
+        ),
+        ([PART], "part", True),
+    ],
+)
+def test_checklist_mine_goes_under_now(
+    fake: Fake, blocks: list[Json], after: str, makes_now: bool
+) -> None:
+    fake.push(results(page(697, board.TODO)))
+    fake.push(results(*blocks))
+    fake.push({})
+    fake.push(page(697, board.TODO))
+    fake.push(results(todo("new item")))
+    code, out, _ = run("checklist", "697", "new item", "--mine")
+    assert (code, out.strip()) == (0, "#697  open 1  oldest 0d")
+    method, path, body = fake.calls[2]
+    assert (method, path) == ("PATCH", f"/blocks/{PAGE}/children")
+    assert body["position"] == {"type": "after_block", "after_block": {"id": after}}
+    kinds = [board.obj(b)["type"] for b in board.arr(body["children"])]
+    assert kinds == (["heading_3", "to_do"] if makes_now else ["to_do"])
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [[], [para("Your part (Human Only)")], [head(2, "History", "h")]],
+)
+def test_checklist_mine_without_the_section_appends_at_the_end(
+    fake: Fake, blocks: list[Json]
+) -> None:
+    fake.push(results(page(697, board.TODO)))
+    fake.push(results(*blocks))
+    fake.push({})
+    fake.push(page(697, board.TODO))
+    fake.push(results(todo("x")))
+    assert run("checklist", "697", "x", "--mine")[0] == 0
+    assert set(fake.calls[2][2]) == {"children"}
+
+
+def test_checklist_mine_refuses_check(fake: Fake) -> None:
+    assert run("checklist", "697", "x", "--mine", "--check")[0] == board.EXIT_USAGE
+    assert fake.calls == []
+
+
 def created(n: int) -> str:
     return f"{days_ago(n)}T00:00:00.000Z"
 

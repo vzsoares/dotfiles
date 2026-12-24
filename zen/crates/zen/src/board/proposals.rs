@@ -258,7 +258,7 @@ fn carry_out(
         if !note.is_empty() {
             item += &format!(" ({note})");
         }
-        ops::append_todo(client, &page, &item)?;
+        ops::append_todo(client, &page, &item, false)?;
         store.settle(id, "folded", by, reason, target)?;
         return Ok(format!("p{id} folded into #{target}: {}", proposal.title));
     }

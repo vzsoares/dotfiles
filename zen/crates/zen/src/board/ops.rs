@@ -300,13 +300,65 @@ pub fn append_note(client: &Client, id: &str, note: &str) -> Result<()> {
     append_block(client, id, dated_paragraph(note))
 }
 
-pub fn append_todo(client: &Client, id: &str, item: &str) -> Result<()> {
+const MINE_SECTION: &str = "Your part (Human Only)";
+
+/// 1 to 3 for a heading, else 0.
+fn heading_level(block: &Value) -> u8 {
+    match block["type"].as_str() {
+        Some("heading_1") => 1,
+        Some("heading_2") => 2,
+        Some("heading_3") => 3,
+        _ => 0,
+    }
+}
+
+/// (block to append after, "Now" is missing); None without the section.
+fn mine_spot(blocks: &[Value]) -> Option<(String, bool)> {
+    let named = |b: &Value, title: &str| heading_level(b) > 0 && plain(b).trim() == title;
+    let start = blocks.iter().position(|b| named(b, MINE_SECTION))?;
+    let level = heading_level(&blocks[start]);
+    let end = (start + 1..blocks.len())
+        .find(|&i| (1..=level).contains(&heading_level(&blocks[i])))
+        .unwrap_or(blocks.len());
+    let now = (start + 1..end).find(|&i| named(&blocks[i], "Now"));
+    let anchor = now.unwrap_or(start);
+    let mut stop = (anchor + 1..end)
+        .find(|&i| heading_level(&blocks[i]) > 0)
+        .unwrap_or(end);
+    while stop - 1 > anchor && blocks[stop - 1]["type"] == "divider" {
+        stop -= 1;
+    }
+    Some((text(&blocks[stop - 1]["id"]).to_owned(), now.is_none()))
+}
+
+pub fn append_todo(client: &Client, id: &str, item: &str, mine: bool) -> Result<()> {
     let block = json!({
         "object": "block",
         "type": "to_do",
         "to_do": {"rich_text": [{"type": "text", "text": {"content": item}}], "checked": false},
     });
-    append_block(client, id, block)
+    let spot = if mine {
+        mine_spot(&children(client, id)?)
+    } else {
+        None
+    };
+    let Some((after, make_now)) = spot else {
+        return append_block(client, id, block);
+    };
+    let mut blocks = Vec::new();
+    if make_now {
+        let title = json!([{"type": "text", "text": {"content": "Now"}}]);
+        blocks.push(
+            json!({"object": "block", "type": "heading_3", "heading_3": {"rich_text": title}}),
+        );
+    }
+    blocks.push(block);
+    let body = json!({
+        "children": blocks,
+        "position": {"type": "after_block", "after_block": {"id": after}},
+    });
+    client.request("PATCH", &format!("/blocks/{id}/children"), Some(&body))?;
+    Ok(())
 }
 
 pub fn conclude(client: &Client, cfg: &Config, id: &str, status: &str) -> Result<Task> {
@@ -384,6 +436,7 @@ pub fn checklist_item(
     id: &str,
     item: &str,
     check: bool,
+    mine: bool,
 ) -> Result<Checklist> {
     let mut checked = String::new();
     if check {
@@ -400,7 +453,7 @@ pub fn checklist_item(
         let path = format!("/blocks/{}", text(&found["id"]));
         client.request("PATCH", &path, Some(&json!({"to_do": {"checked": true}})))?;
     } else {
-        append_todo(client, id, item)?;
+        append_todo(client, id, item, mine)?;
     }
     let task = parse_task(&get_page(client, id)?, cfg);
     let blocks = children(client, id)?;

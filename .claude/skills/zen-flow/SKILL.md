@@ -113,7 +113,8 @@ count and the oldest open item's age.
    (checklist)" task; none open: propose it. When
    it holds 5+ open items or its oldest open item is 14+ days old, chief files the prod
    release ask (Write permissions).
-2. **Human Only** — one per project and kind (Tags; form: `human-part.md`).
+2. **Human Only** — one per project and kind (Tags; form: `human-part.md`). `checklist
+   --mine` puts the step under the page's "Your part" > "Now".
 
 A spec's later phases are checklist lines on the same task, landed with
 `zen-merge --phase N/M`.

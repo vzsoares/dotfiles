@@ -61,6 +61,8 @@
 #                     wontdo: required, the reason.
 #      --check        checklist: tick the open item starting with <item>
 #                     instead of appending one.
+#      --mine         checklist: put the item under "Now" in the page's "Your
+#                     part (Human Only)" section; no section: at the end.
 #      --days N       stale: notes older than N days (default 14) count as stale.
 #      --agent        next: To Do tasks only, skipping Human Only ones.
 #      --json         Print the outcome as JSON.
@@ -625,14 +627,55 @@ def append_note(client: Notion, page_id: str, note: str) -> None:
     client.request("PATCH", f"/blocks/{page_id}/children", {"children": [block]})
 
 
-def append_todo(client: Notion, page_id: str, item: str) -> None:
+MINE_SECTION = "Your part (Human Only)"
+
+
+def heading_level(block: Json) -> int:
+    """1 to 3 for a heading, else 0."""
+    kind = text(block.get("type"))
+    return int(kind[-1]) if kind in ("heading_1", "heading_2", "heading_3") else 0
+
+
+def mine_spot(blocks: list[Json]) -> tuple[str, bool] | None:
+    """(block to append after, "Now" is missing); None without the section."""
+
+    def named(i: int, title: str) -> bool:
+        return heading_level(blocks[i]) > 0 and plain(blocks[i]).strip() == title
+
+    total = len(blocks)
+    start = next((i for i in range(total) if named(i, MINE_SECTION)), None)
+    if start is None:
+        return None
+    level = heading_level(blocks[start])
+    end = next(
+        (i for i in range(start + 1, total) if 0 < heading_level(blocks[i]) <= level),
+        total,
+    )
+    now = next((i for i in range(start + 1, end) if named(i, "Now")), None)
+    anchor = start if now is None else now
+    stop = next((i for i in range(anchor + 1, end) if heading_level(blocks[i])), end)
+    while stop - 1 > anchor and blocks[stop - 1].get("type") == "divider":
+        stop -= 1
+    return text(blocks[stop - 1].get("id")), now is None
+
+
+def append_todo(client: Notion, page_id: str, item: str, mine: bool = False) -> None:
     rich_text = [{"type": "text", "text": {"content": item}}]
     block = {
         "object": "block",
         "type": "to_do",
         "to_do": {"rich_text": rich_text, "checked": False},
     }
-    client.request("PATCH", f"/blocks/{page_id}/children", {"children": [block]})
+    body: Json = {"children": [block]}
+    spot = mine_spot(children(client, page_id)) if mine else None
+    if spot:
+        after, make_now = spot
+        if make_now:
+            title = [{"type": "text", "text": {"content": "Now"}}]
+            now = {"type": "heading_3", "heading_3": {"rich_text": title}}
+            body["children"] = [{"object": "block", **now}, block]
+        body["position"] = {"type": "after_block", "after_block": {"id": after}}
+    client.request("PATCH", f"/blocks/{page_id}/children", body)
 
 
 def conclude(client: Notion, cfg: Config, page_id: str, status: str) -> Task:
@@ -689,7 +732,12 @@ def open_items(blocks: list[Json]) -> list[Json]:
 
 
 def checklist_item(
-    client: Notion, cfg: Config, page_id: str, item: str, check: bool
+    client: Notion,
+    cfg: Config,
+    page_id: str,
+    item: str,
+    check: bool,
+    mine: bool = False,
 ) -> Checklist:
     checked = ""
     if check:
@@ -708,7 +756,7 @@ def checklist_item(
             "PATCH", f"/blocks/{text(match.get('id'))}", {"to_do": {"checked": True}}
         )
     else:
-        append_todo(client, page_id, item)
+        append_todo(client, page_id, item, mine)
     task = parse_task(client.request("GET", f"/pages/{page_id}"), cfg)
     items = open_items(children(client, page_id))
     days = [d for d in (day_of(text(b.get("created_time"))) for b in items) if d]
@@ -1949,15 +1997,18 @@ def checklist(
     task: str,
     item: str,
     check: bool = typer.Option(False, "--check", help="Tick the open item."),
+    mine: bool = typer.Option(False, "--mine", help='Add under "Your part" > Now.'),
     as_json: bool = JSON_OPT,
 ) -> None:
     """Append a to-do item (or --check one); print open count and oldest age."""
     if not item.strip():
         raise fail(BoardError(EXIT_USAGE, "item is empty"))
+    if mine and check:
+        raise fail(BoardError(EXIT_USAGE, "--mine adds an item; not with --check"))
     try:
         client, cfg = connect()
         page_id = resolve(client, cfg, task)
-        result = checklist_item(client, cfg, page_id, item, check)
+        result = checklist_item(client, cfg, page_id, item, check, mine)
     except BoardError as exc:
         raise fail(exc) from exc
     if as_json:
