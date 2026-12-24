@@ -218,7 +218,7 @@ Triage, block, reopen and title/body edits stay on MCP.
 - Prod actions: a push, tag, release or deploy that targets `prod`, `main` or
   `master` is filed as `zen-inbox ask <task> --prod <push|tag|release|deploy>
   --repo <repo> --branch <branch> --sha <40-char sha>`, approved once per action in the
-  panel, in every repo (Approva included). `zen-release --approval <id>` consumes
+  panel, in every repo (Approva included). An approval lasts 12 hours, then file the ask again. `zen-release --approval <id>` consumes
   it; the global pre-push hook (`git/hooks`) consumes a `--prod push` ask for that
   repo, branch and sha, so file it before any such `git push`. A new push ask replaces
   the open one for its repo and branch (the same commit: prints the open one's id); a

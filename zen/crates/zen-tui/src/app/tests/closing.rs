@@ -33,6 +33,7 @@ fn child(test: &str) -> Option<PathBuf> {
             .env("ZEN_AM_STATE_DB", &db)
             .env("ZEN_CLOSING_DB", &db)
             .env("ZEN_INBOX_NOW", NOW)
+            .env("ZEN_FLOW_DB", "/nonexistent/zen-flow.db")
             .env("TZ", "UTC")
             .output()
     });

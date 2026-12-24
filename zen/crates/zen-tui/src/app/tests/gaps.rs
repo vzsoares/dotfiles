@@ -635,6 +635,7 @@ fn a_withdrawn_message_is_not_resent_from_the_panel() {
                 .env("ZEN_AM_STATE_DB", dir.join("state.db"))
                 .env("ZEN_WITHDRAWN_DB", dir.join("state.db"))
                 .env("ZEN_INBOX_NOW", NOW)
+                .env("ZEN_FLOW_DB", "/nonexistent/zen-flow.db")
                 .env("TZ", "UTC")
                 .output()
         });

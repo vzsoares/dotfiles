@@ -168,11 +168,15 @@ impl Sandbox {
                 "ask", task, "--prod", action, "--repo", "r", "--branch", "main", "--sha", SHA,
             ],
         );
+        self.approve(&id);
+        id
+    }
+
+    fn approve(&self, id: &str) {
         self.sql(&format!(
             "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'a', \
              delivery = 'sent', answered_at = '{T1}' WHERE id = '{id}'"
         ));
-        id
     }
 }
 
@@ -1084,6 +1088,176 @@ fn an_approval_stays_listed_for_twelve_hours_exactly() {
     call.extend(used);
     s.run("s1", &call);
     assert_eq!(at(NOW), "");
+}
+
+const LAST: &str = "2026-11-10T23:00:00Z";
+const LATE: &str = "2026-11-10T23:00:01Z";
+const EXPIRED: &str = "approved at 2026-11-10 11:00 +00:00, and an approval lasts 12 hours; \
+                       file the ask again";
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).trim().to_owned()
+}
+
+/// Everything a refused use must leave as it was.
+fn asks(s: &Sandbox) -> Vec<String> {
+    s.rows(
+        "SELECT json_array(d.id, d.status, d.rev, d.answered_at, d.updated_at, d.replaced_by, \
+         a.used_at, a.used_by, a.pushed_at) FROM decisions d \
+         JOIN prod_actions a ON a.decision_id = d.id ORDER BY d.rowid",
+    )
+}
+
+#[test]
+fn every_kind_of_approval_is_usable_for_twelve_hours() {
+    for action in ["push", "tag", "release", "deploy", "run"] {
+        for by_id in [false, true] {
+            let s = Sandbox::new(&format!("expiry-{action}-{by_id}"));
+            let id = if action == "run" {
+                let id = s.run(
+                    "s1",
+                    &[
+                        "ask", "796", "--prod", "run", "--repo", "r", "--cmd", "just go",
+                    ],
+                );
+                s.approve(&id);
+                id
+            } else {
+                s.approved(action)
+            };
+            let fields: &[&str] = if action == "run" {
+                &["--cmd", "just go"]
+            } else {
+                &["--branch", "main", "--sha", SHA]
+            };
+            let at = |verb, now| {
+                let target = if by_id { id.as_str() } else { "--match" };
+                let mut call = vec!["approval", verb, target, "--action", action, "--repo", "r"];
+                call.extend(fields);
+                s.run_at("s1", now, &call)
+            };
+            let before = asks(&s);
+            for verb in ["check", "use"] {
+                let out = at(verb, LATE);
+                assert_eq!(out.status.code(), Some(1), "{action}");
+                assert_eq!(stderr(&out), format!("zen-inbox: approval {id}: {EXPIRED}"));
+            }
+            assert_eq!(asks(&s), before);
+            assert_eq!(at("use", LAST).status.code(), Some(0), "{action}");
+        }
+    }
+}
+
+#[test]
+fn a_match_passes_over_an_expired_approval() {
+    let s = Sandbox::new("expiry-match");
+    let old = s.approved_ask("60", "push");
+    let new = s.approved_ask("61", "push");
+    s.sql(&format!(
+        "UPDATE decisions SET answered_at = '2026-11-09T11:00:00+00:00' WHERE id = '{old}'"
+    ));
+    let mut call = vec!["approval", "use", "--match"];
+    call.extend(BOUND);
+    assert_eq!(s.run("s1", &call), format!("used {new} by s1"));
+}
+
+#[test]
+fn a_release_used_in_time_may_push_late() {
+    let s = Sandbox::new("expiry-release");
+    let id = s.approved("release");
+    let target = ["--repo", "r", "--branch", "main"];
+    let call = |head: &[&'static str], now| {
+        let mut call: Vec<&str> = head.to_vec();
+        call.extend(target);
+        s.run_at("s1", now, &call)
+    };
+    let days_on = "2026-11-13T08:00:00Z";
+    let used = [
+        "approval", "use", "--match", "--action", "release", "--sha", SHA,
+    ];
+    assert_eq!(call(&used, LAST).status.code(), Some(0));
+    let pending = call(&["approval", "pending"], days_on);
+    assert_eq!(
+        String::from_utf8_lossy(&pending.stdout),
+        format!("{id} {SHA}\n")
+    );
+    let push = |now| {
+        let call = [
+            "approval", "push", &id, "--repo", "r", "--branch", "main", "--sha", SHA,
+        ];
+        s.run_at("s1", now, &call)
+    };
+    // One used after the limit, by a build without it, grants no push.
+    s.sql(&format!("UPDATE prod_actions SET used_at = '{LATE}'"));
+    assert_eq!(
+        call(&["approval", "pending"], days_on).status.code(),
+        Some(1)
+    );
+    assert_eq!(
+        stderr(&push(days_on)),
+        format!("zen-inbox: approval {id}: {EXPIRED}")
+    );
+    s.sql(&format!("UPDATE prod_actions SET used_at = '{LAST}'"));
+    assert_eq!(push(days_on).status.code(), Some(0));
+    assert_eq!(push(days_on).status.code(), Some(1));
+}
+
+#[test]
+fn an_approval_time_is_read_with_its_offset_or_refused() {
+    let s = Sandbox::new("expiry-stamps");
+    let id = s.approved("push");
+    let mut call = vec!["approval", "check", &id];
+    call.extend(BOUND);
+    // 08:00 at -03:00 is 11:00 UTC.
+    let local = "2026-11-10T08:00:00-03:00";
+    let unread = "its approval time cannot be read; file the ask again";
+    let ahead = "approved at 2026-11-12 11:00 +00:00, and an approval lasts 12 hours; \
+                 file the ask again";
+    for (stamp, now, reason) in [
+        (local, LAST, ""),
+        (local, "2026-11-10T20:00:00-03:00", ""),
+        (local, LATE, EXPIRED),
+        (local, "2026-11-10T20:00:01-03:00", EXPIRED),
+        ("", NOW, unread),
+        ("yesterday", NOW, unread),
+        ("2026-11-10T11:00:00", NOW, unread),
+        ("2026-11-12T11:00:00+00:00", NOW, ahead),
+    ] {
+        s.sql(&format!("UPDATE decisions SET answered_at = '{stamp}'"));
+        let before = asks(&s);
+        let out = s.run_at("s1", now, &call);
+        let want = if reason.is_empty() {
+            String::new()
+        } else {
+            format!("zen-inbox: approval {id}: {reason}")
+        };
+        assert_eq!(stderr(&out), want, "{stamp} at {now}");
+        assert_eq!(out.status.success(), reason.is_empty(), "{stamp} at {now}");
+        let listed = s.run_at("s1", now, &["approval", "open"]);
+        assert_eq!(
+            listed.status.success(),
+            reason.is_empty(),
+            "{stamp} at {now}"
+        );
+        assert_eq!(asks(&s), before);
+    }
+}
+
+#[test]
+fn a_push_ask_after_an_expired_approval_is_simply_filed() {
+    let s = Sandbox::new("expiry-refile");
+    let old = s.approved_ask("60", "push");
+    let before = asks(&s);
+    let mut call = vec!["ask", "61", "--prod", "push"];
+    call.extend(&BOUND[2..]);
+    let out = s.run_at("s1", LATE, &call);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "61.1\n");
+    assert_eq!(asks(&s)[..1], before);
+    assert_eq!(
+        s.rows("SELECT status || context FROM decisions WHERE id = '61.1'"),
+        ["open"]
+    );
+    assert_ne!(old, "61.1");
 }
 
 #[test]

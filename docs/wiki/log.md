@@ -274,5 +274,9 @@ Pages updated: architecture/decision-inbox.md, architecture/agent-rotation.md, a
 A new `--prod push` ask replaces the open one for its repo and branch in one transaction (schema v20, `decisions.replaced_by`) and tells the other asker. `--prod release` for a branch the repo does not release to exits 2.
 Pages updated: architecture/decision-inbox.md
 
+## [2026-12-23] feat | Approvals expire after 12 hours (#1408)
+An approved prod ask can be used until 12 hours after its answer; a release used in time may still push later. Refusals name the ask and when it was approved.
+Pages updated: architecture/decision-inbox.md
+
 ## [2026-12-24] feature | core-heavy takes two repos at once; parity on threads (#858)
 `zen-lock core-heavy` has 2 slots, one run per repo, in `lock.sh` and `zen lock`. Parity cases run on `PARITY_JOBS` threads (default 4; `merge-check.sh` shards use 1). Telemetry keys a chained `cargo` command as `bash:cargo`, and the weekly report no longer writes its list to the board.

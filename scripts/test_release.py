@@ -21,6 +21,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Self
 
@@ -114,22 +115,37 @@ def _own_terminal(
     monkeypatch.setattr(release, "confirm_unapproved", lambda prompt: True)
 
 
-def zen_inbox(*args: str, session: str = "") -> subprocess.CompletedProcess[str]:
+def zen_inbox(
+    *args: str, session: str = "", cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     if session:
         env["AGENT_MANAGER_SESSION_ID"] = session
     return subprocess.run(
-        ["zen-inbox", *args], capture_output=True, text=True, check=False, env=env
+        ["zen-inbox", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        cwd=cwd,
     )
 
 
 def file_approval(
-    branch: str, sha: str, *, repo: str = "repo", answer: str = "a"
+    branch: str,
+    sha: str,
+    *,
+    repo: str = "repo",
+    answer: str = "a",
+    cwd: Path | None = None,
 ) -> str:
-    """A prod-action ask from session s1, answered as the panel would."""
+    """A prod-action ask from session s1, answered as the panel would.
+
+    Inside the repo, zen-inbox refuses a branch it does not release to.
+    """
     asked = zen_inbox(
         "ask", "680", "--session", "s1", "--prod", "release",
-        "--repo", repo, "--branch", branch, "--sha", sha,
+        "--repo", repo, "--branch", branch, "--sha", sha, cwd=cwd,
     )  # fmt: skip
     assert asked.returncode == 0, asked.stderr
     approval = asked.stdout.strip()
@@ -140,12 +156,13 @@ def file_approval(
 
 def panel_answer(approval: str, kind: str, option: str) -> None:
     """Only the user answers a prod-action ask (#691); write the panel's close."""
+    now = datetime.now(UTC).isoformat(timespec="seconds")
     with sqlite3.connect(os.environ["ZEN_FLOW_DB"]) as db:
         db.execute(
             "UPDATE decisions SET status = 'answered', answer_kind = ?,"
             " answer_option = ?, delivery = 'sent',"
-            " answered_at = '2026-01-01T00:00:00', rev = rev + 1 WHERE id = ?",
-            (kind, "" if kind == "talk" else option, approval),
+            " answered_at = ?, rev = rev + 1 WHERE id = ?",
+            (kind, "" if kind == "talk" else option, now, approval),
         )
 
 
@@ -1787,7 +1804,8 @@ def test_e2e_headless_feature_branch_override(
     _git("add", ".")
     _git("commit", "-q", "-m", "feat: add feature")
     write_repo_config(source="", target="main")  # saved config = no-merge on main
-    approval = file_approval("prod", _git("rev-parse", "HEAD").strip())
+    head = _git("rev-parse", "HEAD").strip()
+    approval = file_approval("prod", head, cwd=git_repo.parent)
 
     release.do_release(
         resume=False,
@@ -1982,6 +2000,20 @@ def test_approval_not_approve_refuses(
     assert approval_use(approval) == ("", "")
 
 
+def test_expired_approval_refuses(dev_prod: Path, failures: list[str]) -> None:
+    prod = _git("rev-parse", "prod").strip()
+    approval = file_approval("prod", dev_tip())
+    old = datetime.now(UTC) - timedelta(hours=12, minutes=1)
+    with sqlite3.connect(os.environ["ZEN_FLOW_DB"]) as db:
+        db.execute(
+            "UPDATE decisions SET answered_at = ?", (old.isoformat(timespec="seconds"),)
+        )
+    assert refused(approval=approval) == release.APPROVAL_EXIT
+    assert_untouched(prod)
+    assert any("an approval lasts 12 hours" in m for m in failures)
+    assert approval_use(approval) == ("", "")
+
+
 def test_approved_release_completes_and_marks_used(dev_prod: Path) -> None:
     approval = file_approval("prod", dev_tip())
     full_release(approval=approval)
@@ -2025,6 +2057,7 @@ def test_mismatched_approval_refuses_and_stays_unused(
         "main" if mismatch == "branch" else "prod",
         approved_sha,
         repo="other" if mismatch == "repo" else "repo",
+        cwd=dev_prod.parent,
     )
     if mismatch == "sha":
         (dev_prod / "late.txt").write_text("late\n")

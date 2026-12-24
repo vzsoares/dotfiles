@@ -21,6 +21,7 @@ import sqlite3
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -884,7 +885,13 @@ def zen(env: Env, *args: str, session: str = "s1") -> str:
     return r.stdout.strip()
 
 
-def approved_ask(env: Env, action: str, sha: str) -> str:
+def stamp(hours_ago: float = 0) -> str:
+    """A time the way zen-inbox stores it."""
+    at = datetime.now(UTC) - timedelta(hours=hours_ago)
+    return at.isoformat(timespec="seconds")
+
+
+def approved_ask(env: Env, action: str, sha: str, hours_ago: float = 0) -> str:
     """A prod ask answered Approve the way the panel writes it."""
     fields = ["--repo", "myrepo", "--branch", "master", "--sha", sha]
     approval = zen(env, "ask", "796", "--prod", action, *fields)
@@ -892,8 +899,8 @@ def approved_ask(env: Env, action: str, sha: str) -> str:
         db.execute(
             "UPDATE decisions SET status = 'answered', answer_kind = 'pick',"
             " answer_option = 'a', delivery = 'sent',"
-            " answered_at = '2026-01-01T00:00:00', rev = rev + 1 WHERE id = ?",
-            (approval,),
+            " answered_at = ?, rev = rev + 1 WHERE id = ?",
+            (stamp(hours_ago), approval),
         )
     return approval
 
@@ -948,6 +955,28 @@ def test_real_release_consumes_its_approval_once(live: Env) -> None:
     assert pushed(live, approval) == (head, "w1")
     unpush(live)
     assert_refused(live.run("push", "origin", "master"), "no approved unused ask")
+    assert pushed(live, approval) == (head, "w1")
+
+
+def test_real_expired_approval_is_refused(live: Env) -> None:
+    head = live.git("rev-parse", "HEAD")
+    old = approved_ask(live, "push", head, hours_ago=12.1)
+    r = live.run("push", "origin", "master")
+    assert_refused(r, f"approval {old}: approved at", "file the ask again", head)
+    assert live.remote_sha("master") == ""
+    approved_ask(live, "push", head, hours_ago=11.9)
+    r = live.run("push", "origin", "master")
+    assert r.returncode == 0, r.stderr
+
+
+def test_real_release_used_in_time_pushes_after_twelve_hours(live: Env) -> None:
+    approval = released(live, live.git("rev-parse", "HEAD"))
+    with sqlite3.connect(live.vars["ZEN_FLOW_DB"]) as db:
+        db.execute("UPDATE decisions SET answered_at = ?", (stamp(40),))
+        db.execute("UPDATE prod_actions SET used_at = ?", (stamp(39),))
+    head = write_commit(live, {"CHANGELOG.md": "## v1.0.1\n"})
+    r = live.run("push", "origin", "master")
+    assert r.returncode == 0, r.stderr
     assert pushed(live, approval) == (head, "w1")
 
 

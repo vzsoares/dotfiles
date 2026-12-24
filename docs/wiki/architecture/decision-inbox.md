@@ -251,15 +251,21 @@ one-line reason on stderr, 2 usage, 4 db. `--by` defaults to
 `$AGENT_MANAGER_SESSION_ID`, else `user`. zen-release is the consumer; see
 [[release-tooling]].
 
+**An approval lasts 12 hours (#1408).** Every kind can be used until 12 hours after its
+answer; then `use` and `check`, by id or `--match`, exit 1 and change nothing: `approval
+1408.3: approved at 2026-11-10 08:00 -03:00, and an approval lasts 12 hours; file the ask
+again`. An answer time that is missing, unreadable or over 12 hours ahead is refused too.
+A release used in time may push later. `--match` passes over expired approvals.
+
 `approval use|check --match --action A --repo R --branch B --sha S` takes no id
 (an id together with `--match`, or neither, is exit 2). In one `BEGIN IMMEDIATE`
 it picks the oldest decision whose `prod_actions` row matches all four fields and
-that is answered `pick` = `Approve` and unused; `use` consumes it, `check` never
+that is answered `pick` = `Approve`, in time and unused; `use` consumes it, `check` never
 does. None → exit 1, `no approved unused ask for <action> <repo> <branch>@<sha12>`.
 Concurrent `use --match` calls on one approval: exactly one wins.
 
 `approval pending --repo R --branch B` is read-only: one `<id> <approved sha>` line
-per release ask answered `Approve`, used and not yet pushed, oldest first; exit 1
+per release ask answered `Approve`, used in time and not yet pushed, oldest first; exit 1
 when none. `approval push <id> --repo R --branch B --sha S [--by who]` records S as
 that release's one push (`pushed_sha`, `pushed_at`, `pushed_by`, default
 `$AGENT_MANAGER_SESSION_ID` else `user`) in one `BEGIN IMMEDIATE`; not answered

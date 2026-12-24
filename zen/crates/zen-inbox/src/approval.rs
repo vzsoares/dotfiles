@@ -4,17 +4,20 @@
 
 use std::time::Duration;
 
+use chrono::{DateTime, Local, Utc};
 use serde_json::{Value, json};
-use zen_flowdb::rusqlite::{OptionalExtension, params};
+use zen_flowdb::rusqlite::params;
 
 use super::ask::prod_question;
-use super::store::{ANSWER_NOTE, Decision, Inbox, ProdAction, Result, err, stamp, stamp_ago};
+use super::store::{
+    ANSWER_NOTE, Decision, Inbox, ProdAction, Result, err, now, parse_stamp, stamp,
+};
 use super::text::{blank, is_print, repr};
 
 pub const RELEASE: &str = "release";
 pub const PUSH: &str = "push";
 pub const RUN: &str = "run";
-/// How long after its answer an approved prod action counts as open.
+/// How long after its answer an approved prod action can be used.
 const OPEN_FOR: Duration = Duration::from_secs(12 * 3600);
 
 fn action_ok(a: &str) -> bool {
@@ -94,6 +97,22 @@ fn approve_error(d: &Decision) -> String {
         _ if picked != "Approve" => format!("answered {picked}"),
         _ => String::new(),
     }
+}
+
+/// Why an approval answered at `answered_at` cannot be used at `at`; empty when it can.
+fn late(answered_at: &str, at: Option<DateTime<Utc>>) -> String {
+    let (Some(then), Some(at)) = (parse_stamp(answered_at), at) else {
+        return "its approval time cannot be read; file the ask again".into();
+    };
+    // A time that far ahead comes from a wrong clock: not trusted either.
+    if (at - then).abs().to_std().is_ok_and(|d| d <= OPEN_FOR) {
+        return String::new();
+    }
+    format!(
+        "approved at {}, and an approval lasts {} hours; file the ask again",
+        then.with_timezone(&Local).format("%Y-%m-%d %H:%M %:z"),
+        OPEN_FOR.as_secs() / 3600
+    )
 }
 
 /// Compares the bound fields; an empty `want.sha` matches any sha.
@@ -195,6 +214,9 @@ impl Inbox {
             if reason.is_empty() {
                 reason = mismatch(&p, want);
             }
+            if reason.is_empty() {
+                reason = late(&d.answered_at, Some(now()));
+            }
             if !reason.is_empty() {
                 return err(1, format!("approval {id}: {reason}"));
             }
@@ -218,29 +240,44 @@ impl Inbox {
         Ok(())
     }
 
-    /// The oldest approved, unused ask bound to exactly `want`, consumed when `by` is set.
+    /// The oldest approved, unused ask bound to exactly `want` that can still be
+    /// used, consumed when `by` is set.
     pub fn approval_match(&self, want: &ProdAction, by: &str) -> Result<(String, ProdAction)> {
         check_prod(want)?;
         self.immediate(|ib| {
-            let found: Option<String> = ib
-                .conn
-                .query_row(
-                    &format!(
-                        "SELECT d.id {APPROVED} AND a.action = ?1 AND a.repo = ?2 AND a.branch = ?3 \
-                         AND a.sha = ?4 AND a.cmd = ?5 AND a.used_at = '' ORDER BY d.created_at, d.rowid LIMIT 1"
-                    ),
+            let found: Vec<(String, String)> = {
+                let mut q = ib.conn.prepare(&format!(
+                    "SELECT d.id, d.answered_at {APPROVED} AND a.action = ?1 AND a.repo = ?2 \
+                     AND a.branch = ?3 AND a.sha = ?4 AND a.cmd = ?5 AND a.used_at = '' \
+                     ORDER BY d.created_at, d.rowid"
+                ))?;
+                let rows = q.query_map(
                     params![want.action, want.repo, want.branch, want.sha, want.cmd],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            let Some(id) = found else {
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?;
+                rows.collect::<std::result::Result<_, _>>()?
+            };
+            let at = now();
+            let mut refused = None;
+            let mut usable = None;
+            for (id, answered_at) in found {
+                let reason = late(&answered_at, Some(at));
+                if reason.is_empty() {
+                    usable = Some(id);
+                    break;
+                }
+                refused = Some(format!("approval {id}: {reason}"));
+            }
+            let Some(id) = usable else {
                 let q = prod_question(want);
                 return err(
                     1,
-                    format!(
-                        "no approved unused ask for {}",
-                        q.strip_suffix('?').unwrap_or(&q)
-                    ),
+                    refused.unwrap_or_else(|| {
+                        format!(
+                            "no approved unused ask for {}",
+                            q.strip_suffix('?').unwrap_or(&q)
+                        )
+                    }),
                 );
             };
             let mut p = want.clone();
@@ -251,7 +288,8 @@ impl Inbox {
         })
     }
 
-    /// Used, unpushed release approvals for repo and branch, oldest first.
+    /// Release approvals for repo and branch used in time and not yet pushed,
+    /// oldest first.
     pub fn releases_pending(&self, repo: &str, branch: &str) -> Result<Vec<Pending>> {
         check_target(&ProdAction {
             action: RELEASE.into(),
@@ -260,16 +298,22 @@ impl Inbox {
             ..ProdAction::default()
         })?;
         let mut q = self.conn.prepare(&format!(
-            "SELECT d.id, a.sha {APPROVED} AND a.action = ?1 AND a.repo = ?2 AND a.branch = ?3 \
+            "SELECT d.id, a.sha, d.answered_at, a.used_at {APPROVED} AND a.action = ?1 AND a.repo = ?2 AND a.branch = ?3 \
              AND a.used_at != '' AND a.pushed_at = '' ORDER BY d.created_at, d.rowid"
         ))?;
         let rows = q.query_map(params![RELEASE, repo, branch], |r| {
-            Ok(Pending {
+            let p = Pending {
                 id: r.get(0)?,
                 sha: r.get(1)?,
-            })
+            };
+            Ok((p, r.get(2)?, r.get(3)?))
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let rows: Vec<(Pending, String, String)> = rows.collect::<std::result::Result<_, _>>()?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, answered, used)| late(answered, parse_stamp(used)).is_empty())
+            .map(|(p, ..)| p)
+            .collect())
     }
 
     /// Prod asks answered Approve within 12 hours that are unused, or a used
@@ -277,10 +321,10 @@ impl Inbox {
     pub fn approvals_open(&self) -> Result<Vec<OpenApproval>> {
         let mut q = self.conn.prepare(&format!(
             "SELECT d.id, d.answered_at, a.action, a.repo, a.branch, a.sha, a.cmd, a.used_at {APPROVED} \
-             AND d.answered_at >= ?1 AND (a.used_at = '' OR (a.action = ?2 AND a.pushed_at = '')) \
+             AND (a.used_at = '' OR (a.action = ?1 AND a.pushed_at = '')) \
              ORDER BY d.created_at, d.rowid"
         ))?;
-        let rows = q.query_map(params![stamp_ago(OPEN_FOR), RELEASE], |r| {
+        let rows = q.query_map(params![RELEASE], |r| {
             let used_at: String = r.get(7)?;
             Ok(OpenApproval {
                 id: r.get(0)?,
@@ -301,7 +345,10 @@ impl Inbox {
                 },
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut open: Vec<OpenApproval> = rows.collect::<std::result::Result<_, _>>()?;
+        let at = now();
+        open.retain(|o| late(&o.answered_at, Some(at)).is_empty());
+        Ok(open)
     }
 
     /// Records `sha` as the one push the used release approval `id` lets through.
@@ -333,6 +380,10 @@ impl Inbox {
                 } else {
                     mismatch(&p, &want)
                 };
+            }
+            // Used in time is enough: the release must be able to finish its push.
+            if reason.is_empty() {
+                reason = late(&d.answered_at, parse_stamp(&p.used_at));
             }
             if !reason.is_empty() {
                 return err(1, format!("approval {id}: {reason}"));
