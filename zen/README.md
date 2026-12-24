@@ -289,7 +289,14 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
   the panel asks "Did you run it? type y"; on `y` the answer reads `... (user ran
   it; skip your run)` and `show <id> --json` has a non-empty `confirmed_at` with
   `"kind": "agent-runs"`, so the asker skips its run. Without `-o` the options
-  are `Approve: an agent runs it` and `Later`, rec `a`.
+  are `Approve: an agent runs it` and `Later`, rec `a`. After running it the asker
+  calls `zen-inbox ran <id>` (refused before an Approve, and from another session).
+- `ask ... --after <id>` hides an ask until the ask `<id>` has run: no row, bell or
+  count, and it holds back no other answer. `zen-inbox list` prints `9.2 waits for
+  9.1: "…" comes after "…"`. It appears and rings when the step has run: a prod ask
+  used (a release: pushed), a manual step Done, an `--agent-runs` ask
+  reported with `ran`, any other ask answered. If the step never will, the asker
+  gets one message to withdraw or refile it.
 - Every list row and view header leads with `{project} ● {type}`, the project name
   in its stable colour and the type in a fixed one: `note`, `decision` (an
   `--agent-runs` ask is one and keeps its "The agent runs this" line), `gate`,
@@ -557,7 +564,8 @@ writes U+FFFD).
 older one under a folder lock; a newer one is left as is. `ask --prod --attach`
 is accepted (only `attach` and `amend` refuse a prod ask). `ask --prod push`
 closes the open push asks for that repo and branch in its own transaction
-(schema v20, `replaced_by`), and `ask --prod release` runs `git rev-parse` to
+(schema v20, `replaced_by`); one filed `--after` a step does so only when it opens
+(schema v21, `crates/zen-inbox/src/after.rs`). `ask --prod release` runs `git rev-parse` to
 find the repo's `zen-release.json` (`crates/zen-inbox/src/release.rs`). Its connections
 enforce foreign keys. The background board lookup after an ask or note starts in
 its own process group, not a new session (no `unsafe` for setsid); a `--body -`

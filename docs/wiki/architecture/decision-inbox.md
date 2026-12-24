@@ -1,7 +1,7 @@
 ---
 title: Decision Inbox — zen-inbox
 category: architecture
-updated: 2026-12-23
+updated: 2026-12-24
 related: [overview, release-tooling, agent-rotation]
 ---
 
@@ -366,6 +366,44 @@ writes the options `Done`/`Later` (rec `a` unless `--rec b`); `--manual` refuses
 - **Amend.** `-q`, `--body`, `--context` and `--rec` amend as usual (the staged
   answer goes stale and is asked again); `-o` is refused, so the options stay fixed.
 - Unlike prod asks, an open manual ask holds its task's other answers, as any ask does.
+
+## Asks that wait for a step (#1408)
+
+`zen-inbox ask … --after <id>` files an ask that makes sense only once another has
+run, so the user is never asked to test something that is not installed yet. The code
+is `zen/crates/zen-inbox/src/after.rs`.
+
+| Step | Has run when | Never runs when |
+| --- | --- | --- |
+| `--prod push`, `run`, `deploy` | its approval is used | Hold, or 12 h pass unused |
+| `--prod release` | its push went out (`pushed_at`) | Hold, 12 h unused, or used and not pushed in 12 h |
+| `--manual` | answered Done | any other answer |
+| `--agent-runs` | its asker calls `zen-inbox ran <id>` after an Approve, or the user marked it as run in the panel | any other answer, or no option starts with "Approve" |
+| any other ask | it is answered | – |
+
+Withdrawn, deleted for good and replaced steps never run either; a replaced one names
+the ask that took its place.
+
+- **Hidden.** The ask has `status = 'blocked'`, so every reader of `status = 'open'`
+  skips it: no row, bell, phone push, count or thread entry, and it holds back no
+  answer of its session. `list` adds `9.2 waits for 9.1: "…" comes after "…"`;
+  `list --json` and `show` carry `after_id` and `after_question`.
+- **Opening.** The transaction that makes the step run turns `blocked` into `open`,
+  sets `created_at` to now and raises `rev`; the panel rings then. A step that has
+  already run opens the ask at once. No time opens one. In a chain a → b → c, c
+  waits until b itself has opened and run.
+- **Approval time.** The 12 hours of a hidden `--prod` ask begin at its answer.
+- **Never.** The ask stays hidden and its asker gets one message (`after_told`) to
+  withdraw or refile it. A session that is down hears it on a later pass.
+- **Refused at filing.** An unknown id, a step that can never run, and a circle.
+- **Push asks.** A hidden push ask neither replaces nor is replaced. When it opens it
+  replaces the open one of its repo and branch, unless one filed later for another
+  commit is open: then the hidden one closes as replaced by that.
+- **Changing one.** `amend`, `attach` and `withdraw` work; answering, `resolve` and
+  `delete` do not, and a step that a hidden ask waits for cannot be deleted.
+- `zen-am-prune` keeps a session that has a hidden ask.
+- When a plain step's answer opens the next ask of the same session and task, that
+  answer is held until the next one is answered, as for any two open asks.
 
 ## Notes (#707)
 
@@ -748,6 +786,10 @@ shows nor sends waiting answers and replies.
 v20 adds `decisions.replaced_by` (default `''`), one `ALTER TABLE … ADD COLUMN`. A v19
 build keeps reading and writing a v20 db: it shows a replaced ask as plain withdrawn, and
 its own push asks replace nothing.
+v21 adds `decisions.after_id`, `after_told` and `ran_at` (default `''`), three `ALTER TABLE
+… ADD COLUMN`, and the status `blocked`. An older build (checked with v19) keeps reading and writing a v21 db:
+it does not show or count a blocked ask, and does not open one when its step runs; the
+next pass of a v21 panel does. Its `zen-am-prune` does not keep the asker's session.
 
 Concurrency: WAL, `busy_timeout` 5000, and every ID allocation and open → closed
 transition in one `BEGIN IMMEDIATE` transaction, so two watchers can never both answer

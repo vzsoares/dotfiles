@@ -542,7 +542,10 @@ step again and takes a typed `y`, and the answer arrives as `a: Done (confirmed)
 `ask` exits 2 (`--prod` asks are exempt); a fence tagged sql, json, ts or the like is an example and passes. An `--agent-runs` ask shows the user "The
 agent runs this after you answer. Don't run it yourself."; if they ran it anyway the
 answer line ends `(user ran it; skip your run)` (`show <id> --json`: `confirmed_at`
-set), and you skip your run. A
+set), and you skip your run. After you ran an approved `--agent-runs` step, call
+`zen-inbox ran <id>`. An ask that only makes sense once an earlier one has run (a test
+of what a deploy installs, the next step of a chain) takes `--after <id>`: the user does
+not see it until that step has run, and you get one message if it never will. A
 terminal named `cockpit` in group `chief` runs `zen-inbox watch`: one row per asking
 session (zen-bell rings once per session per poll). Opening one shows the task context, then
 its questions; the user walks them (pick, free text, skip) and sends them from a
@@ -651,7 +654,8 @@ orchestrator:
   becomes an ask on the origin task stating the exact commands:
   `zen-inbox ask <task> -q "<what the agent will run>. Approve?" -o "Approve: an agent
   runs it" -o "I'll do it myself" -o "Later" --rec a` (`--prod …` for prod actions,
-  which only the user answers)
+  which only the user answers); after running it, `zen-inbox ran <id>`, and a check of
+  its result is filed with `--after <id>`
 - runs a worker's `Local steps` after the merge, with no ask:
   A step on this Mac that can be undone (a link script, installing a rebuilt tool, a
   migration or seed on a local database) runs without an ask; before a step that touches

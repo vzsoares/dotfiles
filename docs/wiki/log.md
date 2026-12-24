@@ -284,3 +284,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-12-24] feature | night shift texts (#1420)
 The `night-shift` skill says what chief, the orchestrator and the report session do with `zen-night`. chief and the orchestrator lift the one-at-a-time and once-an-hour limits during a shift, and `report-06` writes the night report when a shift ran in the last 12 h. Presets take effect after import.
 Pages updated: architecture/night-shift.md, index.md
+
+## [2026-12-24] feat | an ask can wait for a step (#1408)
+`zen-inbox ask --after <id>` hides an ask until that step has run (schema v21, status `blocked`), and `zen-inbox ran <id>` reports an approved `--agent-runs` step. If the step never runs, the asker gets one message.
+Pages updated: architecture/decision-inbox.md
