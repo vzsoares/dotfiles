@@ -229,6 +229,8 @@ pub(crate) struct Snapshot {
     /// Newest first; the closed ones only while the Delivery screen shows them.
     delivery: Vec<Entry>,
     false_week: i64,
+    /// Delivery entries closed in the last 24 hours.
+    dl_closed: i64,
     /// The latest close or note read, for the empty list.
     last_closed: String,
     /// Whether a delivery pass has something to send or a chat to ask about.
@@ -264,6 +266,7 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         titles: ib.task_titles()?,
         delivery: zen_inbox::delivery::list(ib, w.closed)?,
         false_week: zen_inbox::delivery::false_drops_week(ib)?,
+        dl_closed: zen_inbox::delivery::closed_lately(ib)?,
         pass_due: !waiting.is_empty()
             || !waiting_notes.is_empty()
             || ib.chat_due()?

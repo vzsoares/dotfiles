@@ -1057,13 +1057,13 @@ fn a_message_withdrawn_between_scan_and_resend_is_not_sent() {
     assert_eq!(
         s.rows(LOG),
         [
-            "6479 held resolved cancelled by sender",
-            "6491 held resolved cancelled by sender"
+            "6479 held resolved withdrawn by w",
+            "6491 held resolved withdrawn by w"
         ]
     );
     let listed = s.run("s1", &["delivery", "list", "--all"]);
     assert!(
-        listed.contains("cancelled by sender 11:51 · w → spec-s1"),
+        listed.contains("withdrawn by w at 11:51 · w → spec-s1"),
         "{listed}"
     );
 }
@@ -1089,25 +1089,25 @@ fn a_scan_closes_cancelled_and_replaced_entries_and_opens_none() {
     assert_eq!(
         s.rows(LOG),
         [
-            "1 held resolved cancelled by sender",
-            "2 held resolved replaced by message 9",
-            "3 held resolved replaced by message 9"
+            "1 held resolved withdrawn by w",
+            "2 held resolved replaced by a newer message from w",
+            "3 held resolved replaced by a newer message from w"
         ]
     );
     assert_eq!(
         s.run("s1", &["delivery", "check", "2"]),
-        "replaced by message 9"
+        "replaced by a newer message from w at 11:51"
     );
     assert_eq!(
         s.run("s1", &["delivery", "check", "4"]),
-        "cancelled by sender"
+        "withdrawn by w at 11:51"
     );
     state
         .execute_batch("DELETE FROM session_inbox")
         .expect("age out");
     assert_eq!(
         s.run("s1", &["delivery", "check", "1"]),
-        "cancelled by sender"
+        "withdrawn by w at 11:51"
     );
 }
 
@@ -1123,10 +1123,10 @@ fn a_returned_message_is_neither_failed_nor_resent() {
         .remove(0);
     // Its recipient is down, and it still says it was returned.
     refused(&s, &id, "returned to w at 11:51, never typed in");
-    assert_eq!(s.rows(LOG), ["1 held resolved returned to sender"]);
+    assert_eq!(s.rows(LOG), ["1 held resolved returned to w"]);
     // The notice waiting for its busy sender is no problem either.
     s.run("s1", &["delivery", "scan"]);
-    assert_eq!(s.rows(LOG), ["1 held resolved returned to sender"]);
+    assert_eq!(s.rows(LOG), ["1 held resolved returned to w"]);
     assert_eq!(s.lines("sends"), [""; 0]);
     // The sender ended before reading the notice: that one is lost.
     state
@@ -1135,7 +1135,7 @@ fn a_returned_message_is_neither_failed_nor_resent() {
     s.run("s1", &["delivery", "scan"]);
     assert_eq!(
         s.rows(LOG),
-        ["1 held resolved returned to sender", "2 lost open "]
+        ["1 held resolved returned to w", "2 lost open "]
     );
 }
 

@@ -518,11 +518,14 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   sender's next successful one lands within 10 min (upstream #1151 would retire most).
 - **Withdrawn (#1408)**: the reader takes nanduti's `cancelled_at` and `replaced_by`
   when the columns exist. Such a message is never `lost` or `held` and never opens an
-  entry; an open one closes as `cancelled by sender`, `replaced by message <id>`, or `returned
-  to sender` (the recipient ended first and nanduti sent the sender a `bounce` notice).
-  A closed row leads with that and the time it happened, and a `lost` kind becomes `held`. The waiting notice is
-  not `held`; a lost one is logged like any message. `resend` reads the message again
-  first and refuses a withdrawn one (`withdrawn by <sender> at HH:MM`), sending nothing.
+  entry; an open one closes as `withdrawn by <sender>`, `replaced by a newer message
+  from <sender>`, or `returned to <sender>` (the recipient ended first and nanduti sent
+  the sender a `bounce` notice), dated when it happened; a `lost` kind becomes `held`.
+  The waiting notice is not `held`; a lost one is logged like any message. `resend`
+  reads the message again first and refuses a withdrawn one in the same words, sending
+  nothing.
+- **Closed entries** lead with how and when they closed (local time). The home row
+  stays as `Delivery · 0 open · n closed today` while any closed in the last 24 h.
 - **Cockpit**: a `Delivery · n open` row under Inbox while anything is open (red with a
   `lost`); its screen lists kind, sender → recipient, age, reason and a preview;
   `enter` shows one, `R` resends (recipient if live, else its one live namesake, under

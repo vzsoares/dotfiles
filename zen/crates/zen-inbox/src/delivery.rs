@@ -68,46 +68,58 @@ impl Entry {
 
     /// Closed because the message was withdrawn, returned or replaced.
     fn withdrawn(&self) -> bool {
-        ["cancelled by sender", "returned to sender"].contains(&self.resolution.as_str())
-            || self.resolution.starts_with("replaced by ")
+        [WITHDRAWN, RETURNED, REPLACED]
+            .iter()
+            .any(|p| self.resolution.starts_with(p))
     }
 
-    /// When it closed, local; with the date unless that was today.
-    pub fn closed_clock(&self, at: DateTime<Utc>) -> String {
-        parse_stamp(&self.closed_at).map_or_else(String::new, |t| {
-            let t = t.with_timezone(&Local);
-            let today = t.date_naive() == at.with_timezone(&Local).date_naive();
-            t.format(if today { "%H:%M" } else { "%m-%d %H:%M" })
-                .to_string()
-        })
+    /// How a closed entry ended, in words, and when.
+    pub fn how_closed(&self, at: DateTime<Utc>) -> String {
+        let how = match self.resolution.as_str() {
+            "auto" => "false drop",
+            "delivered_late" => "delivered late",
+            other => other,
+        };
+        match parse_stamp(&self.closed_at) {
+            Some(t) => format!("{how} at {}", clock(t, at)),
+            None => how.into(),
+        }
     }
 
-    /// Kind, sender → recipient, age, reason, then a body preview; a closed
-    /// one ends with how it closed. A withdrawn one leads with that instead,
-    /// where a clipped row still shows it.
+    /// An open one: kind, sender → recipient, age, reason, then a body preview.
+    /// A closed one leads with how and when it closed, where a clipped row
+    /// still shows it.
     pub fn line(&self, at: DateTime<Utc>) -> String {
-        let withdrawn = self.withdrawn();
         let mut parts = vec![
-            if withdrawn {
-                format!("{} {}", self.resolution, self.closed_clock(at))
-            } else {
+            if self.is_open() {
                 self.kind_text()
+            } else {
+                self.how_closed(at)
             },
             format!("{} → {}", self.sender, self.recipient()),
             age(self.when(), at),
         ];
-        if !withdrawn && !self.reason.is_empty() {
+        if !self.reason.is_empty() && !self.withdrawn() {
             parts.push(self.reason.clone());
         }
         let preview = self.body.split_whitespace().collect::<Vec<_>>().join(" ");
         if !preview.is_empty() {
             parts.push(format!("“{preview}”"));
         }
-        if !self.is_open() && !withdrawn {
-            parts.push(self.resolution.clone());
-        }
         parts.join(" · ")
     }
+}
+
+const WITHDRAWN: &str = "withdrawn by ";
+const RETURNED: &str = "returned to ";
+const REPLACED: &str = "replaced by a newer message from ";
+
+/// Local HH:MM, with the date unless that is today.
+pub fn clock(t: DateTime<Utc>, at: DateTime<Utc>) -> String {
+    let t = t.with_timezone(&Local);
+    let today = t.date_naive() == at.with_timezone(&Local).date_naive();
+    t.format(if today { "%H:%M" } else { "%m-%d %H:%M" })
+        .to_string()
 }
 
 fn entries(ib: &Inbox, cond: &str, p: impl Params) -> Result<Vec<Entry>> {
@@ -153,23 +165,21 @@ fn resolve(ib: &Inbox, resolution: &str, source: &str, source_id: &str) -> Resul
     ib.exec("UPDATE delivery_log SET state='resolved', resolution=?1, closed_at=?2, last_seen=?2 WHERE state='open' AND source=?3 AND source_id=?4",params![resolution,stamp(),source,source_id])?;
     Ok(())
 }
-fn resolution(w: Withdrawn) -> String {
+/// The words for a withdrawal, completed by the sender's name.
+fn withdrawal(w: Withdrawn) -> (&'static str, Option<DateTime<Utc>>) {
     match w {
-        Withdrawn::Cancelled(_) => "cancelled by sender".into(),
-        Withdrawn::Returned(_) => "returned to sender".into(),
-        Withdrawn::Replaced(id, _) => format!("replaced by message {id}"),
+        Withdrawn::Cancelled(t) => (WITHDRAWN, Some(t)),
+        Withdrawn::Returned(t) => (RETURNED, Some(t)),
+        Withdrawn::Replaced(t) => (REPLACED, t),
     }
 }
 /// Closes a withdrawn message's entry as of the withdrawal; "lost" would read
 /// as a failure.
 fn close_withdrawn(ib: &Inbox, w: Withdrawn, source: &str, source_id: &str) -> Result<()> {
-    let at = match w {
-        Withdrawn::Cancelled(t) | Withdrawn::Returned(t) => Some(t),
-        Withdrawn::Replaced(_, t) => t,
-    };
+    let (words, at) = withdrawal(w);
     ib.exec(
-        "UPDATE delivery_log SET kind=CASE kind WHEN 'lost' THEN 'held' ELSE kind END, state='resolved', resolution=?1, closed_at=?2, last_seen=?3 WHERE state='open' AND source=?4 AND source_id=?5",
-        params![resolution(w), at.map_or_else(stamp, stamp_of), stamp(), source, source_id],
+        "UPDATE delivery_log SET kind=CASE kind WHEN 'lost' THEN 'held' ELSE kind END, state='resolved', resolution=?1 || sender, closed_at=?2, last_seen=?3 WHERE state='open' AND source=?4 AND source_id=?5",
+        params![words, at.map_or_else(stamp, stamp_of), stamp(), source, source_id],
     )?;
     Ok(())
 }
@@ -180,7 +190,14 @@ fn routine(s: &Session) -> bool {
 }
 fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String, bool) {
     if let Some(w) = m.withdrawn {
-        return ("cancelled".into(), resolution(w), false);
+        let (words, t) = withdrawal(w);
+        let sender = if m.sender_name.is_empty() {
+            &m.sender_id
+        } else {
+            &m.sender_name
+        };
+        let when = t.map_or_else(String::new, |t| format!(" at {}", clock(t, now())));
+        return ("cancelled".into(), format!("{words}{sender}{when}"), false);
     }
     let s = sessions.get(&m.session_id);
     let (kind, reason) = if m.dropped {
@@ -480,7 +497,7 @@ pub fn check(ib: &Inbox, mid: &str) -> Result<std::result::Result<Check, String>
         c.status = if e.resolution == "delivered_late" {
             "delivered".into()
         } else if e.withdrawn() {
-            e.resolution.clone()
+            e.how_closed(now())
         } else {
             status(&e.kind, &e.reason)
         };
@@ -522,6 +539,15 @@ pub fn list(ib: &Inbox, all: bool) -> Result<Vec<Entry>> {
         },
         [],
     )
+}
+
+/// How many entries closed in the last 24 hours.
+pub fn closed_lately(ib: &Inbox) -> Result<i64> {
+    Ok(ib.conn.query_row(
+        "SELECT COUNT(*) FROM delivery_log WHERE state != 'open' AND closed_at >= ?",
+        [stamp_of(now() - Duration::hours(24))],
+        |r| r.get(0),
+    )?)
 }
 
 /// How many false drops were first seen in the last 7 days.
@@ -630,21 +656,15 @@ fn refuse_withdrawn(ib: &Inbox, e: &Entry) -> Result<()> {
         return Ok(());
     };
     close_withdrawn(ib, w, &e.source, &e.source_id)?;
-    let hm = |t: DateTime<Utc>| t.with_timezone(&Local).format("%H:%M").to_string();
-    err(
-        1,
-        match w {
-            Withdrawn::Cancelled(t) => format!(
-                "withdrawn by {} at {} (cancelled by sender)",
-                e.sender,
-                hm(t)
-            ),
-            Withdrawn::Returned(t) => {
-                format!("returned to {} at {}, never typed in", e.sender, hm(t))
-            }
-            Withdrawn::Replaced(new, _) => format!("replaced by message {new} from {}", e.sender),
-        },
-    )
+    let (words, t) = withdrawal(w);
+    let mut why = format!("{words}{}", e.sender);
+    if let Some(t) = t {
+        why += &format!(" at {}", clock(t, now()));
+    }
+    if matches!(w, Withdrawn::Returned(_)) {
+        why += ", never typed in";
+    }
+    err(1, why)
 }
 
 /// Sends an open entry's body again, to its recipient or to chief, and closes

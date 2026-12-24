@@ -1,8 +1,8 @@
 //! The Delivery screen: agent-manager's lost, held and refused messages.
 
 use chrono::Duration;
-use zen_inbox::delivery::{self, Entry, ScanReport};
-use zen_inbox::store::age;
+use zen_inbox::delivery::{self, Entry, ScanReport, clock};
+use zen_inbox::store::{age, parse_stamp};
 
 use super::list::{Group, ListRow, Target};
 use super::{App, FULL_SCAN_EVERY, Msg, Screen, Snap, since};
@@ -66,10 +66,12 @@ impl App {
         }
     }
 
-    /// The cockpit's row, shown while an entry is open; red when one is lost.
+    /// The cockpit's row, shown while an entry is open or closed today; red when
+    /// one is lost.
     pub(super) fn delivery_row(&self, room: usize) -> Option<ListRow> {
         let open = self.open_delivery();
-        if open.is_empty() {
+        let closed = self.snap.dl_closed;
+        if open.is_empty() && closed == 0 {
             return None;
         }
         let lost = open.iter().filter(|e| e.kind == "lost").count();
@@ -77,11 +79,18 @@ impl App {
         if lost > 0 {
             label += &format!(" · {lost} lost");
         }
+        if open.is_empty() {
+            label += &format!(" · {closed} closed today");
+        }
         Some(ListRow {
             target: Target::Delivery,
             label: clip(&label, room),
             group: Group::Inbox,
-            style: if lost > 0 { FAIL } else { BANNER },
+            style: match (lost, open.len()) {
+                (0, 0) => PLAIN,
+                (0, _) => BANNER,
+                _ => FAIL,
+            },
             lead: None,
             indent: 0,
         })
@@ -206,23 +215,19 @@ pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
         ));
     };
     field("kind", &e.kind_text());
-    if e.resolution.is_empty() {
+    if e.is_open() {
         field("state", &e.state);
     } else {
-        field("state", &format!("{} · {}", e.state, e.resolution));
+        field("closed", &e.how_closed(at));
     }
     field("from", &e.sender);
-    let to = e.recipient();
-    if e.recipient_id.is_empty() || e.recipient_id == to {
-        field("to", to);
-    } else {
-        field("to", &format!("{to} ({})", e.recipient_id));
+    field("to", e.recipient());
+    let sent = parse_stamp(e.when()).map_or_else(|| e.when().into(), |t| clock(t, at));
+    field("sent", &format!("{sent} ({} ago)", age(e.when(), at)));
+    // Only these sources' ids are message numbers.
+    if ["am_inbox", "status_poll"].contains(&e.source.as_str()) {
+        field("message", &e.source_id);
     }
-    field("sent", &format!("{} ({} ago)", e.when(), age(e.when(), at)));
-    if !e.is_open() {
-        field("closed", &e.closed_clock(at));
-    }
-    field("source", &format!("{} {}", e.source, e.source_id));
     if !e.reason.is_empty() {
         field("reason", &e.reason);
     }
