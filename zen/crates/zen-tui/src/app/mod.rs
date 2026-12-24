@@ -841,15 +841,15 @@ impl App {
     /// Says which of the questions listed before a read it found replaced.
     fn say_replaced(&mut self, was: &[Decision]) {
         let task = (self.scr == Screen::Thread).then_some(&self.thread.task);
-        let gone: Vec<String> = was
+        let swaps: Vec<_> = was
             .iter()
             .filter(|d| task.is_none_or(|t| d.task == *t))
             .filter_map(|d| self.snap.by_id.get(&d.id))
             .filter(|d| !d.replaced_by.is_empty())
-            .map(pass::closed_marker)
+            .map(pass::swap)
             .collect();
-        if !gone.is_empty() {
-            self.say(gone.join("; "), false);
+        if !swaps.is_empty() {
+            self.say(pass::replaced_line(&swaps), false);
         }
     }
 

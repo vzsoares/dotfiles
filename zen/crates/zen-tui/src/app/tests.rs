@@ -442,6 +442,12 @@ impl Drv {
         self.send(Msg::DbChanged);
     }
 
+    /// [`Self::sql`] for several statements, seen in one refresh.
+    fn sql_all(&mut self, sql: &str) {
+        self.db(|ib| Ok(ib.conn.execute_batch(sql)?));
+        self.send(Msg::DbChanged);
+    }
+
     fn ask(&self, id: &str) -> Decision {
         self.db(|ib| ib.get(id))
     }
@@ -1011,8 +1017,8 @@ fn questions_closed_or_asked_elsewhere_move_the_walk() {
 }
 
 #[test]
-fn a_long_answer_given_elsewhere_takes_two_rows() {
-    if !pinned("a_long_answer_given_elsewhere_takes_two_rows") {
+fn a_long_answer_given_elsewhere_takes_three_rows() {
+    if !pinned("a_long_answer_given_elsewhere_takes_three_rows") {
         return;
     }
     let mut d = Drv::new("long-elsewhere", "rich", 44, 24, &user());
@@ -1027,7 +1033,7 @@ fn a_long_answer_given_elsewhere_takes_two_rows() {
     d.shows("570.2 Which cache?");
     let view = d.view();
     let rows = view.lines().filter(|l| l.contains("more word"));
-    assert!(rows.count() <= 2, "{view}");
+    assert!(rows.count() <= 3, "{view}");
     assert!(view.contains('…'), "{view}");
 }
 
@@ -1208,8 +1214,7 @@ const REPLACE: &str = "UPDATE decisions SET status = 'withdrawn', replaced_by = 
 const REPLACED: &str = "680.1 was replaced by 680.2; nothing was sent for 680.1";
 
 fn replace_push(d: &mut Drv) {
-    d.db(|ib| Ok(ib.conn.execute_batch(REPLACE)?));
-    d.send(Msg::DbChanged);
+    d.sql_all(REPLACE);
 }
 
 #[test]
@@ -1383,6 +1388,52 @@ fn every_screen_says_that_its_push_ask_was_replaced() {
             .collect()
     });
     assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+}
+
+/// An open push ask of session s2 for `repo`, and the end of the one it
+/// replaces when there is one.
+fn push_sql(id: &str, repo: &str, old: &str) -> String {
+    let (task, seq) = id.split_once('.').unwrap_or((id, "1"));
+    format!(
+        "UPDATE decisions SET status = 'withdrawn', replaced_by = '{id}', rev = rev + 1 WHERE id = '{old}'; \
+         INSERT INTO decisions (id, task, seq, session_id, session_name, question, rec, status, created_at, updated_at) \
+         VALUES ('{id}', '{task}', {seq}, 's2', 'spec-s2', 'push {repo} master@222222222222?', 'a', 'open', \
+         '2026-12-01T11:30:00+00:00', ''); \
+         INSERT INTO decision_options (decision_id, letter, text) VALUES ('{id}', 'a', 'Approve'), ('{id}', 'b', 'Hold'); \
+         INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd) \
+         VALUES ('{id}', 'push', '{repo}', 'master', '2222222222222222222222222222222222222222', '');"
+    )
+}
+
+#[test]
+fn two_push_asks_replaced_at_once_are_both_named() {
+    if !pinned("two_push_asks_replaced_at_once_are_both_named") {
+        return;
+    }
+    let screens: &[(&str, &[&str])] = &[
+        ("two-review", &["enter", "enter", "s", "s"]),
+        ("two-question", &["enter", "enter"]),
+        ("two-session", &["enter"]),
+        ("two-all", &["enter", "r"]),
+        ("two-talk", &["enter", "t"]),
+    ];
+    // Real task numbers are long: they must fit a narrow pane too.
+    for (w, h) in [(92, 29), (44, 24)] {
+        for (name, keys) in screens {
+            let mut d = Drv::new(&format!("{name}-{w}"), "", w, h, &user());
+            d.sql_all(&(push_sql("1680.11", "demo", "") + &push_sql("1680.12", "site", "")));
+            d.focus_on("#1680");
+            d.keys(keys);
+            d.sql_all(
+                &(push_sql("1680.13", "demo", "1680.11") + &push_sql("1680.14", "site", "1680.12")),
+            );
+            d.shows(
+                "» 1680.11 was replaced by 1680.13 and 1680.12 by 1680.14; \
+                 nothing was sent for either",
+            );
+            d.fits(name);
+        }
+    }
 }
 
 #[test]

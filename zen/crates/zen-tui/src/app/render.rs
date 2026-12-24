@@ -10,7 +10,7 @@ use zen_inbox::text::{plain, rstrip};
 
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
-use super::pass::{REVIEW_MENU, SESSION_MENU, closed_marker, items};
+use super::pass::{REVIEW_MENU, SESSION_MENU, items, replaced_line, swap};
 use super::pictures::{add_mark, marker};
 use super::{App, Screen, Unmarked};
 use crate::line::{
@@ -265,7 +265,7 @@ impl App {
                 let mut f = self.titled_box(&head);
                 if self.free_gone() {
                     let how = match self.decision(&self.free_id) {
-                        Some(d) if !d.replaced_by.is_empty() => closed_marker(d),
+                        Some(d) if !d.replaced_by.is_empty() => replaced_line(&[swap(d)]),
                         _ => "closed elsewhere".into(),
                     };
                     let why = format!("{how}: this text cannot be saved; esc drops it");
@@ -400,12 +400,13 @@ impl App {
         last.map(|n| self.event_rows(n)).unwrap_or_default()
     }
 
-    /// Two rows at most: an answer given elsewhere can be long.
+    /// Three rows at most: an answer given elsewhere can be long, and two
+    /// replaced questions with long IDs take three on a narrow pane.
     fn event_rows(&self, event: &str) -> Vec<L> {
         let text = event.split_whitespace().collect::<Vec<_>>().join(" ");
         let mut rows = wrap_rest(&format!("» {text}"), self.w, "", "  ");
-        if rows.len() > 2 {
-            rows.truncate(2);
+        if rows.len() > 3 {
+            rows.truncate(3);
             if let Some(last) = rows.last_mut() {
                 *last = clip(&format!("{last} …"), self.w);
             }

@@ -104,21 +104,27 @@ pub(crate) struct Sent {
     snap: Snap,
 }
 
-/// How a decision found closed at a send or a step was closed.
-fn already(d: &Decision) -> String {
-    if d.replaced_by.is_empty() {
-        format!("{} already {}", d.id, d.state())
-    } else {
-        closed_marker(d)
+/// Names every question a newer one replaced, as (old, new).
+pub(super) fn replaced_line(swaps: &[(String, String)]) -> String {
+    let mut said = String::new();
+    for (i, (old, new)) in swaps.iter().enumerate() {
+        said += &match i {
+            0 => format!("{old} was replaced by {new}"),
+            _ if i + 1 == swaps.len() => format!(" and {old} by {new}"),
+            _ => format!(", {old} by {new}"),
+        };
     }
+    let whom = match swaps {
+        [(old, _)] => old.as_str(),
+        [_, _] => "either",
+        _ => "any of them",
+    };
+    format!("{said}; nothing was sent for {whom}")
 }
 
 /// How a decision left the walk while it was on screen.
-pub(super) fn closed_marker(d: &Decision) -> String {
+fn closed_marker(d: &Decision) -> String {
     let how = match (d.status.as_str(), d.answer_kind.as_str()) {
-        ("withdrawn", _) if !d.replaced_by.is_empty() => {
-            format!("was {}; nothing was sent for {}", d.state(), d.id)
-        }
         ("withdrawn", _) => format!("withdrawn by {}", d.session_name),
         (_, "talk") => "resolved in talk elsewhere".into(),
         (_, ANSWER_NOTE) => "closed by a note elsewhere".into(),
@@ -130,6 +136,11 @@ pub(super) fn closed_marker(d: &Decision) -> String {
         _ => format!("answered elsewhere: free text: {}", d.answer_text),
     };
     format!("{} {how}", d.id)
+}
+
+/// A replaced decision and the one that replaced it.
+pub(super) fn swap(d: &Decision) -> (String, String) {
+    (d.id.clone(), d.replaced_by.clone())
 }
 
 fn closed_state(d: &Decision) -> String {
@@ -186,11 +197,17 @@ impl App {
             .map(|(id, _)| id.clone())
             .collect();
         closed.sort_by(|a, b| compare_id(a, b));
+        let mut swaps = Vec::new();
         for id in closed {
-            if let Some(d) = self.snap.by_id.get(&id) {
-                self.markers.push(closed_marker(d));
+            match self.snap.by_id.get(&id) {
+                Some(d) if !d.replaced_by.is_empty() => swaps.push(swap(d)),
+                Some(d) => self.markers.push(closed_marker(d)),
+                None => {}
             }
             self.known.insert(id, false);
+        }
+        if !swaps.is_empty() {
+            self.markers.push(replaced_line(&swaps));
         }
         // The talk's pick keeps what it was opened with, and any typed note.
         let picking = matches!(self.scr, Screen::TalkPick | Screen::TalkNote);
@@ -210,8 +227,7 @@ impl App {
 
     /// Follows the walk: a question closed elsewhere leaves it, an amended
     /// one loses its staged answer, a new one joins its end. Screens show only
-    /// the last note, so a replacement is noted last, the current question's
-    /// after the others.
+    /// the last note, so the replacements are noted last, in one.
     pub(super) fn live_pass(&mut self) {
         let open = self.round_open();
         let before = self.on_screen();
@@ -220,7 +236,7 @@ impl App {
         };
         let was = (p.staged.len(), p.order.len(), p.gone.len());
         let mut cur_gone = false;
-        let mut replaced: Vec<Decision> = Vec::new();
+        let mut swaps = Vec::new();
         for id in &p.order {
             let Some(d) = self.decision(id) else {
                 continue;
@@ -230,7 +246,7 @@ impl App {
                     if d.replaced_by.is_empty() {
                         p.notes.push(closed_marker(d));
                     } else {
-                        replaced.push(d.clone());
+                        swaps.push(swap(d));
                     }
                     p.staged.remove(id);
                     self.drafts.remove(id);
@@ -243,7 +259,7 @@ impl App {
         }
         for d in open {
             if !p.order.contains(&d.id) {
-                if !replaced.iter().any(|old| old.replaced_by == d.id) {
+                if !swaps.iter().any(|(_, new)| *new == d.id) {
                     p.notes
                         .push(format!("{} asked; added to your questions", d.id));
                 }
@@ -252,9 +268,8 @@ impl App {
         }
         let changed = was != (p.staged.len(), p.order.len(), p.gone.len());
         let cur = p.cur.clone();
-        replaced.sort_by_key(|d| d.id == p.cur);
-        for d in &replaced {
-            let note = closed_marker(d);
+        if !swaps.is_empty() {
+            let note = replaced_line(&swaps);
             if !self.copied.is_empty() {
                 self.copied += &format!("; {note}");
             }
@@ -413,15 +428,23 @@ impl App {
         let Some(mut p) = self.p.take() else {
             return;
         };
+        let mut swaps = Vec::new();
         for id in &p.order {
             let Some(d) = self.decision(id).filter(|d| d.status != "open") else {
                 continue;
             };
             if p.gone.insert(id.clone()) {
-                p.notes.push(already(d));
+                if d.replaced_by.is_empty() {
+                    p.notes.push(format!("{id} already {}", d.state()));
+                } else {
+                    swaps.push(swap(d));
+                }
                 p.staged.remove(id);
                 self.drafts.remove(id);
             }
+        }
+        if !swaps.is_empty() {
+            p.notes.push(replaced_line(&swaps));
         }
         self.p = Some(p);
         if let Some(id) = self.next() {
@@ -1369,6 +1392,7 @@ fn record(
     note: &str,
 ) -> Result<String> {
     let mut task = String::new();
+    let mut swaps = Vec::new();
     for (id, s) in staged.iter().filter(|(_, s)| s.kind != "skip") {
         let (letter, text) = if s.kind == "pick" {
             (Some(s.option.as_str()), None)
@@ -1381,11 +1405,17 @@ fn record(
                 task = d.task;
             }
             Err(e) if e.amended(id) => m.amended.push(id.clone()),
-            Err(e) => m.notes.push(match ib.get(id) {
-                Ok(d) if d.status != "open" => already(&d),
-                _ => format!("{id}: {}", e.msg),
-            }),
+            Err(e) => match ib.get(id) {
+                Ok(d) if !d.replaced_by.is_empty() => swaps.push(swap(&d)),
+                Ok(d) if d.status != "open" => {
+                    m.notes.push(format!("{id} already {}", d.state()));
+                }
+                _ => m.notes.push(format!("{id}: {}", e.msg)),
+            },
         }
+    }
+    if !swaps.is_empty() {
+        m.notes.push(replaced_line(&swaps));
     }
     for (id, s) in staged.iter().filter(|(_, s)| s.kind == "skip") {
         if note.is_empty() {
