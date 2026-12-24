@@ -411,6 +411,19 @@ struct Flash {
     at: Now,
 }
 
+/// Enter presses closer than this are one held key.
+const REPEAT: Duration = Duration::from_millis(200);
+/// Longer than a held key's pause before it repeats.
+const REVIEW_WAIT: Duration = Duration::from_millis(600);
+const ROUND_CHANGED: &str = "the round changed: esc to see it; the note is kept";
+
+/// Why the screen selects nothing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Unmarked {
+    Amended,
+    Arrived,
+}
+
 pub(crate) struct App {
     /// Commands to start, drained by the runtime after each message.
     pub(crate) out: Vec<Cmd>,
@@ -457,8 +470,21 @@ pub(crate) struct App {
     blocks: Vec<String>,
     yank: bool,
     copied: String,
-    /// The question changed while open, so no row is marked until a key picks.
-    unmarked: bool,
+    /// The clock that times Enter presses.
+    mono: Box<dyn Fn() -> std::time::Instant>,
+    /// The last Enter press, and when the review on screen opened.
+    last_enter: Option<std::time::Instant>,
+    opened: Option<std::time::Instant>,
+    /// No row is selected until a key picks: what is on screen came unasked.
+    unmarked: Option<Unmarked>,
+    /// The round changed under the review note box: a submit would miss it.
+    changed_under_note: bool,
+    /// Lines on dropped picks, said once nothing is in flight.
+    lost: Vec<String>,
+    /// The ids of the send in flight, which reports on them itself.
+    flying: HashSet<String>,
+    /// A snapshot arrived while busy, so the screen has not followed it.
+    skipped_live: bool,
     /// The --agent-runs ask whose block was just copied, and its rev: the
     /// next key answers "Did you run it?".
     ran_ask: Option<(String, i64)>,
@@ -652,7 +678,14 @@ impl App {
             blocks: Vec::new(),
             yank: false,
             copied: String::new(),
-            unmarked: false,
+            mono: Box::new(std::time::Instant::now),
+            last_enter: None,
+            opened: None,
+            unmarked: None,
+            changed_under_note: false,
+            lost: Vec::new(),
+            flying: HashSet::new(),
+            skipped_live: false,
             ran_ask: None,
             sid: String::new(),
             sname: String::new(),
@@ -863,9 +896,9 @@ impl App {
             Ok(s) => {
                 let focused = self.focused_row();
                 let had = self.inbox_count() != (0, 0);
-                self.snap = *s;
+                let before = std::mem::replace(&mut self.snap, *s);
                 self.loaded = true;
-                self.drop_stale_picks();
+                self.drop_stale_picks(&before);
                 if had {
                     self.close_empty_inbox();
                 }
@@ -893,11 +926,9 @@ impl App {
             // A send or talk in flight changes the db under the pass; its own
             // answer reconciles the screen instead.
             if self.busy.is_empty() {
-                if self.p.is_some() {
-                    self.live_pass();
-                } else if matches!(self.scr, Screen::Session | Screen::All | Screen::TalkWho) {
-                    self.live_session();
-                }
+                self.follow();
+            } else {
+                self.skipped_live = true;
             }
             self.clamp_cursor();
         }
@@ -905,6 +936,66 @@ impl App {
             self.reload();
         }
         self.tick();
+    }
+
+    /// Brings the screen up to the snapshot.
+    fn follow(&mut self) {
+        self.skipped_live = false;
+        if self.p.is_some() {
+            self.live_pass();
+        } else if matches!(self.scr, Screen::Session | Screen::All | Screen::TalkWho) {
+            self.live_session();
+        }
+    }
+
+    /// What waited for the command in flight.
+    fn once_idle(&mut self) {
+        if !self.busy.is_empty() {
+            return;
+        }
+        if self.skipped_live {
+            self.follow();
+            self.clamp_cursor();
+        }
+        // Kept until a screen that draws them is up.
+        let drawn = matches!(
+            self.scr,
+            Screen::List
+                | Screen::Thread
+                | Screen::Note
+                | Screen::Session
+                | Screen::Walk
+                | Screen::Review
+        );
+        if drawn && !self.lost.is_empty() {
+            let lost = std::mem::take(&mut self.lost).join("; ");
+            let said = if self.flash.text.is_empty() {
+                lost.clone()
+            } else {
+                format!("{lost}; {}", self.flash.text)
+            };
+            // One of the two lines, whichever this screen shows.
+            if matches!(self.scr, Screen::List | Screen::Thread | Screen::Note) {
+                self.copied.clear();
+                self.say(said, false);
+            } else {
+                self.hush();
+                self.copied = said;
+            }
+        }
+    }
+
+    /// Whether Enter repeats too fast to be a press meant for this screen.
+    fn repeated_enter(&mut self) -> bool {
+        let now = (self.mono)();
+        let since = |at: Option<std::time::Instant>| at.map(|at| now.duration_since(at));
+        let held = since(self.last_enter.replace(now)).is_some_and(|d| d < REPEAT);
+        match self.scr {
+            Screen::Walk => held,
+            // A held key's first repeat comes later than the ones after it.
+            Screen::Review => held || since(self.opened).is_some_and(|d| d < REVIEW_WAIT),
+            _ => false,
+        }
     }
 
     fn clamp_cursor(&mut self) {
@@ -1132,10 +1223,15 @@ impl App {
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         let key = matches!(msg, Msg::Term(_));
         self.handle(msg);
+        // Read before once_idle, which may move the cursor itself.
         let moved = key && scr == Screen::Delivery && self.cursor != cursor;
+        self.once_idle();
         self.sync_delivery(moved);
         self.quit_once_done();
         if self.scr != scr {
+            if self.scr == Screen::Review {
+                self.opened = Some((self.mono)());
+            }
             self.paste_moved();
             self.scroll = match (scr, self.scr) {
                 // A thread places itself as it opens.
@@ -1319,6 +1415,10 @@ impl App {
             }
             return;
         }
+        // Timed before the busy check: a key held through a send stays held.
+        if name == "enter" && self.repeated_enter() {
+            return;
+        }
         if !self.busy.is_empty() {
             return;
         }
@@ -1362,8 +1462,10 @@ impl App {
         }
         let last = self.menu_len().saturating_sub(1);
         match name.as_str() {
-            "up" | "k" | "down" | "j" if self.scr == Screen::Walk && self.unmarked => {
-                self.unmarked = false;
+            "up" | "k" | "down" | "j"
+                if matches!(self.scr, Screen::Walk | Screen::Review) && self.unmarked.is_some() =>
+            {
+                self.unmarked = None;
             }
             "up" | "k" if self.wraps() && self.cursor == 0 => self.cursor = last,
             "down" | "j" if self.wraps() && self.cursor >= last => self.cursor = 0,
@@ -1446,6 +1548,9 @@ impl App {
                 let note = self.ti.value().trim().to_owned();
                 self.resolve(note);
             }
+            Screen::ReviewNote if self.changed_under_note => {
+                self.say(ROUND_CHANGED, false);
+            }
             Screen::ReviewNote => {
                 self.review_note.now.keep();
                 let note = self.review_note.now.value().trim().to_owned();
@@ -1523,7 +1628,7 @@ impl App {
             return false;
         }
         self.cursor = if bottom { n - 1 } else { 0 };
-        self.unmarked = false;
+        self.unmarked = None;
         self.scroll = 0;
         true
     }

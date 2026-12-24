@@ -195,6 +195,8 @@ struct Drv {
     dir: PathBuf,
     /// Seconds the panel's clock is ahead of the pinned one.
     ahead: Arc<Mutex<i64>>,
+    /// Milliseconds on the Enter clock.
+    tapped: Arc<Mutex<u64>>,
     copied: Arc<Mutex<Vec<String>>>,
 }
 
@@ -270,6 +272,12 @@ impl Drv {
             let s = clock.lock().map_or(0, |s| *s);
             store::now() + chrono::Duration::seconds(s)
         });
+        let tapped: Arc<Mutex<u64>> = Arc::default();
+        let (from, ms) = (std::time::Instant::now(), Arc::clone(&tapped));
+        app.mono = Box::new(move || {
+            let ms = ms.lock().map_or(0, |ms| *ms);
+            from + std::time::Duration::from_millis(ms)
+        });
         app.copy = Box::new(move |s| {
             if let Ok(mut v) = clip.lock() {
                 v.push(s.into());
@@ -282,6 +290,7 @@ impl Drv {
             fake,
             dir,
             ahead,
+            tapped,
             copied,
         };
         d.settle();
@@ -318,6 +327,10 @@ impl Drv {
             }
             return;
         }
+        // A key press of its own, long after the one before.
+        if k == "enter" {
+            self.wait(1000);
+        }
         let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
         self.event(Event::Key(match k {
             "enter" => KeyCode::Enter.into(),
@@ -336,6 +349,18 @@ impl Drv {
             k if k.starts_with("ctrl+") => ctrl(k.chars().last().unwrap_or(' ')),
             k => KeyCode::Char(k.chars().next().unwrap_or(' ')).into(),
         }));
+    }
+
+    fn wait(&mut self, ms: u64) {
+        if let Ok(mut at) = self.tapped.lock() {
+            *at += ms;
+        }
+    }
+
+    /// Enter `ms` after the key before it, as a repeating held key does.
+    fn enter_after(&mut self, ms: u64) {
+        self.wait(ms);
+        self.event(Event::Key(KeyCode::Enter.into()));
     }
 
     fn keys(&mut self, ks: &[&str]) {

@@ -12,7 +12,7 @@ use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_m
 use super::list::{Group, Kind, Target, batch_name, lead};
 use super::pass::{REVIEW_MENU, SESSION_MENU, items};
 use super::pictures::{add_mark, marker};
-use super::{App, Screen};
+use super::{App, Screen, Unmarked};
 use crate::line::{
     BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, OK, PLAIN, cells, clip, head as cut, line,
     lines, prefixed, raw, wrap, wrap_rest,
@@ -664,8 +664,12 @@ impl App {
             return format!("prod approvals only from the cockpit terminal ({why})");
         }
         let mut parts = Vec::new();
-        if self.unmarked {
-            parts.push("changed while open: ↑↓ or a letter picks".into());
+        match self.unmarked {
+            Some(Unmarked::Amended) => {
+                parts.push("changed while open: ↑↓ or a letter picks".into());
+            }
+            Some(Unmarked::Arrived) => parts.push("new question: arrow or a letter picks".into()),
+            None => {}
         }
         let (_, text) = self.draft_text(d);
         if !text.is_empty() {
@@ -703,7 +707,7 @@ impl App {
             top: f.top,
             body: f.body,
             menu: {
-                let at = if self.unmarked {
+                let at = if self.unmarked.is_some() {
                     usize::MAX
                 } else {
                     self.cursor
@@ -765,6 +769,10 @@ impl App {
         for warning in self.hold_warnings() {
             full.extend(lines(wrap_rest(&warning, self.w, "", "  "), BANNER));
         }
+        if self.unmarked.is_some() {
+            let say = "the round changed: arrow picks";
+            full.extend(lines(wrap_rest(say, self.w, "", "  "), BANNER));
+        }
         full.push(L::default());
         let mut short = full.clone();
         for (d, s) in &entries {
@@ -790,7 +798,16 @@ impl App {
         body.extend(text);
         Frame {
             body,
-            menu: menu(&items(REVIEW_MENU), self.cursor, n, self.w),
+            menu: menu(
+                &items(REVIEW_MENU),
+                if self.unmarked.is_some() {
+                    usize::MAX
+                } else {
+                    self.cursor
+                },
+                n,
+                self.w,
+            ),
             help: true,
             ..Frame::default()
         }

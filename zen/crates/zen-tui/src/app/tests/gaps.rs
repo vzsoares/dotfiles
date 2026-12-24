@@ -358,6 +358,7 @@ fn a_busy_screen_offers_no_keys() {
         ask(&mut d, "7", 1, "s2");
         d.focus_on("spec-s2");
         d.keys(&["enter", "enter", "a"]);
+        d.wait(1000);
         d.app.update(Msg::Term(Event::Key(KeyCode::Enter.into())));
         assert!(!d.app.busy.is_empty(), "{}", d.view());
         for hidden in ["Change one", "Cancel", "›", "enter", "esc", "q quit", "↑↓"] {

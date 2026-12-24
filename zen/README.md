@@ -217,6 +217,12 @@ terminals. Model and effort need no guard.
   `?` on a question too tall for the pane scrolls to the help.
 - **Changed while open.** A question amended under the cursor marks no row until
   an arrow or a letter picks, so Enter cannot take a text nobody saw.
+- **Unasked screens.** A question or review that a refresh puts on screen (not a
+  key) marks no row until an arrow or a letter picks. The review note box stays
+  when the round changes under it, and does not send until it is left.
+- **Held Enter.** On a question or the review, an Enter within 200 ms of the one
+  before is ignored, and on the review any Enter in its first 600 ms, so a held
+  key never sends.
 - **After a copied command.** Any key but `y` only closes "Did you run it?".
 - **Leaving after a confirmed Approve or Done.** It stays picked, in memory
   only, until the panel quits; `n` on its confirm drops it. Skip keeps it and

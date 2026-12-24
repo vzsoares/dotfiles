@@ -252,10 +252,16 @@ impl App {
         if !flash.is_empty() {
             p.notes.push(flash);
         }
-        if resolved.contains(&p.cur) {
+        let cur = p.cur.clone();
+        if resolved.contains(&cur) {
+            let before = self.on_screen();
             self.advance();
+            self.unasked(before);
         } else {
-            self.scr = Screen::Walk;
+            // Shown anew: it may have been amended during the talk.
+            let at = self.walk_scroll;
+            self.show(&cur);
+            self.walk_scroll = at;
         }
     }
 }

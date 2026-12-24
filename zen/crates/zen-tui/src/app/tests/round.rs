@@ -123,6 +123,125 @@ fn a_pick_that_goes_stale_off_the_round_says_so() {
 }
 
 #[test]
+fn a_pick_dropped_during_another_rounds_send_is_still_said() {
+    if !pinned("round::a_pick_dropped_during_another_rounds_send_is_still_said") {
+        return;
+    }
+    for (change, said) in [
+        (
+            "UPDATE decisions SET rev = 2 WHERE id = '20.1'",
+            "20.1 changed: your picked Done was dropped, confirm it again",
+        ),
+        (
+            "UPDATE decisions SET status = 'withdrawn' WHERE id = '20.1'",
+            "20.1 closed: your picked Done was not sent",
+        ),
+    ] {
+        let mut d = one_session("round-busy-drop", &user());
+        d.sql("UPDATE decisions SET kind = 'manual' WHERE id = '20.1'");
+        d.sql(
+            "UPDATE decision_options SET text = 'Done' WHERE decision_id = '20.1' AND letter = 'a'",
+        );
+        d.sql(
+            "INSERT INTO decisions (id, task, seq, session_id, session_name, question, created_at, \
+             updated_at) VALUES ('40.1', '40', 1, 's2', 'spec-s2', 'Other?', \
+             '2026-12-01T11:00:00+00:00', '')",
+        );
+        d.sql(
+            "INSERT INTO decision_options (decision_id, letter, text) VALUES ('40.1', 'a', 'Yes')",
+        );
+        // Keep Done on 20.1, then send 40.1 of another session.
+        full_round(&mut d);
+        d.keys(&["right", "a", "y"]);
+        leave(&mut d);
+        d.app.inbox_open = true;
+        d.focus_on("spec-s2");
+        d.keys(&["enter", "enter", "a"]);
+        d.shows("Review: Send records");
+        d.wait(1000);
+        d.app.update(Msg::Term(Event::Key(KeyCode::Enter.into())));
+        d.db(|ib| ib.exec(change, []).map(drop));
+        d.settle();
+        d.shows(said);
+        d.shows("sent 40.1");
+        assert!(d.app.picks.is_empty(), "{}", d.view());
+    }
+}
+
+#[test]
+fn a_refresh_during_a_cockpit_check_is_followed_once_it_ends() {
+    if !pinned("round::a_refresh_during_a_cockpit_check_is_followed_once_it_ends") {
+        return;
+    }
+    let mut d = one_session("round-verify", &cockpit());
+    full_round(&mut d);
+    d.key("a");
+    d.app
+        .update(Msg::Term(Event::Key(KeyCode::Char('y').into())));
+    let verify = d.app.out.remove(0);
+    d.db(|ib| {
+        ib.exec(
+            "INSERT INTO decisions (id, task, seq, session_id, session_name, question, created_at, \
+             updated_at) VALUES ('30.2', '30', 2, 's1', 'spec-s1', 'New?', \
+             '2026-12-01T11:59:00+00:00', '')",
+            [],
+        )
+        .map(drop)
+    });
+    d.app.update(Msg::DbChanged);
+    d.settle();
+    let verified = verify(&d.ctx);
+    assert!(verified.is_some());
+    if let Some(m) = verified {
+        d.app.update(m);
+    }
+    let joined = d
+        .app
+        .p
+        .as_ref()
+        .is_some_and(|p| p.order.iter().any(|id| id == "30.2"));
+    assert!(joined, "{}", d.view());
+}
+
+#[test]
+fn a_pick_dropped_during_a_cockpit_check_or_a_talk_is_still_said() {
+    if !pinned("round::a_pick_dropped_during_a_cockpit_check_or_a_talk_is_still_said") {
+        return;
+    }
+    let said = "10.1 changed: your picked Approve was dropped, confirm it again";
+    let amend = |d: &Drv| {
+        d.db(|ib| {
+            ib.exec("UPDATE decisions SET rev = 2 WHERE id = '10.1'", [])
+                .map(drop)
+        });
+    };
+    let mut d = one_session("round-drop-verify", &cockpit());
+    full_round(&mut d);
+    d.keys(&["a", "y", "right", "a"]);
+    d.app
+        .update(Msg::Term(Event::Key(KeyCode::Char('y').into())));
+    let verify = d.app.out.remove(0);
+    amend(&d);
+    d.app.update(Msg::DbChanged);
+    d.settle();
+    if let Some(m) = verify(&d.ctx) {
+        d.send(m);
+    }
+    d.shows(said);
+    let mut d = one_session("round-drop-talk", &user());
+    full_round(&mut d);
+    d.keys(&["a", "y", "t"]);
+    d.wait(1000);
+    d.app.update(Msg::Term(Event::Key(KeyCode::Enter.into())));
+    amend(&d);
+    d.settle();
+    // The talk's own screens do not draw it; it is said once back.
+    assert_eq!(d.app.scr, Screen::TalkPick, "{}", d.view());
+    d.key("esc");
+    d.shows(said);
+}
+
+#[test]
 fn a_confirmed_pick_stays_picked_after_leaving_the_round() {
     if !pinned("round::a_confirmed_pick_stays_picked_after_leaving_the_round") {
         return;

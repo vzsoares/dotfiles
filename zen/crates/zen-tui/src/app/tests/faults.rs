@@ -532,3 +532,174 @@ fn a_on_a_thread_of_notes_says_why_nothing_opens() {
     d.key("a");
     d.shows("#42 has no open ask to answer");
 }
+
+const NEW: &str = "new question: arrow or a letter picks";
+
+fn add_ask(d: &mut Drv, id: &str, seq: u8) {
+    d.sql(&format!(
+        "INSERT INTO decisions (id, task, seq, session_id, session_name, question, created_at, updated_at) \
+         VALUES ('{id}', '7', {seq}, 's1', 'spec-s1', 'Delete the backups?', \
+         '2026-12-01T11:59:00+00:00', '')"
+    ));
+    d.sql(&format!(
+        "INSERT INTO decision_options (decision_id, letter, text) \
+         VALUES ('{id}', 'a', 'Delete them'), ('{id}', 'b', 'Keep them')"
+    ));
+}
+
+/// Nothing on screen is selected, and Enter neither picks nor sends.
+fn enter_does_nothing(d: &mut Drv) {
+    let (before, scr) = (d.db(|ib| ib.drafts()).len(), d.app.scr);
+    let sends = d.fake.w().sends.len();
+    d.hides("› ");
+    d.key("enter");
+    assert_eq!(d.db(|ib| ib.drafts()).len(), before, "{}", d.view());
+    assert_eq!(d.app.scr, scr, "{}", d.view());
+    assert_eq!(d.fake.w().sends.len(), sends, "{}", d.view());
+}
+
+#[test]
+fn a_question_a_refresh_brings_is_not_selected() {
+    if !pinned("faults::a_question_a_refresh_brings_is_not_selected") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks("refresh-closed", &[("7.1", ab, ""), ("7.2", ab, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.shows("Question 7.1?");
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '7.1'");
+    d.shows("Question 7.2?");
+    d.shows(NEW);
+    enter_does_nothing(&mut d);
+    d.key("down");
+    d.shows("› a");
+    d.hides(NEW);
+}
+
+#[test]
+fn a_question_that_arrives_on_the_review_is_not_selected() {
+    if !pinned("faults::a_question_that_arrives_on_the_review_is_not_selected") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks("refresh-added", &[("7.1", ab, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "enter"]);
+    d.shows("Review: Send records");
+    add_ask(&mut d, "7.2", 2);
+    d.shows("Delete the backups?");
+    d.shows(NEW);
+    enter_does_nothing(&mut d);
+}
+
+#[test]
+fn a_review_a_refresh_opens_does_not_send_on_enter() {
+    if !pinned("faults::a_review_a_refresh_opens_does_not_send_on_enter") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks("refresh-review", &[("7.1", ab, ""), ("7.2", ab, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "enter"]);
+    d.shows("Question 7.2?");
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '7.2'");
+    d.shows("Review: Send records");
+    enter_does_nothing(&mut d);
+    d.keys(&["down", "up", "enter"]);
+    assert_eq!(d.ask("7.1").status, "answered");
+}
+
+#[test]
+fn the_review_note_box_stays_when_a_question_arrives() {
+    if !pinned("faults::the_review_note_box_stays_when_a_question_arrives") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks("refresh-note", &[("7.1", ab, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "enter", "n", "type:ke"]);
+    add_ask(&mut d, "7.2", 2);
+    d.keys(&["type:ep a b"]);
+    assert_eq!(d.app.scr, Screen::ReviewNote, "{}", d.view());
+    d.shows("keep a b");
+    d.shows("the round changed");
+    assert_eq!(d.db(|ib| ib.drafts()).len(), 1, "{}", d.view());
+    // Nor does a submit send past the question the note was not typed against.
+    d.key("ctrl+d");
+    assert_eq!(d.app.scr, Screen::ReviewNote, "{}", d.view());
+    assert!(d.fake.w().sends.is_empty(), "{}", d.view());
+    d.key("esc");
+    d.shows("Delete the backups?");
+    d.shows(NEW);
+    enter_does_nothing(&mut d);
+}
+
+#[test]
+fn a_held_enter_answers_one_question_and_never_sends() {
+    if !pinned("faults::a_held_enter_answers_one_question_and_never_sends") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let list = [("7.1", ab, ""), ("7.2", ab, ""), ("7.3", ab, "")];
+    let mut d = asks("held-repeat", &list);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.enter_after(1000);
+    for _ in 0..9 {
+        d.enter_after(40);
+    }
+    assert_eq!(d.db(|ib| ib.drafts()).len(), 1, "{}", d.view());
+    // The pause before the first repeat: one more answer, then nothing.
+    let mut d = asks("held-pause", &list[..2]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.enter_after(1000);
+    d.enter_after(500);
+    d.shows("Review: Send records");
+    // On the review the first repeat comes within the 600 ms.
+    d.enter_after(500);
+    for _ in 0..9 {
+        d.enter_after(40);
+    }
+    d.shows("Review: Send records");
+    assert!(d.fake.w().sends.is_empty(), "{}", d.view());
+    assert_eq!(d.ask("7.1").status, "open");
+    d.enter_after(600);
+    assert_eq!(d.ask("7.1").status, "answered", "{}", d.view());
+}
+
+/// On 7.1's talk, with `change` made while the popup is up.
+fn talked(name: &str, rec: &str, change: Option<&str>) -> Drv {
+    let mut d = asks(name, &[("7.1", &["a", "b"], rec)]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "t"]);
+    d.wait(1000);
+    d.app.update(Msg::Term(Event::Key(KeyCode::Enter.into())));
+    if let Some(sql) = change {
+        d.db(|ib| ib.exec(sql, []).map(drop));
+    }
+    d.settle();
+    d.key("esc");
+    d.shows("Question 7.1?");
+    d
+}
+
+#[test]
+fn a_question_amended_during_a_talk_comes_back_unselected() {
+    if !pinned("faults::a_question_amended_during_a_talk_comes_back_unselected") {
+        return;
+    }
+    let amend = "UPDATE decisions SET rev = 2 WHERE id = '7.1'";
+    let mut d = talked("talk-amended", "", Some(amend));
+    enter_does_nothing(&mut d);
+}
+
+#[test]
+fn a_question_after_a_talk_is_back_on_its_recommendation() {
+    if !pinned("faults::a_question_after_a_talk_is_back_on_its_recommendation") {
+        return;
+    }
+    let d = talked("talk-rec", "b", None);
+    d.shows("› b ← rec");
+}

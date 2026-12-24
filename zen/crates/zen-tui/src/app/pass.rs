@@ -12,7 +12,7 @@ use zen_inbox::text::plain;
 
 use super::layout::{Item, item, question_menu};
 use super::notes::screen_line;
-use super::{App, Msg, Screen, Snap, Then};
+use super::{App, Msg, ROUND_CHANGED, Screen, Snap, Then, Unmarked};
 use crate::line::clip;
 use crate::textbox::TextBox;
 use crate::view::{self, plural};
@@ -198,9 +198,11 @@ impl App {
     /// one loses its staged answer, a new one joins its end.
     pub(super) fn live_pass(&mut self) {
         let open = self.round_open();
+        let before = self.on_screen();
         let Some(mut p) = self.p.take() else {
             return;
         };
+        let was = (p.staged.len(), p.order.len(), p.gone.len());
         let mut cur_gone = false;
         for id in &p.order {
             let Some(d) = self.decision(id) else {
@@ -224,11 +226,12 @@ impl App {
                 p.order.push(d.id);
             }
         }
+        let changed = was != (p.staged.len(), p.order.len(), p.gone.len());
         let cur = p.cur.clone();
         self.p = Some(p);
         self.remember();
         if self.amended_since_shown(&cur) {
-            self.unmarked = true;
+            self.unmarked = Some(Unmarked::Amended);
             self.cursor = 0;
         }
         match self.scr {
@@ -238,7 +241,12 @@ impl App {
             Screen::Walk | Screen::Free | Screen::Full | Screen::Confirm if cur_gone => {
                 self.advance();
             }
-            Screen::Review | Screen::ReviewNote | Screen::Jump => {
+            // The box keeps the keys: a letter must not land on a question.
+            Screen::ReviewNote if changed => {
+                self.changed_under_note = true;
+                self.say(ROUND_CHANGED, false);
+            }
+            Screen::Review | Screen::Jump => {
                 let from_walk = self.scr == Screen::Jump && self.jump_from == Screen::Walk;
                 if self.entries().is_empty() || (!from_walk && self.next().is_some()) {
                     self.advance();
@@ -246,6 +254,7 @@ impl App {
             }
             _ => {}
         }
+        self.unasked(before);
     }
 
     /// The open asks of the round on screen: the session's, or its thread's.
@@ -398,6 +407,23 @@ impl App {
         self.scr = Screen::Review;
         self.cursor = 0;
         self.scroll = 0;
+        self.unmarked = None;
+    }
+
+    /// Selects nothing when a question or the review came on screen with no
+    /// key asking for it: a press meant for the last screen must not land.
+    pub(super) fn unasked(&mut self, (scr, cur): (Screen, String)) {
+        let now = self.on_screen();
+        if (now.0, &now.1) == (scr, &cur) || !matches!(now.0, Screen::Walk | Screen::Review) {
+            return;
+        }
+        self.unmarked.get_or_insert(Unmarked::Arrived);
+        self.cursor = 0;
+    }
+
+    pub(super) fn on_screen(&self) -> (Screen, String) {
+        let cur = self.p.as_ref().map(|p| p.cur.clone());
+        (self.scr, cur.unwrap_or_default())
     }
 
     /// Puts a question on screen with the cursor on its staged answer, else on
@@ -410,7 +436,7 @@ impl App {
         self.cursor = 0;
         self.scroll = 0;
         self.walk_scroll = 0;
-        self.unmarked = self.amended_since_shown(id);
+        self.unmarked = self.amended_since_shown(id).then_some(Unmarked::Amended);
         let Some(d) = self.decision(id) else {
             return;
         };
@@ -424,7 +450,11 @@ impl App {
         };
         let menu = question_menu(d, self.locked(d));
         let at = menu.iter().position(|it| it.value == want);
-        self.cursor = if self.unmarked { 0 } else { at.unwrap_or(0) };
+        self.cursor = if self.unmarked.is_some() {
+            0
+        } else {
+            at.unwrap_or(0)
+        };
     }
 
     /// Whether `id` was amended since this walk last put it on screen.
@@ -593,32 +623,33 @@ impl App {
         self.write_drafts();
     }
 
-    /// Forgets the confirmed picks whose ask was amended or closed, and says
-    /// which. A send in flight reports its own.
-    pub(super) fn drop_stale_picks(&mut self) {
+    /// Forgets the confirmed picks whose ask was amended or closed, and keeps
+    /// a line on each to say.
+    pub(super) fn drop_stale_picks(&mut self, before: &super::Snapshot) {
         let open = &self.snap.open;
-        let stale: Vec<(String, Draft)> = self
+        let mut stale: Vec<(String, Draft)> = self
             .picks
             .iter()
             .filter(|(id, s)| !open.iter().any(|d| d.id == **id && d.rev == s.rev))
             .map(|(id, s)| (id.clone(), s.clone()))
             .collect();
-        let mut said = Vec::new();
+        stale.sort_by(|a, b| compare_id(&a.0, &b.0));
         for (id, s) in stale {
             self.picks.remove(&id);
-            let now = self.snap.open.iter().find(|d| d.id == id);
-            let how = if now.is_some() { "changed" } else { "closed" };
+            if self.flying.contains(&id) {
+                continue;
+            }
+            // A closed ask is gone from the new snapshot.
             let label = self
                 .decision(&id)
+                .or_else(|| before.open.iter().find(|d| d.id == id))
                 .map_or("answer", |d| d.option_text(&s.option));
-            said.push(format!(
-                "{id} {how}: your picked {label} was dropped, confirm it again"
-            ));
-        }
-        if !said.is_empty() && self.busy.is_empty() {
-            said.sort();
-            self.copied = said.join("; ");
-            self.say(self.copied.clone(), false);
+            let line = if self.snap.open.iter().any(|d| d.id == id) {
+                format!("{id} changed: your picked {label} was dropped, confirm it again")
+            } else {
+                format!("{id} closed: your picked {label} was not sent")
+            };
+            self.lost.push(line);
         }
     }
 
@@ -673,6 +704,7 @@ impl App {
             .collect();
         staged.sort_by(|a, b| compare_id(&a.0, &b.0));
         let prior = p.result.clone();
+        self.flying = staged.iter().map(|(id, _)| id.clone()).collect();
         let (sid, name, w) = (self.sid.clone(), self.sname.clone(), self.watch());
         self.busy = format!("Sending {} to {name}…", plural(n, "answer"));
         self.cmd(move |c| {
@@ -700,6 +732,7 @@ impl App {
             self.picks.remove(id);
         }
         self.take(m.snap);
+        self.flying.clear();
         self.busy.clear();
         let ok = m.res.as_ref().is_some_and(|r| r.ok || r.waiting);
         let noted = self.p.as_ref().is_some_and(|p| !p.note.is_empty());
@@ -736,7 +769,9 @@ impl App {
             }
             p.notes
                 .push(format!("{} amended; shown again", m.amended.join(", ")));
+            let before = self.on_screen();
             self.advance();
+            self.unasked(before);
             return;
         }
         // The note went with the answers.
@@ -863,7 +898,7 @@ impl App {
         };
         let locked = self.locked(&d);
         let choice = match k {
-            "enter" if self.unmarked => return,
+            "enter" if self.unmarked.is_some() => return,
             "enter" => question_menu(&d, locked)
                 .get(self.cursor)
                 .map_or_else(String::new, |it| it.value.clone()),
@@ -1084,6 +1119,7 @@ impl App {
 
     pub(super) fn key_review(&mut self, k: &str) {
         let choice = match k {
+            "enter" if self.unmarked.is_some() => return,
             "enter" => REVIEW_MENU.get(self.cursor).map_or("", |(_, v)| v),
             "esc" => "cancel",
             "l" => "change",
@@ -1120,9 +1156,14 @@ impl App {
     /// note, so enter does not send without it.
     pub(super) fn leave_review_note(&mut self) {
         self.scr = Screen::Review;
+        self.unmarked = None;
         let noted = !self.review_note.now.is_blank();
         let at = REVIEW_MENU.iter().position(|(_, v)| *v == "note");
         self.cursor = at.filter(|_| noted).unwrap_or(0);
+        if std::mem::take(&mut self.changed_under_note) {
+            self.hush();
+            self.live_pass();
+        }
     }
 
     /// Where the session's typed note came from, when not this round.
