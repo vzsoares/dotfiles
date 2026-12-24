@@ -306,3 +306,89 @@ fn a_locked_push_question_says_that_an_arrow_picks() {
         d.shows("back to 7.1: arrow picks");
     }
 }
+
+/// The ids `zen-inbox approval open` lists.
+fn approvals(d: &Drv) -> Vec<String> {
+    let open = d.db(Inbox::approvals_open);
+    open.into_iter().map(|o| o.id).collect()
+}
+
+#[test]
+fn a_staged_approve_of_a_push_replaced_before_the_send_approves_nothing() {
+    if !pinned("late::a_staged_approve_of_a_push_replaced_before_the_send_approves_nothing") {
+        return;
+    }
+    let ways: &[(&str, &[&str], &str)] = &[
+        ("send", &[], "enter"),
+        ("note", &["n", "type:go on"], "ctrl+d"),
+    ];
+    for size in SIZES {
+        for access in [user(), cockpit()] {
+            for (sql, line, new) in [(once(), GONE, "7.3"), (twice(), TWICE, "7.4")] {
+                for (way, before, send) in ways {
+                    for alone in [false, true] {
+                        let name = format!("approve-{way}-{new}-{alone}-{}", access.via_cockpit);
+                        let mut d = round(&name, size, &access);
+                        if alone {
+                            d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '7.2'");
+                            d.focus_on("#7");
+                        }
+                        d.keys(&["enter", "enter", "a", "y"]);
+                        if !alone {
+                            d.key("a");
+                        }
+                        d.shows("Review: Send");
+                        assert!(d.app.picks.contains_key("7.1"), "{}", d.view());
+                        d.keys(before);
+                        unseen(&d, &sql);
+                        d.key(send);
+                        d.shows(line);
+                        d.hides("Approve is picked");
+                        d.fits(&name);
+                        assert_eq!(d.text().matches("was replaced by").count(), 1);
+                        assert!(approvals(&d).is_empty(), "{:?}", approvals(&d));
+                        for id in ["7.1", "7.3", new] {
+                            let a = d.ask(id);
+                            assert_eq!((&*a.answer_option, &*a.answered_at), ("", ""), "{id}");
+                        }
+                        assert_eq!(d.ask(new).status, "open");
+                        assert_eq!(d.ask("7.2").answer_option, if alone { "" } else { "a" });
+                        let sends = d.fake.w().sends.clone();
+                        assert!(sends.iter().all(|(_, m)| !m.contains("Approve")));
+                        // Nor does the dropped pick go on the newer ask, or come
+                        // back as news once the line was read.
+                        d.send(Msg::DbChanged);
+                        assert_eq!(d.text().matches("was replaced by").count(), 1);
+                        d.key("down");
+                        d.sql("UPDATE decisions SET updated_at = 'x' WHERE id = '7.2'");
+                        assert!(d.app.picks.is_empty(), "{}", d.view());
+                        d.hides("was replaced by");
+                        assert!(approvals(&d).is_empty());
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_approve_given_here_is_open_for_twelve_hours() {
+    if !pinned("late::an_approve_given_here_is_open_for_twelve_hours") {
+        return;
+    }
+    let mut d = round("hours", (92, 29), &user());
+    d.keys(&["enter", "enter", "a", "y", "a"]);
+    assert!(approvals(&d).is_empty());
+    d.key("enter");
+    d.shows("sent 7.1");
+    assert_eq!(approvals(&d), ["7.1"]);
+    let given = d.ask("7.1").answered_at;
+    for (hours, open) in [(11, true), (13, false)] {
+        let at = store::parse_stamp(&given).map(|t| t - chrono::TimeDelta::hours(hours));
+        let at = at.map(|t| t.to_rfc3339()).unwrap_or_default();
+        d.sql(&format!(
+            "UPDATE decisions SET answered_at = '{at}' WHERE id = '7.1'"
+        ));
+        assert_eq!(!approvals(&d).is_empty(), open, "{hours} hours, {at}");
+    }
+}
