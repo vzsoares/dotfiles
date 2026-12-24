@@ -690,3 +690,16 @@ fn a_step_answer_left_unsent_is_found_while_its_ask_is_open() {
     assert_eq!(s.lines("sends"), ["s1"]);
     assert!(s.told().contains("a: Done (confirmed)"), "{}", s.told());
 }
+
+#[test]
+fn ran_names_only_the_asks_that_are_still_open() {
+    let s = Sandbox::new("after-ran-closed");
+    let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    let mut hidden = prod_ask("8", "push", ["r", "main", SHA2]);
+    hidden.extend(["--after", &a]);
+    let hidden = s.run("s1", &hidden);
+    s.run("s1", &prod_ask("8", "push", ["r", "main", SHA3]));
+    s.run("", &["answer", &a, "a"]);
+    assert_eq!(s.run("s1", &["ran", &a]), "7.1 has run");
+    assert_eq!(s.status(&hidden), "withdrawn");
+}

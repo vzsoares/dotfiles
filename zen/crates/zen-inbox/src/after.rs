@@ -270,7 +270,7 @@ impl Inbox {
     }
 
     /// Records that the asker ran an approved --agent-runs step. Returns the
-    /// asks that opened, None when it already counted as run.
+    /// asks that opened and still are, None when it already counted as run.
     pub fn ran(&self, id: &str) -> Result<Option<Vec<String>>> {
         let d = self.get(id)?;
         if d.prod.is_some() {
@@ -309,7 +309,11 @@ impl Inbox {
                 "UPDATE decisions SET ran_at = ?1, updated_at = ?1, rev = rev + 1 WHERE id = ?2",
                 params![stamp(), id],
             )?;
-            ib.open_ready().map(Some)
+            let mut opened = ib.open_ready()?;
+            // A push ask may have closed again, replaced by a newer one.
+            let open = ib.select("status = 'open'", [])?;
+            opened.retain(|id| open.iter().any(|d| d.id == *id));
+            Ok(Some(opened))
         })
     }
 
