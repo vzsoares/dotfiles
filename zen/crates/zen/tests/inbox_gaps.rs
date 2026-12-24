@@ -1148,8 +1148,9 @@ fn a_message_still_queued_is_never_sent_a_second_time() {
     let id = s
         .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
         .remove(0);
-    let why = "message 1 is still queued for spec-s1, which gets it when it is free; \
-               only w can withdraw it: nothing sent";
+    // Idle with a message waiting: something on its screen holds it.
+    let why = "message 1 is still queued for spec-s1, which is idle: look at its screen, \
+               something there holds it; nothing sent";
     refused(&s, &id, why);
     let out = s.run_at("s1", NOW, &["delivery", "resend", "--to-chief", &id]);
     assert_eq!(out.status.code(), Some(1));
@@ -1162,6 +1163,40 @@ fn a_message_still_queued_is_never_sent_a_second_time() {
     assert_eq!(s.lines("sends"), [""; 0]);
     assert!(s.lines("chiefs").is_empty());
     assert_eq!(s.rows(LOG), ["1 held open "]);
+}
+
+#[test]
+fn a_queued_refusal_says_what_the_message_waits_on() {
+    let s = Sandbox::new("queuedwhy");
+    let state = cancellable(&s, &[(1, "s1")]);
+    s.run("s1", &["delivery", "scan"]);
+    let id = s
+        .rows("SELECT CAST(id AS TEXT) FROM delivery_log")
+        .remove(0);
+    let closed = "which is closed: it does not arrive until you open spec-s1 again; nothing sent";
+    for (status, archived, why) in [
+        (
+            "working",
+            0,
+            "it arrives when spec-s1 is free; only w can withdraw it: nothing sent",
+        ),
+        (
+            "waiting",
+            0,
+            "which needs an answer on its screen first; nothing sent",
+        ),
+        ("dead", 0, closed),
+        ("idle", 1, closed),
+    ] {
+        state
+            .execute(
+                "UPDATE sessions SET status = ?1, archived = ?2 WHERE id = 's1'",
+                rusqlite::params![status, archived],
+            )
+            .expect("status");
+        refused(&s, &id, why);
+    }
+    assert_eq!(s.lines("sends"), [""; 0]);
 }
 
 #[test]

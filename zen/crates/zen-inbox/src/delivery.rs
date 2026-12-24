@@ -208,6 +208,30 @@ fn routine(s: &Session) -> bool {
         .expect("valid regex")
         .is_match(&s.name)
 }
+/// What keeps a queued message from being typed into `s`.
+enum Holds {
+    Closed,
+    Dialog,
+    Busy,
+    Unknown,
+}
+
+fn holds(s: &Session) -> Holds {
+    let st = s.status.to_lowercase();
+    if s.archived || ["dead", "finished", "stopped", "exited"].contains(&st.as_str()) {
+        Holds::Closed
+    } else if ["wait", "input", "permission", "dialog", "ask"]
+        .iter()
+        .any(|x| st.contains(x))
+    {
+        Holds::Dialog
+    } else if ["working", "busy", "running", "starting"].contains(&st.as_str()) {
+        Holds::Busy
+    } else {
+        Holds::Unknown
+    }
+}
+
 fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String, bool) {
     if let Some(w) = m.withdrawn {
         let (words, t) = withdrawal(w);
@@ -246,16 +270,10 @@ fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String
                 .into(),
             ),
             Some(s) => {
-                let st = s.status.to_lowercase();
-                let why = if ["dead", "finished", "stopped", "exited"].contains(&st.as_str()) {
-                    "not running".into()
-                } else if ["wait", "input", "permission", "dialog", "ask"]
-                    .iter()
-                    .any(|x| st.contains(x))
-                {
-                    "a dialog on screen".into()
-                } else {
-                    format!("not delivered yet ({})", s.status)
+                let why = match holds(s) {
+                    Holds::Closed => "not running".into(),
+                    Holds::Dialog => "a dialog on screen".into(),
+                    Holds::Busy | Holds::Unknown => format!("not delivered yet ({})", s.status),
                 };
                 ("held", why)
             }
@@ -693,18 +711,28 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
                 format!("message {mid} was delivered to {to} meanwhile: nothing sent"),
             );
         }
-        // An archived recipient never gets it.
-        if sessions.get(&m.session_id).is_some_and(|s| !s.archived) {
-            return err(
-                1,
-                format!(
-                    "message {mid} is still queued for {to}, which gets it when it is free; \
-                     only {} can withdraw it: nothing sent",
-                    e.sender
-                ),
-            );
+        let Some(s) = sessions.get(&m.session_id) else {
+            return Ok(());
+        };
+        // Nobody reopens a routine session: its message goes on to chief.
+        if s.archived && routine(s) {
+            return Ok(());
         }
-        return Ok(());
+        let why = match holds(s) {
+            Holds::Closed => format!(
+                ", which is closed: it does not arrive until you open {to} again; nothing sent"
+            ),
+            Holds::Dialog => ", which needs an answer on its screen first; nothing sent".into(),
+            Holds::Busy => format!(
+                ": it arrives when {to} is free; only {} can withdraw it: nothing sent",
+                e.sender
+            ),
+            Holds::Unknown => format!(
+                ", which is {}: look at its screen, something there holds it; nothing sent",
+                s.status.to_lowercase()
+            ),
+        };
+        return err(1, format!("message {mid} is still queued for {to}{why}"));
     };
     close_withdrawn(ib, w, &e.source, &e.source_id)?;
     let (words, t) = withdrawal(w);

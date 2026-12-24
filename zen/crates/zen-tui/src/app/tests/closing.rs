@@ -210,7 +210,7 @@ fn r_on_a_message_still_queued_sends_nothing_and_says_why() {
     for key in ["r", "R"] {
         d.key(key);
         d.shows("message 1 is still queued for spec-s1");
-        d.shows("only orchestrator can withdraw it: nothing sent");
+        d.shows("it arrives when spec-s1 is free; only orchestrator can withdraw it");
         sent_nothing(&d);
     }
     // Typed in since: the key says so and the entry closes.

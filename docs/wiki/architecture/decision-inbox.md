@@ -542,8 +542,9 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   Delivery to resend` for a loss; an uncheckable drop is logged `unverified` with the
   chat text.
 - **Held entries**: `R` sends nothing while the message is still queued (only its sender can
-  withdraw it, so a copy would arrive twice) and says so; delivered meanwhile, it sends
-  nothing and closes the entry as delivered late.
+  withdraw it, so a copy would arrive twice) and says what it waits on; a dated routine
+  session's still goes to chief. Delivered meanwhile, it sends nothing and closes the entry
+  as delivered late.
 - **Agents**: on `dropped`, run `zen-inbox delivery check <message id>` and resend only
   on `lost` (orchestrator and chief presets, zen-flow skill).
 - **Retention**: closed entries are pruned 30 days after `closed_at`; open ones stay.
