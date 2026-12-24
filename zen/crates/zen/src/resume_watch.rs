@@ -236,6 +236,14 @@ fn last_line(s: &str) -> &str {
     s.trim_end_matches('\n').lines().last().unwrap_or("")
 }
 
+fn offer_all(offers: bool, ids: &[String], tails: &[String]) {
+    if offers && let Some(sessions) = switch::all_sessions() {
+        for (id, tail) in ids.iter().zip(tails) {
+            switch::offer(&sessions, id, tail);
+        }
+    }
+}
+
 impl Watch {
     fn revive_chief(&mut self) {
         let Some(id) = sessions_where(Mode::DeadChief).into_iter().next() else {
@@ -322,25 +330,7 @@ impl Watch {
         let mut limited: Vec<String> = Vec::new();
         let mut tails: Vec<String> = Vec::new();
         let offers = switch::enabled();
-        for id in sessions_where(Mode::Running) {
-            let tail = screen_tail(&id);
-            if !LIMIT.is_match(&tail) {
-                // A leftover offer must not count for a later limit.
-                if offers && !tail.is_empty() {
-                    switch::withdraw(&id);
-                }
-                continue;
-            }
-            let key = format!("{id} {}", cksum(tail.as_bytes()));
-            // A restart mid-wait must pick an offered session up again.
-            if self.store.read("seen").contains(&key) && !(offers && switch::offered(&id).is_some())
-            {
-                continue;
-            }
-            self.store.append("seen", key);
-            limited.push(id);
-            tails.push(tail);
-        }
+        self.find_limited(offers, &mut limited, &mut tails);
         if limited.is_empty() {
             return;
         }
@@ -365,11 +355,7 @@ impl Watch {
             "limit confirmed for {ids}; probing every {}s",
             self.probe_wait
         ));
-        if offers && let Some(sessions) = switch::all_sessions() {
-            for (id, tail) in limited.iter().zip(&tails) {
-                switch::offer(&sessions, id, tail);
-            }
-        }
+        offer_all(offers, &limited, &tails);
         while !limit_cleared() {
             thread::sleep(Duration::from_secs_f64(
                 self.probe_wait
@@ -378,14 +364,55 @@ impl Watch {
                     .clamp(0.0, 86400.0),
             ));
             self.revive_chief();
+            self.find_added(offers, &mut limited, &mut tails);
         }
         say("limit cleared");
+        self.find_added(offers, &mut limited, &mut tails);
         for id in limited {
             if offers {
                 self.resume_unless_moved(&id);
             } else {
                 self.resume(&id);
             }
+        }
+    }
+
+    /// Appends each running session newly showing a limit, and its screen tail.
+    fn find_limited(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
+        for id in sessions_where(Mode::Running) {
+            if limited.contains(&id) {
+                continue;
+            }
+            let tail = screen_tail(&id);
+            if !LIMIT.is_match(&tail) {
+                // A leftover offer must not count for a later limit.
+                if offers && !tail.is_empty() {
+                    switch::withdraw(&id);
+                }
+                continue;
+            }
+            let key = format!("{id} {}", cksum(tail.as_bytes()));
+            // A restart mid-wait must pick an offered session up again.
+            if self.store.read("seen").contains(&key) && !(offers && switch::offered(&id).is_some())
+            {
+                continue;
+            }
+            self.store.append("seen", key);
+            limited.push(id);
+            tails.push(tail);
+        }
+    }
+
+    /// [`Self::find_limited`] during a wait: the limit is already confirmed.
+    fn find_added(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
+        let known = limited.len();
+        self.find_limited(offers, limited, tails);
+        if limited.len() > known {
+            say(&format!(
+                "limit confirmed for {}",
+                limited[known..].join(" ")
+            ));
+            offer_all(offers, &limited[known..], &tails[known..]);
         }
     }
 

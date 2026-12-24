@@ -158,10 +158,11 @@ retry_pending() {
 	mv "$next" "$PENDING"
 }
 
-scan_limits() {
-	local limited=() id tail_text key
-	retry_pending
+# Appends each newly limited session to the caller's `limited`.
+find_limited() {
+	local id tail_text key
 	for id in $(sessions_where running); do
+		case " ${limited[*]:-} " in *" $id "*) continue ;; esac
 		tail_text=$(agent-manager read "$id" 2>/dev/null | tail -15)
 		printf '%s' "$tail_text" | grep -qiE "$LIMIT_RE" || continue
 		key="$id $(printf '%s' "$tail_text" | cksum | cut -d' ' -f1)"
@@ -169,6 +170,17 @@ scan_limits() {
 		echo "$key" >>"$SEEN"
 		limited+=("$id")
 	done
+}
+
+# Says which sessions find_limited added since `limited` held $1.
+say_added() {
+	[ "${#limited[@]}" -le "$1" ] || echo "$(stamp) limit confirmed for ${limited[*]:$1}"
+}
+
+scan_limits() {
+	local limited=() id known
+	retry_pending
+	find_limited
 	[ "${#limited[@]}" -gt 0 ] || return 0
 	if limit_cleared; then
 		echo "$(stamp) limit text in ${limited[*]}, but the probe passed: ignored"
@@ -178,8 +190,14 @@ scan_limits() {
 	until limit_cleared; do
 		sleep "$PROBE_WAIT"
 		revive_chief
+		known=${#limited[@]}
+		find_limited
+		say_added "$known"
 	done
 	echo "$(stamp) limit cleared"
+	known=${#limited[@]}
+	find_limited
+	say_added "$known"
 	for id in "${limited[@]}"; do
 		if send_continue "$id"; then
 			echo "$(stamp) resumed $id"

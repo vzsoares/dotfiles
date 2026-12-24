@@ -203,7 +203,10 @@ fn off_runs_exactly_todays_commands() {
         "claude -p --model haiku Reply with the single word OK.",
         "claude -p --model haiku Reply with the single word OK.",
         "agent-manager sessions --json",
+        // The rescans, during the wait and after it.
+        "agent-manager sessions --json",
         "claude -p --model haiku Reply with the single word OK.",
+        "agent-manager sessions --json",
         SEND,
         "zen-rotate tick",
         "zen-inbox delivery scan",

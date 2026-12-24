@@ -1,0 +1,28 @@
+{
+  "exit": 0,
+  "stdout": "HH:MM limit confirmed for s1; probing every 0s\nHH:MM limit confirmed for s2\nHH:MM limit cleared\nHH:MM resumed s1\nHH:MM resumed s2\n",
+  "stderr": "",
+  "files": {
+    "home/rw/seen": "s1 2722084335\ns2 2722084335\n",
+    "home/rw/pending": ""
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [read] [s1]",
+    "agent-manager [read] [s2]",
+    "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
+    "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [read] [s2]",
+    "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [send] [s1] [The Claude usage limit has reset. Continue exactly where you left off.]",
+    "agent-manager [send] [s2] [The Claude usage limit has reset. Continue exactly where you left off.]",
+    "zen-rotate [tick]",
+    "zen-inbox [delivery] [scan]"
+  ],
+  "http": [],
+  "db": null
+}

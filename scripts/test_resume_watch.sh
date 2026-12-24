@@ -24,11 +24,13 @@ send)
 *) echo "$*" >>"$STUB_DIR/calls" ;;
 esac
 STUB
-# Fails the first STUB_PROBE_FAILS probes, then passes.
+# Fails the first STUB_PROBE_FAILS probes, then passes. At probe STUB_LATE_AT
+# (from 0) session w2 starts showing the limit.
 cat >"$TMP/bin/claude" <<'STUB'
 #!/usr/bin/env bash
 n=$(cat "$STUB_DIR/probes" 2>/dev/null || echo 0)
 echo $((n + 1)) >"$STUB_DIR/probes"
+[ "$n" != "${STUB_LATE_AT:-}" ] || echo "usage limit reached" >"$STUB_DIR/screen-w2"
 if [ "$n" -lt "${STUB_PROBE_FAILS:-0}" ]; then echo "usage limit reached"; else echo OK; fi
 STUB
 # Records the probe count at each tick; STUB_ROTATE_FAIL makes it fail.
@@ -112,6 +114,18 @@ STUB_PROBE_FAILS=2 bash "$WATCH" --once >/dev/null
 if [ "$(calls)" = "send w1 The Claude usage limit has reset. Continue exactly where you left off." ]; then ok "failing then passing probe resumes only the limited session"; else bad "failing then passing probe resumes only the limited session"; fi
 
 SEND="send w1 The Claude usage limit has reset. Continue exactly where you left off."
+# While the watcher waits (1), and between its last failed probe and the pass (2).
+for at in 1 2; do
+	reset
+	echo '[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false},
+{"id":"w2","name":"worker","tool":"claude","running":true,"archived":false}]' >"$STUB_DIR/sessions.json"
+	echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
+	echo "all quiet" >"$STUB_DIR/screen-w2"
+	STUB_PROBE_FAILS=2 STUB_LATE_AT=$at bash "$WATCH" --once >/dev/null
+	if [ "$(calls)" = "$SEND
+${SEND/w1/w2}" ]; then ok "a session limited at probe $at of a wait is resumed too"; else bad "a session limited at probe $at of a wait is resumed too"; fi
+done
+
 RUNNING='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false}]'
 
 reset
