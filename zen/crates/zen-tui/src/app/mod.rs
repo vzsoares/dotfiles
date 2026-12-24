@@ -457,7 +457,7 @@ pub(crate) struct App {
     blocks: Vec<String>,
     yank: bool,
     copied: String,
-    /// The question on screen has no row marked: an arrow or a letter picks.
+    /// The question changed while open, so no row is marked until a key picks.
     unmarked: bool,
     /// The --agent-runs ask whose block was just copied, and its rev: the
     /// next key answers "Did you run it?".

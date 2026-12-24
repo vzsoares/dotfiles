@@ -38,7 +38,7 @@ fn enter_records_the_recommended_option_wherever_it_is() {
         return;
     }
     let abc: &[&str] = &["a", "b", "c"];
-    for (rec, want) in [("a", "a"), ("b", "b"), ("c", "c")] {
+    for (rec, want) in [("a", "a"), ("b", "b"), ("c", "c"), ("", "a")] {
         let mut d = asks(
             &format!("rec-{rec}"),
             &[("7.1", abc, rec), ("7.2", abc, rec)],
@@ -62,38 +62,98 @@ fn enter_records_the_recommended_option_wherever_it_is() {
 }
 
 #[test]
-fn without_a_recommendation_nothing_is_marked_until_a_key_picks() {
-    if !pinned("faults::without_a_recommendation_nothing_is_marked_until_a_key_picks") {
+fn without_a_recommendation_the_first_option_is_selected_not_recommended() {
+    if !pinned("faults::without_a_recommendation_the_first_option_is_selected_not_recommended") {
         return;
     }
     let abc: &[&str] = &["a", "b", "c"];
     let mut d = asks("no-rec", &[("7.1", abc, ""), ("7.2", abc, "")]);
     d.focus_on("spec-s1");
     d.keys(&["enter", "enter"]);
-    let say = "nothing marked: ↑↓ or a letter picks";
-    d.shows(say);
-    d.hides("› ");
-    d.key("enter");
-    assert_eq!(
-        d.app.p.as_ref().map(|p| &*p.cur),
-        Some("7.1"),
-        "{}",
-        d.view()
-    );
-    assert!(d.db(|ib| ib.drafts()).is_empty(), "{}", d.view());
-    // Either arrow marks the first option.
-    d.key("up");
     d.shows("› a");
-    d.hides(say);
-    d.keys(&["down", "enter"]);
-    d.hides("› ");
-    d.key("c");
+    d.hides("← rec");
+    assert!(d.db(|ib| ib.drafts()).is_empty(), "{}", d.view());
+    d.keys(&["enter", "down", "enter"]);
+    d.shows("Review: Send records");
     let got = d.db(|ib| ib.drafts());
     let picked = |id| got.get(id).map(|x| &*x.option);
-    assert_eq!((picked("7.1"), picked("7.2")), (Some("b"), Some("c")));
+    assert_eq!((picked("7.1"), picked("7.2")), (Some("a"), Some("b")));
+    // Enter staged them; only the review sends.
+    assert_eq!(d.ask("7.1").status, "open");
     // A drafted question is marked on its draft again.
     d.key("left");
-    d.shows("› c");
+    d.shows("› b");
+}
+
+#[test]
+fn an_ask_amended_on_screen_waits_for_a_key_before_enter_picks() {
+    if !pinned("faults::an_ask_amended_on_screen_waits_for_a_key_before_enter_picks") {
+        return;
+    }
+    let abc: &[&str] = &["a", "b", "c"];
+    let mut d = asks("amended-open", &[("7.1", abc, ""), ("7.2", abc, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.sql("UPDATE decision_options SET text = 'something else' WHERE decision_id = '7.1' AND letter = 'a'");
+    d.sql("UPDATE decisions SET rev = 2 WHERE id = '7.1'");
+    d.shows("changed while open: ↑↓ or a letter picks");
+    d.hides("› ");
+    d.key("enter");
+    d.shows("Question 7.1?");
+    assert!(d.db(|ib| ib.drafts()).is_empty(), "{}", d.view());
+    d.key("down");
+    d.shows("› a");
+    d.hides("changed while open");
+    d.key("enter");
+    d.shows("Question 7.2?");
+    assert_eq!(d.db(|ib| ib.drafts()).get("7.1").map(|x| x.rev), Some(2));
+}
+
+#[test]
+fn enter_on_a_preselected_approve_or_done_still_takes_a_typed_y() {
+    if !pinned("faults::enter_on_a_preselected_approve_or_done_still_takes_a_typed_y") {
+        return;
+    }
+    let mut d = asks(
+        "no-rec-confirm",
+        &[("7.1", &["a", "b"], ""), ("7.2", &["a", "b"], "")],
+    );
+    d.sql("UPDATE decision_options SET text = 'Done' WHERE decision_id = '7.1' AND letter = 'a'");
+    d.sql("UPDATE decisions SET kind = 'manual' WHERE id = '7.1'");
+    d.sql(
+        "UPDATE decision_options SET text = 'Approve' WHERE decision_id = '7.2' AND letter = 'a'",
+    );
+    d.sql(
+        "INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd) VALUES \
+         ('7.2','push','dotfiles','master','0123456789abcdef0123456789abcdef01234567','')",
+    );
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    for (id, ask) in [("7.1", "Did you run it? type y"), ("7.2", "Approve? y/N")] {
+        d.shows(&format!("Question {id}?"));
+        d.shows("› a");
+        d.key("enter");
+        d.shows(ask);
+        // Enter is not the y.
+        d.key("enter");
+        assert!(d.app.picks.is_empty(), "{}", d.view());
+        d.shows(&format!("Question {id}?"));
+        d.key("right");
+    }
+}
+
+#[test]
+fn enter_on_a_free_text_ask_answers_nothing() {
+    if !pinned("faults::enter_on_a_free_text_ask_answers_nothing") {
+        return;
+    }
+    let mut d = asks("free-only", &[("7.1", &[], "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.shows("› Free text");
+    d.keys(&["enter", "enter", "enter"]);
+    assert!(d.db(|ib| ib.drafts()).is_empty(), "{}", d.view());
+    assert_eq!(d.ask("7.1").status, "open");
 }
 
 #[test]

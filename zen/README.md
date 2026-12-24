@@ -215,8 +215,8 @@ terminals. Model and effort need no guard.
   ask once while confirmed picks are not sent.
 - **Review all and help.** `o` there opens only the marked question's pictures.
   `?` on a question too tall for the pane scrolls to the help.
-- **No recommendation.** No option is marked and Enter does nothing until an
-  arrow or a letter picks.
+- **Changed while open.** A question amended under the cursor marks no row until
+  an arrow or a letter picks, so Enter cannot take a text nobody saw.
 - **After a copied command.** Any key but `y` only closes "Did you run it?".
 - **Leaving after a confirmed Approve or Done.** It stays picked, in memory
   only, until the panel quits; `n` on its confirm drops it.
@@ -240,7 +240,7 @@ terminals. Model and effort need no guard.
   items hang under their text, tables are as wide as their content, and lines do
   not break at hyphens.
 
-- **Picks and replies.** The cursor starts on the recommended option; review
+- **Picks and replies.** The cursor starts on the recommended option, else the first; review
   warns before an answer is held; `esc` closes the help first; leaving a reply
   opened with `f` returns to its row; after a send the `sent` line stays, and the
   panel moves on only once that session has nothing open; note ids, agents' tmux

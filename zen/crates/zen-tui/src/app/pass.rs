@@ -47,6 +47,8 @@ pub(super) struct Pass {
     pub order: Vec<String>,
     pub cur: String,
     pub staged: HashMap<String, Draft>,
+    /// The rev of each question as last put on screen.
+    seen: HashMap<String, i64>,
     pub notes: Vec<String>,
     recorded: Vec<String>,
     /// Closed while the walk ran, or since an earlier one.
@@ -222,8 +224,13 @@ impl App {
                 p.order.push(d.id);
             }
         }
+        let cur = p.cur.clone();
         self.p = Some(p);
         self.remember();
+        if self.amended_since_shown(&cur) {
+            self.unmarked = true;
+            self.cursor = 0;
+        }
         match self.scr {
             // Typed text stays on screen: the box says it cannot be saved.
             Screen::Free if cur_gone && self.ta.value() != self.free_was && !self.ta.is_blank() => {
@@ -403,6 +410,7 @@ impl App {
         self.cursor = 0;
         self.scroll = 0;
         self.walk_scroll = 0;
+        self.unmarked = self.amended_since_shown(id);
         let Some(d) = self.decision(id) else {
             return;
         };
@@ -416,8 +424,18 @@ impl App {
         };
         let menu = question_menu(d, self.locked(d));
         let at = menu.iter().position(|it| it.value == want);
-        self.unmarked = at.is_none() && unpicked(&menu);
-        self.cursor = at.unwrap_or(0);
+        self.cursor = if self.unmarked { 0 } else { at.unwrap_or(0) };
+    }
+
+    /// Whether `id` was amended since this walk last put it on screen.
+    fn amended_since_shown(&mut self, id: &str) -> bool {
+        let rev = self.decision(id).map(|d| d.rev);
+        let (Some(p), Some(rev)) = (&mut self.p, rev) else {
+            return false;
+        };
+        p.seen
+            .insert(id.to_owned(), rev)
+            .is_some_and(|was| was != rev)
     }
 
     /// Shows the next or previous open question; the review counts as past
@@ -1206,13 +1224,6 @@ fn pick(letter: &str, rev: i64) -> Draft {
 /// Whether ask `id` (`<task>.<n>`) belongs to `task`.
 fn of_task(id: &str, task: &str) -> bool {
     id.rsplit_once('.').is_some_and(|(t, _)| t == task)
-}
-
-/// Whether a question that names no row, one with no recommendation, starts
-/// with nothing marked: Enter must not answer it.
-fn unpicked(menu: &[Item]) -> bool {
-    let answers = |it: &Item| !matches!(&*it.value, "free" | "skip" | "talk" | "full" | "back");
-    menu.first().is_some_and(answers)
 }
 
 /// Whether an answer is too long for its message, which then ends in a pointer

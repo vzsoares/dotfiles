@@ -665,7 +665,7 @@ impl App {
         }
         let mut parts = Vec::new();
         if self.unmarked {
-            parts.push("nothing marked: ↑↓ or a letter picks".into());
+            parts.push("changed while open: ↑↓ or a letter picks".into());
         }
         let (_, text) = self.draft_text(d);
         if !text.is_empty() {
