@@ -565,7 +565,7 @@ that is not UTF-8 is stored with U+FFFD, and an argument that is not UTF-8 exits
 2 (`arguments must be UTF-8`). `--prod run` vets `--cmd` with the
 `unicode.IsPrint` table
 (Unicode 15.0.0, `crates/zen-inbox/src/print_ranges.rs`).
-`ZEN_INBOX_NOW` (RFC 3339) pins its clock and `ZEN_INBOX_NO_SPAWN` stops the
+`ZEN_INBOX_NOW` (RFC 3339) pins its clock when `ZEN_FLOW_DB` is set, and `ZEN_INBOX_NO_SPAWN` stops the
 background lookup. The bell for a paste still stuck after an answer is sent runs
 as a detached child process.
 

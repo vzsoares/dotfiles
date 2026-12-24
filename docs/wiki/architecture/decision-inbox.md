@@ -225,12 +225,14 @@ refused (withdraw and re-ask), so the bindings cannot drift from the question.
 ask for the same repo and branch (`withdrawn`, with `replaced_by` set to the new id) and
 files the new one in the same transaction. The new context starts with `Replaces 1331.12
 (#1331)`, plus `; also covers #1290` for tasks whose asks the old one had replaced. The
-same commit as the open ask files nothing: it prints the open id, with a line on stderr,
-exit 0. An answered ask is never touched, and only `push` replaces. Another session's
-asker gets one message: `1331.12 was replaced by 1408.3; your commit is in that push.` If
+same commit as the open ask files nothing when the new one adds no context, body or file:
+it prints the open id, with a line on stderr, exit 0. The answer then goes only to the
+session that filed the open ask, so the second one has to look the id up. When it does add
+something, such as the hook's `force push over …`, it replaces the open ask and keeps that
+one's context and body under `From <id>:`. An answered ask is never touched, and only `push` replaces. Another session's
+asker gets one message: `1331.12 was replaced by 1408.3; check that your commit is in it.` If
 that send fails or the asker is down, the ask is still filed, stderr says so and Delivery
-lists the message. The text takes the old commit for part of the new one; nothing checks
-that. `show`, the panel and the approval refusals say `replaced by <id>`; an Approve given
+lists the message. zen-inbox does not compare the commits. `show`, the panel and the approval refusals say `replaced by <id>`; an Approve given
 while the ask is replaced is refused like any changed ask.
 
 **Release asks are checked against the repo's release branch (#1408).** `--prod release`
@@ -254,8 +256,11 @@ one-line reason on stderr, 2 usage, 4 db. `--by` defaults to
 **An approval lasts 12 hours (#1408).** Every kind can be used until 12 hours after its
 answer; then `use` and `check`, by id or `--match`, exit 1 and change nothing: `approval
 1408.3: approved at 2026-11-10 08:00 -03:00, and an approval lasts 12 hours; file the ask
-again`. An answer time that is missing, unreadable or over 12 hours ahead is refused too.
-A release used in time may push later. `--match` passes over expired approvals.
+again`. A time that is missing, unreadable or over 5 minutes ahead of the clock is refused
+too. `--match` passes over expired approvals. A used release has 12 hours from its use to
+push; then `approval pending` drops it, `approval push` refuses (`used at …, and a used
+release can push for 12 hours; file the ask again`) and the pre-push hook asks for a
+`--prod push` ask for the exact tip.
 
 `approval use|check --match --action A --repo R --branch B --sha S` takes no id
 (an id together with `--match`, or neither, is exit 2). In one `BEGIN IMMEDIATE`
@@ -265,7 +270,7 @@ does. None → exit 1, `no approved unused ask for <action> <repo> <branch>@<sha
 Concurrent `use --match` calls on one approval: exactly one wins.
 
 `approval pending --repo R --branch B` is read-only: one `<id> <approved sha>` line
-per release ask answered `Approve`, used in time and not yet pushed, oldest first; exit 1
+per release ask answered `Approve`, used in the last 12 hours and not yet pushed, oldest first; exit 1
 when none. `approval push <id> --repo R --branch B --sha S [--by who]` records S as
 that release's one push (`pushed_sha`, `pushed_at`, `pushed_by`, default
 `$AGENT_MANAGER_SESSION_ID` else `user`) in one `BEGIN IMMEDIATE`; not answered
@@ -817,7 +822,7 @@ the send's background command), outside the inbox mutex:
 ## Tests
 
 `cd zen && cargo test`: temp db through `ZEN_FLOW_DB`, clock pinned with
-`ZEN_INBOX_NOW`, fake `agent-manager` and friends on PATH. The `inbox-*` parity cases
+`ZEN_INBOX_NOW` (ignored unless `ZEN_FLOW_DB` is set), fake `agent-manager` and friends on PATH. The `inbox-*` parity cases
 compare stdout, stderr, exit code, calls and rows with recorded goldens (macOS only);
 `crates/zen/tests/inbox_gaps.rs` races processes on one db; the panel is driven through
 its update loop against recorded screens.

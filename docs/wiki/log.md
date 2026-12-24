@@ -275,7 +275,7 @@ A new `--prod push` ask replaces the open one for its repo and branch in one tra
 Pages updated: architecture/decision-inbox.md
 
 ## [2026-12-23] feat | Approvals expire after 12 hours (#1408)
-An approved prod ask can be used until 12 hours after its answer; a release used in time may still push later. Refusals name the ask and when it was approved.
+An approved prod ask can be used until 12 hours after its answer; a release used in time has 12 hours from its use to push. Refusals name the ask and when it was approved.
 Pages updated: architecture/decision-inbox.md
 
 ## [2026-12-24] feature | core-heavy takes two repos at once; parity on threads (#858)

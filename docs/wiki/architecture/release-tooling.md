@@ -194,8 +194,8 @@ closed on it. Right after branch resolution, before hooks or any mutating phase:
 - **Push phase.** `phase_push` runs `git push origin <target> --follow-tags` and
   writes nothing to the repo; the pre-push hook finds the used approval in the
   inbox (#796). A failed push says to rerun `--resume`, or to push by hand through
-  the normal gate. Once the hook recorded a push on the approval, a retry needs a
-  `--prod push` ask for the exact tip.
+  the normal gate. Once the hook recorded a push on the approval, or 12 hours after
+  zen-release used it, a retry needs a `--prod push` ask for the exact tip.
 - **Not covered.** Deploys, the `rebase_source` push of the source branch, and an
   agent that edits `zen-flow.db` or the state file by hand.
 
