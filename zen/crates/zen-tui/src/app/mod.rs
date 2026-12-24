@@ -949,7 +949,7 @@ impl App {
     }
 
     /// What waited for the command in flight.
-    fn once_idle(&mut self) {
+    fn once_idle(&mut self, flashed: &str) {
         if !self.busy.is_empty() {
             return;
         }
@@ -969,7 +969,8 @@ impl App {
         );
         if drawn && !self.lost.is_empty() {
             let lost = std::mem::take(&mut self.lost).join("; ");
-            let said = if self.flash.text.is_empty() {
+            // An older flash may still claim the pick.
+            let said = if self.flash.text.is_empty() || self.flash.text == flashed {
                 lost.clone()
             } else {
                 format!("{lost}; {}", self.flash.text)
@@ -1222,10 +1223,11 @@ impl App {
         let (scr, cursor) = (self.scr, self.cursor);
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         let key = matches!(msg, Msg::Term(_));
+        let flashed = self.flash.text.clone();
         self.handle(msg);
         // Read before once_idle, which may move the cursor itself.
         let moved = key && scr == Screen::Delivery && self.cursor != cursor;
-        self.once_idle();
+        self.once_idle(&flashed);
         self.sync_delivery(moved);
         self.quit_once_done();
         if self.scr != scr {

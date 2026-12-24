@@ -118,6 +118,8 @@ fn a_pick_that_goes_stale_off_the_round_says_so() {
     leave(&mut d);
     d.sql("UPDATE decisions SET rev = 2 WHERE id = '10.1'");
     d.shows("10.1 changed: your picked Approve was dropped, confirm it again");
+    // The flash left from before still claims the pick.
+    d.hides("Approve is picked, not sent");
     assert!(!d.app.picks.contains_key("10.1"), "{}", d.view());
     assert_eq!(d.ask("10.1").status, "open");
 }
