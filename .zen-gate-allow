@@ -49,3 +49,5 @@ zen/tests/parity/cases/telemetry-sink-task-*.json test-deleted
 zen/tests/parity/golden/macos/telemetry-sink-task-*.json test-deleted
 # #1420: skips only where zen-inbox is not installed; runs on any machine that has it
 scripts/test_night.py skip-focus
+# #1417: the skip is only for a machine without the shell or jq; both cases run on macOS
+scripts/test_human_part.py skip-focus
