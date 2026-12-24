@@ -8,6 +8,7 @@
   "calls": [
     "agent-manager [sessions] [--json]",
     "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
     "agent-manager [send] [c1] [(resent from the cockpit: worker's message 28, meant for audit-1110 (r1), of 11:00) routine result] [--from] [zen-inbox] [--json]"
   ],
   "http": [],

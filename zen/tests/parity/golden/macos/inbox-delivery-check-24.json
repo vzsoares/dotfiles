@@ -5,7 +5,9 @@
   "files": {
     "home/projects/-w-s1/a-s1.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-11-10T11:30:00+00:00\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"[agent-manager] Message from worker: synthetic arrived\"}]}}"
   },
-  "calls": [],
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
   "http": [],
   "db": {
     "attachments": [],

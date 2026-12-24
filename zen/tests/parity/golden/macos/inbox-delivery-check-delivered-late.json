@@ -3,7 +3,9 @@
   "stdout": "delivered\n",
   "stderr": "",
   "files": {},
-  "calls": [],
+  "calls": [
+    "agent-manager [sessions] [--json]"
+  ],
   "http": [],
   "db": {
     "attachments": [],
