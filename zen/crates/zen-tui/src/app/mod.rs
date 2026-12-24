@@ -428,6 +428,8 @@ const ROUND_CHANGED: &str = "the round changed: esc to see it; the note is kept"
 enum Unmarked {
     Amended,
     Arrived,
+    /// It was on screen earlier in this walk.
+    Back,
 }
 
 pub(crate) struct App {

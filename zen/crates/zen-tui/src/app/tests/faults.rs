@@ -2,7 +2,10 @@ use super::*;
 
 /// One open ask per entry, `(id, options, rec)`, all of session s1's task 7.
 fn asks(name: &str, list: &[(&str, &[&str], &str)]) -> Drv {
-    let mut d = Drv::open(name, "");
+    asks_in(Drv::open(name, ""), list)
+}
+
+fn asks_in(mut d: Drv, list: &[(&str, &[&str], &str)]) -> Drv {
     for (seq, (id, options, rec)) in list.iter().enumerate() {
         d.sql(&format!(
             "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, body, context, rec, \
@@ -575,6 +578,39 @@ fn a_question_a_refresh_brings_is_not_selected() {
     d.key("down");
     d.shows("› a");
     d.hides(NEW);
+}
+
+#[test]
+fn a_question_seen_before_is_not_called_new() {
+    if !pinned("faults::a_question_seen_before_is_not_called_new") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    for (w, h) in [(92, 29), (44, 24)] {
+        let asked: &[(&str, &[&str], &str)] = &[
+            ("1417.11", ab, ""),
+            ("1417.12", ab, ""),
+            ("1417.13", ab, ""),
+        ];
+        let mut d = asks_in(
+            Drv::new(&format!("seen-before-{w}"), "", w, h, &user()),
+            asked,
+        );
+        d.focus_on("spec-s1");
+        d.keys(&["enter", "enter", "right"]);
+        d.shows("Question 1417.12?");
+        d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '1417.12'");
+        d.shows("Question 1417.11?");
+        d.shows("back to 1417.11: arrow or a letter picks");
+        d.hides(NEW);
+        d.fits("back to a question");
+        enter_does_nothing(&mut d);
+        d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '1417.11'");
+        d.shows("Question 1417.13?");
+        d.shows(NEW);
+        d.hides("back to");
+        enter_does_nothing(&mut d);
+    }
 }
 
 #[test]

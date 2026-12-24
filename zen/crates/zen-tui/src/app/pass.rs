@@ -49,6 +49,8 @@ pub(super) struct Pass {
     pub staged: HashMap<String, Draft>,
     /// The rev of each question as last put on screen.
     seen: HashMap<String, i64>,
+    /// Whether the question on screen was there before in this walk.
+    back: bool,
     pub notes: Vec<String>,
     recorded: Vec<String>,
     /// Closed while the walk ran, or since an earlier one.
@@ -546,7 +548,12 @@ impl App {
         if (now.0, &now.1) == (scr, &cur) || !matches!(now.0, Screen::Walk | Screen::Review) {
             return;
         }
-        self.unmarked.get_or_insert(Unmarked::Arrived);
+        let back = now.0 == Screen::Walk && self.p.as_ref().is_some_and(|p| p.back);
+        self.unmarked.get_or_insert(if back {
+            Unmarked::Back
+        } else {
+            Unmarked::Arrived
+        });
         self.cursor = 0;
     }
 
@@ -565,6 +572,9 @@ impl App {
         self.cursor = 0;
         self.scroll = 0;
         self.walk_scroll = 0;
+        if let Some(p) = &mut self.p {
+            p.back = p.seen.contains_key(id);
+        }
         self.unmarked = self.amended_since_shown(id).then_some(Unmarked::Amended);
         let Some(d) = self.decision(id) else {
             return;

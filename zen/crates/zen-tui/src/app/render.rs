@@ -698,6 +698,9 @@ impl App {
                 parts.push("changed while open: ↑↓ or a letter picks".into());
             }
             Some(Unmarked::Arrived) => parts.push("new question: arrow or a letter picks".into()),
+            Some(Unmarked::Back) => {
+                parts.push(format!("back to {}: arrow or a letter picks", d.id));
+            }
             None => {}
         }
         let (_, text) = self.draft_text(d);
