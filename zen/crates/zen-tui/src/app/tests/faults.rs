@@ -516,3 +516,19 @@ fn asked_help_comes_into_view_on_any_screen() {
     d.resize(44, 10);
     seen(&mut d, super::super::layout::help_tail(Screen::Review));
 }
+
+#[test]
+fn a_on_a_thread_of_notes_says_why_nothing_opens() {
+    if !pinned("faults::a_on_a_thread_of_notes_says_why_nothing_opens") {
+        return;
+    }
+    let mut d = Drv::open("notes-only", "");
+    d.sql(
+        "INSERT INTO notes (id, task, session_id, session_name, title, body, created_at, read_at) VALUES \
+         (1,'42','c1','chief','Setup finished','All good.','2026-12-01T11:00:00+00:00',''), \
+         (2,'42','c1','chief','Second step','Done too.','2026-12-01T11:10:00+00:00','')",
+    );
+    d.focus_on("#42 ");
+    d.key("a");
+    d.shows("#42 has no open ask to answer");
+}

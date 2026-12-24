@@ -910,6 +910,8 @@ impl App {
             "a" if header => {
                 if let Some(r) = t.rows.first() {
                     self.answer_session(&r.session_id, Some(t.task.clone()));
+                } else {
+                    self.say(format!("#{} has no open ask to answer", t.task), false);
                 }
             }
             "m" if header => {
