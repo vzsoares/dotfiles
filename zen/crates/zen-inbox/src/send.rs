@@ -97,12 +97,16 @@ fn not_prod(col: &str) -> String {
 }
 
 /// A held answer with no open non-prod ask of its session and task to wait for.
-/// An ask filed `--after` the answered one does not count: the answer opened it.
+/// One filed `--after` a step whose answer is itself held here does not count:
+/// that answer opened it, so what was answered with it goes too.
 fn free_sql() -> String {
     format!(
         "delivery = 'held' AND NOT EXISTS (SELECT 1 FROM decisions o \
          WHERE o.session_id = decisions.session_id AND o.task = decisions.task \
-         AND o.status = 'open' AND o.after_id != decisions.id AND {})",
+         AND o.status = 'open' AND {} \
+         AND NOT EXISTS (SELECT 1 FROM decisions h WHERE h.id = o.after_id \
+         AND h.session_id = decisions.session_id AND h.task = decisions.task \
+         AND h.delivery = 'held'))",
         not_prod("o.id")
     )
 }
@@ -492,7 +496,7 @@ impl Inbox {
     }
 
     /// The open non-prod asks of one session in one task, without those that
-    /// only follow the `answers`.
+    /// one of the `answers` opened.
     fn open_ids(&self, sid: &str, task: &str, answers: &[&str]) -> Result<Vec<String>> {
         let mut ds = self.select(
             &format!(
@@ -501,7 +505,7 @@ impl Inbox {
             ),
             [sid, task],
         )?;
-        ds.retain(|o| answers.is_empty() || answers.iter().any(|a| *a != o.after_id));
+        ds.retain(|o| !answers.contains(&o.after_id.as_str()));
         Ok(ids(&ds))
     }
 

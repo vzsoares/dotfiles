@@ -136,3 +136,39 @@ fn done_reaches_the_asker_though_it_opened_its_next_ask() {
     assert!(!sends[0].1.contains("Left open"), "{sends:?}");
     assert_eq!(d.ask("7.1").delivery, "sent");
 }
+
+#[test]
+fn both_answers_of_a_send_go_though_one_opened_the_next_ask() {
+    if !pinned("after::both_answers_of_a_send_go_though_one_opened_the_next_ask") {
+        return;
+    }
+    for kind in ["manual", ""] {
+        let mut d = Drv::open(&format!("after-both-{kind}"), "");
+        let ask = |seq: u8, kind: &str, status: &str, after: &str| {
+            format!(
+                "INSERT INTO decisions (id, task, seq, session_id, session_name, question, kind, status, after_id, created_at, updated_at) \
+                 VALUES ('7.{seq}', '7', {seq}, 's1', 'spec-s1', 'Step {seq}?', '{kind}', '{status}', '{after}', '2026-12-01T11:00:00+00:00', ''); \
+                 INSERT INTO decision_options VALUES ('7.{seq}', 'a', 'Done'), ('7.{seq}', 'b', 'Later');"
+            )
+        };
+        d.sql_all(
+            &[
+                ask(1, "", "open", ""),
+                ask(2, kind, "open", ""),
+                ask(3, "", "blocked", "7.2"),
+            ]
+            .concat(),
+        );
+        d.focus_on("#7");
+        d.keys(&["enter", "enter", "a", "a"]);
+        if kind == "manual" {
+            d.key("type:y");
+        }
+        d.shows("Review: Send");
+        d.key("enter");
+        assert_eq!(d.ask("7.3").status, "open", "{}", d.view());
+        let sent = ["7.1", "7.2"].map(|id| d.ask(id).delivery);
+        assert_eq!(sent, ["sent", "sent"], "{kind}: {}", d.view());
+        assert_eq!(d.fake.w().sends.len(), 1);
+    }
+}

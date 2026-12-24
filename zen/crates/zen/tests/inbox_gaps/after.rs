@@ -754,3 +754,29 @@ fn a_pass_and_a_run_at_once_open_the_ask_once() {
     );
     assert!(s.told().matches("stays hidden").count() <= 1);
 }
+
+#[test]
+fn an_ask_opened_by_one_of_two_answers_holds_neither() {
+    let s = Sandbox::new("after-two-answers");
+    let port = s.file("s1", "9", "Which port?", &[]);
+    let step = s.file("s1", "9", "Install it", &[]);
+    let next = s.after(&step);
+    let o = s.run("", &["answer", &port, "--text", "80"]);
+    assert_eq!(o, format!("held until {step}"));
+    let o = s.run("", &["answer", &step, "--text", "yes"]);
+    assert!(o.contains("sent 9.1, 9.2 to"), "{o}");
+    assert_eq!(s.lines("sends"), ["s1"]);
+    assert_eq!(s.status(&next), "open");
+
+    // A step on its way, or already sent, frees no later answer.
+    let later = s.file("s1", "9", "Which colour?", &[]);
+    s.run("", &["answer", &later, "--text", "red"]);
+    for delivery in ["sending", "sent"] {
+        s.sql(&format!(
+            "UPDATE decisions SET delivery = '{delivery}', updated_at = '{NOW}' WHERE id = '{step}'"
+        ));
+        s.run_at("", NOW, &["retry", "s1"]);
+        s.pass(NOW);
+        assert_eq!(s.lines("sends").len(), 1, "{delivery}");
+    }
+}
