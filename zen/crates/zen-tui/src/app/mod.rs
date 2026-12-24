@@ -1110,8 +1110,13 @@ impl App {
             self.user.store(false, Ordering::Relaxed);
             self.cockpit = false;
             self.prod_block.clone_from(&why);
+            let lost = if self.picks.is_empty() {
+                ""
+            } else {
+                "; your picked Approve or Done was dropped, not sent"
+            };
             self.unstage_confirmed();
-            format!("cockpit no longer verified: {why}")
+            format!("cockpit no longer verified: {why}{lost}")
         } else {
             format!("cockpit check failed: {why}; try again")
         };

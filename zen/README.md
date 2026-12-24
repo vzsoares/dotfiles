@@ -219,7 +219,9 @@ terminals. Model and effort need no guard.
   an arrow or a letter picks, so Enter cannot take a text nobody saw.
 - **After a copied command.** Any key but `y` only closes "Did you run it?".
 - **Leaving after a confirmed Approve or Done.** It stays picked, in memory
-  only, until the panel quits; `n` on its confirm drops it.
+  only, until the panel quits; `n` on its confirm drops it. Skip keeps it and
+  says so. Another answer, an amend, a close elsewhere or a refused cockpit check
+  drops it, and the panel says that too.
 - **After a send.** A thread's round ends on its thread (from the list's thread
   header, on the list). A session's round stays on the session while it has an
   open ask, a skipped one included. An answer too long for its message says the

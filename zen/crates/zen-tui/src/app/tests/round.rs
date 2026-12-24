@@ -69,6 +69,60 @@ fn leave(d: &mut Drv) {
 }
 
 #[test]
+fn skipping_a_confirmed_pick_keeps_it_and_says_so() {
+    if !pinned("round::skipping_a_confirmed_pick_keeps_it_and_says_so") {
+        return;
+    }
+    for (manual, id, said) in [(false, "10.1", "Approve"), (true, "20.1", "Done")] {
+        // The key, and the Skip row under the cursor.
+        for keys in [&["s"][..], &["down", "down", "down", "enter"]] {
+            let mut d = confirm_again(&format!("round-skip-{said}-{}", keys.len()), manual);
+            d.key("esc");
+            d.shows(&format!("Question {id}?"));
+            d.keys(keys);
+            d.shows(&format!(
+                "{id} {said} stays picked, not sent yet; a then n drops it"
+            ));
+            assert!(d.app.picks.contains_key(id), "{}", d.view());
+            assert_eq!(
+                d.app.p.as_ref().map(|p| p.answers()),
+                Some(2),
+                "{}",
+                d.view()
+            );
+            // Nothing went out, and nothing was recorded.
+            assert_eq!(d.ask(id).status, "open");
+        }
+    }
+}
+
+#[test]
+fn another_answer_over_a_confirmed_pick_says_it_is_dropped() {
+    if !pinned("round::another_answer_over_a_confirmed_pick_says_it_is_dropped") {
+        return;
+    }
+    let mut d = confirm_again("round-replace", false);
+    d.keys(&["esc", "b"]);
+    d.shows("10.1 Approve dropped: your new answer replaces it");
+    assert!(!d.app.picks.contains_key("10.1"), "{}", d.view());
+}
+
+#[test]
+fn a_pick_that_goes_stale_off_the_round_says_so() {
+    if !pinned("round::a_pick_that_goes_stale_off_the_round_says_so") {
+        return;
+    }
+    let mut d = one_session("round-stale-said", &user());
+    full_round(&mut d);
+    d.keys(&["a", "y"]);
+    leave(&mut d);
+    d.sql("UPDATE decisions SET rev = 2 WHERE id = '10.1'");
+    d.shows("10.1 changed: your picked Approve was dropped, confirm it again");
+    assert!(!d.app.picks.contains_key("10.1"), "{}", d.view());
+    assert_eq!(d.ask("10.1").status, "open");
+}
+
+#[test]
 fn a_confirmed_pick_stays_picked_after_leaving_the_round() {
     if !pinned("round::a_confirmed_pick_stays_picked_after_leaving_the_round") {
         return;
@@ -184,6 +238,7 @@ fn a_kept_pick_drops_when_amended_closed_or_refused() {
     d.fake.w().verdict = Some((Cockpit::Refused, "not the cockpit".into()));
     d.keys(&["enter"]);
     assert!(d.app.picks.is_empty());
+    d.shows("your picked Approve or Done was dropped, not sent");
     assert_eq!(d.ask("10.1").status, "open");
     leave(&mut d);
     full_round(&mut d);

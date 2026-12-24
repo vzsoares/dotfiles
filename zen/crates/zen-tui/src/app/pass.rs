@@ -538,7 +538,12 @@ impl App {
             self.picks.insert(id.clone(), s);
             self.queue_draft(DraftOp::Delete(id));
         } else {
-            self.picks.remove(&id);
+            if let Some(old) = self.picks.remove(&id) {
+                let said = self
+                    .decision(&id)
+                    .map_or("", |d| d.option_text(&old.option));
+                self.copied = format!("{id} {said} dropped: your new answer replaces it");
+            }
             self.drafts.insert(id.clone(), s.clone());
             self.queue_draft(DraftOp::Save(id, s));
         }
@@ -588,11 +593,33 @@ impl App {
         self.write_drafts();
     }
 
-    /// Forgets the confirmed picks whose ask was amended or closed.
+    /// Forgets the confirmed picks whose ask was amended or closed, and says
+    /// which. A send in flight reports its own.
     pub(super) fn drop_stale_picks(&mut self) {
         let open = &self.snap.open;
-        self.picks
-            .retain(|id, s| open.iter().any(|d| d.id == *id && d.rev == s.rev));
+        let stale: Vec<(String, Draft)> = self
+            .picks
+            .iter()
+            .filter(|(id, s)| !open.iter().any(|d| d.id == **id && d.rev == s.rev))
+            .map(|(id, s)| (id.clone(), s.clone()))
+            .collect();
+        let mut said = Vec::new();
+        for (id, s) in stale {
+            self.picks.remove(&id);
+            let now = self.snap.open.iter().find(|d| d.id == id);
+            let how = if now.is_some() { "changed" } else { "closed" };
+            let label = self
+                .decision(&id)
+                .map_or("answer", |d| d.option_text(&s.option));
+            said.push(format!(
+                "{id} {how}: your picked {label} was dropped, confirm it again"
+            ));
+        }
+        if !said.is_empty() && self.busy.is_empty() {
+            said.sort();
+            self.copied = said.join("; ");
+            self.say(self.copied.clone(), false);
+        }
     }
 
     /// Forgets the staged and kept picks that rested on the cockpit check.
@@ -668,8 +695,12 @@ impl App {
     }
 
     pub(super) fn on_sent(&mut self, m: Sent) {
-        self.busy.clear();
+        // Before the snapshot: what this send recorded is not a lost pick.
+        for id in m.recorded.iter().chain(&m.closed) {
+            self.picks.remove(id);
+        }
         self.take(m.snap);
+        self.busy.clear();
         let ok = m.res.as_ref().is_some_and(|r| r.ok || r.waiting);
         let noted = self.p.as_ref().is_some_and(|p| !p.note.is_empty());
         let Some(p) = &mut self.p else {
@@ -857,11 +888,26 @@ impl App {
         match choice.as_str() {
             "" => {}
             "back" => self.open_jump(),
-            "skip" => self.stage(Draft {
-                kind: "skip".into(),
-                rev: d.rev,
-                ..Draft::default()
-            }),
+            // A skip never drops a confirmed pick: only n on its confirm does.
+            "skip" => match self.picks.get(&d.id).filter(|s| s.rev == d.rev) {
+                Some(s) => {
+                    let (s, said) = (s.clone(), d.option_text(&s.option).to_owned());
+                    let kept = format!(
+                        "{} {said} stays picked, not sent yet; {} then n drops it",
+                        d.id, s.option
+                    );
+                    if let Some(p) = &mut self.p {
+                        p.staged.insert(d.id.clone(), s);
+                    }
+                    self.advance();
+                    self.copied = kept;
+                }
+                None => self.stage(Draft {
+                    kind: "skip".into(),
+                    rev: d.rev,
+                    ..Draft::default()
+                }),
+            },
             "free" if !locked => self.open_free(&d),
             "free" => {}
             "full" => self.scr = Screen::Full,
