@@ -441,7 +441,7 @@ case("approval-no-sub", ["approval"], stdout="ignore")
 case("approval-unknown-sub", ["approval", "bogus"], stderr=SUSAGE)
 
 # pending
-PEND = (PROD("7.1", answer="a", used_at=T0, used_by="zen-release", created="2026-11-10T10:00:00+00:00")
+PEND = (PROD("7.1", answer="a", answered_at=T0, used_at=T0, used_by="zen-release", created="2026-11-10T10:00:00+00:00")
         + PROD("7.2", answer="a", used_at=T1, used_by="zen-release", sha=SHA2, created="2026-11-10T09:00:00+00:00")
         + PROD("7.3", answer="a", used_at=T1, used_by="zen-release", pushed_at=T1, pushed_sha=SHA, pushed_by="x")
         + PROD("7.4", answer="a")
