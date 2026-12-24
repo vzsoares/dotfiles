@@ -1486,6 +1486,52 @@ fn two_push_asks_replaced_at_once_are_both_named() {
 }
 
 #[test]
+fn the_note_box_keeps_the_keys_and_names_the_replacement() {
+    if !pinned("the_note_box_keeps_the_keys_and_names_the_replacement") {
+        return;
+    }
+    for (w, h) in [(92, 29), (44, 24)] {
+        let mut d = Drv::new(&format!("note-replaced-{w}"), "push", w, h, &user());
+        d.focus_on("#680 ");
+        d.keys(&["enter", "enter", "a", "y", "n", "type:go on"]);
+        replace_push(&mut d);
+        d.keys(&["type: ship a b"]);
+        d.shows("go on ship a b");
+        d.shows("the round changed: esc to see it; the note is kept");
+        d.shows(REPLACED);
+        d.hides("was not sent");
+        d.fits("note box");
+        d.key("ctrl+d");
+        assert_eq!(d.app.scr, Screen::ReviewNote, "{}", d.view());
+        d.key("esc");
+        d.shows("680.2 push");
+        d.shows(REPLACED);
+        d.shows("arrow or a letter picks");
+        assert!(d.fake.w().sends.is_empty());
+        assert_eq!(d.ask("680.2").status, "open");
+    }
+}
+
+#[test]
+fn a_kept_approve_replaced_off_its_round_names_the_replacement() {
+    if !pinned("a_kept_approve_replaced_off_its_round_names_the_replacement") {
+        return;
+    }
+    let mut d = Drv::open("kept-replaced", "push");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y"]);
+    while d.app.scr != Screen::List {
+        d.key("esc");
+    }
+    assert!(d.app.picks.contains_key("680.1") && !d.app.inbox_open);
+    replace_push(&mut d);
+    d.shows(REPLACED);
+    d.hides("680.1 closed");
+    d.hides("Approve is picked");
+    assert!(d.app.picks.is_empty(), "{}", d.view());
+}
+
+#[test]
 fn a_push_ask_replaced_during_its_talk_says_so() {
     if !pinned("a_push_ask_replaced_during_its_talk_says_so") {
         return;

@@ -487,6 +487,8 @@ pub(crate) struct App {
     changed_under_note: bool,
     /// Lines on dropped picks, said once nothing is in flight.
     lost: Vec<String>,
+    /// The same for picks whose ask was replaced, as (old, new).
+    lost_swaps: Vec<(String, String)>,
     /// The ids of the send in flight, which reports on them itself.
     flying: HashSet<String>,
     /// A snapshot arrived while busy, so the screen has not followed it.
@@ -691,6 +693,7 @@ impl App {
             unmarked: None,
             changed_under_note: false,
             lost: Vec::new(),
+            lost_swaps: Vec::new(),
             flying: HashSet::new(),
             skipped_live: false,
             ran_ask: None,
@@ -831,6 +834,7 @@ impl App {
             ids.extend(self.snap.open.iter().map(|d| d.id.clone()));
         }
         ids.extend(self.glance.news().cloned());
+        ids.extend(self.picks.keys().cloned());
         ids.sort_unstable();
         ids.dedup();
         Watch {
@@ -1002,8 +1006,17 @@ impl App {
         }
     }
 
+    /// The last thing that changed the walk, or the session off a walk.
+    fn event(&self) -> String {
+        let last = match &self.p {
+            Some(p) => p.notes.last(),
+            None => self.markers.last(),
+        };
+        last.cloned().unwrap_or_default()
+    }
+
     /// What waited for the command in flight.
-    fn once_idle(&mut self, was: &[String; 2]) {
+    fn once_idle(&mut self, was: &[String; 3]) {
         if !self.busy.is_empty() {
             return;
         }
@@ -1021,10 +1034,15 @@ impl App {
                 | Screen::Walk
                 | Screen::Review
         );
-        if drawn && !self.lost.is_empty() {
-            let lost = std::mem::take(&mut self.lost).join("; ");
+        let lost = if drawn {
+            self.take_lost()
+        } else {
+            String::new()
+        };
+        if !lost.is_empty() {
             // Keep what this update said; an older line may still claim the pick.
-            let now = [&self.flash.text, &self.copied];
+            let event = self.event();
+            let now = [&self.flash.text, &self.copied, &event];
             let new = now
                 .into_iter()
                 .zip(was)
@@ -1312,7 +1330,7 @@ impl App {
         let (scr, cursor) = (self.scr, self.cursor);
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         let key = matches!(msg, Msg::Term(_));
-        let was = [self.flash.text.clone(), self.copied.clone()];
+        let was = [self.flash.text.clone(), self.copied.clone(), self.event()];
         let before = (self.on_screen(), self.shown_rev());
         self.handle(msg);
         // Read before once_idle, which may move the cursor itself.

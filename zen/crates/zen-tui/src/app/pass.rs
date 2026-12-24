@@ -168,6 +168,10 @@ impl Glance {
         since(self.at, now) < Self::LASTS
     }
 
+    fn told(&self, old: &str) -> bool {
+        self.swaps.iter().any(|(o, _)| o == old)
+    }
+
     /// The questions that took a replaced one's place.
     pub(super) fn news(&self) -> impl Iterator<Item = &String> {
         self.swaps.iter().map(|(_, new)| new)
@@ -764,6 +768,11 @@ impl App {
             if self.flying.contains(&id) {
                 continue;
             }
+            if let Some(d) = self.decision(&id).filter(|d| !d.replaced_by.is_empty()) {
+                let swap = self.swap(d);
+                self.lost_swaps.push(swap);
+                continue;
+            }
             // A closed ask is gone from the new snapshot.
             let label = self
                 .decision(&id)
@@ -776,6 +785,18 @@ impl App {
             };
             self.lost.push(line);
         }
+    }
+
+    /// The line on dropped picks, less what the screen has just said itself.
+    pub(super) fn take_lost(&mut self) -> String {
+        let told = self.glance.holds(self.now());
+        let mut swaps = std::mem::take(&mut self.lost_swaps);
+        swaps.retain(|(old, _)| !told || !self.glance.told(old));
+        let mut lost = std::mem::take(&mut self.lost);
+        if !swaps.is_empty() {
+            lost.push(self.tell_swaps(swaps).0);
+        }
+        lost.join("; ")
     }
 
     /// Forgets the staged and kept picks that rested on the cockpit check.

@@ -391,13 +391,12 @@ impl App {
         self.last_event()
     }
 
-    /// The last thing that changed the walk, or the session off a walk.
+    /// [`Self::event`] in rows.
     fn last_event(&self) -> Vec<L> {
-        let last = match &self.p {
-            Some(p) => p.notes.last(),
-            None => self.markers.last(),
-        };
-        last.map(|n| self.event_rows(n)).unwrap_or_default()
+        match self.event() {
+            e if e.is_empty() => Vec::new(),
+            e => self.event_rows(&e),
+        }
     }
 
     /// Three rows at most: an answer given elsewhere can be long, and two
