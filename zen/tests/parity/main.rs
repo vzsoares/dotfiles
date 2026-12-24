@@ -9,6 +9,9 @@
 //!   cargo test --test parity -- NAME...      only cases whose name contains NAME
 //!   cargo test --test parity -- --shard I/N  every Nth case, from the Ith (0..N)
 //!
+//! Cases run on PARITY_JOBS threads (default min(4, cores), 1 with --record)
+//! and print in case order. PARITY_DIR points at another cases/ and golden/.
+//!
 //! A case with `db` (SQL statements) starts from a zen-flow.db holding the
 //! Go zen-telemetry's schema plus those rows; the result then carries every
 //! table's rows in place of the database files. An unswitched LINKS entry
@@ -17,14 +20,15 @@
 //! A case with `"schema": "inbox"` also seeds zen-inbox's current schema.
 //! zen-inbox has no old tool: its cases check against their goldens only.
 
+use std::collections::BTreeMap;
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, RwLock, mpsc};
 use std::thread;
 
 use serde_json::{Map, Value, json};
@@ -76,16 +80,19 @@ const REAL: &[&str] = &[
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut args = args.get(1..).unwrap_or_default().to_vec();
-    let shard = match take_shard(&mut args) {
-        Ok(s) => s,
+    let record = args.iter().any(|a| a == "--record");
+    let (shard, jobs) = match take_shard(&mut args).and_then(|s| Ok((s, parity_jobs(record)?))) {
+        Ok(v) => v,
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(2);
         }
     };
-    let record = args.iter().any(|a| a == "--record");
     let filters: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
-    let dir = Path::new(ROOT).join("tests/parity");
+    let other_dir = std::env::var_os("PARITY_DIR").map(PathBuf::from);
+    let dir = other_dir
+        .clone()
+        .unwrap_or_else(|| Path::new(ROOT).join("tests/parity"));
     let mut cases: Vec<PathBuf> = fs::read_dir(dir.join("cases"))
         .map(|d| {
             d.flatten()
@@ -103,47 +110,185 @@ fn main() {
             .map(|(_, path)| path)
             .collect();
     }
+    cases.retain(|p| filters.is_empty() || filters.iter().any(|f| stem(p).contains(f.as_str())));
     let mut failed = 0;
     let mut ran = 0;
     if let Err(e) = self_test_http() {
         println!("FAIL {e}");
         failed += 1;
     }
-    for path in cases {
-        let name = path
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
-            continue;
-        }
-        let case: Value = match fs::read_to_string(&path).map(|t| serde_json::from_str(&t)) {
-            Ok(Ok(c)) => c,
-            _ => {
-                println!("FAIL {name}: unreadable case");
-                failed += 1;
-                continue;
-            }
-        };
-        if let Some(oses) = case.get("os").and_then(Value::as_array)
-            && !oses.iter().any(|o| o == OS)
-        {
-            println!("skip {name} (not on {OS})");
-            continue;
-        }
-        ran += 1;
-        match check(&dir, &name, &case, record) {
-            Ok(note) => println!("ok   {name}{note}"),
-            Err(e) => {
-                println!("FAIL {name}\n{e}");
-                failed += 1;
-            }
-        }
+    if other_dir.is_none()
+        && let Err(e) = self_test_threads()
+    {
+        println!("FAIL {e}");
+        failed += 1;
     }
+    in_order(
+        &cases,
+        jobs,
+        |path| run_one(&dir, path, record),
+        |done| {
+            println!("{}", done.line);
+            ran += usize::from(done.ran);
+            failed += usize::from(done.failed);
+        },
+    );
     let of = shard.map_or(String::new(), |(i, n)| format!(" (shard {i}/{n})"));
     println!("\n{ran} cases, {failed} failed{of}");
     if failed > 0 || ran == 0 {
         std::process::exit(1);
+    }
+}
+
+fn parity_jobs(record: bool) -> Result<usize, String> {
+    if record {
+        return Ok(1);
+    }
+    match std::env::var("PARITY_JOBS") {
+        Err(_) => Ok(thread::available_parallelism().map_or(1, |n| n.get().min(4))),
+        Ok(v) => v
+            .parse()
+            .ok()
+            .filter(|n| *n > 0)
+            .ok_or_else(|| format!("PARITY_JOBS wants a number above 0, got {v:?}")),
+    }
+}
+
+/// Runs `work` over `items` on `jobs` threads; `emit` gets the results in item order.
+fn in_order<T: Sync, R: Send>(
+    items: &[T],
+    jobs: usize,
+    work: impl Fn(&T) -> R + Sync,
+    mut emit: impl FnMut(R),
+) {
+    let next = AtomicUsize::new(0);
+    let (next, work) = (&next, &work);
+    thread::scope(|scope| {
+        let (tx, rx) = mpsc::channel();
+        for _ in 0..jobs {
+            let tx = tx.clone();
+            scope.spawn(move || {
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = items.get(at) else { break };
+                    if tx.send((at, work(item))).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(tx);
+        let mut early = BTreeMap::new();
+        let mut at = 0;
+        for (i, result) in rx {
+            early.insert(i, result);
+            while let Some(result) = early.remove(&at) {
+                emit(result);
+                at += 1;
+            }
+        }
+    });
+}
+
+struct Done {
+    line: String,
+    ran: bool,
+    failed: bool,
+}
+
+fn stem(path: &Path) -> String {
+    path.file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn run_one(dir: &Path, path: &Path, record: bool) -> Done {
+    let name = stem(path);
+    let done = |line, ran, failed| Done { line, ran, failed };
+    let case: Value = match fs::read_to_string(path).map(|t| serde_json::from_str(&t)) {
+        Ok(Ok(c)) => c,
+        _ => return done(format!("FAIL {name}: unreadable case"), false, true),
+    };
+    if let Some(oses) = case.get("os").and_then(Value::as_array)
+        && !oses.iter().any(|o| o == OS)
+    {
+        return done(format!("skip {name} (not on {OS})"), false, false);
+    }
+    match check(dir, &name, &case, record) {
+        Ok(note) => done(format!("ok   {name}{note}"), true, false),
+        Err(e) => done(format!("FAIL {name}\n{e}"), true, true),
+    }
+}
+
+/// Held shared while an executable is open for writing and exclusively while
+/// spawning: a fork in between leaks the descriptor (ETXTBSY, or on macOS a
+/// pipe end that keeps another case waiting for EOF).
+static FORK: RwLock<()> = RwLock::new(());
+
+fn writing<T>(write: impl FnOnce() -> T) -> T {
+    let _guard = FORK.read().unwrap_or_else(PoisonError::into_inner);
+    write()
+}
+
+fn spawn(cmd: &mut Command) -> io::Result<Child> {
+    let _guard = FORK.write().unwrap_or_else(PoisonError::into_inner);
+    cmd.spawn()
+}
+
+fn output(cmd: &mut Command) -> io::Result<Output> {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    spawn(cmd)?.wait_with_output()
+}
+
+/// A slow first case, a broken one and an unreadable one, through this binary.
+fn self_test_threads() -> Result<(), String> {
+    let tmp = TempDir::new()?;
+    let dir = &tmp.0;
+    let golden = dir.join("golden").join(OS);
+    let cases = dir.join("cases");
+    fs::create_dir_all(&golden).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&cases).map_err(|e| e.to_string())?;
+    let write = |path: PathBuf, text: &str| fs::write(path, text).map_err(|e| e.to_string());
+    // zen-inbox has no old tool, so a case checks against its golden alone.
+    let case = |setup: &str| {
+        json!({"tool": "zen-inbox", "args": ["--no-such-flag"], "setup": setup,
+               "compare": {"stdout": "ignore", "stderr": "ignore", "files": "ignore"}})
+        .to_string()
+    };
+    let want = |exit: i32| {
+        json!({"exit": exit, "stdout": "", "stderr": "", "files": {}, "calls": [],
+               "http": [], "db": null})
+        .to_string()
+    };
+    write(cases.join("a-slow.json"), &case("sleep 1"))?;
+    write(cases.join("b-broken.json"), &case("true"))?;
+    write(cases.join("c-unreadable.json"), "{")?;
+    write(cases.join("d-last.json"), &case("true"))?;
+    write(golden.join("a-slow.json"), &want(2))?;
+    write(golden.join("b-broken.json"), &want(99))?;
+    write(golden.join("d-last.json"), &want(2))?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let done = output(
+        Command::new(exe)
+            .env("PARITY_DIR", dir)
+            .env("PARITY_JOBS", "4"),
+    )
+    .map_err(|e| e.to_string())?;
+    let out = String::from_utf8_lossy(&done.stdout);
+    let names: Vec<&str> = out
+        .lines()
+        .filter_map(|l| l.strip_prefix("ok   ").or_else(|| l.strip_prefix("FAIL ")))
+        .filter_map(|l| l.split_whitespace().next())
+        .collect();
+    if done.status.code() == Some(1)
+        && names == ["a-slow", "b-broken", "c-unreadable:", "d-last"]
+        && out.ends_with("\n3 cases, 2 failed\n")
+    {
+        Ok(())
+    } else {
+        Err(format!("threads: exit {:?}\n{out}", done.status.code()))
     }
 }
 
@@ -285,7 +430,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
                 .flatten()
             {
                 if entry.path().is_file() {
-                    fs::copy(entry.path(), scripts.join(entry.file_name()))
+                    writing(|| fs::copy(entry.path(), scripts.join(entry.file_name())))
                         .map_err(|e| e.to_string())?;
                 }
             }
@@ -308,7 +453,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
                 .as_str()
                 .unwrap_or_default()
                 .replace("$TMP", &root.to_string_lossy());
-            fs::write(&p, content).map_err(|e| e.to_string())?;
+            writing(|| fs::write(&p, content)).map_err(|e| e.to_string())?;
             if rel.starts_with("stubs/") {
                 fs::set_permissions(&p, fs::Permissions::from_mode(0o755))
                     .map_err(|e| e.to_string())?;
@@ -452,9 +597,7 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
             };
         }
     }
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("spawn {}: {e}", entry.display()))?;
+    let mut child = spawn(&mut cmd).map_err(|e| format!("spawn {}: {e}", entry.display()))?;
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(str_of(case, "stdin").as_bytes());
     }
@@ -514,17 +657,18 @@ fn run_case(case: &Value, which: Impl) -> Result<Value, String> {
 
 /// A case's `setup` shell script, run in the temp root with a fixed git identity.
 fn run_setup(root: &Path, script: &str) -> Result<(), String> {
-    let done = Command::new("bash")
-        .args(["-ec", script])
-        .current_dir(root)
-        .env("HOME", root.join("home"))
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@example.com")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@example.com")
-        .output()
-        .map_err(|e| format!("setup: {e}"))?;
+    let done = output(
+        Command::new("bash")
+            .args(["-ec", script])
+            .current_dir(root)
+            .env("HOME", root.join("home"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@example.com")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@example.com"),
+    )
+    .map_err(|e| format!("setup: {e}"))?;
     if done.status.success() {
         Ok(())
     } else {
@@ -590,8 +734,7 @@ fn dump_db(path: &Path) -> Result<Vec<(String, Vec<String>)>, String> {
 }
 
 fn host_short() -> String {
-    Command::new("hostname")
-        .output()
+    output(&mut Command::new("hostname"))
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
         .unwrap_or_default()
         .split('.')
@@ -742,7 +885,7 @@ fn write_stub(root: &Path, name: &str, rules: &Value, log: &Path) -> Result<(), 
     }
     script += "exit 0\n";
     let path = root.join("stubs").join(name);
-    fs::write(&path, script).map_err(|e| e.to_string())?;
+    writing(|| fs::write(&path, script)).map_err(|e| e.to_string())?;
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
 }
 
@@ -750,7 +893,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> Result<Self, String> {
-        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        static N: AtomicUsize = AtomicUsize::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
         let p = std::env::temp_dir().join(format!("zen-parity-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
@@ -896,9 +1039,7 @@ fn self_test_http() -> Result<(), String> {
 fn uv_cache() -> String {
     static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
-        Command::new("uv")
-            .args(["cache", "dir"])
-            .output()
+        output(Command::new("uv").args(["cache", "dir"]))
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default()
     })
@@ -928,7 +1069,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
         if entry.path().is_dir() {
             copy_dir(&entry.path(), &target)?;
         } else {
-            fs::copy(entry.path(), &target).map_err(|e| e.to_string())?;
+            writing(|| fs::copy(entry.path(), &target)).map_err(|e| e.to_string())?;
         }
     }
     Ok(())

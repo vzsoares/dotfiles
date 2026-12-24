@@ -129,7 +129,8 @@ go_module() {
 parity() {
   local i
   for i in 0 1 2 3 4 5; do
-    add s2 "$i" "zen: parity $i/6" zen cargo test --locked --test parity -- --shard "$i/6"
+    # One thread each: the six shards already run side by side.
+    add s2 "$i" "zen: parity $i/6" zen env PARITY_JOBS=1 cargo test --locked --test parity -- --shard "$i/6"
   done
 }
 
