@@ -26,11 +26,15 @@ esac
 STUB
 # Fails the first STUB_PROBE_FAILS probes, then passes. At probe STUB_LATE_AT
 # (from 0) session w2 starts showing the limit, and with STUB_LATE_STOP (a
-# transcript line, default a limit stop) its conversation ends on it.
+# transcript line, default a limit stop) its conversation ends on it. At probe
+# STUB_MOVE_AT session w1's conversation moves on.
 cat >"$TMP/bin/claude" <<'STUB'
 #!/usr/bin/env bash
 n=$(cat "$STUB_DIR/probes" 2>/dev/null || echo 0)
 echo $((n + 1)) >"$STUB_DIR/probes"
+if [ "$n" = "${STUB_MOVE_AT:-}" ]; then
+	echo '{"type":"user","message":{"content":"never mind"}}' >"$HOME/.claude/projects/p/c-w1.jsonl"
+fi
 if [ "$n" = "${STUB_LATE_AT:-}" ]; then
 	echo "usage limit reached" >"$STUB_DIR/screen-w2"
 	echo "$STUB_LATE_STOP" >"$HOME/.claude/projects/p/c-w2.jsonl"
@@ -173,6 +177,66 @@ echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 echo "$STOPPED" >"$HOME/.claude/projects/p/c-w1.jsonl"
 STUB_PROBE_FAILS=1 bash "$WATCH" --once >/dev/null
 if [ "$(calls)" = "$SEND" ]; then ok "a screen and transcript both stopped are resumed"; else bad "a screen and transcript both stopped are resumed"; fi
+rm -f "$HOME"/.claude/projects/p/*.jsonl
+
+# A limit the probe does not see (one model's): the reset time in the
+# transcript decides.
+clock() { python3 -c 'import datetime,sys; n=datetime.datetime.now()+datetime.timedelta(hours=float(sys.argv[1])); print(n.strftime("%I:%M%p").lstrip("0").lower())' "$1"; }
+ago() { python3 -c 'import datetime,sys; n=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(hours=float(sys.argv[1])); print(n.strftime("%Y-%m-%dT%H:%M:%S.000Z"))' "$1"; }
+stop_at() { # $1 = hours since the stop, $2 = the error text
+	echo "{\"type\":\"assistant\",\"isApiErrorMessage\":true,\"error\":\"rate_limit\",\"timestamp\":\"$(ago "$1")\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"$2\"}]}}" >"$HOME/.claude/projects/p/c-w1.jsonl"
+}
+model_limit() { # $1 = hours since the stop, $2 = the error text
+	reset
+	rm -rf "$TMP/watch-state"
+	echo "$ONE" >"$STUB_DIR/sessions.json"
+	echo "You've hit your Opus 5.6 limit" >"$STUB_DIR/screen-w1"
+	stop_at "$1" "$2"
+}
+export ZEN_RESUME_STATE="$TMP/watch-state"
+
+model_limit 0 "You've hit your Opus 5.6 limit · resets $(clock 2) (America/Sao_Paulo)"
+bash "$WATCH" --once >"$TMP/out"
+if [ -z "$(calls)" ] && grep -q 'w1 stopped on a limit the probe does not see; it resets at .*: resuming then' "$TMP/out" \
+	&& ! grep -q ignored "$TMP/out" && grep -q '^w1 ' "$ZEN_RESUME_STATE/waiting"; then ok "a model limit waits for its reset time"; else bad "a model limit waits for its reset time"; fi
+# Due: sent once, and not again.
+echo "w1 1" >"$ZEN_RESUME_STATE/waiting"
+bash "$WATCH" --once >/dev/null
+bash "$WATCH" --once >/dev/null
+if [ "$(calls)" = "$SEND" ]; then ok "a due wait is sent once"; else bad "a due wait is sent once"; fi
+
+reset
+echo "$ONE" >"$STUB_DIR/sessions.json"
+echo "all quiet" >"$STUB_DIR/screen-w1"
+echo '{"type":"user","message":{"content":"never mind"}}' >"$HOME/.claude/projects/p/c-w1.jsonl"
+echo "w1 1" >"$ZEN_RESUME_STATE/waiting"
+bash "$WATCH" --once >"$TMP/out"
+if [ -z "$(calls)" ] && grep -q 'w1 moved on since the limit: not messaged' "$TMP/out"; then ok "a due wait for a session that moved on sends nothing"; else bad "a due wait for a session that moved on sends nothing"; fi
+
+model_limit 30 "You've hit your Opus 5.6 limit · resets $(clock -29) (America/Sao_Paulo)"
+bash "$WATCH" --once >/dev/null
+bash "$WATCH" --once >/dev/null
+if [ "$(calls)" = "$SEND" ]; then ok "a reset already past is resumed once"; else bad "a reset already past is resumed once"; fi
+
+model_limit 0 "You've hit your Opus 5.6 limit"
+bash "$WATCH" --once >"$TMP/out"
+echo "You've hit your Opus 5.6 limit (redrawn)" >"$STUB_DIR/screen-w1"
+bash "$WATCH" --once >>"$TMP/out"
+if [ -z "$(calls)" ] && ! grep -q ignored "$TMP/out" \
+	&& [ "$(grep -c 'w1 stopped on a limit the probe does not see and shows no reset time: it needs you' "$TMP/out")" = 1 ]; then ok "a limit with no reset time is said once and not sent"; else bad "a limit with no reset time is said once and not sent"; fi
+
+# The user moves the session on while the limit is waited out.
+model_limit 1 "You've hit your limit"
+STUB_PROBE_FAILS=2 STUB_MOVE_AT=2 bash "$WATCH" --once >"$TMP/out"
+if [ -z "$(calls)" ] && grep -q 'w1 moved on since the limit: not messaged' "$TMP/out"; then ok "a session that moved on during the wait gets nothing"; else bad "a session that moved on during the wait gets nothing"; fi
+# And between a failed send and its retry.
+model_limit 1 "You've hit your limit"
+STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 bash "$WATCH" --once >/dev/null
+echo '{"type":"user","message":{"content":"never mind"}}' >"$HOME/.claude/projects/p/c-w1.jsonl"
+echo "all quiet" >"$STUB_DIR/screen-w1"
+bash "$WATCH" --once >"$TMP/out"
+if [ "$(calls)" = "$SEND" ] && grep -q 'w1 moved on since the limit: not messaged' "$TMP/out"; then ok "a retry for a session that moved on sends nothing"; else bad "a retry for a session that moved on sends nothing"; fi
+unset ZEN_RESUME_STATE
 rm -f "$HOME"/.claude/projects/p/*.jsonl
 
 RUNNING='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false}]'

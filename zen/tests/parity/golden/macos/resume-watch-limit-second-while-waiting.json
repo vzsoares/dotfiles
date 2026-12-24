@@ -5,6 +5,7 @@
   "files": {
     "home/.claude/projects/p/c-s2.jsonl": "{\"type\": \"assistant\", \"isApiErrorMessage\": true, \"error\": \"rate_limit\", \"message\": {}}\n",
     "home/rw/seen": "s1 2722084335\ns2 2722084335\n",
+    "home/rw/waiting": "",
     "home/rw/pending": ""
   },
   "calls": [
@@ -21,7 +22,11 @@
     "agent-manager [sessions] [--json]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
     "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
     "agent-manager [send] [s1] [The Claude usage limit has reset. Continue exactly where you left off.]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
     "agent-manager [send] [s2] [The Claude usage limit has reset. Continue exactly where you left off.]",
     "zen-rotate [tick]",
     "zen-inbox [delivery] [scan]"

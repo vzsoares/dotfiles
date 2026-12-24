@@ -4,6 +4,7 @@
   "stderr": "",
   "files": {
     "home/rw/seen": "s1 1354361121\n",
+    "home/rw/waiting": "",
     "home/rw/pending": "s1 0\n"
   },
   "calls": [
@@ -13,6 +14,8 @@
     "agent-manager [sessions] [--json]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [send] [s1] [The Claude usage limit has reset. Continue exactly where you left off.]",
     "zen-rotate [tick]",

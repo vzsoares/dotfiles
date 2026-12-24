@@ -4,6 +4,7 @@
   "stderr": "",
   "files": {
     "home/rw/seen": "s1 1354361121\n",
+    "home/rw/waiting": "",
     "home/rw/pending": ""
   },
   "calls": [
@@ -12,6 +13,7 @@
     "agent-manager [read] [s1]",
     "agent-manager [sessions] [--json]",
     "claude [-p] [--model] [haiku] [Reply with the single word OK.]",
+    "agent-manager [sessions] [--json]",
     "zen-rotate [tick]",
     "zen-inbox [delivery] [scan]"
   ],

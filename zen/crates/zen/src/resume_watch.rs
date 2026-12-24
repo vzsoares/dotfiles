@@ -11,7 +11,7 @@ use std::sync::LazyLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chrono::Local;
+use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, TimeZone};
 use regex::Regex;
 use serde_json::Value;
 use zen_am::{Session, agent_manager, field};
@@ -58,12 +58,20 @@ static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
     .expect("static pattern")
 });
 
-/// The seen keys and the pending retries; files under ZEN_RESUME_STATE when
+static RESET_AT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"\bresets?(?:\s+at)?\s+(?:([A-Z][a-z]{2}) (\d{1,2}) at )?(\d{1,2})(?::(\d{2}))?\s*([ap])m",
+    )
+    .expect("static pattern")
+});
+
+/// The seen keys, the pending retries and the waits for a reset time; files under ZEN_RESUME_STATE when
 /// set, memory otherwise.
 struct Store {
     dir: Option<PathBuf>,
     seen: Vec<String>,
     pending: Vec<String>,
+    waiting: Vec<String>,
 }
 
 impl Store {
@@ -76,6 +84,7 @@ impl Store {
                 .collect(),
             None => match name {
                 "seen" => self.seen.clone(),
+                "waiting" => self.waiting.clone(),
                 _ => self.pending.clone(),
             },
         }
@@ -89,6 +98,7 @@ impl Store {
             }
             None => match name {
                 "seen" => self.seen = lines.to_vec(),
+                "waiting" => self.waiting = lines.to_vec(),
                 _ => self.pending = lines.to_vec(),
             },
         }
@@ -223,9 +233,20 @@ fn screen_tail(id: &str) -> String {
     tail.trim_end_matches('\n').to_string()
 }
 
-/// Whether the session has a transcript that does not end on a limit stop: its
-/// screen then only quotes the text.
-fn only_quotes_limit(id: &str) -> bool {
+/// What a session's transcript says.
+enum Stop {
+    NoTranscript,
+    /// It does not end on a limit stop: its screen only quotes the text.
+    Moved,
+    /// `due` is when to resume, if the error names a reset time; `at` is the
+    /// stop's own timestamp.
+    Limit {
+        due: Option<DateTime<Local>>,
+        at: String,
+    },
+}
+
+fn limit_stop(id: &str) -> Stop {
     let (_, out) = agent_manager(&["sessions", "--json"]);
     let rows = session_rows(&out).unwrap_or_default();
     let Some(conversation) = rows
@@ -234,22 +255,41 @@ fn only_quotes_limit(id: &str) -> bool {
         .map(|s| field(s, "agent_session_id"))
         .filter(|c| !c.is_empty())
     else {
-        return false;
+        return Stop::NoTranscript;
     };
     let root = std::env::var_os("ZEN_CLAUDE_PROJECTS")
         .filter(|v| !v.is_empty())
         .map_or_else(|| paths::home().join(".claude/projects"), PathBuf::from);
     let file = format!("{conversation}.jsonl");
-    let mut found = fs::read_dir(root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|dir| fs::read(dir.path().join(&file)).ok())
-        .peekable();
-    found.peek().is_some() && !found.any(|bytes| ends_on_limit(&String::from_utf8_lossy(&bytes)))
+    let mut found = false;
+    let mut stop = None;
+    for dir in fs::read_dir(root).into_iter().flatten().flatten() {
+        if let Ok(bytes) = fs::read(dir.path().join(&file)) {
+            found = true;
+            stop = ending_stop(&String::from_utf8_lossy(&bytes)).or(stop);
+        }
+    }
+    let Some(row) = stop else {
+        return if found {
+            Stop::Moved
+        } else {
+            Stop::NoTranscript
+        };
+    };
+    let content = &row["message"]["content"];
+    let text = content.as_str().or_else(|| content[0]["text"].as_str());
+    let at = row["timestamp"].as_str().unwrap_or("-");
+    Stop::Limit {
+        due: DateTime::parse_from_rfc3339(at)
+            .ok()
+            .and_then(|t| due_at(text.unwrap_or(""), t.with_timezone(&Local).naive_local()))
+            .and_then(|t| Local.from_local_datetime(&t).earliest()),
+        at: at.into(),
+    }
 }
 
-fn ends_on_limit(transcript: &str) -> bool {
+/// The transcript's last message when it is a limit stop.
+fn ending_stop(transcript: &str) -> Option<Value> {
     transcript
         .lines()
         .rev()
@@ -259,7 +299,44 @@ fn ends_on_limit(transcript: &str) -> bool {
                 && row["isSidechain"] != true
                 && row["isMeta"] != true
         })
-        .is_some_and(|row| row["isApiErrorMessage"] == true && row["error"] == "rate_limit")
+        .filter(|row| row["isApiErrorMessage"] == true && row["error"] == "rate_limit")
+}
+
+/// The first "resets [Nov 24 at] 4[:30]pm" after `stopped`, a minute late
+/// rather than a second early.
+fn due_at(text: &str, stopped: NaiveDateTime) -> Option<NaiveDateTime> {
+    let found = RESET_AT.captures(text)?;
+    let number = |i| {
+        found
+            .get(i)
+            .map_or(Some(0), |m| m.as_str().parse::<u32>().ok())
+    };
+    let half = if &found[5] == "p" { 12 } else { 0 };
+    let time = NaiveTime::from_hms_opt(number(3)? % 12 + half, number(4)?, 0)?;
+    let at = if let Some(month) = found.get(1) {
+        let months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec";
+        let month = months.split(' ').position(|m| m == month.as_str())?;
+        let month = u32::try_from(month).ok()? + 1;
+        let on = |year| NaiveDate::from_ymd_opt(year, month, number(2)?).map(|d| d.and_time(time));
+        let at = on(stopped.year())?;
+        if at < stopped - TimeDelta::days(1) {
+            on(stopped.year() + 1)?
+        } else {
+            at
+        }
+    } else {
+        let at = stopped.date().and_time(time);
+        if at <= stopped {
+            at + TimeDelta::days(1)
+        } else {
+            at
+        }
+    };
+    Some(at + TimeDelta::seconds(60))
+}
+
+fn only_quotes_limit(id: &str) -> bool {
+    matches!(limit_stop(id), Stop::Moved)
 }
 
 fn send_continue(id: &str) -> bool {
@@ -353,6 +430,8 @@ impl Watch {
             let n: i64 = words.collect::<Vec<_>>().join(" ").parse().unwrap_or(0);
             if !running.iter().any(|r| r == id) {
                 say(&format!("dropped {id}: not running"));
+            } else if only_quotes_limit(id) {
+                say(&format!("{id} moved on since the limit: not messaged"));
             } else if send_continue(id) {
                 say(&format!("resumed {id}"));
             } else if n + 1 >= MAX_RETRIES {
@@ -366,6 +445,7 @@ impl Watch {
 
     fn scan_limits(&mut self) {
         self.retry_pending();
+        self.resume_waiting();
         let mut limited: Vec<String> = Vec::new();
         let mut tails: Vec<String> = Vec::new();
         let offers = switch::enabled();
@@ -374,18 +454,17 @@ impl Watch {
             return;
         }
         if limit_cleared() {
-            // An offered session was confirmed limited by an earlier run.
-            let (due, ignored): (Vec<String>, Vec<String>) = limited
-                .into_iter()
-                .partition(|id| offers && switch::offered(id).is_some());
+            let mut ignored = Vec::new();
+            for id in limited {
+                // An offered session was confirmed limited by an earlier run.
+                let waited = offers && switch::offered(&id).is_some();
+                self.dispose(&id, offers, waited, &mut ignored);
+            }
             if !ignored.is_empty() {
                 say(&format!(
                     "limit text in {}, but the probe passed: ignored",
                     ignored.join(" ")
                 ));
-            }
-            for id in due {
-                self.resume_unless_moved(&id);
             }
             return;
         }
@@ -408,10 +487,86 @@ impl Watch {
         say("limit cleared");
         self.find_added(offers, &mut limited, &mut tails);
         for id in limited {
-            if offers {
-                self.resume_unless_moved(&id);
+            self.dispose(&id, offers, true, &mut Vec::new());
+        }
+    }
+
+    /// What a passed probe means for one session; `waited` after a confirmed
+    /// limit.
+    fn dispose(&mut self, id: &str, offers: bool, waited: bool, ignored: &mut Vec<String>) {
+        let stop = limit_stop(id);
+        match &stop {
+            Stop::Limit { due: Some(due), .. } if *due > Local::now() => self.defer(id, *due),
+            Stop::Limit { due: Some(_), .. } => self.resume_now(id, offers),
+            _ if waited => self.resume_now(id, offers),
+            Stop::Limit { at, .. } => {
+                let key = format!("told {id} {at}");
+                if !self.store.read("seen").contains(&key) {
+                    self.store.append("seen", key);
+                    say(&format!(
+                        "{id} stopped on a limit the probe does not see and shows no reset time: it needs you"
+                    ));
+                }
+            }
+            _ => ignored.push(id.into()),
+        }
+    }
+
+    fn resume_now(&mut self, id: &str, offers: bool) {
+        if offers {
+            self.resume_unless_moved(id);
+        } else {
+            self.resume(id);
+        }
+    }
+
+    /// Waiting lines are `<id> <due epoch>`.
+    fn defer(&mut self, id: &str, due: DateTime<Local>) {
+        let line = format!("{id} {}", due.timestamp());
+        let mut lines = self.store.read("waiting");
+        if lines.contains(&line) {
+            return;
+        }
+        lines.retain(|l| !l.starts_with(&format!("{id} ")));
+        lines.push(line);
+        self.store.write("waiting", &lines);
+        let shown = if due.date_naive() == Local::now().date_naive() {
+            due.format("%H:%M")
+        } else {
+            due.format("%b %d %H:%M")
+        };
+        say(&format!(
+            "{id} stopped on a limit the probe does not see; it resets at {shown}: resuming then"
+        ));
+    }
+
+    fn resume_waiting(&mut self) {
+        let lines = self.store.read("waiting");
+        if lines.is_empty() {
+            return;
+        }
+        let running = sessions_where(Mode::Running);
+        if running.is_empty() {
+            return;
+        }
+        let now = Local::now().timestamp();
+        let offers = switch::enabled();
+        let due = |line: &&String| {
+            let at = line.split_whitespace().nth(1);
+            at.and_then(|t| t.parse::<i64>().ok())
+                .is_none_or(|t| t <= now)
+        };
+        for line in lines.iter().filter(due) {
+            let Some(id) = line.split_whitespace().next() else {
+                continue;
+            };
+            let mut left = self.store.read("waiting");
+            left.retain(|l| l != line);
+            self.store.write("waiting", &left);
+            if running.iter().any(|r| r == id) {
+                self.resume_now(id, offers);
             } else {
-                self.resume(&id);
+                say(&format!("dropped {id}: not running"));
             }
         }
     }
@@ -480,7 +635,10 @@ impl Watch {
     }
 
     fn resume(&mut self, id: &str) {
-        if send_continue(id) {
+        // The user may have moved the session on since it was found.
+        if only_quotes_limit(id) {
+            say(&format!("{id} moved on since the limit: not messaged"));
+        } else if send_continue(id) {
             say(&format!("resumed {id}"));
         } else {
             say(&format!("could not message {id}"));
@@ -547,7 +705,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         .map(PathBuf::from);
     if let Some(dir) = &state {
         let _ = fs::create_dir_all(dir);
-        for f in ["seen", "pending"] {
+        for f in ["seen", "pending", "waiting"] {
             let _ = OpenOptions::new()
                 .create(true)
                 .append(true)
@@ -562,6 +720,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
             dir: state,
             seen: vec![],
             pending: vec![],
+            waiting: vec![],
         },
     };
     if once {
@@ -610,12 +769,31 @@ mod tests {
         let moved = r#"{"type":"user","message":{"content":"never mind"}}"#;
         let aside = r#"{"type":"user","isMeta":true}"#;
         let note = r#"{"type":"system"}"#;
-        assert!(ends_on_limit(&format!(
+        let ends = |t: &str| ending_stop(t).is_some();
+        assert!(ends(&format!(
             "{quoted}\n{stop}\n{aside}\n{note}\nnot json\n"
         )));
         for left in [quoted, other, "", &format!("{stop}\n{moved}")] {
-            assert!(!ends_on_limit(left), "{left}");
+            assert!(!ends(left), "{left}");
         }
+    }
+
+    #[test]
+    fn a_reset_time_is_the_first_one_after_the_stop() {
+        let at = |s: &str| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").ok();
+        let Some(stopped) = at("2026-12-24 15:00") else {
+            panic!("stamp")
+        };
+        for (text, due) in [
+            ("resets 4pm (America/Sao_Paulo)", "2026-12-24 16:01"),
+            ("resets 2:30pm", "2026-12-25 14:31"),
+            ("resets 12:20am", "2026-12-25 00:21"),
+            ("resets Dec 26 at 4pm", "2026-12-26 16:01"),
+            ("resets Jan 2 at 9am", "2027-01-02 09:01"),
+        ] {
+            assert_eq!(due_at(text, stopped), at(due), "{text}");
+        }
+        assert_eq!(due_at("You've hit your Opus limit", stopped), None);
     }
 
     #[test]

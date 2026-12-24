@@ -209,6 +209,9 @@ fn off_runs_exactly_todays_commands() {
         "agent-manager sessions --json",
         "claude -p --model haiku Reply with the single word OK.",
         "agent-manager sessions --json",
+        // What the transcript says, then the last look before sending.
+        "agent-manager sessions --json",
+        "agent-manager sessions --json",
         SEND,
         "zen-rotate tick",
         "zen-inbox delivery scan",

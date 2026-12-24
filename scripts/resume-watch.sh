@@ -70,7 +70,8 @@ else
 fi
 SEEN="$STATE/seen"
 PENDING="$STATE/pending"
-touch "$SEEN" "$PENDING"
+WAITING="$STATE/waiting"
+touch "$SEEN" "$PENDING" "$WAITING"
 MAX_RETRIES=3
 trap 'exit 0' INT TERM
 last_revive=-300
@@ -147,6 +148,8 @@ retry_pending() {
 	while read -r id n; do
 		if ! printf '%s\n' "$running" | grep -qxF "$id"; then
 			echo "$(stamp) dropped $id: not running"
+		elif only_quotes_limit "$id"; then
+			echo "$(stamp) $id moved on since the limit: not messaged"
 		elif send_continue "$id"; then
 			echo "$(stamp) resumed $id"
 		elif [ $((n + 1)) -ge "$MAX_RETRIES" ]; then
@@ -158,16 +161,18 @@ retry_pending() {
 	mv "$next" "$PENDING"
 }
 
-# Whether the session has a transcript that does not end on a limit stop: its
-# screen then only quotes the text.
-only_quotes_limit() {
+# What the session's transcript says, tab separated: "none" (no transcript),
+# "moved" (it does not end on a limit stop) or "stopped", then the epoch and
+# time to resume at ("-" when the error names none) and the stop's timestamp.
+limit_stop() {
 	agent-manager sessions --json 2>/dev/null | python3 -I -c '
-import glob, json, os, sys
+import datetime as dt, glob, json, os, re, sys
 data = json.load(sys.stdin)
 rows = data if isinstance(data, list) else data.get("sessions", [])
 conv = next((s.get("agent_session_id") for s in rows if s.get("id") == sys.argv[1]), None)
 root = os.environ.get("ZEN_CLAUDE_PROJECTS") or os.path.expanduser("~/.claude/projects")
 paths = glob.glob(os.path.join(root, "*", glob.escape(conv) + ".jsonl")) if conv else []
+stop = None
 for path in paths:
     last = {}
     for line in open(path, errors="replace"):
@@ -178,9 +183,97 @@ for path in paths:
         if row.get("type") in ("user", "assistant") and not (row.get("isSidechain") or row.get("isMeta")):
             last = row
     if last.get("isApiErrorMessage") and last.get("error") == "rate_limit":
-        sys.exit(1)
-sys.exit(0 if paths else 1)
+        stop = last
+if stop is None:
+    print("moved" if paths else "none")
+    sys.exit(0)
+content = (stop.get("message") or {}).get("content") or [{}]
+text = content if isinstance(content, str) else content[0].get("text", "")
+stamp = stop.get("timestamp") or "-"
+due = shown = "-"
+m = re.search(r"\bresets?(?:\s+at)?\s+(?:([A-Z][a-z]{2}) (\d{1,2}) at )?(\d{1,2})(?::(\d{2}))?\s*([ap])m", text)
+if m and stamp != "-":
+    at = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    hour = int(m[3]) % 12 + (12 if m[5] == "p" else 0)
+    try:
+        if m[1]:
+            t = dt.datetime(at.year, months.index(m[1]) + 1, int(m[2]), hour, int(m[4] or 0))
+            if t < at - dt.timedelta(days=1):
+                t = t.replace(year=t.year + 1)
+        else:
+            t = at.replace(hour=hour, minute=int(m[4] or 0), second=0, microsecond=0)
+            if t <= at:
+                t += dt.timedelta(days=1)
+        # A minute late rather than a second early.
+        due = str(int(t.timestamp()) + 60)
+        shown = t.strftime("%H:%M" if t.date() == dt.date.today() else "%b %d %H:%M")
+    except ValueError:
+        pass
+print("stopped", due, shown, stamp, sep="\t")
 ' "$1"
+}
+
+# Whether the screen of a session only quotes the limit text.
+only_quotes_limit() {
+	[ "$(limit_stop "$1")" = moved ]
+}
+
+# Sends unless the session has moved on since its limit; a failed send waits.
+resume() {
+	if only_quotes_limit "$1"; then
+		echo "$(stamp) $1 moved on since the limit: not messaged"
+	elif send_continue "$1"; then
+		echo "$(stamp) resumed $1"
+	else
+		echo "$(stamp) could not message $1"
+		grep -q "^$1 " "$PENDING" || echo "$1 0" >>"$PENDING"
+	fi
+}
+
+# WAITING lines are "<id> <due epoch>": a reset time still ahead.
+defer() { # $1 = id, $2 = due, $3 = the time shown
+	grep -qxF "$1 $2" "$WAITING" && return 0
+	{ grep -v "^$1 " "$WAITING"; echo "$1 $2"; } >"$WAITING.new"
+	mv "$WAITING.new" "$WAITING"
+	echo "$(stamp) $1 stopped on a limit the probe does not see; it resets at $3: resuming then"
+}
+
+# What a passed probe means for one session; $2 = 1 after a confirmed wait.
+dispose() {
+	local id=$1 waited=$2 state due shown at
+	IFS=$'\t' read -r state due shown at <<<"$(limit_stop "$id")"
+	if [ "$state" = stopped ] && [ "$due" != - ] && [ "$due" -gt "$(date +%s)" ]; then
+		defer "$id" "$due" "$shown"
+	elif [ "$waited" = 1 ] || { [ "$state" = stopped ] && [ "$due" != - ]; }; then
+		resume "$id"
+	elif [ "$state" = stopped ]; then
+		grep -qxF "told $id $at" "$SEEN" && return 0
+		echo "told $id $at" >>"$SEEN"
+		echo "$(stamp) $id stopped on a limit the probe does not see and shows no reset time: it needs you"
+	else
+		ignored+=("$id")
+	fi
+}
+
+resume_waiting() {
+	[ -s "$WAITING" ] || return 0
+	local running id due now
+	running=$(sessions_where running)
+	[ -n "$running" ] || return 0
+	now=$(date +%s)
+	cp "$WAITING" "$WAITING.due"
+	while read -r id due <&3; do
+		[ "$due" -le "$now" ] || continue
+		grep -v "^$id " "$WAITING" >"$WAITING.new"
+		mv "$WAITING.new" "$WAITING"
+		if printf '%s\n' "$running" | grep -qxF "$id"; then
+			resume "$id"
+		else
+			echo "$(stamp) dropped $id: not running"
+		fi
+	done 3<"$WAITING.due"
+	rm -f "$WAITING.due"
 }
 
 # Appends each newly limited session to the caller's `limited`.
@@ -204,12 +297,16 @@ say_added() {
 }
 
 scan_limits() {
-	local limited=() id known
+	local limited=() ignored=() id known
 	retry_pending
+	resume_waiting
 	find_limited
 	[ "${#limited[@]}" -gt 0 ] || return 0
 	if limit_cleared; then
-		echo "$(stamp) limit text in ${limited[*]}, but the probe passed: ignored"
+		for id in "${limited[@]}"; do
+			dispose "$id" 0
+		done
+		[ "${#ignored[@]}" -eq 0 ] || echo "$(stamp) limit text in ${ignored[*]}, but the probe passed: ignored"
 		return 0
 	fi
 	echo "$(stamp) limit confirmed for ${limited[*]}; probing every ${PROBE_WAIT}s"
@@ -225,12 +322,7 @@ scan_limits() {
 	find_limited
 	say_added "$known"
 	for id in "${limited[@]}"; do
-		if send_continue "$id"; then
-			echo "$(stamp) resumed $id"
-		else
-			echo "$(stamp) could not message $id"
-			grep -q "^$id " "$PENDING" || echo "$id 0" >>"$PENDING"
-		fi
+		dispose "$id" 1
 	done
 }
 

@@ -4,6 +4,7 @@
   "stderr": "",
   "files": {
     "home/rw/seen": "",
+    "home/rw/waiting": "",
     "home/rw/pending": ""
   },
   "calls": [
@@ -13,5 +14,6 @@
     "zen-rotate [tick]",
     "zen-inbox [delivery] [scan]"
   ],
-  "http": []
+  "http": [],
+  "db": null
 }

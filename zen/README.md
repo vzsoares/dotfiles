@@ -483,7 +483,8 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   session, since only its sender can withdraw it and a copy would arrive twice, and says
   what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
   running, dead or archived, never `finished` alone. An archived recipient counts;
-  a dated routine session does not. Delivered in the meantime, it sends nothing and closes
+  a dated routine session does not. With no `state.db`, or the message gone from its log,
+  nothing is sent either. Delivered in the meantime, it sends nothing and closes
   the entry.
 - `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
   `false drop`, `lost`, `held: <why>`, `unverified: <why>`, `unknown`, exit 1),
