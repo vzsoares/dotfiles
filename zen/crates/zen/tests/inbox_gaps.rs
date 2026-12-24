@@ -1061,6 +1061,11 @@ fn a_message_withdrawn_between_scan_and_resend_is_not_sent() {
             "6491 held resolved cancelled by sender"
         ]
     );
+    let listed = s.run("s1", &["delivery", "list", "--all"]);
+    assert!(
+        listed.contains("cancelled by sender 11:51 · w → spec-s1"),
+        "{listed}"
+    );
 }
 
 #[test]
@@ -1085,11 +1090,14 @@ fn a_scan_closes_cancelled_and_replaced_entries_and_opens_none() {
         s.rows(LOG),
         [
             "1 held resolved cancelled by sender",
-            "2 held resolved replaced by 9",
-            "3 held resolved replaced by 9"
+            "2 held resolved replaced by message 9",
+            "3 held resolved replaced by message 9"
         ]
     );
-    assert_eq!(s.run("s1", &["delivery", "check", "2"]), "replaced by 9");
+    assert_eq!(
+        s.run("s1", &["delivery", "check", "2"]),
+        "replaced by message 9"
+    );
     assert_eq!(
         s.run("s1", &["delivery", "check", "4"]),
         "cancelled by sender"

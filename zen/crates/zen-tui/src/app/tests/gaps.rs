@@ -662,6 +662,8 @@ fn a_withdrawn_message_is_not_resent_from_the_panel() {
     d.shows("withdrawn by orchestrator at 12:00");
     d.shows("Nothing open");
     d.key("a");
-    d.shows("cancelled by sender · orchestrator → spec-s1");
+    d.shows("cancelled by sender 12:00 · orchestrator → spec-s1");
+    d.key("enter");
+    d.shows("closed 12:00");
     assert!(d.fake.w().sends.is_empty() && d.fake.w().chiefs.is_empty());
 }

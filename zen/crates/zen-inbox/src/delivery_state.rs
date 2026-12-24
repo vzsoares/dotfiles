@@ -39,7 +39,8 @@ pub enum Withdrawn {
     Cancelled(DateTime<Utc>),
     /// The recipient ended first and nanduti gave it back to its sender.
     Returned(DateTime<Utc>),
-    Replaced(i64),
+    /// The time is when the old one was cancelled, if it was.
+    Replaced(i64, Option<DateTime<Utc>>),
 }
 fn env_path(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
@@ -158,7 +159,8 @@ impl State {
             let replaced: i64 = r.get(9)?;
             // A replaced message that was typed in stays delivered.
             let withdrawn = if replaced > 0 && (cancelled > 0 || dropped || !delivered) {
-                Some(Withdrawn::Replaced(replaced))
+                let at = (cancelled > 0).then(|| timestamp(cancelled));
+                Some(Withdrawn::Replaced(replaced, at))
             } else if cancelled > 0 && r.get::<_, bool>(10)? {
                 Some(Withdrawn::Returned(timestamp(cancelled)))
             } else {

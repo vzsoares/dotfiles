@@ -72,6 +72,16 @@ impl Entry {
             || self.resolution.starts_with("replaced by ")
     }
 
+    /// When it closed, local; with the date unless that was today.
+    pub fn closed_clock(&self, at: DateTime<Utc>) -> String {
+        parse_stamp(&self.closed_at).map_or_else(String::new, |t| {
+            let t = t.with_timezone(&Local);
+            let today = t.date_naive() == at.with_timezone(&Local).date_naive();
+            t.format(if today { "%H:%M" } else { "%m-%d %H:%M" })
+                .to_string()
+        })
+    }
+
     /// Kind, sender → recipient, age, reason, then a body preview; a closed
     /// one ends with how it closed. A withdrawn one leads with that instead,
     /// where a clipped row still shows it.
@@ -79,7 +89,7 @@ impl Entry {
         let withdrawn = self.withdrawn();
         let mut parts = vec![
             if withdrawn {
-                self.resolution.clone()
+                format!("{} {}", self.resolution, self.closed_clock(at))
             } else {
                 self.kind_text()
             },
@@ -147,16 +157,21 @@ fn resolution(w: Withdrawn) -> String {
     match w {
         Withdrawn::Cancelled(_) => "cancelled by sender".into(),
         Withdrawn::Returned(_) => "returned to sender".into(),
-        Withdrawn::Replaced(id) => format!("replaced by {id}"),
+        Withdrawn::Replaced(id, _) => format!("replaced by message {id}"),
     }
 }
-/// Closes a withdrawn message's entry; "lost" would read as a failure.
+/// Closes a withdrawn message's entry as of the withdrawal; "lost" would read
+/// as a failure.
 fn close_withdrawn(ib: &Inbox, w: Withdrawn, source: &str, source_id: &str) -> Result<()> {
+    let at = match w {
+        Withdrawn::Cancelled(t) | Withdrawn::Returned(t) => Some(t),
+        Withdrawn::Replaced(_, t) => t,
+    };
     ib.exec(
-        "UPDATE delivery_log SET kind=CASE kind WHEN 'lost' THEN 'held' ELSE kind END WHERE state='open' AND source=?1 AND source_id=?2",
-        params![source, source_id],
+        "UPDATE delivery_log SET kind=CASE kind WHEN 'lost' THEN 'held' ELSE kind END, state='resolved', resolution=?1, closed_at=?2, last_seen=?3 WHERE state='open' AND source=?4 AND source_id=?5",
+        params![resolution(w), at.map_or_else(stamp, stamp_of), stamp(), source, source_id],
     )?;
-    resolve(ib, &resolution(w), source, source_id)
+    Ok(())
 }
 fn routine(s: &Session) -> bool {
     regex::Regex::new(r"^.+-(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$")
@@ -619,11 +634,15 @@ fn refuse_withdrawn(ib: &Inbox, e: &Entry) -> Result<()> {
     err(
         1,
         match w {
-            Withdrawn::Cancelled(t) => format!("withdrawn by {} at {}", e.sender, hm(t)),
+            Withdrawn::Cancelled(t) => format!(
+                "withdrawn by {} at {} (cancelled by sender)",
+                e.sender,
+                hm(t)
+            ),
             Withdrawn::Returned(t) => {
                 format!("returned to {} at {}, never typed in", e.sender, hm(t))
             }
-            Withdrawn::Replaced(new) => format!("replaced by message {new} from {}", e.sender),
+            Withdrawn::Replaced(new, _) => format!("replaced by message {new} from {}", e.sender),
         },
     )
 }

@@ -219,6 +219,9 @@ pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
         field("to", &format!("{to} ({})", e.recipient_id));
     }
     field("sent", &format!("{} ({} ago)", e.when(), age(e.when(), at)));
+    if !e.is_open() {
+        field("closed", &e.closed_clock(at));
+    }
     field("source", &format!("{} {}", e.source, e.source_id));
     if !e.reason.is_empty() {
         field("reason", &e.reason);
