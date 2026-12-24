@@ -40,3 +40,10 @@ zen/crates/zen-tui/testdata/record_test.go tests-removed
 zen/crates/zen-tui/testdata/record_test.go test-deleted
 # #1409: the one case removed filed its ask with the deleted program
 zen/tests/parity/gen/test_git_flow.py tests-removed
+# #858: the report no longer writes to the board; these tested only the removed writer
+scripts/telemetry/sinktask_test.go tests-removed
+scripts/telemetry/sinktask_test.go test-deleted
+zen/tests/parity/cases/telemetry-entry-*.json test-deleted
+zen/tests/parity/golden/macos/telemetry-entry-*.json test-deleted
+zen/tests/parity/cases/telemetry-sink-task-*.json test-deleted
+zen/tests/parity/golden/macos/telemetry-sink-task-*.json test-deleted
