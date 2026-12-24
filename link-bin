@@ -42,6 +42,7 @@ LINKS=(
     "zen-cockpit:scripts/cockpit.sh"
     # Ported into zen (`zen board`), not switched: "zen-board:zen:scripts/board.py"
     "zen-board:scripts/board.py"
+    "zen-night:scripts/night.py"
     "zen-pgp:scripts/pgp.py"
     "zen-hash:zen:scripts/hash.sh"
     "zen-env:scripts/env-build.py"
