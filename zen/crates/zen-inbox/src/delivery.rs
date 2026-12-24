@@ -213,12 +213,15 @@ enum Holds {
     Closed,
     Dialog,
     Busy,
-    Unknown,
+    /// Idle or finished with its window open.
+    Rest,
 }
 
-fn holds(s: &Session) -> Holds {
+/// state.db has no running column, so `running` is agent-manager's; None when
+/// it does not say.
+fn holds(s: &Session, running: Option<bool>) -> Holds {
     let st = s.status.to_lowercase();
-    if s.archived || ["dead", "finished", "stopped", "exited"].contains(&st.as_str()) {
+    if s.archived || running == Some(false) || st == "dead" {
         Holds::Closed
     } else if ["wait", "input", "permission", "dialog", "ask"]
         .iter()
@@ -228,11 +231,19 @@ fn holds(s: &Session) -> Holds {
     } else if ["working", "busy", "running", "starting"].contains(&st.as_str()) {
         Holds::Busy
     } else {
-        Holds::Unknown
+        Holds::Rest
     }
 }
 
-fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String, bool) {
+fn is_running(live: &am::Sessions, id: &str) -> Option<bool> {
+    am::find(live, id).and_then(|s| s.get("running")?.as_bool())
+}
+
+fn classify(
+    m: &Message,
+    sessions: &HashMap<String, Session>,
+    live: &am::Sessions,
+) -> (String, String, bool) {
     if let Some(w) = m.withdrawn {
         let (words, t) = withdrawal(w);
         let sender = if m.sender_name.is_empty() {
@@ -270,10 +281,10 @@ fn classify(m: &Message, sessions: &HashMap<String, Session>) -> (String, String
                 .into(),
             ),
             Some(s) => {
-                let why = match holds(s) {
+                let why = match holds(s, is_running(live, &m.session_id)) {
                     Holds::Closed => "not running".into(),
                     Holds::Dialog => "a dialog on screen".into(),
-                    Holds::Busy | Holds::Unknown => format!("not delivered yet ({})", s.status),
+                    Holds::Busy | Holds::Rest => format!("not delivered yet ({})", s.status),
                 };
                 ("held", why)
             }
@@ -434,6 +445,13 @@ pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
         q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?
     };
+    // Asked only when a message waits: the panel scans every minute.
+    let waiting = |m: &Message| !m.delivered && !m.dropped && m.withdrawn.is_none();
+    let live = if rows.iter().any(waiting) {
+        ib.am.sessions()
+    } else {
+        None
+    };
     let plan: Vec<_> = rows
         .iter()
         .filter_map(|m| {
@@ -441,7 +459,7 @@ pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
             if entry == Some(&true) || (m.delivered && !m.dropped && entry.is_none()) {
                 return None;
             }
-            Some((m, classify(m, &sessions)))
+            Some((m, classify(m, &sessions, &live)))
         })
         .collect();
     ib.immediate(|ib| {
@@ -521,7 +539,7 @@ pub fn check(ib: &Inbox, mid: &str) -> Result<std::result::Result<Check, String>
                 Err(e) => return Ok(Err(e.to_string())),
                 Ok(None) => {}
                 Ok(Some((m, sessions))) => {
-                    let v = classify(&m, &sessions);
+                    let v = classify(&m, &sessions, &ib.am.sessions());
                     ib.immediate(|ib| record(ib, &m, &sessions, &v))?;
                     c.status = status(&v.0, &v.1);
                 }
@@ -718,7 +736,7 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
         if s.archived && routine(s) {
             return Ok(());
         }
-        let why = match holds(s) {
+        let why = match holds(s, is_running(&ib.am.sessions(), &m.session_id)) {
             Holds::Closed => format!(
                 ", which is closed: it does not arrive until you open {to} again; nothing sent"
             ),
@@ -727,10 +745,9 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
                 ": it arrives when {to} is free; only {} can withdraw it: nothing sent",
                 e.sender
             ),
-            Holds::Unknown => format!(
-                ", which is {}: look at its screen, something there holds it; nothing sent",
-                s.status.to_lowercase()
-            ),
+            Holds::Rest => ", which is at rest: it arrives by itself in a moment, or something on \
+                            its screen (a typed draft) holds it; look at its screen; nothing sent"
+                .into(),
         };
         return err(1, format!("message {mid} is still queued for {to}{why}"));
     };

@@ -479,7 +479,8 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   right before sending.
 - **Still queued**: `resend` (`r` and `R`) sends nothing while the message is queued for a
   session, since only its sender can withdraw it and a copy would arrive twice, and says
-  what it waits on (busy, a dialog, closed: open it again). An archived recipient counts;
+  what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
+  running, dead or archived, never `finished` alone. An archived recipient counts;
   a dated routine session does not. Delivered in the meantime, it sends nothing and closes
   the entry.
 - `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
