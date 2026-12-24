@@ -10,6 +10,9 @@ use std::process::{Child, Command, Output, Stdio};
 use rusqlite::Connection;
 use zen_flowdb::INBOX_MIGRATIONS;
 
+#[path = "inbox_gaps/after.rs"]
+mod after;
+
 const AM: &str = r#"#!/bin/sh
 case "$1" in
 sessions) cat "$STUB/sessions.json" ;;

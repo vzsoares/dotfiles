@@ -183,7 +183,7 @@ impl Inbox {
 
     pub fn thread(&self, task: &str) -> Result<Thread> {
         let mut items: Vec<ThreadItem> = self
-            .select("task = ?1", [task])?
+            .select("task = ?1 AND status != 'blocked'", [task])?
             .into_iter()
             .map(|d| ThreadItem::Decision(Box::new(d)))
             .collect();

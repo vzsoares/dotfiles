@@ -1,0 +1,490 @@
+//! `ask --after`: an ask stays hidden until the ask it waits for has run.
+
+use zen_inbox::store::Inbox;
+
+use super::*;
+
+const LATER: &str = "2026-11-11T08:00:00Z";
+
+impl Sandbox {
+    /// Files an ask of `task` as session `who`.
+    fn file(&self, who: &str, task: &str, q: &str, more: &[&str]) -> String {
+        self.run(who, &[&["ask", task, "-q", q][..], more].concat())
+    }
+
+    fn after(&self, step: &str) -> String {
+        self.file("s1", "9", "Did it work?", &["--after", step])
+    }
+
+    fn status(&self, id: &str) -> String {
+        self.rows(&format!("SELECT status FROM decisions WHERE id = '{id}'"))
+            .concat()
+    }
+
+    /// Answers as the user's panel does, without the send that follows.
+    fn panel(&self, id: &str, letter: &str) {
+        let ib = Inbox::open(&self.path("zen-flow.db")).expect("open inbox");
+        ib.user.store(true, std::sync::atomic::Ordering::Relaxed);
+        ib.record(id, Some(letter), None, "", None).expect(id);
+        self.sql(&format!(
+            "UPDATE decisions SET answered_at = '{T1}', delivery = 'sent' WHERE id = '{id}'"
+        ));
+    }
+
+    fn fails(&self, who: &str, args: &[&str]) -> (Option<i32>, String) {
+        let o = self.run_at(who, NOW, args);
+        let text = String::from_utf8_lossy(&o.stderr).trim().to_owned();
+        assert!(!o.status.success(), "{args:?}: {text}");
+        (o.status.code(), text)
+    }
+
+    fn pass(&self, now: &str) -> String {
+        let o = self.run_at("", now, &["retry", "--waiting"]);
+        String::from_utf8_lossy(&o.stdout).trim().to_owned()
+    }
+
+    fn told(&self) -> String {
+        self.lines("bodies").join("\n")
+    }
+
+    /// `step` can no longer run: `b` stays hidden and its asker hears why, once.
+    fn never(&self, b: &str, why: &str) {
+        assert_eq!(self.status(b), "blocked");
+        self.pass(NOW);
+        self.pass(NOW);
+        let told = self.told();
+        assert_eq!(told.matches("stays hidden").count(), 1, "{told}");
+        assert!(told.contains(why), "{told}");
+        assert!(told.contains(&format!("Withdraw {b}, or withdraw it and file it again")));
+        let list = self.run("s1", &["list"]).replace("\n    ", " ");
+        assert!(list.contains("it never opens: "), "{list}");
+    }
+}
+
+#[test]
+fn a_plain_step_opens_what_waits_for_it_when_answered() {
+    let s = Sandbox::new("after-plain");
+    let a = s.file("s1", "7", "Which name?", &["-o", "Red", "-o", "Blue"]);
+    let filed = s.run_at("s1", NOW, &["ask", "8", "-q", "Is it red?", "--after", &a]);
+    assert_eq!(String::from_utf8_lossy(&filed.stdout), "8.1\n");
+    assert_eq!(
+        String::from_utf8_lossy(&filed.stderr),
+        "zen-inbox: 8.1 waits for 7.1: \"Is it red?\" comes after \"Which name?\"; hidden until then\n"
+    );
+    let list = s.run("s1", &["list"]);
+    assert!(list.contains("· 1 open ·"), "{list}");
+    assert!(!list.contains("#8"), "{list}");
+    assert!(list.replace("\n    ", " ").contains("8.1 waits for 7.1: "));
+    let json: serde_json::Value =
+        serde_json::from_str(&s.run("s1", &["list", "--json"])).expect("json");
+    let of = |k: &str| json[1][k].as_str().unwrap_or_default().to_owned();
+    assert_eq!(
+        [of("id"), of("status"), of("after_id"), of("after_question")],
+        ["8.1", "blocked", "7.1", "Which name?"]
+    );
+    let show = s.run("s1", &["show", "8.1"]);
+    assert!(
+        show.starts_with("8.1  [blocked until 7.1 has run]"),
+        "{show}"
+    );
+    assert!(show.contains("8.1 waits for 7.1: \"Is it red?\""), "{show}");
+    s.run("", &["answer", &a, "a"]);
+    assert_eq!(s.status("8.1"), "open");
+    assert!(s.run("s1", &["list"]).contains("#8"));
+    assert_eq!(s.lines("sends"), ["s1"]);
+}
+
+#[test]
+fn a_manual_step_runs_on_done_and_never_on_later() {
+    let s = Sandbox::new("after-manual");
+    let a = s.file("s1", "7", "Install it", &["--manual"]);
+    let b = s.after(&a);
+    s.panel(&a, "a");
+    assert_eq!(s.status(&b), "open");
+    let c = s.file("s1", "7", "Install it again", &["--manual"]);
+    let d = s.after(&c);
+    s.run("", &["answer", &c, "b"]);
+    s.never(&d, "7.2 \"Install it again\" was answered \"Later\"");
+}
+
+#[test]
+fn an_agent_runs_step_runs_when_its_asker_says_so_after_approve() {
+    let s = Sandbox::new("after-ran");
+    let a = s.file("s1", "9", "Install the build?", &["--agent-runs"]);
+    let b = s.after(&a);
+    let ran = ["ran", a.as_str()];
+    assert_eq!(
+        s.fails("s1", &ran),
+        (Some(1), "zen-inbox: 9.1 is not answered yet".into())
+    );
+    s.run("", &["answer", &a, "a"]);
+    // The same session and task: the blocked ask does not hold the approval back.
+    assert_eq!(s.lines("sends"), ["s1"]);
+    assert!(s.told().contains("Approve: an agent runs it"));
+    assert_eq!(s.status(&b), "blocked");
+    assert_eq!(s.pass(NOW), "nothing waiting");
+    for who in ["c1", ""] {
+        let (code, e) = s.fails(who, &ran);
+        assert_eq!(code, Some(1));
+        assert!(e.contains("only its asker reports the run"), "{e}");
+    }
+    assert_eq!(s.status(&b), "blocked");
+    assert_eq!(s.run("s1", &ran), "9.1 has run\nopened 9.2: Did it work?");
+    assert_eq!(s.status(&b), "open");
+    assert_eq!(s.run("s1", &ran), "9.1 was already reported as run");
+    assert_eq!(s.lines("sends"), ["s1"]);
+}
+
+#[test]
+fn ran_takes_only_an_approved_agent_runs_ask() {
+    let s = Sandbox::new("after-ran-refused");
+    let plain = s.ask("7");
+    let prod = s.approved("push");
+    let later = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    s.run("", &["answer", &later, "b"]);
+    let words = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    s.run("", &["answer", &words, "--text", "sure, approve"]);
+    let gone = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    s.run("s1", &["withdraw", &gone]);
+    for (id, why) in [
+        (&plain, "7.1 is not an --agent-runs ask"),
+        (
+            &prod,
+            "796.1 is a prod-action ask; approval use records its run",
+        ),
+        (&later, "7.2 was answered \"Later\", not approved"),
+        (&words, "7.3 was answered in words, not approved"),
+        (&gone, "7.4 is withdrawn"),
+    ] {
+        let want = (Some(1), format!("zen-inbox: {why}"));
+        assert_eq!(s.fails("s1", &["ran", id]), want);
+    }
+}
+
+#[test]
+fn an_agent_runs_step_the_user_took_over() {
+    let s = Sandbox::new("after-user-ran");
+    let own = ["--agent-runs", "-o", "Approve", "-o", "I'll do it myself"];
+    let a = s.file("s1", "7", "Install it?", &own);
+    let b = s.after(&a);
+    // The panel's mark that the user ran it counts at the answer.
+    s.sql(&format!(
+        "UPDATE decisions SET confirmed_at = '{T1}' WHERE id = '{a}'"
+    ));
+    s.run("", &["answer", &a, "b"]);
+    assert_eq!(s.status(&b), "open");
+    assert_eq!(s.run("s1", &["ran", &a]), "7.1 was already reported as run");
+    let c = s.file("s1", "7", "Install it?", &own);
+    let d = s.after(&c);
+    s.run("", &["answer", &c, "b"]);
+    s.never(&d, "7.2 \"Install it?\" was answered \"I'll do it myself\"");
+}
+
+#[test]
+fn a_prod_step_runs_when_its_approval_is_used() {
+    for action in ["push", "deploy", "run"] {
+        let s = Sandbox::new(&format!("after-prod-{action}"));
+        let bound: &[&str] = if action == "run" {
+            &["--repo", "r", "--cmd", "just migrate"]
+        } else {
+            &["--repo", "r", "--branch", "main", "--sha", SHA]
+        };
+        let a = s.run("s1", &[&["ask", "7", "--prod", action][..], bound].concat());
+        let b = s.after(&a);
+        s.panel(&a, "a");
+        assert_eq!(s.status(&b), "blocked", "{action}");
+        let used = [
+            &["approval", "use", "--match", "--action", action][..],
+            bound,
+        ]
+        .concat();
+        s.run("s1", &used);
+        assert_eq!(s.status(&b), "open", "{action}");
+    }
+}
+
+#[test]
+fn a_release_step_runs_when_its_push_goes_out() {
+    let s = Sandbox::new("after-release");
+    let a = s.approved("release");
+    let b = s.after(&a);
+    let mut used = BOUND;
+    used[1] = "release";
+    s.run("s1", &[&["approval", "use", &a][..], &used].concat());
+    assert_eq!(s.status(&b), "blocked");
+    s.run("s1", &[&["approval", "push", &a][..], &used[2..]].concat());
+    assert_eq!(s.status(&b), "open");
+}
+
+#[test]
+fn a_step_that_ran_already_opens_the_ask_at_once() {
+    let s = Sandbox::new("after-already");
+    let a = s.ask("7");
+    s.run("", &["answer", &a, "a"]);
+    let o = s.run_at("s1", NOW, &["ask", "8", "-q", "Next?", "--after", &a]);
+    assert_eq!(String::from_utf8_lossy(&o.stderr), "");
+    assert_eq!(s.status("8.1"), "open");
+}
+
+#[test]
+fn a_step_refused_withdrawn_or_out_of_time_never_opens_the_ask() {
+    let s = Sandbox::new("after-hold");
+    let push = prod_ask("7", "push", ["r", "main", SHA]);
+    let a = s.run("s1", &push);
+    let b = s.after(&a);
+    s.panel(&a, "b");
+    s.never(&b, "was answered \"Hold\"");
+
+    let s = Sandbox::new("after-withdrawn");
+    let a = s.ask("7");
+    let b = s.after(&a);
+    let o = s.run_at("s1", NOW, &["withdraw", &a]);
+    // The asker did it itself: it reads the line here, not in a message.
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(e.contains("9.1 \"Did it work?\" stays hidden: 7.1 \"Ship it?\" was withdrawn"));
+    assert!(s.lines("sends").is_empty());
+    assert_eq!(s.status(&b), "blocked");
+
+    let s = Sandbox::new("after-expired");
+    let a = s.run("s1", &push);
+    let b = s.after(&a);
+    s.panel(&a, "a");
+    assert_eq!(s.pass(NOW), "nothing waiting");
+    s.pass(LATER);
+    assert_eq!(s.status(&b), "blocked");
+    let told = s.told();
+    assert!(told.contains("an approval lasts 12 hours"), "{told}");
+    assert_eq!(s.lines("sends"), ["s1"]);
+}
+
+#[test]
+fn an_asker_that_is_down_hears_it_once_it_is_back() {
+    let s = Sandbox::new("after-down");
+    let a = s.ask("7");
+    let b = s.after(&a);
+    let down = SESSIONS.replace(r#""running":true},"#, r#""running":false},"#);
+    fs::write(s.path("sessions.json"), down).expect("write sessions");
+    s.run("c1", &["withdraw", &a, "--force"]);
+    assert!(s.lines("sends").is_empty());
+    fs::write(s.path("sessions.json"), SESSIONS).expect("write sessions");
+    s.never(&b, "was withdrawn");
+}
+
+#[test]
+fn a_replaced_step_points_at_its_replacement() {
+    let s = Sandbox::new("after-replaced");
+    let a = s.run("s1", &prod_ask("7", "push", ["r", "main", SHA]));
+    let b = s.after(&a);
+    let new = s.run("c1", &prod_ask("8", "push", ["r", "main", SHA2]));
+    s.never(&b, "file it again with --after 8.1");
+    assert!(s.told().contains("was replaced by 8.1 \"push r main@"));
+    let (code, e) = s.fails("s1", &["ask", "9", "-q", "Ok?", "--after", &a]);
+    assert_eq!(code, Some(1));
+    assert!(e.ends_with(&format!("use --after {new}")), "{e}");
+}
+
+#[test]
+fn a_step_that_cannot_run_is_refused_at_filing() {
+    let s = Sandbox::new("after-refused");
+    let filed = |step: &str| s.fails("s1", &["ask", "9", "-q", "Ok?", "--after", step]);
+    assert_eq!(filed("7.9"), (Some(1), "zen-inbox: no decision 7.9".into()));
+    // An ask cannot wait for itself: its ID is not there yet.
+    assert_eq!(filed("9.1"), (Some(1), "zen-inbox: no decision 9.1".into()));
+    assert_eq!(filed("").0, Some(2));
+    let a = s.ask("7");
+    s.run("s1", &["withdraw", &a]);
+    let later = s.file("s1", "7", "Do it", &["--manual"]);
+    s.run("", &["answer", &later, "b"]);
+    let odd = ["--agent-runs", "-o", "Run it", "-o", "Later"];
+    let odd = s.file("s1", "7", "Do it?", &odd);
+    let old = s.approved("deploy");
+    s.sql(&format!(
+        "UPDATE decisions SET answered_at = '2026-11-09T11:00:00+00:00' WHERE id = '{old}'"
+    ));
+    for (id, why) in [
+        (&a, "was withdrawn"),
+        (&later, "was answered \"Later\""),
+        (&odd, "has no option that starts with Approve"),
+        (&old, "an approval lasts 12 hours"),
+    ] {
+        let (code, e) = filed(id);
+        assert_eq!(code, Some(1));
+        assert!(e.contains("would never open") && e.contains(why), "{e}");
+    }
+    assert!(
+        s.rows("SELECT id FROM decisions WHERE task = '9'")
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_chain_opens_one_step_at_a_time() {
+    let s = Sandbox::new("after-chain");
+    let a = s.file("s1", "9", "Install?", &["--agent-runs"]);
+    let b = s.file("s1", "9", "Install two?", &["--agent-runs", "--after", &a]);
+    let c = s.after(&b);
+    let twin = s.after(&a);
+    let states = || [&a, &b, &c, &twin].map(|id| s.status(id)).join(" ");
+    assert_eq!(states(), "open blocked blocked blocked");
+    s.run("", &["answer", &a, "a"]);
+    s.run("s1", &["ran", &a]);
+    assert_eq!(states(), "answered open blocked open");
+    s.run("", &["answer", &twin, "--text", "yes"]);
+    s.run("", &["answer", &b, "a"]);
+    assert_eq!(s.status(&c), "blocked");
+    s.run("s1", &["ran", &b]);
+    assert_eq!(states(), "answered answered open answered");
+}
+
+#[test]
+fn a_chain_that_breaks_tells_every_asker() {
+    let s = Sandbox::new("after-chain-breaks");
+    let a = s.ask("7");
+    let b = s.file("s1", "8", "Two?", &["--after", &a]);
+    let c = s.file("c1", "9", "Three?", &["--after", &b]);
+    s.run("", &["withdraw", &a, "--force"]);
+    let mut sends = s.lines("sends");
+    sends.sort();
+    assert_eq!(sends, ["c1", "s1"]);
+    assert!(s.told().contains(&format!(
+        "{c} \"Three?\" stays hidden: {b} \"Two?\" never opens: {a} \"Ship it?\" was withdrawn"
+    )));
+}
+
+#[test]
+fn a_circle_is_refused_and_never_opens() {
+    let s = Sandbox::new("after-circle");
+    let a = s.ask("7");
+    let b = s.after(&a);
+    s.sql(&format!(
+        "UPDATE decisions SET status = 'blocked', after_id = '{b}' WHERE id = '{a}'"
+    ));
+    let (code, e) = s.fails("s1", &["ask", "9", "-q", "Ok?", "--after", &b]);
+    assert_eq!(code, Some(1));
+    assert!(e.contains("waits for itself"), "{e}");
+    s.pass(NOW);
+    assert_eq!([s.status(&a), s.status(&b)], ["blocked", "blocked"]);
+}
+
+#[test]
+fn a_blocked_ask_can_be_withdrawn_and_amended_but_not_answered() {
+    let s = Sandbox::new("after-edit");
+    let a = s.ask("7");
+    let b = s.after(&a);
+    s.run("s1", &["amend", &b, "-q", "Did it really work?"]);
+    let file = s.path("shot.png");
+    fs::write(&file, "one").expect("write file");
+    s.run("s1", &["attach", &b, file.to_str().expect("utf-8 path")]);
+    assert_eq!(s.status(&b), "blocked");
+    let refused = format!("zen-inbox: {b} is blocked until {a} has run");
+    for call in [&["answer", &b, "--text", "yes"][..], &["resolve", &b]] {
+        assert_eq!(s.fails("", call), (Some(1), refused.clone()));
+    }
+    let (_, e) = s.fails("s1", &["delete", &b]);
+    assert!(e.contains("withdraw it first"), "{e}");
+    s.run("", &["answer", &a, "a"]);
+    let show = s.run("s1", &["show", &b]);
+    assert!(show.contains("Did it really work?"), "{show}");
+
+    let c = s.ask("7");
+    let d = s.after(&c);
+    s.run("s1", &["withdraw", &d]);
+    s.run("", &["answer", &c, "a"]);
+    assert_eq!(s.status(&d), "withdrawn");
+}
+
+#[test]
+fn a_step_that_an_ask_waits_for_is_not_deleted() {
+    let s = Sandbox::new("after-delete");
+    let a = s.ask("7");
+    let b = s.after(&a);
+    s.run("s1", &["withdraw", &a]);
+    let (_, e) = s.fails("s1", &["delete", &a]);
+    assert!(e.contains(&format!("withdraw {b} first")), "{e}");
+    s.run("s1", &["withdraw", &b]);
+    s.run("s1", &["delete", &a]);
+}
+
+#[test]
+fn a_hidden_approval_is_not_usable_and_its_time_starts_at_the_answer() {
+    let s = Sandbox::new("after-hours");
+    let a = s.ask("7");
+    let mut call = prod_ask("8", "deploy", ["r", "main", SHA]);
+    call.extend(["--after", &a]);
+    let b = s.run("s1", &call);
+    let mut bound = BOUND;
+    bound[1] = "deploy";
+    let take = [&["approval", "use", &b][..], &bound].concat();
+    let refused = format!("zen-inbox: approval {b}: blocked until {a} has run");
+    assert_eq!(s.fails("s1", &take), (Some(1), refused));
+    // 20 hours hidden, then an hour from answer to use.
+    let o = s.run_at("", LATER, &["answer", &a, "a"]);
+    assert!(o.status.success(), "{o:?}");
+    assert_eq!(
+        s.rows("SELECT created_at FROM decisions WHERE id = '8.1'"),
+        ["2026-11-11T08:00:00+00:00"]
+    );
+    s.panel(&b, "a");
+    s.sql("UPDATE decisions SET answered_at = '2026-11-11T08:30:00+00:00' WHERE id = '8.1'");
+    let o = s.run_at("s1", "2026-11-11T09:30:00Z", &take);
+    assert!(o.status.success(), "{o:?}");
+}
+
+#[test]
+fn a_hidden_push_ask_replaces_the_open_one_only_when_it_opens() {
+    let s = Sandbox::new("after-push");
+    let push = |who: &str, task: &str, sha: &str, more: &[&str]| {
+        let mut call = prod_ask(task, "push", ["r", "main", sha]);
+        call.extend(more);
+        s.run(who, &call)
+    };
+    let step = s.ask("7");
+    let old = push("c1", "8", SHA, &["--context", "force push over 1234"]);
+    push(
+        "s1",
+        "9",
+        SHA,
+        &["--context", "Tests pass.", "--after", &step],
+    );
+    assert_eq!(s.status(&old), "open");
+    s.run("", &["answer", &step, "a"]);
+    assert_eq!(s.rows(STATES)[1..], ["8.1 withdrawn 9.1", "9.1 open "]);
+    assert_eq!(
+        s.rows("SELECT context FROM decisions WHERE id = '9.1'"),
+        ["force push over 1234\nReplaces 8.1 (#8)\nTests pass."]
+    );
+    assert!(s.told().contains("8.1 was replaced by 9.1"));
+
+    // One filed later for a newer commit wins over the one that was hidden.
+    let step = s.ask("7");
+    let hidden = push("s1", "9", SHA2, &["--after", &step]);
+    let newer = push("s1", "9", SHA3, &[]);
+    s.run("", &["answer", &step, "a"]);
+    assert_eq!(s.status(&hidden), "withdrawn");
+    assert_eq!(s.status(&newer), "open");
+    assert!(
+        s.told()
+            .contains(&format!("{hidden} was replaced by {newer}"))
+    );
+}
+
+#[test]
+fn an_answer_and_a_run_at_once_open_the_ask_once() {
+    let s = Sandbox::new("after-race");
+    let a = s.file("s1", "7", "Install?", &["--agent-runs"]);
+    let b = s.after(&a);
+    s.run("", &["answer", &a, "a"]);
+    let runs: Vec<_> = (0..6)
+        .map(|_| ("s1".to_owned(), args(&["ran", &a])))
+        .collect();
+    let outs = s.race(&runs);
+    assert_eq!(codes(&outs), [0; 6]);
+    let opened = outs
+        .iter()
+        .filter(|o| String::from_utf8_lossy(&o.stdout).contains("opened 9.1"));
+    assert_eq!(opened.count(), 1);
+    assert_eq!(
+        s.rows(&format!("SELECT rev || '' FROM decisions WHERE id = '{b}'")),
+        ["1"]
+    );
+}

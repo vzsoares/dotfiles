@@ -3,6 +3,7 @@
 use zen_inbox::store::Decision;
 use zen_inbox::text::clip;
 
+use super::notes::screen_line;
 use super::pass::NOTE_HINT;
 use super::{App, Msg, Screen, Snap};
 
@@ -205,6 +206,7 @@ impl App {
                         }
                     }
                     if !ids.is_empty() {
+                        errors.extend(ib.tell_waiting().iter().map(|l| screen_line(l)));
                         parts.push(format!("resolved {}", ids.join(", ")));
                     }
                     if sent.is_some()

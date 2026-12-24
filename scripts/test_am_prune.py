@@ -85,6 +85,7 @@ ROWS = [
     dead("orch1", "Orchestrator"),
     dead("asked"),
     dead("waits"),
+    dead("hidden"),
     dead("dlv"),
     dead("nometa"),
     dead("notime"),
@@ -118,7 +119,8 @@ def make_flow(path: Path) -> None:
         CREATE TABLE tool_calls (session_id TEXT, am_session TEXT);
         CREATE TABLE tool_sessions (session_id TEXT PRIMARY KEY);
         INSERT INTO decisions VALUES ('7.1', 'asked', 'open', 'none'),
-            ('7.2', 'old1', 'answered', 'sent'), ('7.3', 'waits', 'answered', 'waiting');
+            ('7.2', 'old1', 'answered', 'sent'), ('7.3', 'waits', 'answered', 'waiting'),
+            ('7.4', 'hidden', 'blocked', 'none');
         INSERT INTO notes VALUES (1, 'old2', 'sent', ''), (2, 'old1', 'held', 'x');
         INSERT INTO delivery_log VALUES (1, 'dlv', 'open'), (2, 'old1', 'resolved');
         INSERT INTO tool_calls VALUES ('c-old1', 'old1'), ('c-nometa', 'nometa');
@@ -193,6 +195,7 @@ def test_dry_run_lists_deletes_and_keep_reasons(fake: Path) -> None:
         "orch1": "named orchestrator",
         "asked": "open zen-inbox decision or pending answer",
         "waits": "open zen-inbox decision or pending answer",
+        "hidden": "open zen-inbox decision or pending answer",
         "dlv": "open delivery entry",
         "nometa": "telemetry meta missing",
         "notime": "no archive time in state.db",
@@ -202,7 +205,7 @@ def test_dry_run_lists_deletes_and_keep_reasons(fake: Path) -> None:
     assert set(keep) == set(want)
     for sid, reason in want.items():
         assert f"({reason})" in keep[sid]
-    assert "would delete 2; kept 10" in r.stdout
+    assert "would delete 2; kept 11" in r.stdout
     assert calls(fake, "delete") == []
     assert not (fake / "telemetry-calls").exists()
 
@@ -219,7 +222,7 @@ def test_apply_fills_then_deletes_each_once_and_reruns_clean(fake: Path) -> None
     assert r.returncode == 0, r.stderr
     assert (fake / "telemetry-calls").read_text().split() == ["fill"]
     assert calls(fake, "delete") == [["delete", "old1"], ["delete", "old2"]]
-    assert "deleted 2; kept 10" in r.stdout
+    assert "deleted 2; kept 11" in r.stdout
     left = {s["id"] for s in json.loads((fake / "sessions.json").read_text())}
     assert "old1" not in left and "nometa" in left and "chief1" in left
 
@@ -243,7 +246,7 @@ def test_apply_continues_when_delete_target_is_gone(fake: Path) -> None:
     assert r.returncode == 0, r.stderr
     assert calls(fake, "delete") == [["delete", "old1"], ["delete", "old2"]]
     assert set(lines(r.stdout, "gone")) == {"old1"}
-    assert "deleted 1; kept 10" in r.stdout
+    assert "deleted 1; kept 11" in r.stdout
 
 
 def test_apply_skips_a_row_that_came_back(fake: Path) -> None:

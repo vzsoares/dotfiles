@@ -36,7 +36,7 @@ def state(*rows):
 
 ROWS = [session("old"), session("ms"), session("s"), session("recent"), session("live", archived=False),
         session("busy", status="idle"), session("run", running=True), session("c", "Chief"),
-        session("o", "orchestrator"), session("noat"), session("dec"), session("ans"),
+        session("o", "orchestrator"), session("noat"), session("dec"), session("hid"), session("ans"),
         session("note"), session("gone-note"), session("log"), session("meta"), session("has-meta")]
 AT = [(r["id"], OLD_NS) for r in ROWS if r["id"] not in ("recent", "noat", "ms", "s")]
 STATE = state(*AT, ("ms", 1_700_000_000_000), ("s", 1_700_000_000), ("recent", FUTURE))
@@ -50,6 +50,7 @@ FLOW = [
     DEC.format(i="t.1", n=1, s="dec", st="open", d="none"),
     DEC.format(i="t.2", n=2, s="ans", st="answered", d="waiting"),
     DEC.format(i="t.3", n=3, s="old", st="answered", d="sent"),
+    DEC.format(i="t.4", n=4, s="hid", st="blocked", d="none"),
     NOTE.format(s="note", gone=""),
     NOTE.format(s="gone-note", gone="x"),
     "INSERT INTO delivery_log (kind, source, source_id, recipient_id, first_seen, last_seen)"

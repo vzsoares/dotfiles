@@ -20,7 +20,7 @@ CREATE TABLE decisions (
     delivery TEXT NOT NULL DEFAULT 'none',
     message_id TEXT NOT NULL DEFAULT '',
     delivery_error TEXT NOT NULL DEFAULT '',
-    rev INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '', confirmed_at TEXT NOT NULL DEFAULT '', deleted_at TEXT NOT NULL DEFAULT '', replaced_by TEXT NOT NULL DEFAULT '',
+    rev INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '', confirmed_at TEXT NOT NULL DEFAULT '', deleted_at TEXT NOT NULL DEFAULT '', replaced_by TEXT NOT NULL DEFAULT '', after_id TEXT NOT NULL DEFAULT '', after_told TEXT NOT NULL DEFAULT '', ran_at TEXT NOT NULL DEFAULT '',
     UNIQUE (task, gate, seq)
 );
 CREATE TABLE decision_options (

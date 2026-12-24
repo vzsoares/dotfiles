@@ -482,6 +482,17 @@ impl Inbox {
     }
 
     fn pass_into(&self, out: &mut Vec<Outcome>) -> Result<()> {
+        if self.blocked_due()? {
+            self.immediate(Inbox::open_ready)?;
+            out.extend(self.tell_waiting().into_iter().map(|text| Outcome {
+                noun: MESSAGES,
+                name: String::new(),
+                count: 1,
+                sent: false,
+                failed: false,
+                text,
+            }));
+        }
         let answers = group_by_session(self.select("delivery = 'waiting'", [])?);
         let mut notes = self.sel_notes("delivery = 'waiting'", [])?;
         notes.sort_by(|a, b| a.replied_at.cmp(&b.replied_at).then(a.id.cmp(&b.id)));

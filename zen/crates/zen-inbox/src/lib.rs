@@ -2,6 +2,7 @@
 //! Agents ask, the user answers from the watch panel (crate zen-tui). The parity cases pin output
 //! and exit codes.
 
+pub mod after;
 pub mod am;
 mod approval;
 mod args;
@@ -56,6 +57,10 @@ const COMMANDS: &[(&str, &str)] = &[
     (
         "answer",
         "Record an answer; it is sent once the session has no open decision.",
+    ),
+    (
+        "ran",
+        "Say you ran an approved --agent-runs ask; what was filed --after it opens.",
     ),
     (
         "resolve",
@@ -206,6 +211,7 @@ fn dispatch(argv: &[String]) -> Out {
         "amend" => cmd_amend(rest),
         "withdraw" => cmd_withdraw(rest),
         "answer" => cmd_answer(rest),
+        "ran" => cmd_ran(rest),
         "resolve" => cmd_resolve(rest),
         "retry" => cmd_retry(rest),
         "list" => cmd_list(rest),
@@ -399,6 +405,7 @@ const ASK_FLAGS: &[Flag] = &[
     s("branch", "with --prod: target branch"),
     s("sha", "with --prod: full 40-char commit sha"),
     s("cmd", "with --prod run: the exact command"),
+    s("after", "hide this ask until the ask with that ID has run"),
     ATTACH,
 ];
 
@@ -457,7 +464,11 @@ fn cmd_ask(argv: &[String]) -> Out {
         manual: p.flag("manual"),
         agent_runs: p.flag("agent-runs"),
         attach: p.array("attach"),
+        after: p.str("after"),
     };
+    if p.changed("after") && input.after.is_empty() {
+        return Err(usage_err("--after needs the ID of an ask"));
+    }
     let filed = if p.changed("prod") {
         let prod = ProdAction {
             action: p.str("prod"),
@@ -500,9 +511,38 @@ fn cmd_ask(argv: &[String]) -> Out {
     } else {
         out(&d.id);
     }
+    if d.status == after::BLOCKED {
+        eprintln!("zen-inbox: {}; hidden until then", d.waits());
+    }
     for line in ib.tell_replaced(d, &filed.replaced) {
         eprintln!("zen-inbox: {line}");
     }
+    tell_waiting(&ib);
+    Ok(())
+}
+
+/// Tells the askers of asks this command left waiting for good.
+fn tell_waiting(ib: &Inbox) {
+    for line in ib.tell_waiting() {
+        eprintln!("zen-inbox: {line}");
+    }
+}
+
+fn cmd_ran(argv: &[String]) -> Out {
+    let Some(p) = parse("ran", about("ran"), argv, &[], Arity::Exact(1))? else {
+        return Ok(());
+    };
+    let ib = open()?;
+    let id = &p.args[0];
+    let Some(opened) = ib.ran(id)? else {
+        out(&format!("{id} was already reported as run"));
+        return Ok(());
+    };
+    out(&format!("{id} has run"));
+    for o in opened {
+        out(&format!("opened {o}: {}", ib.get(&o)?.question));
+    }
+    tell_waiting(&ib);
     Ok(())
 }
 
@@ -588,6 +628,7 @@ fn cmd_withdraw(argv: &[String]) -> Out {
     let ib = open()?;
     let id = &p.args[0];
     let res = ib.withdraw(id, &caller(), p.flag("force"))?;
+    tell_waiting(&ib);
     let d = ib.get(id)?;
     out(&format!("withdrew {id}"));
     match res {
@@ -618,6 +659,7 @@ fn cmd_answer(argv: &[String]) -> Out {
         text.as_deref(),
         &p.str("note"),
     )?;
+    tell_waiting(&ib);
     let d = ib.get(id)?;
     if p.flag("json") {
         dumps(&d.json());
@@ -637,6 +679,7 @@ fn cmd_resolve(argv: &[String]) -> Out {
     let ib = open()?;
     let id = &p.args[0];
     let res = ib.resolve(id, &p.str("note"))?;
+    tell_waiting(&ib);
     let d = ib.get(id)?;
     out(&format!("resolved {id}"));
     match res {
@@ -744,7 +787,7 @@ fn cmd_list(argv: &[String]) -> Out {
     let cond = if all {
         "1"
     } else {
-        "status = 'open' OR delivery IN ('held', 'sending', 'failed', 'waiting')"
+        "status IN ('open', 'blocked') OR delivery IN ('held', 'sending', 'failed', 'waiting')"
     };
     let ds = ib.select(cond, [])?;
     if p.flag("json") {
@@ -801,6 +844,13 @@ fn cmd_show(argv: &[String]) -> Out {
         };
         out(&format!("  {letter}) {t}{mark}"));
     }
+    if d.status == after::BLOCKED {
+        out(&d.waits());
+        let why = ib.never_opens(&d)?;
+        if !why.is_empty() {
+            out(&format!("never opens: {why}"));
+        }
+    }
     if d.status == "answered" {
         match d.answer_kind.as_str() {
             "talk" => out(&format!("resolved in talk {}", d.note)),
@@ -811,6 +861,9 @@ fn cmd_show(argv: &[String]) -> Out {
             "delivery: {} {} {}",
             d.delivery, d.message_id, d.delivery_error
         )));
+    }
+    if !d.ran_at.is_empty() {
+        out(&format!("ran: {}", d.ran_at));
     }
     Ok(())
 }
@@ -920,6 +973,7 @@ fn approval_use(name: &str, argv: &[String]) -> Out {
         (id, got)
     };
     if name == "use" {
+        tell_waiting(&ib);
         out(&format!("used {id} by {}", got.used_by));
     } else {
         out(&format!("approved {id}"));
@@ -985,6 +1039,7 @@ fn approval_push(argv: &[String]) -> Out {
     let ib = open()?;
     let id = &p.args[0];
     let got = ib.release_push(id, &repo, &branch, &sha, &by)?;
+    tell_waiting(&ib);
     let short: String = got.pushed_sha.chars().take(12).collect();
     out(&format!("pushed {id} at {short} by {}", got.pushed_by));
     Ok(())

@@ -266,7 +266,8 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         delivery: zen_inbox::delivery::list(ib, true)?,
         false_week: zen_inbox::delivery::false_drops_week(ib)?,
         dl_closed: zen_inbox::delivery::closed_lately(ib)?,
-        pass_due: !waiting.is_empty()
+        pass_due: ib.blocked_due()?
+            || !waiting.is_empty()
             || !waiting_notes.is_empty()
             || ib.chat_due()?
             || !ib.pending_chats(chief::CHAT_DONE)?.is_empty(),

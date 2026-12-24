@@ -1,6 +1,7 @@
 //! zen-flow.db for zen-inbox: path, connection, clock, decisions and their
 //! ID order.
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
 use zen_flowdb::rusqlite::{self, Connection, OptionalExtension, Params, Row, params};
 
+use super::after::BLOCKED;
 use super::client::{Client, Exec};
 use super::schema;
 use super::text::{self, repr};
@@ -184,6 +186,8 @@ pub struct Inbox {
     pub user: Arc<AtomicBool>,
     /// `$HOME`, which attachments are copied under.
     pub home: PathBuf,
+    /// Push asks (new, old) an opened ask took the place of, still to be told.
+    pub(crate) replaced: RefCell<Vec<(Decision, Decision)>>,
 }
 
 impl Inbox {
@@ -200,6 +204,7 @@ impl Inbox {
             am: Arc::new(Exec::default()),
             user: Arc::default(),
             home: std::env::var_os("HOME").unwrap_or_default().into(),
+            replaced: RefCell::default(),
         })
     }
 
@@ -220,6 +225,7 @@ impl Inbox {
             },
             Err(e) => {
                 let _ = self.conn.execute_batch("ROLLBACK");
+                self.replaced.borrow_mut().clear();
                 Err(e)
             }
         }
@@ -259,6 +265,11 @@ impl Inbox {
 
     fn fill(&self, d: &mut Decision) -> Result<()> {
         d.prod = self.prod_action(&d.id)?;
+        if !d.after_id.is_empty() {
+            let q = "SELECT question FROM decisions WHERE id = ?1";
+            let found = self.strings(q, [&d.after_id])?;
+            d.after_question = found.into_iter().next().unwrap_or_default();
+        }
         let mut q = self.conn.prepare(
             "SELECT letter, text FROM decision_options WHERE decision_id = ?1 ORDER BY letter",
         )?;
@@ -318,7 +329,7 @@ impl Inbox {
 const COLUMNS: &str = "id, task, seq, gate, session_id, session_name, question, context, rec, \
     status, amended, answer_kind, answer_option, answer_text, note, created_at, updated_at, \
     answered_at, delivery, message_id, delivery_error, rev, body, kind, confirmed_at, deleted_at, \
-    replaced_by";
+    replaced_by, after_id, after_told, ran_at";
 
 /// What a prod-action ask approves; a run binds repo and cmd only.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -370,6 +381,13 @@ pub struct Decision {
     pub deleted_at: String,
     /// The newer push ask that closed this one.
     pub replaced_by: String,
+    /// The step this ask was filed after, and its question.
+    pub after_id: String,
+    pub after_question: String,
+    /// When the asker heard that this blocked ask can never open.
+    pub after_told: String,
+    /// When the asker reported that it ran this --agent-runs ask.
+    pub ran_at: String,
 }
 
 impl Decision {
@@ -402,16 +420,21 @@ impl Decision {
             confirmed_at: r.get(24)?,
             deleted_at: r.get(25)?,
             replaced_by: r.get(26)?,
+            after_id: r.get(27)?,
+            after_told: r.get(28)?,
+            ran_at: r.get(29)?,
             ..Decision::default()
         })
     }
 
-    /// The status, or which ask replaced this one.
+    /// The status, which ask replaced this one, or what it waits for.
     pub fn state(&self) -> String {
-        if self.replaced_by.is_empty() {
-            self.status.clone()
-        } else {
+        if !self.replaced_by.is_empty() {
             format!("replaced by {}", self.replaced_by)
+        } else if self.status == BLOCKED {
+            format!("blocked until {} has run", self.after_id)
+        } else {
+            self.status.clone()
         }
     }
 
@@ -487,6 +510,13 @@ impl Decision {
         }
         if !self.replaced_by.is_empty() {
             put("replaced_by", json!(self.replaced_by));
+        }
+        if !self.after_id.is_empty() {
+            put("after_id", json!(self.after_id));
+            put("after_question", json!(self.after_question));
+        }
+        if !self.ran_at.is_empty() {
+            put("ran_at", json!(self.ran_at));
         }
         Value::Object(m)
     }

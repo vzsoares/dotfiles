@@ -128,7 +128,7 @@ def flow_holds(path: Path) -> FlowHolds:
             inbox = {
                 r[0]
                 for r in db.execute(
-                    f"SELECT session_id FROM decisions WHERE status = 'open' OR delivery IN ({marks})",
+                    f"SELECT session_id FROM decisions WHERE status IN ('open', 'blocked') OR delivery IN ({marks})",
                     PENDING_DELIVERY,
                 )
             }

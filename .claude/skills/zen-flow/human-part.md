@@ -368,7 +368,7 @@ def out: ((.answer_text // "") | ascii_downcase
     elif ($t|test("wont do|^no\\b|^none")) then "wont"
     elif ($t|test("block|wait")) then "blocked"
     else "words" end;
-[.[] | select(.status != "withdrawn")
+[.[] | select(.status != "withdrawn" and .status != "blocked")
   | select(.kind == "manual" or (.question|startswith("Check ")))
   | {w: (.created_at|ts|strftime("%G-W%V")), o: out,
      m: (if (.answered_at // "") != "" then ((.answered_at|ts)-(.created_at|ts))/60

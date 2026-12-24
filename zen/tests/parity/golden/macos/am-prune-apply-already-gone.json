@@ -1,6 +1,6 @@
 {
   "exit": 0,
-  "stdout": "filled 0\nkeep    recent  w  [g]  (archived within 3 days)\nkeep    live  w  [g]  (live or unarchived)\nkeep    busy  w  [g]  (live or unarchived)\nkeep    run  w  [g]  (live or unarchived)\nkeep    c  Chief  [g]  (named chief)\nkeep    o  orchestrator  [g]  (named orchestrator)\nkeep    noat  w  [g]  (no archive time in state.db)\nkeep    dec  w  [g]  (open zen-inbox decision or pending answer)\nkeep    ans  w  [g]  (open zen-inbox decision or pending answer)\nkeep    note  w  [g]  (open zen-inbox decision or pending answer)\nkeep    log  w  [g]  (open delivery entry)\nkeep    meta  w  [g]  (telemetry meta missing)\ngone    old  w  [g]\ndeleted ms  w  [g]\ndeleted s  w  [g]\ndeleted gone-note  w  [g]\ndeleted has-meta  w  [g]\ndeleted 4; kept 12 (3 live or unarchived, 3 open zen-inbox decision or pending answer, 1 archived within 3 days, 1 named chief, 1 named orchestrator, 1 no archive time in state.db, 1 open delivery entry, 1 telemetry meta missing)\n",
+  "stdout": "filled 0\nkeep    recent  w  [g]  (archived within 3 days)\nkeep    live  w  [g]  (live or unarchived)\nkeep    busy  w  [g]  (live or unarchived)\nkeep    run  w  [g]  (live or unarchived)\nkeep    c  Chief  [g]  (named chief)\nkeep    o  orchestrator  [g]  (named orchestrator)\nkeep    noat  w  [g]  (no archive time in state.db)\nkeep    dec  w  [g]  (open zen-inbox decision or pending answer)\nkeep    hid  w  [g]  (open zen-inbox decision or pending answer)\nkeep    ans  w  [g]  (open zen-inbox decision or pending answer)\nkeep    note  w  [g]  (open zen-inbox decision or pending answer)\nkeep    log  w  [g]  (open delivery entry)\nkeep    meta  w  [g]  (telemetry meta missing)\ngone    old  w  [g]\ndeleted ms  w  [g]\ndeleted s  w  [g]\ndeleted gone-note  w  [g]\ndeleted has-meta  w  [g]\ndeleted 4; kept 13 (4 open zen-inbox decision or pending answer, 3 live or unarchived, 1 archived within 3 days, 1 named chief, 1 named orchestrator, 1 no archive time in state.db, 1 open delivery entry, 1 telemetry meta missing)\n",
   "stderr": "",
   "files": {},
   "calls": [
@@ -26,9 +26,10 @@
     "decision_options": [],
     "decision_seq": [],
     "decisions": [
-      "[\"t.1\",\"t\",1,0,\"dec\",\"n\",\"q\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]",
-      "[\"t.2\",\"t\",2,0,\"ans\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"waiting\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]",
-      "[\"t.3\",\"t\",3,0,\"old\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]"
+      "[\"t.1\",\"t\",1,0,\"dec\",\"n\",\"q\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"t.2\",\"t\",2,0,\"ans\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"waiting\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"t.3\",\"t\",3,0,\"old\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"t.4\",\"t\",4,0,\"hid\",\"n\",\"q\",\"\",\"\",\"blocked\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]"
     ],
     "delivery_log": [
       "[1,\"k\",\"s\",\"1\",\"\",\"log\",\"\",\"\",\"\",\"\",\"now\",\"now\",\"open\",\"\",\"\"]"

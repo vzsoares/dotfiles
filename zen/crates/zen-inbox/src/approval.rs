@@ -142,6 +142,25 @@ fn push_window(answered_at: &str, used_at: &str, at: DateTime<Utc>) -> String {
     }
 }
 
+/// Whether an approved action ran: a release once its push went out, any other
+/// when its approval was used.
+pub fn has_run(p: &ProdAction) -> bool {
+    if p.action == RELEASE {
+        !p.pushed_at.is_empty()
+    } else {
+        !p.used_at.is_empty()
+    }
+}
+
+/// Why an approved action that has not run can no longer run; empty while it can.
+pub fn approval_ended(d: &Decision, p: &ProdAction) -> String {
+    if p.used_at.is_empty() {
+        window(GIVEN, &d.answered_at, Some(now()))
+    } else {
+        push_window(&d.answered_at, &p.used_at, now())
+    }
+}
+
 /// Compares the bound fields; an empty `want.sha` matches any sha.
 fn mismatch(p: &ProdAction, want: &ProdAction) -> String {
     if p.action != want.action {
@@ -264,6 +283,7 @@ impl Inbox {
         if n != 1 {
             return err(1, format!("approval {id}: already used"));
         }
+        self.open_ready()?;
         Ok(())
     }
 
@@ -425,6 +445,7 @@ impl Inbox {
             if n != 1 {
                 return err(1, format!("approval {id}: already pushed"));
             }
+            ib.open_ready()?;
             Ok(p)
         })
     }

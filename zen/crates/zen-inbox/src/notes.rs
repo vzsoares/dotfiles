@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use zen_flowdb::rusqlite::{self, OptionalExtension, Params, params};
 
+use super::after::BLOCKED;
 use super::ask::{BODY_MAX, check_task};
 use super::attach::{self, StoredPaths, Usage};
 use super::store::{
@@ -323,6 +324,8 @@ fn decision_row(d: Decision) -> Row {
     let approved = d.answer_kind == "pick" && d.option_text(&d.answer_option) == "Approve";
     let refuse = if d.status == "open" {
         refuse("open; withdraw it first")
+    } else if d.status == BLOCKED {
+        refuse(&format!("{}; withdraw it first", d.state()))
     } else if d.prod.is_some() && approved {
         refuse("an approved prod ask; it stays as the audit trail")
     } else if matches!(d.delivery.as_str(), "held" | "sending" | "waiting") {
@@ -619,7 +622,8 @@ impl Inbox {
                 .select_any("id = ?1", [id])?
                 .into_iter()
                 .next()
-                .map(decision_row),
+                .map(|d| self.decision_row(d))
+                .transpose()?,
             Target::Note(n) => self
                 .notes_any("id = ?1", [n])?
                 .into_iter()
@@ -633,6 +637,18 @@ impl Inbox {
         })
     }
 
+    /// A step that blocked asks wait for stays, so that they can say why.
+    fn decision_row(&self, d: Decision) -> Result<Row> {
+        let waiting = self.waited_for(&d.id)?;
+        let mut row = decision_row(d);
+        if let (Some(id), None) = (waiting.first(), &row.refuse) {
+            let why = format!("waited for by {id}; withdraw {id} first");
+            let msg = format!("{} is {why}", row.target.label());
+            row.refuse = Some((why, msg));
+        }
+        Ok(row)
+    }
+
     /// Every decision, note and chat of task; hidden rows only matter to a purge.
     fn task_rows(&self, task: &str, purge: bool) -> Result<Vec<Row>> {
         let keep = |deleted: &str| purge || deleted.is_empty();
@@ -640,8 +656,8 @@ impl Inbox {
             .select_any("task = ?1", [task])?
             .into_iter()
             .filter(|d| keep(&d.deleted_at))
-            .map(decision_row)
-            .collect();
+            .map(|d| self.decision_row(d))
+            .collect::<Result<_>>()?;
         out.extend(
             self.notes_any("task = ?1", [task])?
                 .into_iter()

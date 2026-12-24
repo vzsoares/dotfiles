@@ -705,24 +705,30 @@ impl Inbox {
         kept: &mut Vec<Source>,
     ) -> Result<usize> {
         let mut left = 0;
-        for a in self.attachments(id)? {
-            let Ok(one) = resolve(&[a.path], Some(ITEM_TYPES), Usage::default()) else {
+        for f in self.sources(id)? {
+            let mut all = new.iter().chain(&*kept);
+            if all.any(|x| same_bytes(&x.src, &f.src)) {
                 continue;
-            };
-            for f in one {
-                let mut all = new.iter().chain(&*kept);
-                if all.any(|x| same_bytes(&x.src, &f.src)) {
-                    continue;
-                }
-                let bytes: u64 = new.iter().chain(&*kept).map(|x| x.bytes).sum();
-                if new.len() + kept.len() >= MAX_COUNT || bytes + f.bytes > MAX_TOTAL {
-                    left += 1;
-                } else {
-                    kept.push(f);
-                }
+            }
+            let bytes: u64 = new.iter().chain(&*kept).map(|x| x.bytes).sum();
+            if new.len() + kept.len() >= MAX_COUNT || bytes + f.bytes > MAX_TOTAL {
+                left += 1;
+            } else {
+                kept.push(f);
             }
         }
         Ok(left)
+    }
+
+    /// The copies the ask `id` holds that are still on the disk.
+    pub(crate) fn sources(&self, id: &str) -> Result<Vec<Source>> {
+        let one = |a: Attachment| resolve(&[a.path], Some(ITEM_TYPES), Usage::default()).ok();
+        Ok(self
+            .attachments(id)?
+            .into_iter()
+            .filter_map(one)
+            .flatten()
+            .collect())
     }
 
     pub(crate) fn stored_paths(&self, cond: &str, p: impl Params) -> Result<StoredPaths> {
@@ -820,7 +826,7 @@ impl Inbox {
 
     fn may_attach(&self, owner: &str, caller: &str, force: bool) -> Result<()> {
         if let Some(ask) = owner.strip_prefix('d') {
-            let d = self.open_owned(ask, caller, force)?;
+            let d = self.live_owned(ask, caller, force)?;
             if d.prod.is_some() {
                 return err(
                     1,

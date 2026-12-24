@@ -1638,6 +1638,8 @@ fn record(
     }
     if !m.recorded.is_empty() || !m.closed.is_empty() {
         let res = ib.flush_session(sid, !note.is_empty())?;
+        m.notes
+            .extend(ib.tell_waiting().iter().map(|l| screen_line(l)));
         if let Some(r) = res.as_ref().filter(|r| r.ok || r.waiting)
             && cut(ib, &[&m.recorded[..], &r.ids].concat(), &r.left_open)
         {

@@ -22,8 +22,8 @@
     ],
     "decision_seq": [],
     "decisions": [
-      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"A long question A long question A long question A long question A long question \",\"context\\nsecond\",\"a\",\"open\",1,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"line one\\n  two  spaces\\n\\nabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefgh\",\"\",\"\",\"\",\"\"]",
-      "[\"7.g\",\"7\",1,1,\"s1\",\"spec-s1\",\"Gate?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]"
+      "[\"7.1\",\"7\",1,0,\"s1\",\"spec-s1\",\"A long question A long question A long question A long question A long question \",\"context\\nsecond\",\"a\",\"open\",1,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"line one\\n  two  spaces\\n\\nabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefgh\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"7.g\",\"7\",1,1,\"s1\",\"spec-s1\",\"Gate?\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T11:00:00+00:00\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]"
     ],
     "delivery_log": [],
     "note_grants": [],

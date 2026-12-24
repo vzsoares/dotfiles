@@ -3,6 +3,7 @@
 use serde_json::{Map, Value};
 use zen_flowdb::rusqlite::params;
 
+use super::after::BLOCKED;
 use super::approval::{PUSH, check_prod};
 use super::attach::{self, Attachment, Source, Usage};
 use super::send::answer_target;
@@ -109,6 +110,8 @@ pub struct AskInput {
     pub agent_runs: bool,
     /// Files or folders to copy in with the ask.
     pub attach: Vec<String>,
+    /// The ask that has to run before this one shows, "" for none.
+    pub after: String,
 }
 
 /// What filing an ask did.
@@ -119,6 +122,15 @@ pub struct Filed {
     /// `ask` was open already for the same commit and says all the new one
     /// would; nothing was written.
     pub existed: bool,
+}
+
+/// What a push ask says, as the asks it replaces are merged into it.
+struct Merged {
+    force: Vec<String>,
+    context: String,
+    body: String,
+    /// Files of the replaced asks to copy.
+    kept: Vec<Source>,
 }
 
 /// Whether `old` holds `new` as whole lines; a blank `new` adds nothing.
@@ -261,8 +273,12 @@ impl Inbox {
         let gate = i64::from(a.gate);
         let mut added = Vec::new();
         let done = self.immediate(|ib| {
-            let old = ib.open_pushes(a.prod.as_ref())?;
-            let (mut force, mut context) = if a.prod.as_ref().is_some_and(|p| p.action == PUSH) {
+            let blocked = ib.must_wait(&a.after)?;
+            let old = match &a.prod {
+                Some(p) if !blocked => ib.open_pushes(p)?,
+                _ => Vec::new(),
+            };
+            let (force, context) = if a.prod.as_ref().is_some_and(|p| p.action == PUSH) {
                 split_force(&a.context)
             } else {
                 (Vec::new(), a.context.clone())
@@ -281,22 +297,13 @@ impl Inbox {
             {
                 return Ok((d.id.clone(), Vec::new(), true));
             }
-            // A warning about this commit, such as a force push, still applies.
-            let mut body = a.body.clone();
-            let mut kept = Vec::new();
-            for d in old.iter().filter(same) {
-                let (had, own) = ib.own_context(d)?;
-                for l in &had {
-                    add_line(&mut force, l);
-                }
-                carry(&mut context, &d.id, &own, "\n");
-                carry_body(&mut body, &d.id, &d.body);
-                let left = ib.carry_files(&d.id, &files, &mut kept)?;
-                if left > 0 {
-                    let more = format!("From {}: {left} more attached, see that ask", d.id);
-                    context = on_top(&[context], &more);
-                }
-            }
+            let mut m = Merged {
+                force,
+                context,
+                body: a.body.clone(),
+                kept: Vec::new(),
+            };
+            ib.merge(old.iter().filter(same), &files, &mut m)?;
             let seq: i64 = ib.conn.query_row(
                 "SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ?1 AND gate = ?2), 0), \
                  COALESCE((SELECT seq FROM decision_seq WHERE task = ?1 AND gate = ?2), 0))",
@@ -309,11 +316,12 @@ impl Inbox {
                 (true, 1) => format!("{}.g", a.task),
                 (true, _) => format!("{}.g{seq}", a.task),
             };
-            let context = on_top(&force, &ib.replace(&old, &id, &context)?);
+            let context = on_top(&m.force, &ib.replace(&old, &id, &m.context)?);
+            let status = if blocked { BLOCKED } else { "open" };
             ib.exec(
                 "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, body, \
-                 context, rec, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
-                 ?9, ?10, ?11, ?12, ?13)",
+                 context, rec, kind, created_at, updated_at, status, after_id) VALUES (?1, ?2, ?3, ?4, \
+                 ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 params![
                     id,
                     a.task,
@@ -322,12 +330,14 @@ impl Inbox {
                     a.session_id,
                     a.name,
                     a.question,
-                    body,
+                    m.body,
                     context,
                     a.rec,
                     kind,
                     now,
-                    now
+                    now,
+                    status,
+                    a.after
                 ],
             )?;
             ib.insert_options(&id, &a.options)?;
@@ -338,7 +348,7 @@ impl Inbox {
                     params![id, p.action, p.repo, p.branch, p.sha, p.cmd],
                 )?;
             }
-            for files in [&files, &kept] {
+            for files in [&files, &m.kept] {
                 ib.store_attachments(&format!("d{id}"), files, &mut added)?;
             }
             if !a.title.is_empty() || !a.brief.is_empty() {
@@ -360,11 +370,63 @@ impl Inbox {
         }
     }
 
-    /// The open push asks for the repo and branch of a push; none for another ask.
-    fn open_pushes(&self, p: Option<&ProdAction>) -> Result<Vec<Decision>> {
-        let Some(p) = p.filter(|p| p.action == PUSH) else {
-            return Ok(Vec::new());
+    /// Adds to `m` what `old`, asks for the same commit, say: a warning about
+    /// it, such as a force push, still applies.
+    fn merge<'a>(
+        &self,
+        old: impl Iterator<Item = &'a Decision>,
+        files: &[Source],
+        m: &mut Merged,
+    ) -> Result<()> {
+        for d in old {
+            let (had, own) = self.own_context(d)?;
+            for l in &had {
+                add_line(&mut m.force, l);
+            }
+            carry(&mut m.context, &d.id, &own, "\n");
+            carry_body(&mut m.body, &d.id, &d.body);
+            let left = self.carry_files(&d.id, files, &mut m.kept)?;
+            if left > 0 {
+                let more = format!("From {}: {left} more attached, see that ask", d.id);
+                m.context = on_top(&[std::mem::take(&mut m.context)], &more);
+            }
+        }
+        Ok(())
+    }
+
+    /// Has the push ask `d`, now open, take the place of `old`.
+    pub(crate) fn take_over(
+        &self,
+        d: &Decision,
+        old: &[Decision],
+        added: &mut Vec<Attachment>,
+    ) -> Result<()> {
+        if old.is_empty() {
+            return Ok(());
+        }
+        let sha = |d: &Decision| d.prod.as_ref().map(|p| p.sha.clone());
+        let (force, context) = split_force(&d.context);
+        let mut m = Merged {
+            force,
+            context,
+            body: d.body.clone(),
+            kept: Vec::new(),
         };
+        let same = old.iter().filter(|o| sha(o) == sha(d));
+        self.merge(same, &self.sources(&d.id)?, &mut m)?;
+        let context = on_top(&m.force, &self.replace(old, &d.id, &m.context)?);
+        self.exec(
+            "UPDATE decisions SET context = ?1, body = ?2 WHERE id = ?3",
+            params![context, m.body, d.id],
+        )?;
+        self.store_attachments(&format!("d{}", d.id), &m.kept, added)
+    }
+
+    /// The open push asks for the repo and branch of a push; none for another action.
+    pub(crate) fn open_pushes(&self, p: &ProdAction) -> Result<Vec<Decision>> {
+        if p.action != PUSH {
+            return Ok(Vec::new());
+        }
         self.select(
             "status = 'open' AND id IN (SELECT decision_id FROM prod_actions \
              WHERE action = ?1 AND repo = ?2 AND branch = ?3)",
@@ -400,19 +462,10 @@ impl Inbox {
         if old.is_empty() {
             return Ok(context.to_owned());
         }
-        let now = stamp();
         let mut tasks: Vec<String> = old.iter().map(|d| d.task.clone()).collect();
         let mut earlier = Vec::new();
         for d in old {
-            self.exec(
-                "DELETE FROM decision_drafts WHERE decision_id = ?1",
-                [&d.id],
-            )?;
-            self.exec(
-                "UPDATE decisions SET status = 'withdrawn', replaced_by = ?1, answered_at = ?2, \
-                 updated_at = ?2, rev = rev + 1 WHERE id = ?3",
-                params![id, now, d.id],
-            )?;
+            self.close_replaced(&d.id, id)?;
             for t in self.strings(
                 "WITH RECURSIVE was(id) AS (VALUES (?1) UNION \
                  SELECT d.id FROM decisions d JOIN was ON d.replaced_by = was.id) \
@@ -439,10 +492,34 @@ impl Inbox {
         Ok(line)
     }
 
+    /// Closes the ask `id` as replaced by `by`.
+    pub(crate) fn close_replaced(&self, id: &str, by: &str) -> Result<()> {
+        self.exec("DELETE FROM decision_drafts WHERE decision_id = ?1", [id])?;
+        self.exec(
+            "UPDATE decisions SET status = 'withdrawn', replaced_by = ?1, answered_at = ?2, \
+             updated_at = ?2, rev = rev + 1 WHERE id = ?3",
+            params![by, stamp(), id],
+        )?;
+        Ok(())
+    }
+
     /// Tells the session behind each replaced ask, unless it filed `new`
     /// itself. The ask is filed either way: returns who could not be told.
     pub fn tell_replaced(&self, new: &Decision, old: &[Decision]) -> Vec<String> {
-        let others = || old.iter().filter(|d| d.session_id != new.session_id);
+        self.tell_swapped(new, old, false)
+    }
+
+    /// `opened`: `new` was hidden until now, so even its own asker is told.
+    pub(crate) fn tell_swapped(
+        &self,
+        new: &Decision,
+        old: &[Decision],
+        opened: bool,
+    ) -> Vec<String> {
+        let others = || {
+            old.iter()
+                .filter(|d| opened || d.session_id != new.session_id)
+        };
         if others().next().is_none() {
             return Vec::new();
         }
@@ -450,13 +527,18 @@ impl Inbox {
         let mut failed = Vec::new();
         for d in others() {
             let t = answer_target(&sessions, &d.session_id, &d.session_name);
-            if t.id == new.session_id {
+            if !opened && t.id == new.session_id {
                 continue;
             }
-            let body = format!(
-                "[zen-inbox] {} was replaced by {}; check that your commit is in it.",
+            let text = format!(
+                "{} was replaced by {}; check that your commit is in it.",
                 d.id, new.id
             );
+            if !t.id.is_empty() && t.id == self.self_id {
+                failed.push(text);
+                continue;
+            }
+            let body = format!("[zen-inbox] {text}");
             let mut error = t.reason;
             if !t.id.is_empty() {
                 let (ok, _, e) = self.am.send(&t.id, &body);
@@ -550,8 +632,17 @@ impl Inbox {
     }
 
     pub fn open_owned(&self, id: &str, caller: &str, force: bool) -> Result<Decision> {
-        let d = self.get(id)?;
+        let d = self.live_owned(id, caller, force)?;
         if d.status != "open" {
+            return err(1, format!("{id} is {}", d.state()));
+        }
+        Ok(d)
+    }
+
+    /// Like `open_owned`, a blocked ask included.
+    pub fn live_owned(&self, id: &str, caller: &str, force: bool) -> Result<Decision> {
+        let d = self.get(id)?;
+        if d.status != "open" && d.status != BLOCKED {
             return err(1, format!("{id} is {}", d.state()));
         }
         if !force && caller != d.session_id {
@@ -584,7 +675,7 @@ impl Inbox {
         }
         let mut added = Vec::new();
         let done = self.immediate(|ib| {
-            let d = ib.open_owned(id, caller, force)?;
+            let d = ib.live_owned(id, caller, force)?;
             if d.prod.is_some() {
                 return err(
                     1,

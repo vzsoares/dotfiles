@@ -1,6 +1,6 @@
 {
   "exit": 0,
-  "stdout": "keep    old  w  [g]  (archived within 100000 days)\nkeep    ms  w  [g]  (archived within 100000 days)\nkeep    s  w  [g]  (archived within 100000 days)\nkeep    recent  w  [g]  (archived within 100000 days)\nkeep    live  w  [g]  (live or unarchived)\nkeep    busy  w  [g]  (live or unarchived)\nkeep    run  w  [g]  (live or unarchived)\nkeep    c  Chief  [g]  (named chief)\nkeep    o  orchestrator  [g]  (named orchestrator)\nkeep    noat  w  [g]  (no archive time in state.db)\nkeep    dec  w  [g]  (archived within 100000 days)\nkeep    ans  w  [g]  (archived within 100000 days)\nkeep    note  w  [g]  (archived within 100000 days)\nkeep    gone-note  w  [g]  (archived within 100000 days)\nkeep    log  w  [g]  (archived within 100000 days)\nkeep    meta  w  [g]  (archived within 100000 days)\nkeep    has-meta  w  [g]  (archived within 100000 days)\nwould delete 0; kept 17 (11 archived within 100000 days, 3 live or unarchived, 1 named chief, 1 named orchestrator, 1 no archive time in state.db)\ndry run: nothing deleted; --apply deletes\n",
+  "stdout": "keep    old  w  [g]  (archived within 100000 days)\nkeep    ms  w  [g]  (archived within 100000 days)\nkeep    s  w  [g]  (archived within 100000 days)\nkeep    recent  w  [g]  (archived within 100000 days)\nkeep    live  w  [g]  (live or unarchived)\nkeep    busy  w  [g]  (live or unarchived)\nkeep    run  w  [g]  (live or unarchived)\nkeep    c  Chief  [g]  (named chief)\nkeep    o  orchestrator  [g]  (named orchestrator)\nkeep    noat  w  [g]  (no archive time in state.db)\nkeep    dec  w  [g]  (archived within 100000 days)\nkeep    hid  w  [g]  (archived within 100000 days)\nkeep    ans  w  [g]  (archived within 100000 days)\nkeep    note  w  [g]  (archived within 100000 days)\nkeep    gone-note  w  [g]  (archived within 100000 days)\nkeep    log  w  [g]  (archived within 100000 days)\nkeep    meta  w  [g]  (archived within 100000 days)\nkeep    has-meta  w  [g]  (archived within 100000 days)\nwould delete 0; kept 18 (12 archived within 100000 days, 3 live or unarchived, 1 named chief, 1 named orchestrator, 1 no archive time in state.db)\ndry run: nothing deleted; --apply deletes\n",
   "stderr": "",
   "files": {},
   "calls": [
@@ -15,9 +15,10 @@
     "decision_options": [],
     "decision_seq": [],
     "decisions": [
-      "[\"t.1\",\"t\",1,0,\"dec\",\"n\",\"q\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]",
-      "[\"t.2\",\"t\",2,0,\"ans\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"waiting\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]",
-      "[\"t.3\",\"t\",3,0,\"old\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\"]"
+      "[\"t.1\",\"t\",1,0,\"dec\",\"n\",\"q\",\"\",\"\",\"open\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"t.2\",\"t\",2,0,\"ans\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"waiting\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"t.3\",\"t\",3,0,\"old\",\"n\",\"q\",\"\",\"\",\"answered\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"sent\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]",
+      "[\"t.4\",\"t\",4,0,\"hid\",\"n\",\"q\",\"\",\"\",\"blocked\",0,\"\",\"\",\"\",\"\",\"now\",\"now\",\"\",\"none\",\"\",\"\",0,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]"
     ],
     "delivery_log": [
       "[1,\"k\",\"s\",\"1\",\"\",\"log\",\"\",\"\",\"\",\"\",\"now\",\"now\",\"open\",\"\",\"\"]"

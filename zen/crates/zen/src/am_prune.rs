@@ -149,7 +149,9 @@ fn flow_holds(path: &Path) -> Result<Holds> {
         Ok(found.iter().map(|[v]| text(v)).collect())
     };
     let mut inbox = ids(
-        &format!("SELECT session_id FROM decisions WHERE status = 'open' OR delivery IN ({marks})"),
+        &format!(
+            "SELECT session_id FROM decisions WHERE status IN ('open', 'blocked') OR delivery IN ({marks})"
+        ),
         &PENDING_DELIVERY,
     )?;
     inbox.extend(ids(

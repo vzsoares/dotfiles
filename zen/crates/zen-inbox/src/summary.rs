@@ -151,6 +151,9 @@ pub fn render(ib: &Inbox) -> Result<()> {
             ));
         }
     }
+    for line in ib.waits_lines()? {
+        lines.extend(wrap(&line, width, "", "    "));
+    }
     if lines.is_empty() {
         out("inbox empty");
     } else {

@@ -4,8 +4,8 @@ use zen_flowdb::rusqlite::{Connection, types::Value};
 
 use super::*;
 
-/// `sqlite3 .schema` of a v20 database.
-const GO_SCHEMA: &str = include_str!("../testdata/go_schema_v20.sql");
+/// `sqlite3 .schema` of a v21 database.
+const GO_SCHEMA: &str = include_str!("../testdata/go_schema_v21.sql");
 
 struct Dir(PathBuf);
 
@@ -126,13 +126,20 @@ fn old_databases_move_to_the_current_version_with_their_rows() {
 }
 
 #[test]
-fn a_v19_database_migrates_once() {
-    let d = Dir::new("v19");
+fn a_recent_database_migrates_once() {
+    for from in [19, 20] {
+        migrates_once(from);
+    }
+}
+
+fn migrates_once(from: usize) {
+    let d = Dir::new(&format!("from{from}"));
     let path = d.0.join("zen-flow.db");
     let old = Connection::open(&path).and_then(|c| {
-        c.execute_batch(&INBOX_MIGRATIONS[..19].concat())?;
+        c.execute_batch(&INBOX_MIGRATIONS[..from].concat())?;
+        c.pragma_update(None, "user_version", from)?;
         c.execute_batch(
-            "PRAGMA user_version = 19;
+            "\
              INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at)
                VALUES ('7.1', '7', 1, 's1', 'spec-s1', 'push r main?', 'withdrawn', 't', 't');
              INSERT INTO prod_actions (decision_id, action, repo, branch, sha)
@@ -148,13 +155,12 @@ fn a_v19_database_migrates_once() {
         let conn = open(&path);
         assert!(conn.is_ok(), "{conn:?}");
         let Ok(conn) = conn else { return };
-        assert_eq!(version(&conn), Ok(20));
+        assert_eq!(version(&conn), Ok(21));
         assert_eq!(schema(&conn), GO_SCHEMA);
         assert_eq!(rows(&conn, &tables), before);
-        let replaced = conn.query_row("SELECT replaced_by FROM decisions", [], |r| {
-            r.get::<_, String>(0)
-        });
-        assert_eq!(replaced.as_deref(), Ok(""));
+        let new = "SELECT replaced_by || after_id || after_told || ran_at FROM decisions";
+        let new = conn.query_row(new, [], |r| r.get::<_, String>(0));
+        assert_eq!(new.as_deref(), Ok(""));
         cookies.push(conn.query_row("PRAGMA schema_version", [], |r| r.get::<_, i64>(0)));
         assert_eq!(conn.total_changes(), 0);
     }

@@ -315,11 +315,16 @@ impl Inbox {
         i64::try_from(self.am.send_limit()).unwrap_or(i64::MAX)
     }
 
-    /// The guarded open → closed transition; the row as it was before.
+    /// The guarded open → closed transition; the row as it was before. A
+    /// blocked ask can be withdrawn, never answered.
     fn close_one(&self, id: &str, a: CloseArgs) -> Result<Decision> {
         let now = stamp();
         self.immediate(|ib| {
-            let d = ib.open_owned(id, a.caller, !a.owned)?;
+            let d = if a.status == "withdrawn" {
+                ib.live_owned(id, a.caller, !a.owned)?
+            } else {
+                ib.open_owned(id, a.caller, !a.owned)?
+            };
             if a.rev.is_some_and(|r| r != d.rev) {
                 return amended_err(id);
             }
@@ -356,11 +361,12 @@ impl Inbox {
             ib.exec(
                 "UPDATE decisions SET status = ?1, answer_kind = ?2, answer_option = ?3, \
                  answer_text = ?4, note = ?5, delivery = ?6, answered_at = ?7, confirmed_at = ?8, \
-                 updated_at = ?9, rev = rev + 1 WHERE id = ?10 AND status = 'open'",
+                 updated_at = ?9, rev = rev + 1 WHERE id = ?10 AND status IN ('open', 'blocked')",
                 params![
                     a.status, a.kind, a.option, a.text, a.note, a.delivery, now, confirmed, now, id
                 ],
             )?;
+            ib.open_ready()?;
             Ok(d)
         })
     }

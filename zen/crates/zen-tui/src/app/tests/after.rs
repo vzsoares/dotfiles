@@ -1,0 +1,93 @@
+//! An ask filed `--after` another: hidden until that one has run.
+
+use super::*;
+
+/// A manual step of s1 and the ask that waits for it, of s2.
+const CHAIN: &str = "
+INSERT INTO decisions (id, task, seq, session_id, session_name, question, kind, status, created_at, updated_at)
+  VALUES ('7.1', '7', 1, 's1', 'spec-s1', 'Install the build', 'manual', 'open', '2026-12-01T11:00:00+00:00', '');
+INSERT INTO decision_options VALUES ('7.1', 'a', 'Done'), ('7.1', 'b', 'Later');
+INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, after_id, created_at, updated_at)
+  VALUES ('8.1', '8', 1, 's2', 'spec-s2', 'Does the new build start?', 'blocked', '7.1', '2026-12-01T11:00:00+00:00', '');";
+
+fn chain(name: &str) -> Drv {
+    let mut d = Drv::open(name, "");
+    d.sql_all(CHAIN);
+    d
+}
+
+#[test]
+fn only_the_first_of_a_chain_shows_and_the_next_rings_when_it_opens() {
+    if !pinned("after::only_the_first_of_a_chain_shows_and_the_next_rings_when_it_opens") {
+        return;
+    }
+    let mut d = chain("after-shows");
+    d.shows("#7");
+    d.hides("#8");
+    assert_eq!(d.app.snap.open.len(), 1);
+    assert_eq!(d.fake.w().notices.len(), 1);
+    // Time alone never opens it.
+    d.pass(48 * 3600);
+    d.hides("#8");
+    assert_eq!(d.fake.w().notices.len(), 1);
+
+    d.focus_on("#7");
+    d.keys(&["enter", "enter", "a", "type:y", "enter"]);
+    assert_eq!(d.ask("7.1").answer_option, "a", "{}", d.view());
+    d.send(Msg::DbChanged);
+    assert_eq!(d.ask("8.1").status, "open");
+    d.shows("#8");
+    let notices = d.fake.w().notices.clone();
+    assert_eq!(notices.len(), 2, "{notices:?}");
+    assert!(format!("{:?}", notices[1]).contains("Does the new build start?"));
+    let sends = d.fake.w().sends.clone();
+    assert_eq!(sends.len(), 1, "{sends:?}");
+}
+
+#[test]
+fn later_in_the_panel_tells_the_asker_of_the_hidden_ask() {
+    if !pinned("after::later_in_the_panel_tells_the_asker_of_the_hidden_ask") {
+        return;
+    }
+    let mut d = chain("after-later");
+    d.focus_on("#7");
+    d.keys(&["enter", "enter", "b", "enter"]);
+    assert_eq!(d.ask("7.1").answer_option, "b", "{}", d.view());
+    d.pass(120);
+    let sends = d.fake.w().sends.clone();
+    let told: Vec<_> = sends.iter().filter(|(to, _)| to == "s2").collect();
+    assert_eq!(told.len(), 1, "{sends:?}");
+    assert!(told[0].1.contains(
+        "8.1 \"Does the new build start?\" stays hidden: \
+         7.1 \"Install the build\" was answered \"Later\""
+    ));
+    d.hides("#8");
+}
+
+#[test]
+fn the_panel_opens_what_an_older_build_left_blocked() {
+    if !pinned("after::the_panel_opens_what_an_older_build_left_blocked") {
+        return;
+    }
+    let mut d = chain("after-older");
+    d.sql(
+        "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'a', \
+         answered_at = '2026-12-01T11:30:00+00:00', delivery = 'sent' WHERE id = '7.1'",
+    );
+    d.pass(120);
+    assert_eq!(d.ask("8.1").status, "open");
+    d.shows("#8");
+}
+
+#[test]
+fn a_task_thread_leaves_a_hidden_ask_out() {
+    if !pinned("after::a_task_thread_leaves_a_hidden_ask_out") {
+        return;
+    }
+    let mut d = chain("after-thread");
+    d.sql("UPDATE decisions SET task = '7', seq = 2 WHERE id = '8.1'");
+    let shown = |d: &Drv| d.db(|ib| ib.thread("7")).items.len();
+    assert_eq!(shown(&d), 1);
+    d.sql("UPDATE decisions SET status = 'open' WHERE id = '8.1'");
+    assert_eq!(shown(&d), 2);
+}
