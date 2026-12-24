@@ -232,7 +232,11 @@ map_path() {
     pi-box/spend.py | pi-box/contract.py) py_test pi-box/test/test_spend.py ;;
     pi-box/eval/*) py_test pi-box/eval/test_eval.py ;;
     launchd/*) py_test scripts/test_report.py ;;
-    git/*) py_test scripts/test_prepush.py ;;
+    git/*)
+      py_test scripts/test_prepush.py
+      # zen-night pins the text of the pre-push agent check.
+      py_test scripts/test_night.py
+      ;;
     link-bin | link-bin.pinned) sh_test scripts/test_link_bin.sh ;;
     .claude/skills/pi/*) py_test agents/test/test_pi_refresh.py ;;
     .claude/skills/clawd-status/rs/*) ;;

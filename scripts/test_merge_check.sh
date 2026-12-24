@@ -39,7 +39,7 @@ file() {
   printf '%s\n' "${2:-x}" >"$REPO/$1"
 }
 git init -q -b dev "$REPO"
-for t in merge gate role route report release prepush first_use commit; do
+for t in merge gate role route report release prepush first_use commit night; do
   file "scripts/test_$t.py" 'if __name__ == "__main__": pass'
 done
 file scripts/test_bench.py
@@ -101,7 +101,7 @@ maps scripts/resume-watch.sh "scripts/test_resume_watch.sh|shellcheck"
 maps scripts/npmrc-unscope.sh "scripts/test_codeartifact.sh|shellcheck"
 maps zsh/codeartifact.zsh "scripts/test_codeartifact.sh"
 maps link-bin "scripts/test_link_bin.sh"
-maps git/hooks/pre-push "scripts/test_prepush.py"
+maps git/hooks/pre-push "scripts/test_night.py|scripts/test_prepush.py"
 maps agents/routing.json "scripts/test_route.py"
 maps agents/mcp.json "agents/test/link.sh|agents/test/mcp-env.sh"
 maps nanduti/config.json "nanduti/test/link.sh|scripts/test_route.py"
