@@ -266,3 +266,43 @@ fn the_answer_box_names_another_question_that_was_replaced() {
         }
     }
 }
+
+#[test]
+fn a_locked_push_question_says_that_an_arrow_picks() {
+    if !pinned("late::a_locked_push_question_says_that_an_arrow_picks") {
+        return;
+    }
+    let locked = Access {
+        reason: "CLAUDECODE is set".into(),
+        ..Access::default()
+    };
+    for size in SIZES {
+        // A replacement, then an amend.
+        let amend = "UPDATE decisions SET rev = rev + 1 WHERE id = '7.1'";
+        for (sql, hint) in [
+            (&*once(), "new question: arrow picks"),
+            (amend, "changed while open: arrow picks"),
+        ] {
+            let mut d = round("locked-hint", size, &locked);
+            d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '7.2'");
+            d.focus_on("#7");
+            d.keys(&["enter", "enter"]);
+            d.shows("prod approvals only from the cockpit terminal");
+            d.hides("arrow picks");
+            d.sql_all(sql);
+            d.shows(hint);
+            d.shows("prod approvals only from the cockpit terminal");
+            d.hides("› ");
+            d.fits("locked question");
+            d.key("down");
+            d.shows("› Skip");
+            d.hides("arrow picks");
+        }
+        // Back to a question already seen.
+        let mut d = round("locked-back", size, &locked);
+        d.keys(&["enter", "enter", "right"]);
+        d.shows("Which colour?");
+        d.sql_all("UPDATE decisions SET status = 'withdrawn' WHERE id = '7.2'");
+        d.shows("back to 7.1: arrow picks");
+    }
+}

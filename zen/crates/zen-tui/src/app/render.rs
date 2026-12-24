@@ -693,19 +693,25 @@ impl App {
     /// and why a manual ask's Done is refused here.
     fn notice(&self, d: &Decision) -> String {
         let why = &self.prod_block;
-        if self.locked(d) {
-            return format!("prod approvals only from the cockpit terminal ({why})");
-        }
+        let locked = self.locked(d);
+        // A locked question takes no answer letter.
+        let picks = match self.unmarked {
+            _ if locked => "arrow picks",
+            Some(Unmarked::Amended) => "↑↓ or a letter picks",
+            _ => "arrow or a letter picks",
+        };
         let mut parts = Vec::new();
         match self.unmarked {
-            Some(Unmarked::Amended) => {
-                parts.push("changed while open: ↑↓ or a letter picks".into());
-            }
-            Some(Unmarked::Arrived) => parts.push("new question: arrow or a letter picks".into()),
-            Some(Unmarked::Back) => {
-                parts.push(format!("back to {}: arrow or a letter picks", d.id));
-            }
+            Some(Unmarked::Amended) => parts.push(format!("changed while open: {picks}")),
+            Some(Unmarked::Arrived) => parts.push(format!("new question: {picks}")),
+            Some(Unmarked::Back) => parts.push(format!("back to {}: {picks}", d.id)),
             None => {}
+        }
+        if locked {
+            parts.push(format!(
+                "prod approvals only from the cockpit terminal ({why})"
+            ));
+            return parts.join(" · ");
         }
         let (_, text) = self.draft_text(d);
         if !text.is_empty() {
