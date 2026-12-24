@@ -107,6 +107,18 @@ func TestGroupKeyPrimary(t *testing.T) {
 	}
 }
 
+func TestGroupKeyChainedCargo(t *testing.T) {
+	jobs, err := loadJobs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := "python3 - <<'EOF'\nEOF\ncargo test"
+	main, all := commandExes(cmd)
+	if k := groupKey("Bash", main, strings.Join(all, " "), cmd, jobs.Primary, jobs.Subcommands); k != "bash:cargo" {
+		t.Fatalf("%q from %v", k, all)
+	}
+}
+
 // Synthetic secrets only, assembled from parts so no source line matches a
 // real token format.
 var (
