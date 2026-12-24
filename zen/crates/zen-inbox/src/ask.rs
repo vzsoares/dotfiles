@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use zen_flowdb::rusqlite::params;
 
 use super::approval::{PUSH, check_prod};
-use super::attach::{self, Usage};
+use super::attach::{self, Source, Usage};
 use super::send::answer_target;
 use super::store::{
     Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, LETTERS, ProdAction, Result, err, stamp,
@@ -116,8 +116,23 @@ pub struct Filed {
     pub ask: Decision,
     /// The open push asks `ask` took the place of, as they were.
     pub replaced: Vec<Decision>,
-    /// `ask` was open already for the same commit; nothing was written.
+    /// `ask` was open already for the same commit and says all the new one
+    /// would; nothing was written.
     pub existed: bool,
+}
+
+/// Whether `old` holds `new` as whole lines; a blank `new` adds nothing.
+fn shown(old: &str, new: &str) -> bool {
+    blank(new) || format!("\n{}\n", old.trim()).contains(&format!("\n{}\n", new.trim()))
+}
+
+/// Adds what the ask `id` said to `text`, unless it is there already.
+fn carry(text: &mut String, id: &str, old: &str, gap: &str) {
+    if blank(text) {
+        old.clone_into(text);
+    } else if !shown(text, old) {
+        *text += &format!("{gap}From {id}:{gap}{old}");
+    }
 }
 
 /// The question a prod-action ask shows.
@@ -198,10 +213,21 @@ impl Inbox {
         let mut added = Vec::new();
         let done = self.immediate(|ib| {
             let old = ib.open_pushes(a.prod.as_ref())?;
-            if let ([d], Some(p)) = (old.as_slice(), &a.prod)
-                && d.prod.as_ref().is_some_and(|o| o.sha == p.sha)
+            let sha = a.prod.as_ref().map(|p| p.sha.as_str());
+            let same = |d: &&Decision| d.prod.as_ref().map(|o| o.sha.as_str()) == sha;
+            if let [d] = old.as_slice()
+                && same(&d)
+                && shown(&d.context, &a.context)
+                && shown(&d.body, &a.body)
+                && ib.holds(&d.id, &files)?
             {
                 return Ok((d.id.clone(), Vec::new(), true));
+            }
+            // A warning about this commit, such as a force push, still applies.
+            let (mut context, mut body) = (a.context.clone(), a.body.clone());
+            for d in old.iter().filter(same) {
+                carry(&mut context, &d.id, ib.own_context(d)?, "\n");
+                carry(&mut body, &d.id, &d.body, "\n\n");
             }
             let seq: i64 = ib.conn.query_row(
                 "SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ?1 AND gate = ?2), 0), \
@@ -215,7 +241,7 @@ impl Inbox {
                 (true, 1) => format!("{}.g", a.task),
                 (true, _) => format!("{}.g{seq}", a.task),
             };
-            let context = ib.replace(&old, &id, &a.context)?;
+            let context = ib.replace(&old, &id, &context)?;
             ib.exec(
                 "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, body, \
                  context, rec, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
@@ -228,7 +254,7 @@ impl Inbox {
                     a.session_id,
                     a.name,
                     a.question,
-                    a.body,
+                    body,
                     context,
                     a.rec,
                     kind,
@@ -274,6 +300,28 @@ impl Inbox {
              WHERE action = ?1 AND repo = ?2 AND branch = ?3)",
             params![PUSH, p.repo, p.branch],
         )
+    }
+
+    /// Whether the ask `id` already has a copy of each of `files`.
+    fn holds(&self, id: &str, files: &[Source]) -> Result<bool> {
+        if files.is_empty() {
+            return Ok(true);
+        }
+        let kept = self.attachments(id)?;
+        let same = |path: &str, f: &Source| match (std::fs::read(path), std::fs::read(&f.src)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        };
+        Ok(files.iter().all(|f| kept.iter().any(|k| same(&k.path, f))))
+    }
+
+    /// The context `d` was filed with, without the line `replace` put on top.
+    fn own_context<'a>(&self, d: &'a Decision) -> Result<&'a str> {
+        let replaced = "SELECT id FROM decisions WHERE replaced_by = ?1";
+        if self.strings(replaced, [&d.id])?.is_empty() {
+            return Ok(&d.context);
+        }
+        Ok(d.context.split_once('\n').map_or("", |(_, own)| own))
     }
 
     /// Closes `old` as replaced by `id`. Returns `context` under a line naming
@@ -336,7 +384,7 @@ impl Inbox {
                 continue;
             }
             let body = format!(
-                "[zen-inbox] {} was replaced by {}; your commit is in that push.",
+                "[zen-inbox] {} was replaced by {}; check that your commit is in it.",
                 d.id, new.id
             );
             let mut error = t.reason;

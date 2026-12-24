@@ -17,8 +17,13 @@ use super::text::{blank, is_print, repr};
 pub const RELEASE: &str = "release";
 pub const PUSH: &str = "push";
 pub const RUN: &str = "run";
-/// How long after its answer an approved prod action can be used.
+/// How long an approved prod action can be used after its answer, and a used
+/// release pushed after its use.
 const OPEN_FOR: Duration = Duration::from_secs(12 * 3600);
+/// How far ahead of the clock a stored time may be.
+const CLOCK_SLIP: Duration = Duration::from_secs(5 * 60);
+const GIVEN: &str = "approved";
+const USED: &str = "used";
 
 fn action_ok(a: &str) -> bool {
     let mut b = a.bytes();
@@ -99,20 +104,42 @@ fn approve_error(d: &Decision) -> String {
     }
 }
 
-/// Why an approval answered at `answered_at` cannot be used at `at`; empty when it can.
-fn late(answered_at: &str, at: Option<DateTime<Utc>>) -> String {
-    let (Some(then), Some(at)) = (parse_stamp(answered_at), at) else {
-        return "its approval time cannot be read; file the ask again".into();
+/// Why what was `done` ("approved" or "used") at `then` no longer counts at
+/// `at`; empty while it does.
+fn window(done: &str, then: &str, at: Option<DateTime<Utc>>) -> String {
+    let (Some(then), Some(at)) = (parse_stamp(then), at) else {
+        return format!("the time it was {done} cannot be read; file the ask again");
     };
-    // A time that far ahead comes from a wrong clock: not trusted either.
-    if (at - then).abs().to_std().is_ok_and(|d| d <= OPEN_FOR) {
-        return String::new();
+    let show = |t: DateTime<Utc>| t.with_timezone(&Local).format("%Y-%m-%d %H:%M %:z");
+    let hours = OPEN_FOR.as_secs() / 3600;
+    let ahead = then - at;
+    if ahead.to_std().is_ok_and(|d| d > CLOCK_SLIP) {
+        return format!(
+            "{done} at {}, ahead of the clock at {}; file the ask again",
+            show(then),
+            show(at)
+        );
     }
-    format!(
-        "approved at {}, and an approval lasts {} hours; file the ask again",
-        then.with_timezone(&Local).format("%Y-%m-%d %H:%M %:z"),
-        OPEN_FOR.as_secs() / 3600
-    )
+    if (-ahead).to_std().is_ok_and(|d| d > OPEN_FOR) {
+        let limit = if done == USED {
+            format!("a used release can push for {hours} hours")
+        } else {
+            format!("an approval lasts {hours} hours")
+        };
+        return format!("{done} at {}, and {limit}; file the ask again", show(then));
+    }
+    String::new()
+}
+
+/// Why a used release cannot push at `at`: it was used too long ago, or was
+/// not used in time.
+fn push_window(answered_at: &str, used_at: &str, at: DateTime<Utc>) -> String {
+    let used = window(USED, used_at, Some(at));
+    if used.is_empty() {
+        window(GIVEN, answered_at, parse_stamp(used_at))
+    } else {
+        used
+    }
 }
 
 /// Compares the bound fields; an empty `want.sha` matches any sha.
@@ -215,7 +242,7 @@ impl Inbox {
                 reason = mismatch(&p, want);
             }
             if reason.is_empty() {
-                reason = late(&d.answered_at, Some(now()));
+                reason = window(GIVEN, &d.answered_at, Some(now()));
             }
             if !reason.is_empty() {
                 return err(1, format!("approval {id}: {reason}"));
@@ -261,7 +288,7 @@ impl Inbox {
             let mut refused = None;
             let mut usable = None;
             for (id, answered_at) in found {
-                let reason = late(&answered_at, Some(at));
+                let reason = window(GIVEN, &answered_at, Some(at));
                 if reason.is_empty() {
                     usable = Some(id);
                     break;
@@ -288,8 +315,7 @@ impl Inbox {
         })
     }
 
-    /// Release approvals for repo and branch used in time and not yet pushed,
-    /// oldest first.
+    /// Used release approvals for repo and branch that can still push, oldest first.
     pub fn releases_pending(&self, repo: &str, branch: &str) -> Result<Vec<Pending>> {
         check_target(&ProdAction {
             action: RELEASE.into(),
@@ -309,9 +335,10 @@ impl Inbox {
             Ok((p, r.get(2)?, r.get(3)?))
         })?;
         let rows: Vec<(Pending, String, String)> = rows.collect::<std::result::Result<_, _>>()?;
+        let at = now();
         Ok(rows
             .into_iter()
-            .filter(|(_, answered, used)| late(answered, parse_stamp(used)).is_empty())
+            .filter(|(_, answered, used)| push_window(answered, used, at).is_empty())
             .map(|(p, ..)| p)
             .collect())
     }
@@ -347,7 +374,7 @@ impl Inbox {
         })?;
         let mut open: Vec<OpenApproval> = rows.collect::<std::result::Result<_, _>>()?;
         let at = now();
-        open.retain(|o| late(&o.answered_at, Some(at)).is_empty());
+        open.retain(|o| window(GIVEN, &o.answered_at, Some(at)).is_empty());
         Ok(open)
     }
 
@@ -381,9 +408,8 @@ impl Inbox {
                     mismatch(&p, &want)
                 };
             }
-            // Used in time is enough: the release must be able to finish its push.
             if reason.is_empty() {
-                reason = late(&d.answered_at, parse_stamp(&p.used_at));
+                reason = push_window(&d.answered_at, &p.used_at, now());
             }
             if !reason.is_empty() {
                 return err(1, format!("approval {id}: {reason}"));

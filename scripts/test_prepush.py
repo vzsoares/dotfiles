@@ -969,15 +969,28 @@ def test_real_expired_approval_is_refused(live: Env) -> None:
     assert r.returncode == 0, r.stderr
 
 
-def test_real_release_used_in_time_pushes_after_twelve_hours(live: Env) -> None:
+@pytest.mark.parametrize(("now", "ok"), [("23:00:00", True), ("23:00:01", False)])
+def test_real_used_release_pushes_for_twelve_hours(
+    live: Env, now: str, ok: bool
+) -> None:
     approval = released(live, live.git("rev-parse", "HEAD"))
     with sqlite3.connect(live.vars["ZEN_FLOW_DB"]) as db:
-        db.execute("UPDATE decisions SET answered_at = ?", (stamp(40),))
-        db.execute("UPDATE prod_actions SET used_at = ?", (stamp(39),))
+        db.execute("UPDATE decisions SET answered_at = '2026-11-10T01:00:00+00:00'")
+        db.execute("UPDATE prod_actions SET used_at = '2026-11-10T11:00:00+00:00'")
     head = write_commit(live, {"CHANGELOG.md": "## v1.0.1\n"})
+    live.vars["ZEN_INBOX_NOW"] = f"2026-11-10T{now}Z"
     r = live.run("push", "origin", "master")
-    assert r.returncode == 0, r.stderr
-    assert pushed(live, approval) == (head, "w1")
+    if ok:
+        assert r.returncode == 0, r.stderr
+        assert pushed(live, approval) == (head, "w1")
+    else:
+        assert_refused(
+            r,
+            "no approved unused ask",
+            f"--prod push --repo myrepo --branch master --sha {head}",
+        )
+        assert live.remote_sha("master") == ""
+        assert pushed(live, approval) == ("", "")
 
 
 def test_real_replayed_older_approval_is_refused(live: Env) -> None:

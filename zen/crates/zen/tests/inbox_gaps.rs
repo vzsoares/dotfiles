@@ -695,7 +695,7 @@ fn a_push_ask_replaces_the_open_one_and_names_every_task() {
     assert_eq!(s.lines("sends"), ["s1"]);
     assert_eq!(
         s.lines("bodies"),
-        ["[zen-inbox] 70.1 was replaced by 71.1; your commit is in that push."]
+        ["[zen-inbox] 70.1 was replaced by 71.1; check that your commit is in it."]
     );
     assert!(
         s.run("s1", &["show", "70.1"])
@@ -733,6 +733,86 @@ fn a_push_ask_for_the_commit_already_asked_files_nothing() {
         before
     );
     assert!(s.lines("sends").is_empty());
+}
+
+#[test]
+fn a_push_ask_for_the_same_commit_keeps_every_warning() {
+    let s = Sandbox::new("same-commit-force");
+    let force = "force push over 0123456789ab";
+    let push = |who: &str, task: &str, more: &[&str]| {
+        let mut call = prod_ask(task, "push", ["r", "main", SHA]);
+        call.extend(more);
+        s.run(who, &call)
+    };
+    let context = |id: &str| {
+        s.rows(&format!("SELECT context FROM decisions WHERE id = '{id}'"))
+            .concat()
+    };
+    assert_eq!(push("s1", "70", &[]), "70.1");
+    assert_eq!(push("c1", "71", &["--context", force]), "71.1");
+    assert_eq!(s.rows(STATES), ["70.1 withdrawn 71.1", "71.1 open "]);
+    assert_eq!(context("71.1"), format!("Replaces 70.1 (#70)\n{force}"));
+    // Nothing new to say, or the same again: the open ask stands.
+    assert_eq!(push("s1", "72", &[]), "71.1");
+    assert_eq!(push("s1", "72", &["--context", force]), "71.1");
+    // Part of a line is not the same words.
+    assert_eq!(push("s1", "72", &["--context", "push over"]), "72.1");
+    assert_eq!(push("c1", "73", &["--body", "All **green**."]), "73.1");
+    assert_eq!(
+        context("73.1"),
+        format!("Replaces 72.1 (#72); also covers #71, #70\npush over\nFrom 71.1:\n{force}")
+    );
+    assert_eq!(push("c1", "73", &["--body", "All **green**."]), "73.1");
+    assert_eq!(push("c1", "74", &["--body", "Tag v2."]), "74.1");
+    assert_eq!(
+        s.rows("SELECT body FROM decisions WHERE id = '74.1'"),
+        ["Tag v2.\n\nFrom 73.1:\n\nAll **green**."]
+    );
+    assert!(context("74.1").ends_with(force));
+    // Another commit is another push: its ask says only its own words.
+    s.run("c1", &prod_ask("75", "push", ["r", "main", SHA2]));
+    assert!(!context("75.1").contains(force));
+}
+
+#[test]
+fn a_same_commit_push_ask_with_a_new_file_replaces() {
+    let s = Sandbox::new("same-commit-file");
+    let file = s.path("shot.png");
+    let file = file.to_str().expect("utf-8 path");
+    let mut call = prod_ask("70", "push", ["r", "main", SHA]);
+    call.extend(["--attach", file]);
+    fs::write(file, "one").expect("write file");
+    assert_eq!(s.run("s1", &call), "70.1");
+    assert_eq!(s.run("s1", &call), "70.1");
+    fs::write(file, "two").expect("write file");
+    assert_eq!(s.run("s1", &call), "70.2");
+}
+
+#[test]
+fn the_pinned_clock_needs_a_named_db() {
+    let s = Sandbox::new("pinned-clock");
+    let vault = s.path("vault");
+    fs::create_dir_all(vault.join("config")).expect("create vault");
+    fs::create_dir_all(s.path("home/.claude")).expect("create home");
+    fs::write(
+        s.path("home/.claude/second-brain.json"),
+        format!("{{\"vault\": \"{}\"}}", vault.display()),
+    )
+    .expect("write vault config");
+    let filed = |named: Option<&str>| {
+        let mut c = s.command("s1", NOW, &["ask", "7", "-q", "Q?", "--json"]);
+        match named {
+            Some(db) => c.env("ZEN_FLOW_DB", db),
+            None => c.env_remove("ZEN_FLOW_DB"),
+        };
+        let out = c.output().expect("run zen-inbox");
+        assert!(out.status.success(), "{}", stderr(&out));
+        String::from_utf8_lossy(&out.stdout).contains("\"created_at\": \"2026-11-10T12:00:00")
+    };
+    let db = vault.join("config/zen-flow.db");
+    assert!(filed(db.to_str()));
+    assert!(!filed(None));
+    assert!(!filed(Some("")));
 }
 
 #[test]
@@ -1162,44 +1242,58 @@ fn a_match_passes_over_an_expired_approval() {
 }
 
 #[test]
-fn a_release_used_in_time_may_push_late() {
+fn a_used_release_may_push_for_twelve_hours_more() {
     let s = Sandbox::new("expiry-release");
     let id = s.approved("release");
     let target = ["--repo", "r", "--branch", "main"];
-    let call = |head: &[&'static str], now| {
-        let mut call: Vec<&str> = head.to_vec();
+    let call = |head: &[&str], now: &str| {
+        let mut call = head.to_vec();
         call.extend(target);
         s.run_at("s1", now, &call)
     };
-    let days_on = "2026-11-13T08:00:00Z";
+    let pending = |now: &str| {
+        String::from_utf8_lossy(&call(&["approval", "pending"], now).stdout).into_owned()
+    };
+    let push = |now: &str| call(&["approval", "push", &id, "--sha", SHA], now);
+    let refused = |now: &str, reason: &str| {
+        let before = asks(&s);
+        assert_eq!(pending(now), "", "{reason}");
+        assert_eq!(
+            stderr(&push(now)),
+            format!("zen-inbox: approval {id}: {reason}")
+        );
+        assert_eq!(asks(&s), before);
+    };
     let used = [
         "approval", "use", "--match", "--action", "release", "--sha", SHA,
     ];
     assert_eq!(call(&used, LAST).status.code(), Some(0));
-    let pending = call(&["approval", "pending"], days_on);
-    assert_eq!(
-        String::from_utf8_lossy(&pending.stdout),
-        format!("{id} {SHA}\n")
+    refused(
+        "2026-11-11T11:00:01Z",
+        "used at 2026-11-10 23:00 +00:00, and a used release can push for 12 hours; \
+         file the ask again",
     );
-    let push = |now| {
-        let call = [
-            "approval", "push", &id, "--repo", "r", "--branch", "main", "--sha", SHA,
-        ];
-        s.run_at("s1", now, &call)
-    };
     // One used after the limit, by a build without it, grants no push.
     s.sql(&format!("UPDATE prod_actions SET used_at = '{LATE}'"));
-    assert_eq!(
-        call(&["approval", "pending"], days_on).status.code(),
-        Some(1)
+    refused(LATE, EXPIRED);
+    s.sql("UPDATE prod_actions SET used_at = '2026-11-10T10:54:59+00:00'");
+    refused(
+        NOW,
+        "approved at 2026-11-10 11:00 +00:00, ahead of the clock at 2026-11-10 10:54 +00:00; \
+         file the ask again",
     );
-    assert_eq!(
-        stderr(&push(days_on)),
-        format!("zen-inbox: approval {id}: {EXPIRED}")
+    s.sql("UPDATE prod_actions SET used_at = 'soon'");
+    refused(
+        NOW,
+        "the time it was used cannot be read; file the ask again",
     );
+    s.sql("UPDATE prod_actions SET used_at = '2026-11-10T10:55:00+00:00'");
+    assert_eq!(pending(NOW), format!("{id} {SHA}\n"));
     s.sql(&format!("UPDATE prod_actions SET used_at = '{LAST}'"));
-    assert_eq!(push(days_on).status.code(), Some(0));
-    assert_eq!(push(days_on).status.code(), Some(1));
+    let last = "2026-11-11T11:00:00Z";
+    assert_eq!(pending(last), format!("{id} {SHA}\n"));
+    assert_eq!(push(last).status.code(), Some(0));
+    assert_eq!(push(last).status.code(), Some(1));
 }
 
 #[test]
@@ -1210,9 +1304,9 @@ fn an_approval_time_is_read_with_its_offset_or_refused() {
     call.extend(BOUND);
     // 08:00 at -03:00 is 11:00 UTC.
     let local = "2026-11-10T08:00:00-03:00";
-    let unread = "its approval time cannot be read; file the ask again";
-    let ahead = "approved at 2026-11-12 11:00 +00:00, and an approval lasts 12 hours; \
-                 file the ask again";
+    let unread = "the time it was approved cannot be read; file the ask again";
+    let ahead = "approved at 2026-11-10 12:05 +00:00, ahead of the clock at \
+                 2026-11-10 12:00 +00:00; file the ask again";
     for (stamp, now, reason) in [
         (local, LAST, ""),
         (local, "2026-11-10T20:00:00-03:00", ""),
@@ -1221,7 +1315,8 @@ fn an_approval_time_is_read_with_its_offset_or_refused() {
         ("", NOW, unread),
         ("yesterday", NOW, unread),
         ("2026-11-10T11:00:00", NOW, unread),
-        ("2026-11-12T11:00:00+00:00", NOW, ahead),
+        ("2026-11-10T12:05:00+00:00", NOW, ""),
+        ("2026-11-10T12:05:01+00:00", NOW, ahead),
     ] {
         s.sql(&format!("UPDATE decisions SET answered_at = '{stamp}'"));
         let before = asks(&s);

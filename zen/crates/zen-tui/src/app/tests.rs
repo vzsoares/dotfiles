@@ -42,6 +42,7 @@ fn pinned_in(test: &str, zone: &str) -> bool {
         Command::new(exe)
             .args([&format!("app::tests::{test}"), "--exact", "--nocapture"])
             .env("ZEN_INBOX_NOW", NOW)
+            .env("ZEN_FLOW_DB", "/nonexistent/zen-flow.db")
             .env("TZ", zone)
             .env("ZEN_AM_STATE_DB", "/nonexistent/state.db")
             .env_remove("SSH_CONNECTION")

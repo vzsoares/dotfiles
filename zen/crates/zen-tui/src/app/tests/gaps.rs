@@ -584,6 +584,7 @@ fn a_dropped_chief_message_is_checked_against_the_transcript() {
                     .env("ZEN_AM_STATE_DB", dir.join("state.db"))
                     .env("ZEN_CLAUDE_PROJECTS", dir.join("projects"))
                     .env("ZEN_INBOX_NOW", NOW)
+                    .env("ZEN_FLOW_DB", dir.join("zen-flow.db"))
                     .env("TZ", "UTC")
                     .output()
             });

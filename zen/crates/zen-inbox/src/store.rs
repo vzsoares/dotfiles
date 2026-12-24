@@ -63,10 +63,12 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
-/// The clock; `ZEN_INBOX_NOW` (RFC 3339) pins it for tests.
+/// The clock. `ZEN_INBOX_NOW` (RFC 3339) pins it for tests, only on a db named
+/// by `ZEN_FLOW_DB`: an approval's age is read from it.
 pub fn now() -> DateTime<Utc> {
-    std::env::var("ZEN_INBOX_NOW")
-        .ok()
+    std::env::var_os("ZEN_FLOW_DB")
+        .filter(|v| !v.is_empty())
+        .and_then(|_| std::env::var("ZEN_INBOX_NOW").ok())
         .and_then(|v| DateTime::parse_from_rfc3339(&v).ok())
         .map_or_else(Utc::now, |t| t.with_timezone(&Utc))
 }
