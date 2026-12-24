@@ -73,8 +73,10 @@ The relation is two-way, so one write links both pages.
   one open checklist task per project and kind (device checks, secrets, a prod
   rollout) with `zen-board checklist <id> "<step>"`; never one task per step. None
   open for that project and kind: use the project's other checklist task, else
-  propose one (Operations). A Human Only
-  step that goes to the inbox is a manual-step ask: `zen-inbox ask <task> --manual -q
+  propose one (Operations). Write each step in the form of [human-part.md](human-part.md).
+  A look, phone or listening check is a choice (Works / Skip it / Later), not
+  `--manual`; any other Human Only step that goes to the inbox is a manual-step ask:
+  `zen-inbox ask <task> --manual -q
   "<the step>" --body "<its commands>"` (options fixed: Done, Later). Picking Done
   asks the user to type `y` in the panel; agents never answer Done on one. A command
   you run yourself after the answer goes in `--body` with `--agent-runs` (no `-o`: options
@@ -111,7 +113,7 @@ count and the oldest open item's age.
    (checklist)" task; none open: propose it. When
    it holds 5+ open items or its oldest open item is 14+ days old, chief files the prod
    release ask (Write permissions).
-2. **Human Only** — one per project and kind (Tags).
+2. **Human Only** — one per project and kind (Tags; form: `human-part.md`).
 
 A spec's later phases are checklist lines on the same task, landed with
 `zen-merge --phase N/M`.
@@ -612,6 +614,7 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
 - Headings (`##`) only in long notes; tables for comparisons.
 - An ask: a one-sentence question, then short options that each carry their
   consequence (`-o "Keep glamour: no new code"`).
+- A Human Only step or check: its words and ask forms are in `human-part.md`.
 
 The user never reviews diffs. A worker is done only on `WORKER_DONE <id>`; then the
 orchestrator:

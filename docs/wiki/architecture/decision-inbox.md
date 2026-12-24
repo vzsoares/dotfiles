@@ -298,7 +298,9 @@ delete push to `prod`/`main`/`master` runs `check --match` for every gated ref, 
 ## Manual-step asks (#929)
 
 `zen-inbox ask <task> --manual -q "<the step>" [--body <markdown>] [--context …]`
-files a step the user runs by hand, so it cannot be closed by reflex. zen-inbox
+files a step the user runs by hand, so it cannot be closed by reflex. A look,
+phone or listening check is not one: it is a plain choice ask (`Works` / `Skip
+it` / `Later`, `.claude/skills/zen-flow/human-part.md`). zen-inbox
 writes the options `Done`/`Later` (rec `a` unless `--rec b`); `--manual` refuses
 `-o`, `--gate` and `--prod` (exit 2). `decisions.kind` is `manual`.
 

@@ -266,6 +266,8 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
   "<the step>"` with its commands in `--body`: the options are fixed (Done, Later),
   Done opens a confirm that shows the step again and takes a typed `y`, and the
   asker gets `a: Done (confirmed)`. `zen-inbox answer` refuses Done on one.
+  A look, phone or listening check is a plain choice instead: `Works` / `Skip
+  it` / `Later` (`.claude/skills/zen-flow/human-part.md`).
 - A `--body` with a command fence (untagged, or sh, bash, zsh, shell, console)
   must say who runs it, or `ask` exits 2 with `--body has a code block: add
   --manual (the user runs it) or --agent-runs (you run it after the answer); tag
