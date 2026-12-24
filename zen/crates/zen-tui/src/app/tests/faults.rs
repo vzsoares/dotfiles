@@ -642,31 +642,83 @@ fn a_held_enter_answers_one_question_and_never_sends() {
     }
     let ab: &[&str] = &["a", "b"];
     let list = [("7.1", ab, ""), ("7.2", ab, ""), ("7.3", ab, "")];
-    let mut d = asks("held-repeat", &list);
-    d.focus_on("spec-s1");
-    d.keys(&["enter", "enter"]);
-    d.enter_after(1000);
-    for _ in 0..9 {
-        d.enter_after(40);
+    // The pause before the first repeat: macOS, X11's 660 and a late one.
+    for pause in [40, 500, 660, 700] {
+        let mut d = asks(&format!("held-walk-{pause}"), &list);
+        d.focus_on("spec-s1");
+        d.keys(&["enter", "enter"]);
+        d.enter_after(1000);
+        d.enter_after(pause);
+        for _ in 0..40 {
+            d.enter_after(40);
+        }
+        assert_eq!(d.db(|ib| ib.drafts()).len(), 1, "{pause}: {}", d.view());
+        // On the only question the pick opens the review.
+        let mut d = asks(&format!("held-review-{pause}"), &list[..1]);
+        d.focus_on("spec-s1");
+        d.keys(&["enter", "enter"]);
+        d.enter_after(1000);
+        d.enter_after(pause);
+        for _ in 0..40 {
+            d.enter_after(40);
+        }
+        d.shows("Review: Send records");
+        assert!(d.fake.w().sends.is_empty(), "{pause}: {}", d.view());
+        assert_eq!(d.ask("7.1").status, "open");
+        d.enter_after(600);
+        assert_eq!(d.ask("7.1").status, "answered", "{}", d.view());
     }
+}
+
+#[test]
+fn a_held_letter_answers_one_question() {
+    if !pinned("faults::a_held_letter_answers_one_question") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let list = [("7.1", ab, ""), ("7.2", ab, ""), ("7.3", ab, "")];
+    for pause in [500, 660, 700] {
+        let mut d = asks(&format!("held-letter-{pause}"), &list);
+        d.focus_on("spec-s1");
+        d.keys(&["enter", "enter", "b"]);
+        d.letter_after(pause, 'b');
+        for _ in 0..40 {
+            d.letter_after(40, 'b');
+        }
+        assert_eq!(d.db(|ib| ib.drafts()).len(), 1, "{pause}: {}", d.view());
+    }
+}
+
+#[test]
+fn a_question_just_on_screen_takes_no_answer_and_says_so() {
+    if !pinned("faults::a_question_just_on_screen_takes_no_answer_and_says_so") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let list = [("7.1", ab, ""), ("7.2", ab, ""), ("7.3", ab, "")];
+    let mut d = asks("just-shown", &list);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter", "b"]);
+    d.shows("Question 7.2?");
+    // Another key than the one that brought it, at once.
+    d.letter_after(300, 'a');
+    d.shows("press a again");
     assert_eq!(d.db(|ib| ib.drafts()).len(), 1, "{}", d.view());
-    // The pause before the first repeat: one more answer, then nothing.
-    let mut d = asks("held-pause", &list[..2]);
-    d.focus_on("spec-s1");
-    d.keys(&["enter", "enter"]);
-    d.enter_after(1000);
-    d.enter_after(500);
-    d.shows("Review: Send records");
-    // On the review the first repeat comes within the 600 ms.
-    d.enter_after(500);
-    for _ in 0..9 {
-        d.enter_after(40);
+    // The ignored press does not restart the wait.
+    d.letter_after(600, 'a');
+    assert_eq!(d.db(|ib| ib.drafts()).len(), 2, "{}", d.view());
+    // One a refresh brings.
+    d.sql("UPDATE decisions SET status = 'withdrawn' WHERE id = '7.3'");
+    add_ask(&mut d, "7.4", 4);
+    d.shows("Delete the backups?");
+    for c in ['a', 'b', 'f', 's', 't'] {
+        d.letter_after(100, c);
+        d.shows(&format!("press {c} again"));
+        d.shows("Delete the backups?");
     }
-    d.shows("Review: Send records");
-    assert!(d.fake.w().sends.is_empty(), "{}", d.view());
-    assert_eq!(d.ask("7.1").status, "open");
-    d.enter_after(600);
-    assert_eq!(d.ask("7.1").status, "answered", "{}", d.view());
+    d.enter_after(100);
+    d.shows("press enter again");
+    assert_eq!(d.db(|ib| ib.drafts()).len(), 2, "{}", d.view());
 }
 
 /// On 7.1's talk, with `change` made while the popup is up.

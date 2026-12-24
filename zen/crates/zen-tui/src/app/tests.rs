@@ -328,7 +328,7 @@ impl Drv {
             return;
         }
         // A key press of its own, long after the one before.
-        if k == "enter" {
+        if matches!(k, "enter" | "a" | "b" | "c" | "d" | "f" | "s" | "t") {
             self.wait(1000);
         }
         let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
@@ -361,6 +361,12 @@ impl Drv {
     fn enter_after(&mut self, ms: u64) {
         self.wait(ms);
         self.event(Event::Key(KeyCode::Enter.into()));
+    }
+
+    /// The same for a letter.
+    fn letter_after(&mut self, ms: u64, c: char) {
+        self.wait(ms);
+        self.event(Event::Key(KeyCode::Char(c).into()));
     }
 
     fn keys(&mut self, ks: &[&str]) {
@@ -1494,6 +1500,7 @@ fn quitting_waits_for_the_draft_writes() {
     let mut d = Drv::open("quit", "rich");
     d.focus_on("#570 ");
     d.keys(&["enter", "enter"]);
+    d.wait(1000);
     d.app
         .update(Msg::Term(Event::Key(KeyCode::Char('b').into())));
     let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);

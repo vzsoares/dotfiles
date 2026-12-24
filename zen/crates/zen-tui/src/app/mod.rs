@@ -411,10 +411,12 @@ struct Flash {
     at: Now,
 }
 
-/// Enter presses closer than this are one held key.
+/// Presses of one key closer than this are a held key.
 const REPEAT: Duration = Duration::from_millis(200);
-/// Longer than a held key's pause before it repeats.
-const REVIEW_WAIT: Duration = Duration::from_millis(600);
+/// How long a new question and a new review take no answer. Both are over a
+/// held key's pause before it repeats (X11: 660 ms).
+const QUESTION_WAIT: Duration = Duration::from_millis(800);
+const REVIEW_WAIT: Duration = Duration::from_millis(1000);
 const ROUND_CHANGED: &str = "the round changed: esc to see it; the note is kept";
 
 /// Why the screen selects nothing.
@@ -472,9 +474,9 @@ pub(crate) struct App {
     copied: String,
     /// The clock that times Enter presses.
     mono: Box<dyn Fn() -> std::time::Instant>,
-    /// The last Enter press, and when the review on screen opened.
-    last_enter: Option<std::time::Instant>,
-    opened: Option<std::time::Instant>,
+    /// The last key pressed, and when the question or review on screen came.
+    last_press: Option<(String, std::time::Instant)>,
+    appeared: Option<std::time::Instant>,
     /// No row is selected until a key picks: what is on screen came unasked.
     unmarked: Option<Unmarked>,
     /// The round changed under the review note box: a submit would miss it.
@@ -679,8 +681,8 @@ impl App {
             yank: false,
             copied: String::new(),
             mono: Box::new(std::time::Instant::now),
-            last_enter: None,
-            opened: None,
+            last_press: None,
+            appeared: None,
             unmarked: None,
             changed_under_note: false,
             lost: Vec::new(),
@@ -990,16 +992,39 @@ impl App {
         }
     }
 
-    /// Whether Enter repeats too fast to be a press meant for this screen.
-    fn repeated_enter(&mut self) -> bool {
+    /// Whether the key is too early to be an answer to what is on screen: a
+    /// held key, or a press made as the question or review came up.
+    fn too_early(&mut self, key: &str) -> bool {
         let now = (self.mono)();
-        let since = |at: Option<std::time::Instant>| at.map(|at| now.duration_since(at));
-        let held = since(self.last_enter.replace(now)).is_some_and(|d| d < REPEAT);
-        match self.scr {
-            Screen::Walk => held,
-            // A held key's first repeat comes later than the ones after it.
-            Screen::Review => held || since(self.opened).is_some_and(|d| d < REVIEW_WAIT),
+        let last = self.last_press.replace((key.to_owned(), now));
+        let wait = match self.scr {
+            Screen::Walk if ["enter", "a", "b", "c", "d", "f", "s", "t"].contains(&key) => {
+                QUESTION_WAIT
+            }
+            Screen::Review if key == "enter" => REVIEW_WAIT,
+            _ => return false,
+        };
+        last.is_some_and(|(was, at)| was == key && now.duration_since(at) < REPEAT)
+            || self
+                .appeared
+                .is_some_and(|at| now.duration_since(at) < wait)
+    }
+
+    /// Times a question or review that has just come on screen.
+    fn note_appeared(&mut self, (scr, cur): (Screen, String)) {
+        let new = match self.scr {
+            // Back from the question's own screens it is not new.
+            Screen::Walk => {
+                !(matches!(
+                    scr,
+                    Screen::Walk | Screen::Full | Screen::Free | Screen::Confirm
+                ) && self.on_screen().1 == cur)
+            }
+            Screen::Review => scr != Screen::Review,
             _ => false,
+        };
+        if new {
+            self.appeared = Some((self.mono)());
         }
     }
 
@@ -1228,16 +1253,15 @@ impl App {
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         let key = matches!(msg, Msg::Term(_));
         let was = [self.flash.text.clone(), self.copied.clone()];
+        let before = self.on_screen();
         self.handle(msg);
         // Read before once_idle, which may move the cursor itself.
         let moved = key && scr == Screen::Delivery && self.cursor != cursor;
         self.once_idle(&was);
         self.sync_delivery(moved);
+        self.note_appeared(before);
         self.quit_once_done();
         if self.scr != scr {
-            if self.scr == Screen::Review {
-                self.opened = Some((self.mono)());
-            }
             self.paste_moved();
             self.scroll = match (scr, self.scr) {
                 // A thread places itself as it opens.
@@ -1422,10 +1446,12 @@ impl App {
             return;
         }
         // Timed before the busy check: a key held through a send stays held.
-        if name == "enter" && self.repeated_enter() {
+        let early = self.too_early(&name);
+        if !self.busy.is_empty() {
             return;
         }
-        if !self.busy.is_empty() {
+        if early {
+            self.copied = format!("press {name} again");
             return;
         }
         match self.scr {

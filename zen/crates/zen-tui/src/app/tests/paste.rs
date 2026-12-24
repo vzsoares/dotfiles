@@ -661,6 +661,8 @@ fn an_erased_answer_stays_gone_after_a_restart() {
 
     let mut app = App::new(&d.ctx, &user(), d.dir.join("state.json"));
     app.quiet_scans();
+    // The restarted panel keeps the test's key clock.
+    app.mono = std::mem::replace(&mut d.app.mono, Box::new(std::time::Instant::now));
     app.start(92, 29);
     d.app = app;
     d.settle();

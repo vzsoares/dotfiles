@@ -220,9 +220,11 @@ terminals. Model and effort need no guard.
 - **Unasked screens.** A question or review that a refresh puts on screen (not a
   key) marks no row until an arrow or a letter picks. The review note box stays
   when the round changes under it, and does not send until it is left.
-- **Held Enter.** On a question or the review, an Enter within 200 ms of the one
-  before is ignored, and on the review any Enter in its first 600 ms, so a held
-  key never sends.
+- **Held keys.** A question that has just come up takes no Enter and no answer
+  letter (`a`-`d`, `f`, `s`, `t`) for 800 ms, the review no Enter for 1 s, and
+  repeats closer than 200 ms stay ignored, so a key held down never sends and
+  answers one question at most (up to a repeat delay of 800 ms). An ignored press
+  shows `press enter again` and does not restart the wait.
 - **After a copied command.** Any key but `y` only closes "Did you run it?".
 - **Leaving after a confirmed Approve or Done.** It stays picked, in memory
   only, until the panel quits; `n` on its confirm drops it. Skip keeps it and
