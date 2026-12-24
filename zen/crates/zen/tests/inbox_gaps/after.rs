@@ -703,3 +703,54 @@ fn ran_names_only_the_asks_that_are_still_open() {
     assert_eq!(s.run("s1", &["ran", &a]), "7.1 has run");
     assert_eq!(s.status(&hidden), "withdrawn");
 }
+
+#[test]
+fn a_used_release_not_pushed_in_time_never_opens_the_ask() {
+    let s = Sandbox::new("after-release-late");
+    let a = s.approved("release");
+    let b = s.after(&a);
+    let mut used = BOUND;
+    used[1] = "release";
+    s.run("s1", &[&["approval", "use", &a][..], &used].concat());
+    assert_eq!(s.pass(ON_TIME), "nothing waiting");
+    s.pass(LATER);
+    s.pass(LATER);
+    assert_eq!(s.status(&b), "blocked");
+    assert_eq!(s.lines("sends"), ["s1"]);
+    let told = s.told();
+    assert!(
+        told.contains("a used release can push for 12 hours"),
+        "{told}"
+    );
+}
+
+#[test]
+fn a_pass_and_a_run_at_once_open_the_ask_once() {
+    let s = Sandbox::new("after-race-pass");
+    let a = s.file("s1", "7", "Install?", &["--agent-runs"]);
+    let b = s.after(&a);
+    s.run("", &["answer", &a, "a"]);
+    // Past its 12 hours, so the passes have a message to send meanwhile.
+    s.sql(&format!(
+        "UPDATE decisions SET answered_at = '2026-11-09T11:00:00+00:00' WHERE id = '{a}'"
+    ));
+    let runs: Vec<_> = (0..8)
+        .map(|i| match i % 2 {
+            0 => (String::new(), args(&["retry", "--waiting"])),
+            _ => ("s1".to_owned(), args(&["ran", &a])),
+        })
+        .collect();
+    let outs = s.race(&runs);
+    assert_eq!(codes(&outs), [0; 8]);
+    let opened = outs
+        .iter()
+        .filter(|o| String::from_utf8_lossy(&o.stdout).contains("opened 9.1"));
+    assert_eq!(opened.count(), 1);
+    assert_eq!(
+        s.rows(&format!(
+            "SELECT status || ' ' || rev FROM decisions WHERE id = '{b}'"
+        )),
+        ["open 1"]
+    );
+    assert!(s.told().matches("stays hidden").count() <= 1);
+}
