@@ -210,6 +210,14 @@ def test_check_rejects(
     assert f"zen-role: {message}" in capsys.readouterr().err
 
 
+def test_check_accepts_a_skill_the_repo_ships(repo: Path) -> None:
+    write_roles(repo, {"r": {"saved": "chief", "skills": {"only": ["new-one"]}}})
+    assert role.main(["check"]) == 1
+    (repo / ".claude" / "skills" / "new-one").mkdir(parents=True)
+    (repo / ".claude" / "skills" / "new-one" / "SKILL.md").write_text("x")
+    assert role.main(["check"]) == 0
+
+
 def test_check_accepts_every_field(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -577,7 +585,7 @@ def tracked(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The tracked roles.json and presets, over a skill tree holding its skills."""
     monkeypatch.setattr(role, "REPO", TRACKED)
     skills = Path.home() / ".claude" / "skills"
-    for name in ("pi", "second-brain", "wrapup", "bruno"):
+    for name in ("night-shift", "pi", "second-brain", "wrapup", "bruno"):
         (skills / name).mkdir()
         (skills / name / "SKILL.md").write_text("x")
 
@@ -591,6 +599,7 @@ DAY_ONE = {
         None,
         [
             "zen-flow",
+            "night-shift",
             "pi",
             "second-brain",
             "wiki",
@@ -598,7 +607,14 @@ DAY_ONE = {
             "anthropic-skills:chrome-browser",
         ],
     ),
-    "orchestrator": ("orchestrator", "opus", "high", 300_000, None, ["zen-flow"]),
+    "orchestrator": (
+        "orchestrator",
+        "opus",
+        "high",
+        300_000,
+        None,
+        ["zen-flow", "night-shift"],
+    ),
     "spec-writer": ("spec-writer", "opus", "high", None, "default", ["zen-flow"]),
     "worker": (
         "worker-rules",
@@ -606,7 +622,7 @@ DAY_ONE = {
         "medium",
         None,
         "default",
-        ["zen-flow"],
+        ["zen-flow", "night-shift"],
     ),
     "designer": (
         "designer",

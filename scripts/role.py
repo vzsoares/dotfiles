@@ -629,7 +629,9 @@ def preset_names() -> set[str]:
 def check_errors() -> list[str]:
     errors: list[str] = []
     presets = preset_names()
-    disk = disk_skills()
+    # ./link-claude links the repo's skills, so a branch's new one counts before it lands.
+    shipped = {p.parent.name for p in (REPO / ".claude" / "skills").glob("*/SKILL.md")}
+    disk = disk_skills() | shipped
     for name, raw in load_raw().items():
         try:
             role = parse_role(name, raw)
