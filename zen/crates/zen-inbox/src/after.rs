@@ -6,7 +6,7 @@ use zen_flowdb::rusqlite::params;
 use super::approval::{HOURS, PUSH, approval_ended, has_run, past_hours};
 use super::ask::under_warnings;
 use super::attach;
-use super::send::answer_target;
+use super::send::{Outgoing, answer_target};
 use super::store::{
     ANSWER_NOTE, Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, Result, err, stamp,
 };
@@ -222,6 +222,7 @@ impl Inbox {
              rev = rev + 1 WHERE id = ?2",
             params![stamp(), d.id],
         )?;
+        self.forget_hidden(&d.id)?;
         let mut d = d.clone();
         let step = self.select_any("id = ?1", [&d.after_id])?;
         if let Some(step) = step.first().filter(|s| s.prod.is_some()) {
@@ -338,8 +339,9 @@ impl Inbox {
                 mark: format!("unreported {id}"),
                 never: false,
                 advice: format!(
-                    "If it ran, {asker} calls zen-inbox ran {id}; if nobody can, withdraw {} \
-                     and file it again without --after",
+                    "If it ran, {asker} calls zen-inbox ran {id}. If it has not run yet, leave \
+                     it: ran still opens {0}. If nobody can run it, withdraw {0} and file it \
+                     again without --after",
                     d.id
                 ),
                 why,
@@ -373,6 +375,14 @@ impl Inbox {
             }
         }
         Ok(false)
+    }
+
+    /// Whether `id` is still blocked for the reason its asker was last told.
+    fn stuck_as(&self, id: &str, mark: &str) -> Result<bool> {
+        let d = self.get(id)?;
+        Ok(d.status == BLOCKED
+            && d.after_told == mark
+            && self.stuck(&d)?.is_some_and(|s| s.mark == mark))
     }
 
     /// Tells the asker of each blocked ask that stays shut, once per reason, and
@@ -417,6 +427,7 @@ impl Inbox {
                 if ib.stuck(&d)?.is_none_or(|now| now.mark != s.mark) {
                     return Ok(0);
                 }
+                ib.forget_hidden(&d.id)?;
                 ib.exec(
                     "UPDATE decisions SET after_told = ?1 \
                      WHERE id = ?2 AND status = 'blocked' AND after_told = ?3",
@@ -443,7 +454,22 @@ impl Inbox {
                 error = e;
             }
             let key = format!("after:{}:{}", d.id, s.mark);
-            self.note_refusal(&key, &t.id, &d.session_name, &body, &error)?;
+            let msg = Outgoing {
+                name: &d.session_name,
+                body: &body,
+                key: String::new(),
+            };
+            let holds = self.immediate(|ib| {
+                // The ask may have opened or closed during the send.
+                let holds = ib.stuck_as(&d.id, &s.mark)?;
+                if holds {
+                    ib.log_refusal(&key, &t.id, &msg, &error)?;
+                }
+                Ok(holds)
+            })?;
+            if !holds {
+                continue;
+            }
             lines.push(Told {
                 text: format!("{} was not told ({error}): {text}", d.session_name),
                 failed: true,

@@ -378,6 +378,9 @@ impl Inbox {
                     a.status, a.kind, a.option, a.text, a.note, a.delivery, now, confirmed, now, id
                 ],
             )?;
+            if d.status == super::after::BLOCKED {
+                ib.forget_hidden(id)?;
+            }
             ib.open_ready()?;
             Ok(d)
         })
@@ -1080,7 +1083,7 @@ impl Inbox {
     // ------------------------------------------------------- refusal log --
 
     /// Records a refused send of zen-inbox's own; the caller holds the transaction.
-    fn log_refusal(
+    pub(crate) fn log_refusal(
         &self,
         source_id: &str,
         target: &str,
@@ -1133,6 +1136,20 @@ impl Inbox {
     /// Closes the open refusals whose source id starts with `prefix` as retried.
     pub fn close_refusals(&self, prefix: &str) -> Result<()> {
         self.immediate(|ib| ib.resolve_refusals("", prefix, &[]))
+    }
+
+    /// Closes what Delivery still says about the hidden ask `id`; the caller
+    /// holds the transaction.
+    pub(crate) fn forget_hidden(&self, id: &str) -> Result<()> {
+        self.exec(
+            &format!(
+                "UPDATE delivery_log SET state = 'resolved', resolution = 'outdated', \
+                 closed_at = ?1, last_seen = ?1 WHERE state = 'open' AND source = '{SOURCE_SEND}' \
+                 AND substr(source_id, 1, length(?2)) = ?2"
+            ),
+            [&stamp(), &format!("after:{id}:")],
+        )?;
+        Ok(())
     }
 
     /// Resolves open send refusals under `prefix`; `extra` SQL uses ?4 onward.

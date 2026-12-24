@@ -547,9 +547,10 @@ fn an_approved_step_nobody_reports_is_told_after_12_hours() {
     s.pass(LATER);
     assert_eq!(s.lines("sends"), ["s1", "c1", "c1"]);
     let why = "7.1 \"Install it?\" was approved 12 h ago and nobody reported that it ran. \
-               If it ran, spec-s1 calls zen-inbox ran 7.1";
+               If it ran, spec-s1 calls zen-inbox ran 7.1. \
+               If it has not run yet, leave it: ran still opens";
     for hidden in ["8.1 \"Start it?\"", "9.1 \"Did it work?\""] {
-        let want = format!("[zen-inbox] {hidden} stays hidden: {why}");
+        let want = format!("[zen-inbox] {hidden} stays hidden: {why} {}.", &hidden[..3]);
         assert!(s.told().contains(&want), "{}", s.told());
     }
     let o = s.run_at("c1", LATER, &["list"]);
@@ -585,15 +586,16 @@ fn an_unreported_step_with_a_gone_asker_goes_to_delivery() {
 #[test]
 fn an_approve_names_ran_only_when_an_ask_waits_for_it() {
     let s = Sandbox::new("after-hint");
-    for letter in ["a", "b"] {
+    for (letter, waits) in [("a", false), ("b", true), ("a", true)] {
         let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
-        if letter == "b" {
+        if waits {
             s.after(&a);
         }
         s.run("", &["answer", &a, letter]);
+        let hint = format!("then run: zen-inbox ran {a}");
+        assert_eq!(s.told().contains(&hint), waits && letter == "a", "{a}");
     }
-    assert_eq!(s.lines("sends").len(), 3);
-    assert!(!s.told().contains("then run:"), "{}", s.told());
+    assert_eq!(s.told().matches("then run:").count(), 1, "{}", s.told());
 }
 
 #[test]
@@ -779,4 +781,61 @@ fn an_ask_opened_by_one_of_two_answers_holds_neither() {
         s.pass(NOW);
         assert_eq!(s.lines("sends").len(), 1, "{delivery}");
     }
+}
+
+#[test]
+fn the_message_about_a_hidden_ask_leaves_delivery_when_it_no_longer_holds() {
+    let logged = |s: &Sandbox| s.rows("SELECT source_id FROM delivery_log WHERE state = 'open'");
+    for end in ["ran", "withdraw", "refused"] {
+        let s = Sandbox::new(&format!("after-stale-{end}"));
+        let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+        let b = s.file("s2", "9", "Did it work?", &["--after", &a]);
+        // Ten asks of one task: 9.1 is not 9.10.
+        for _ in 0..8 {
+            s.file("s2", "9", "Other?", &[]);
+        }
+        let ten = s.file("s2", "9", "And the rest?", &["--after", &a]);
+        s.run("", &["answer", &a, "a"]);
+        fs::write(s.path("sessions.json"), "[]").expect("write sessions");
+        s.pass(LATER);
+        let key = |id: &str| format!("after:{id}:unreported {a}");
+        assert_eq!(logged(&s), [key(&b), key(&ten)]);
+        match end {
+            "ran" => {
+                s.run_at("s1", LATER, &["ran", &a]);
+                assert_eq!(s.status(&b), "open");
+                assert!(logged(&s).is_empty(), "{:?}", logged(&s));
+            }
+            "withdraw" => {
+                s.run("", &["withdraw", &b, "--force"]);
+                assert_eq!(logged(&s), [key(&ten)]);
+            }
+            _ => {
+                s.sql(&format!(
+                    "UPDATE decisions SET answer_option = 'b' WHERE id = '{a}'"
+                ));
+                s.pass(LATER);
+                // Only the new reason is left.
+                assert_eq!(logged(&s), [&b, &ten].map(|id| format!("after:{id}:never")));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_step_that_runs_during_a_failed_send_leaves_no_delivery_entry() {
+    let s = Sandbox::new("after-ran-mid-send");
+    let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    let b = s.after(&a);
+    s.run("", &["answer", &a, "a"]);
+    let am = "#!/bin/sh\n[ \"$1\" = sessions ] && exec cat \"$STUB/sessions.json\"\n\
+              AGENT_MANAGER_SESSION_ID=s1 zen-inbox ran 7.1 >\"$STUB/ran\"\n\
+              echo 'no such session'; exit 1\n";
+    fs::write(s.path("bin/agent-manager"), am).expect("write stub");
+    let o = s.run_at("", LATER, &["retry", "--waiting"]);
+    assert_eq!(s.lines("ran"), ["7.1 has run", "opened 9.1: Did it work?"]);
+    assert_eq!(s.status(&b), "open");
+    assert!(o.status.success(), "{o:?}");
+    let logged = s.rows("SELECT source_id FROM delivery_log WHERE state = 'open'");
+    assert!(logged.is_empty(), "{logged:?}");
 }

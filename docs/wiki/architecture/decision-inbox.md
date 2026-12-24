@@ -401,11 +401,12 @@ the ask that took its place.
 - **Never.** The ask stays hidden and its asker gets one message to withdraw or refile
   it (`after_told` holds the reason it heard). A session that is down hears it on a later
   pass. For an asker that is gone, or whose name two live sessions share, the message
-  becomes a `refused` entry in Delivery, and the panel's pass says so.
+  becomes a `refused` entry in Delivery, and the panel's pass says so. The entry closes as
+  `outdated` when the ask opens, is withdrawn, or stays hidden for another reason.
 - **Not reported.** An approved `--agent-runs` step whose asker has not called `ran` 12
   hours after the answer: the hidden asks stay hidden, and each asker gets one message.
-  `ran` still works after that. The delivered Approve ends `then run: zen-inbox ran <id>`
-  when an ask waits for it.
+  `ran` still works after that, so a step that has not run yet can be left alone. The
+  delivered Approve ends `then run: zen-inbox ran <id>` when an ask waits for it.
 - **Refused at filing.** An unknown id, a step that can never run, and a circle.
 - **Push asks.** A hidden push ask neither replaces nor is replaced. When it opens it
   replaces the open one of its repo and branch, unless one filed later for another
