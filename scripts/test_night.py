@@ -13,6 +13,7 @@ Run with:  uv run scripts/test_night.py
 
 from __future__ import annotations
 
+import fcntl
 import importlib.util
 import json
 import os
@@ -23,7 +24,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,7 @@ assert _spec is not None and _spec.loader is not None
 night = importlib.util.module_from_spec(_spec)
 sys.modules["night"] = night
 _spec.loader.exec_module(night)
+REAL_AGENT_REASON = night.agent_reason
 
 EVENING = "2030-03-04T22:10:00"
 
@@ -68,10 +70,15 @@ if name in ("zen-board", "zen-inbox"):
 if name == "agent-manager":
     reply(name)
 if name == "zen-report":
+    # Like the real one: under the lock wrapper's marker it prints nothing.
+    if "ZEN_REPORT_LOCKED" in os.environ or "ZEN_REPORT_OUT" in os.environ:
+        sys.exit(0)
     path = root / "jobs.json"
     jobs = json.loads(path.read_text()) if path.exists() else []
     if args[0] == "list":
-        print(json.dumps([j for j in jobs if j["status"] == "pending"]))
+        # "stale_list" lists sent jobs too, as if they fired right after.
+        print(json.dumps([j for j in jobs
+                          if j["status"] == "pending" or replies.get("stale_list")]))
     elif args[0] == "at":
         key = args[args.index("--key") + 1]
         if key in replies.get("fail_keys", []):
@@ -88,7 +95,9 @@ if name == "zen-report":
                 print(json.dumps(j))
                 break
         else:
-            sys.exit(1)
+            done = next((j for j in jobs if j["id"] == args[1]), None)
+            state = done["status"] if done else "unknown"
+            sys.exit(f"zen-report: {{args[1]}} already {{state}}\nzen-lock: exit 1")
     path.write_text(json.dumps(jobs))
     sys.exit(0)
 if name == "caffeinate":
@@ -160,7 +169,22 @@ class Night:
         path.write_text(json.dumps(data))
 
     def clock(self, value: str) -> None:
+        """Move the clock; the status line keeps writing the usage file."""
         self.monkeypatch.setenv("ZEN_NIGHT_NOW", value)
+        path = self.home / ".cache/zen/claude-quota.json"
+        if path.exists():
+            self.quota_updated(datetime.fromisoformat(value))
+
+    def quota_updated(self, moment: datetime | None) -> None:
+        path = self.home / ".cache/zen/claude-quota.json"
+        data = json.loads(path.read_text())
+        data.pop("updated_at", None)
+        if moment:
+            data["updated_at"] = int(moment.timestamp())
+        path.write_text(json.dumps(data))
+
+    def sessions(self, *rows: dict[str, object]) -> None:
+        self.reply("agent-manager", [session("chief", group="chief"), *rows])
 
     def run(self, *args: str) -> tuple[int, str]:
         code = night.main(list(args))
@@ -197,7 +221,10 @@ class Night:
         path.parent.mkdir(parents=True, exist_ok=True)
         window = {"used_percentage": five, "resets_at": stamp}
         other = {"used_percentage": week, "resets_at": stamp}
-        path.write_text(json.dumps({"five_hour": window, "seven_day": other}))
+        data = {"five_hour": window, "seven_day": other}
+        clock = os.environ.get("ZEN_NIGHT_NOW", EVENING)
+        data["updated_at"] = int(datetime.fromisoformat(clock).timestamp())
+        path.write_text(json.dumps(data))
 
     def machine(self, load: float = 5.0, disk_gb: float = 100.0) -> None:
         self.monkeypatch.setattr(night, "load5", lambda: load)
@@ -265,15 +292,31 @@ def env(
         return 200, {}, json.dumps({"results": pages.get(page, [])}).encode()
 
     monkeypatch.setattr(night.board, "transport", transport)
+    # A stub cannot take caffeinate's argv, so what ps would show is recorded.
+    commands: dict[int, str] = {}
+    keep_awake = night.keep_awake
+
+    def keep(seconds: int) -> int | None:
+        pid = keep_awake(seconds)
+        if pid:
+            commands[pid] = f"caffeinate -i -t {seconds}"
+        return pid
+
+    monkeypatch.setattr(night, "keep_awake", keep)
+    monkeypatch.setattr(night, "command_of", lambda pid: commands.get(pid, ""))
+    monkeypatch.setattr(night, "agent_reason", lambda: None)
     fixture = Night(root, home, db, monkeypatch, capsys, pages)
     fixture.clock(EVENING)
     fixture.machine()
     fixture.quota(10)
-    fixture.reply("agent-manager", [])
+    fixture.sessions()
     yield fixture
     state = home / ".cache/zen/night/current.json"
     if state.exists():
-        pid = json.loads(state.read_text()).get("caffeinate_pid")
+        try:
+            pid = json.loads(state.read_text()).get("caffeinate_pid")
+        except ValueError:
+            pid = None
         if pid:
             try:
                 os.killpg(pid, signal.SIGKILL)
@@ -377,6 +420,7 @@ def test_only_chief_or_the_user_may_start(env: Night) -> None:
     env.monkeypatch.setenv("AGENT_MANAGER_SESSION_ID", "id-x-1")
     assert env.run("start")[0] == 2
     env.monkeypatch.delenv("AGENT_MANAGER_SESSION_ID")
+    env.monkeypatch.setattr(night, "agent_reason", REAL_AGENT_REASON)
     env.monkeypatch.setenv("CLAUDECODE", "1")
     assert env.run("start")[0] == 2
     assert env.jobs() == []
@@ -410,13 +454,12 @@ def test_in_flight_and_forgotten_match_whole_numbers(env: Night) -> None:
         "zen-board check",
         [task(149, "In Progress"), task(1492, "In Progress"), task(7, "In Progress")],
     )
-    env.reply(
-        "agent-manager",
-        [
+    env.sessions(
+        *[
             session("1492-thing"),
             session("7-old", status="dead"),
             session("report-06-0149", status="working"),
-        ],
+        ]
     )
     got = env.round()
     assert [(i["id"], i["session"]) for i in got["in_flight"]["items"]] == [
@@ -466,7 +509,7 @@ def test_list_four_filters_and_order(env: Night) -> None:
 
 def test_marks_leave_the_lists(env: Night) -> None:
     env.begin()
-    env.reply("zen-board check", [task(20), task(21, "In Progress")])
+    env.reply("zen-board check", [task(20), task(21, "In Progress"), task(22)])
     env.reply("zen-board stale", [task(22) | {"last_note": None, "age_days": 30}])
     for num in ("20", "#21", "22"):
         assert env.run("mark", num, "done")[0] == 0
@@ -476,6 +519,7 @@ def test_marks_leave_the_lists(env: Night) -> None:
 
 def test_mark_needs_a_reason_and_a_shift(env: Night) -> None:
     assert env.run("mark", "20", "done")[0] == 1
+    env.reply("zen-board check", [task(20)])
     env.begin()
     assert env.run("mark", "20", "parked")[0] == 2
     assert env.run("mark", "20", "parked", "login")[0] == 0
@@ -585,15 +629,13 @@ def test_past_the_end_round_only_stops(env: Night) -> None:
 def test_load_edges(env: Night, load: int, cap: int, core: int) -> None:
     env.begin()
     env.machine(load=load)
-    env.reply(
-        "agent-manager",
-        [
-            session("chief", group="chief"),
+    env.sessions(
+        *[
             session(
                 "101-a", directory=f"{env.home}/code/personal/core-worktrees/101-a"
             ),
             session("102-b", group="approva"),
-        ],
+        ]
     )
     slots = env.round()["slots"]
     assert (slots["cap"], slots["live"], slots["free"]) == (cap, 2, cap - 2)
@@ -608,7 +650,7 @@ def test_sessions_at_rest_take_no_slot(env: Night) -> None:
         session(f"{100 + n}-r", status="finished", group="approva", directory=core)
         for n in range(10)
     ]
-    env.reply("agent-manager", [*resting, session("201-a"), session("202-b")])
+    env.sessions(*resting, session("201-a"), session("202-b"))
     env.reply("zen-board check", [task(10), task(100, "In Progress")])
     env.clock("2030-03-04T22:30:00")
     got = env.round()
@@ -621,7 +663,7 @@ def test_sessions_at_rest_take_no_slot(env: Night) -> None:
     _, out = env.run("round")
     assert "2 working, 10 at rest" in out
     hours = json.loads(env.run("report", "--json")[1])["empty_hours"]
-    assert hours["none"] == 3.0  # two rounds, 3 free slots each
+    assert hours["none"] == 1.5  # two rounds in one half hour, 3 free slots
 
 
 @pytest.mark.parametrize(
@@ -632,7 +674,7 @@ def test_sessions_at_rest_take_no_slot(env: Night) -> None:
         ("waiting", 1, 0),
         ("finished", 0, 1),
         ("idle", 0, 1),
-        ("errored", 0, 1),
+        ("errored", 1, 0),
         ("dead", 0, 0),
         ("made-up", 1, 0),
         (None, 1, 0),
@@ -642,7 +684,7 @@ def test_which_statuses_take_a_slot(
     env: Night, status: str | None, working: int, at_rest: int
 ) -> None:
     env.begin()
-    env.reply("agent-manager", [session("101-a", status=status)])
+    env.sessions(session("101-a", status=status))
     slots = env.round()["slots"]
     assert (slots["live"], slots["at_rest"], slots["free"]) == (
         working,
@@ -784,6 +826,341 @@ def test_status(env: Night) -> None:
     assert got["running"] is True and got["end"] == "2030-03-05T09:00:00"
     env.run("stop")
     assert json.loads(env.run("status", "--json")[1])["shift"]["running"] is False
+
+
+# --------------------------------------------------------------------------- #
+# round 3                                                                     #
+# --------------------------------------------------------------------------- #
+
+
+def test_report_wrapper_variables_never_reach_a_child(env: Night) -> None:
+    env.monkeypatch.setenv("ZEN_REPORT_LOCKED", "1")
+    env.monkeypatch.setenv("ZEN_REPORT_OUT", str(env.root / "out"))
+    code, out = env.run("start")
+    assert code == 0, out
+    assert len(env.jobs()) == 22 and env.state()["missing"] == []
+
+
+@pytest.mark.parametrize("during", ["stop", "end", "restart"])
+def test_a_round_overtaken_while_reading_prints_no_work(
+    env: Night, during: str
+) -> None:
+    env.reply("zen-board check", [task(10)])
+    env.begin()
+    gather = night.gather
+
+    def overtaken(state):
+        got = gather(state)
+        path = env.home / ".cache/zen/night/current.json"
+        data = env.state()
+        if during == "stop":
+            data["stopped_at"] = "2030-03-04T22:30:00"
+        elif during == "restart":
+            data["start"] = "2030-03-04T22:29:00"
+        else:
+            env.clock("2030-03-05T09:00:05")
+        path.write_text(json.dumps(data))
+        return got
+
+    env.monkeypatch.setattr(night, "gather", overtaken)
+    env.clock("2030-03-05T08:30:00" if during == "end" else "2030-03-04T22:30:00")
+    code, out = env.run("round")
+    assert code == 0 and "stopped" in out and "stop_new: yes" in out
+    assert "#10" not in out and "New" not in out
+
+
+def test_round_json_is_json_when_stopped_over_or_broken(env: Night) -> None:
+    code, out = env.run("round", "--json")
+    assert code == 1 and json.loads(out.splitlines()[0])["stop_new"] is True
+    env.begin()
+    env.clock("2030-03-05T09:00:00")
+    code, out = env.run("round", "--json")
+    assert code == 0 and json.loads(out)["stopped"] is True
+    code, out = env.run("round", "--json")
+    assert code == 0 and json.loads(out)["stop_new"] is True
+
+
+def test_a_start_killed_halfway_is_finished_by_the_next(env: Night) -> None:
+    arm = night.arm
+    armed: list[datetime] = []
+
+    def dying(moment, end):
+        if len(armed) == 5:
+            raise KeyboardInterrupt
+        armed.append(moment)
+        return arm(moment, end)
+
+    with env.monkeypatch.context() as patch:
+        patch.setattr(night, "arm", dying)
+        with pytest.raises(KeyboardInterrupt):
+            env.run("start")
+    state = env.state()
+    assert len(state["jobs"]) == 5 and len(state["missing"]) == 17
+    assert not state.get("caffeinate_pid")
+
+    code, out = env.run("start")
+    assert code == 0, out
+    assert len(env.jobs()) == 22 and env.state()["missing"] == []
+    assert env.state()["caffeinate_pid"]
+
+
+def test_a_second_start_names_what_it_cannot_arm(env: Night) -> None:
+    env.set("fail_keys", ["night-0200"])
+    assert env.run("start")[0] == 1
+    code, out = env.run("start")
+    assert code == 1 and "02:00" in out and len(env.jobs()) == 21
+    env.set("fail_keys", [])
+    assert env.run("start")[0] == 0 and len(env.jobs()) == 22
+
+
+@pytest.mark.parametrize("key", ["agent-manager", "zen-board check", "zen-inbox list"])
+def test_an_item_that_is_no_object_is_unknown(env: Night, key: str) -> None:
+    env.begin()
+    env.reply(key, [session("chief", group="chief"), "oops"])
+    got = env.round()
+    assert "unknown" in got["new"]
+
+
+def test_a_session_list_without_a_live_chief_is_unknown(env: Night) -> None:
+    env.begin()
+    env.reply("agent-manager", [session("chief", group="chief", status="dead")])
+    got = env.round()
+    assert got["stop_new"] is True and got["slots"]["free"] is None
+    assert "no live chief" in got["new"]["unknown"]
+    assert got["orchestrator"] == "unknown"
+
+
+@pytest.mark.parametrize("age", [None, -5, 61])
+def test_usage_that_is_missing_future_or_old_is_unknown(
+    env: Night, age: int | None
+) -> None:
+    env.begin()
+    env.quota(10, resets="2030-03-04T21:00")
+    now = datetime.fromisoformat(EVENING)
+    env.quota_updated(None if age is None else now - timedelta(minutes=age))
+    got = env.round()
+    assert got["usage"] == {"five_hour": None, "week": None}
+    assert got["stop_new"] is True
+
+
+def test_usage_sixty_minutes_old_counts_and_null_does_not(env: Night) -> None:
+    env.begin()
+    env.quota(40)
+    env.quota_updated(datetime.fromisoformat(EVENING) - timedelta(minutes=60))
+    assert env.round()["usage"]["five_hour"] == 40
+    path = env.home / ".cache/zen/claude-quota.json"
+    data = json.loads(path.read_text())
+    past = int(datetime.fromisoformat("2030-03-04T21:00").timestamp())
+    data["five_hour"] = {"used_percentage": None, "resets_at": past}
+    path.write_text(json.dumps(data))
+    assert env.round()["usage"]["five_hour"] is None
+
+
+def test_the_hooks_agent_check_is_what_refuses(env: Night, tmp_path: Path) -> None:
+    env.monkeypatch.undo()
+    for name in night.board.AGENT_ENV:
+        env.monkeypatch.delenv(name, raising=False)
+    fake = tmp_path / "ps-bin"
+    fake.mkdir()
+    ps = fake / "ps"
+    env.monkeypatch.setenv("PATH", f"{fake}:/usr/bin:/bin")
+
+    def tree(body: str) -> str | None:
+        ps.write_text(f"#!/bin/sh\n{body}\n")
+        ps.chmod(0o755)
+        return night.agent_reason()
+
+    assert tree("echo '1 -zsh'") is None
+    assert "inside /x/claude" in (tree("echo '1 /x/claude --resume'") or "")
+    assert "unreadable" in (tree("exit 1") or "")
+    env.monkeypatch.setenv("AGENT_MANAGER_AGENT_PID", "4")
+    assert "AGENT_MANAGER_AGENT_PID" in (tree("echo '1 -zsh'") or "")
+
+
+@pytest.mark.parametrize(
+    "why", ["AGENT_MANAGER_AGENT_PID is set", "inside claude (pid 4)"]
+)
+def test_no_session_id_and_an_agent_above_is_refused(env: Night, why: str) -> None:
+    env.monkeypatch.setattr(night, "agent_reason", lambda: why)
+    code, out = env.run("start")
+    assert code == 2 and why in out and env.jobs() == []
+
+
+def sleeper() -> subprocess.Popen:
+    return subprocess.Popen(["/bin/sleep", "30"], start_new_session=True)
+
+
+@pytest.mark.parametrize(
+    ("line", "killed"),
+    [
+        ("caffeinate -i -t 600", True),
+        ("/usr/bin/caffeinate -i -t 600", True),
+        ("caffeinate -i -t 601", False),
+        ("claude run caffeinate -i -t 600", False),
+        ("caffeinate -i -t 600 and more", False),
+        ("", False),
+    ],
+)
+def test_only_the_exact_caffeinate_is_killed(
+    env: Night, line: str, killed: bool
+) -> None:
+    proc = sleeper()
+    try:
+        env.monkeypatch.setattr(night, "command_of", lambda pid: line)
+        night.release_awake(proc.pid, 600)
+        if killed:
+            assert proc.wait(timeout=10) != 0
+        else:
+            time.sleep(0.2)
+            assert proc.poll() is None
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+@pytest.mark.parametrize("content", [None, "{broken"])
+def test_stop_without_a_readable_shift_cancels_by_key(
+    env: Night, content: str | None
+) -> None:
+    (env.root / "jobs.json").write_text(
+        json.dumps(
+            [
+                {"id": "o1", "key": "night-0100", "status": "pending"},
+                {"id": "o2", "key": "other", "status": "pending"},
+            ]
+        )
+    )
+    if content:
+        path = env.home / ".cache/zen/night/current.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(content)
+    code, out = env.run("stop")
+    assert code == (1 if content else 0), out
+    assert [j["status"] for j in env.jobs()] == ["cancelled", "pending"]
+
+
+def test_stop_cancels_a_stray_night_job_by_key(env: Night) -> None:
+    env.begin()
+    (env.root / "jobs.json").write_text(
+        json.dumps([{"id": "o9", "key": "night-0100", "status": "pending"}])
+    )
+    assert env.run("stop")[0] == 0
+    assert env.jobs()[0]["status"] == "cancelled"
+
+
+def test_already_sent_is_not_a_failed_cancel(env: Night) -> None:
+    env.begin()
+    (env.root / "jobs.json").write_text(
+        json.dumps([{"id": "o1", "key": "night-0100", "status": "sent"}])
+    )
+    env.set("stale_list", True)
+    code, out = env.run("stop")
+    assert code == 0, out
+
+
+def test_hours_count_once_per_half_hour(env: Night) -> None:
+    env.reply("zen-board check", [task(10)])
+    env.begin()
+    for moment in ("22:30:00", "22:31:00", "22:59:00", "23:00:00"):
+        env.clock(f"2030-03-04T{moment}")
+        env.round()
+    got = json.loads(env.run("report", "--json")[1])
+    assert got["empty_hours"]["none"] == 5.0  # two half hours, 5 free each
+
+
+def test_a_report_does_not_recount_an_early_stop(env: Night) -> None:
+    env.reply("zen-board check", [task(1), task(2)])
+    env.begin()
+    env.reply("zen-board check", [task(2)])
+    env.clock("2030-03-04T23:00:00")
+    assert env.run("stop")[0] == 0
+    env.reply("zen-board check", [])
+    env.clock("2030-03-04T23:05:00")
+    assert env.run("report")[0] == 0
+    assert rows(env.db)[0]["closed"] == 1
+
+
+def test_stop_still_updates_the_report_row(env: Night) -> None:
+    env.reply("zen-board check", [task(1), task(2)])
+    env.begin()
+    env.clock("2030-03-05T06:00:00")
+    env.run("report")
+    env.reply("zen-board check", [])
+    env.clock("2030-03-05T07:00:00")
+    env.run("stop")
+    assert rows(env.db)[0]["closed"] == 2
+
+
+def test_a_locked_database_at_stop_says_what_to_run(env: Night) -> None:
+    env.begin()
+    holder = sqlite3.connect(env.db)
+    holder.execute("BEGIN EXCLUSIVE")
+    try:
+        code, out = env.run("stop")
+    finally:
+        holder.close()
+    assert code == 1 and "run `zen-night report`" in out
+
+
+def test_mark_refuses_what_is_not_an_open_task(env: Night) -> None:
+    env.reply("zen-board check", [task(14)])
+    env.begin()
+    assert env.run("mark", "14a", "done")[0] == 2
+    assert env.run("mark", "99", "done")[0] == 2
+    env.reply("zen-board check", [task(15)])
+    assert env.run("mark", "15", "done")[0] == 0  # opened during the night
+    assert env.run("mark", "#14", "done")[0] == 0  # closed during the night
+    env.reply("zen-board check", "", code=1)
+    assert env.run("mark", "99", "done")[0] == 1
+    env.run("stop")
+    code, out = env.run("mark", "14", "done")
+    assert code == 1 and "stopped" in out
+
+
+def test_kept_slots_are_in_the_json(env: Night) -> None:
+    env.begin()
+    assert env.round()["slots"]["approva_kept"] == 2
+
+
+def test_the_shift_lock_excludes_a_second_holder(env: Night) -> None:
+    path = night.cache_dir() / "lock"
+    with night.locked(), open(path) as other, pytest.raises(BlockingIOError):
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_start_closes_a_night_no_round_closed(env: Night) -> None:
+    env.run("start")
+    env.clock("2030-03-05T22:10:00")
+    env.begin()
+    assert [r["start"][:10] for r in rows(env.db)] == ["2030-03-04"]
+    assert {j["status"] for j in env.jobs()} == {"cancelled"}
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [("load5", "load unknown"), ("free_bytes", "free disk unknown")],
+)
+def test_an_unmeasured_machine_stops_new(env: Night, name: str, reason: str) -> None:
+    env.begin()
+
+    def broken():
+        raise OSError("no")
+
+    env.monkeypatch.setattr(night, name, broken)
+    got = env.round()
+    assert got["stop_new"] is True and reason in got["stop_reasons"]
+
+
+def test_an_answered_ask_is_not_open(env: Night) -> None:
+    env.reply("zen-board check", [task(13)])
+    env.begin()
+    env.reply(
+        "zen-inbox list",
+        [{"status": "answered", "task": "13", "created_at": "2030-03-05T12:00:00Z"}],
+    )
+    assert ids(env.round()["new"]) == [13]
+    got = json.loads(env.run("report", "--json")[1])
+    assert got["asks_waiting"] == 0
 
 
 # --------------------------------------------------------------------------- #

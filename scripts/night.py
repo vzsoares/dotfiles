@@ -12,7 +12,8 @@
 #       check logins, usage, disk, load, cockpit and resume-watch; write the
 #       shift; arm one zen-report one-shot to chief per :00 and :30 until the
 #       end (default 09:00); hold caffeinate. Chief or the user's shell only
-#       (--dry-run: anyone). A running shift is printed, not restarted.
+#       (--dry-run: anyone). A running shift is not restarted; its
+#       missing rounds and caffeinate are filled in.
 #   zen-night round [--json]
 #       what to close and start, and the limits; never writes to the board or
 #       touches a session. Past the end it only stops the shift.
@@ -84,13 +85,25 @@ CAP, CAP_LOADED = 5, 3
 CORE_CAP, CORE_CAP_LOADED = 3, 2
 APPROVA_SLOTS = 2
 # The window is open but no turn runs. Any other status, unknown ones too, works.
-AT_REST = ("finished", "idle", "errored")
+# Not "errored": a usage limit leaves it set and zen-resume-watch wakes those.
+AT_REST = ("finished", "idle")
 CORE_DIR = re.compile(r"/code/personal/core(-worktrees)?(/|$)")
 MIN_FREE_BYTES = 10 * 10**9
 USAGE_STOP = 85
 
 MARKS = ("started", "done", "parked", "failed", "skipped")
 NEEDS_WHY = ("parked", "failed", "skipped")
+# The wrapper's markers, inherited from the tmux server: with them zen-report
+# skips its lock and prints nothing.
+LEAKED_ENV = ("ZEN_REPORT_LOCKED", "ZEN_REPORT_OUT")
+USAGE_MAX_AGE = 60 * 60
+HOOK = HERE.parent / "git" / "hooks" / "pre-push"
+# Runs the hook's own two functions, without the rest of the hook.
+AGENT_CHECK = r"""
+eval "$(sed -n '/^agent_in() {$/,/^}$/p;/^agent_reason() {$/,/^}$/p' "$1")"
+declare -F agent_in agent_reason >/dev/null || exit 3
+agent_reason
+"""
 REASONS = ("no_work", "usage_limit", "disk", "none", "unknown")
 ROUTINE = re.compile(r"(report-\d\d|survey|board-sweep|am-prune)-\d{4}")
 NUMBER = re.compile(r"(?<!\d)\d{3,5}(?!\d)")
@@ -113,6 +126,7 @@ class State(TypedDict):
     jobs: dict[str, str]
     missing: list[str]
     caffeinate_pid: NotRequired[int | None]
+    caffeinate_secs: NotRequired[int]
     stopped_at: NotRequired[str]
     closing_since: NotRequired[str]
 
@@ -125,6 +139,7 @@ class Slots(TypedDict):
     at_rest: int | None
     core_live: int | None
     approva_live: int | None
+    approva_kept: int
 
 
 class Limits(TypedDict):
@@ -289,6 +304,10 @@ def round_times(start: datetime, end: datetime) -> list[datetime]:
 class Unknown(Exception):
     """A tool failed or timed out: what it would have said is not known."""
 
+    def __init__(self, message: str, output: str = "") -> None:
+        super().__init__(message)
+        self.output = output
+
 
 def run(argv: list[str], timeout: float) -> str:
     try:
@@ -314,7 +333,7 @@ def run(argv: list[str], timeout: float) -> str:
     if proc.returncode != 0:
         why = (err or out).strip().splitlines()
         detail = why[-1] if why else f"exit {proc.returncode}"
-        raise Unknown(f"{argv[0]}: {detail}")
+        raise Unknown(f"{argv[0]}: {detail}", f"{out}\n{err}")
     return out
 
 
@@ -325,7 +344,9 @@ def run_list(argv: list[str], timeout: float) -> list[Json]:
         raise Unknown(f"{argv[0]}: not JSON") from None
     if not isinstance(data, list):
         raise Unknown(f"{argv[0]}: not a JSON list")
-    return [item for item in data if isinstance(item, dict)]
+    if not all(isinstance(item, dict) for item in data):
+        raise Unknown(f"{argv[0]}: an item is not an object")
+    return data
 
 
 class Call:
@@ -417,16 +438,23 @@ def usage() -> dict[str, float | None]:
         data = json.loads((Path.home() / ".cache/zen/claude-quota.json").read_text())
     except (OSError, ValueError):
         return out
+    if not isinstance(data, dict):
+        return out
     moment = now().timestamp()
+    updated = data.get("updated_at")
+    if not isinstance(updated, int | float):
+        return out
+    if not 0 <= moment - updated <= USAGE_MAX_AGE:
+        return out
     for name, key in (("five_hour", "five_hour"), ("week", "seven_day")):
-        window = data.get(key) if isinstance(data, dict) else None
+        window = data.get(key)
         if not isinstance(window, dict):
             continue
         used, resets = window.get("used_percentage"), window.get("resets_at")
-        if isinstance(resets, int | float) and resets <= moment:
-            out[name] = 0.0
-        elif isinstance(used, int | float):
-            out[name] = float(used)
+        if not isinstance(used, int | float):
+            continue
+        passed = isinstance(resets, int | float) and resets <= moment
+        out[name] = 0.0 if passed else float(used)
     return out
 
 
@@ -463,6 +491,7 @@ def measure(sessions: list[Json] | None) -> Limits:
         "at_rest": None,
         "core_live": None,
         "approva_live": None,
+        "approva_kept": APPROVA_SLOTS,
     }
     if sessions is None:
         stop.append("live workers unknown")
@@ -584,6 +613,10 @@ def gather(state: State) -> Gathered:
     tasks, board_error = answer(tasks_call, deadline)
     sessions, am_error = answer(sessions_call, deadline)
     asks, asks_error = answer(asks_call, deadline)
+    if sessions is not None and not any(
+        s.get("name") == "chief" and sessions_lib.is_live(s) for s in sessions
+    ):
+        sessions, am_error = None, "agent-manager: no live chief in the session list"
     marks = state["marks"]
     asked = (
         None
@@ -705,17 +738,37 @@ def empty_reason(lists: dict[str, Part], limits: Limits) -> str:
 # --------------------------------------------------------------------------- #
 
 
+def agent_reason() -> str | None:
+    """Why the caller looks like an agent, by git/hooks/pre-push's rule."""
+    try:
+        done = subprocess.run(
+            ["bash", "-c", AGENT_CHECK, "zen-night", str(HOOK)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=TOOL_TIMEOUT,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"agent check failed: {exc}"
+    if done.returncode == 1:
+        return None
+    if done.returncode == 0:
+        return done.stdout.strip() or "an agent"
+    return f"agent check failed (exit {done.returncode})"
+
+
 def check_caller() -> None:
+    refusal = "only chief or the user's shell may start a shift"
     me = os.environ.get("AGENT_MANAGER_SESSION_ID", "")
     if not me:
-        if os.environ.get("CLAUDECODE"):
-            raise NightError("only chief or the user's shell may start a shift", 2)
+        if why := agent_reason():
+            raise NightError(f"{refusal} ({why})", 2)
         return
     listed, error = answer(agent_sessions(), time.monotonic() + DEADLINE)
     if listed is None:
         raise NightError(f"cannot tell which session this is: {error}", 2)
     if not any(s.get("id") == me and s.get("name") == "chief" for s in listed):
-        raise NightError("only chief or the user's shell may start a shift", 2)
+        raise NightError(refusal, 2)
 
 
 def aws_profiles() -> list[str]:
@@ -836,6 +889,69 @@ def keep_awake(seconds: int) -> int | None:
     ).pid
 
 
+def command_of(pid: int) -> str:
+    try:
+        out = subprocess.run(
+            ["ps", "-ww", "-o", "command=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip()
+
+
+def is_caffeinate(pid: int | None, seconds: int | None) -> bool:
+    """The pid may have been reused: only our exact argv counts."""
+    if not pid:
+        return False
+    argv = command_of(pid).split()
+    return (
+        bool(argv)
+        and Path(argv[0]).name == "caffeinate"
+        and argv[1:] == ["-i", "-t", str(seconds)]
+    )
+
+
+def arm_missing(state: State) -> None:
+    """Arm the rounds still listed as missing, then hold caffeinate."""
+    begin, end = when(state["start"]), when(state["end"])
+    planned = {hhmm(t): t for t in round_times(begin, end)}
+    minute = now().replace(second=0, microsecond=0)  # zen-report's own floor
+    passed = [t for t in state["missing"] if planned[t] < minute]
+    if passed:
+        print(f"zen-night: rounds {', '.join(passed)} passed unarmed", file=sys.stderr)
+        state["missing"] = [t for t in state["missing"] if t not in passed]
+        write_state(state)
+    for label in list(state["missing"]):
+        try:
+            state["jobs"][label] = arm(planned[label], end)
+        except Unknown as exc:
+            print(f"zen-night: round {label} not armed: {exc}")
+            continue
+        state["missing"].remove(label)
+        write_state(state)
+    held = is_caffeinate(state.get("caffeinate_pid"), state.get("caffeinate_secs"))
+    if not held:
+        seconds = int((end - now()).total_seconds())
+        state["caffeinate_secs"] = seconds
+        state["caffeinate_pid"] = keep_awake(seconds)
+        write_state(state)
+
+
+def missing_line(state: State) -> int:
+    if not state["missing"]:
+        return 0
+    print(
+        f"zen-night: missing rounds {', '.join(state['missing'])}; "
+        "run zen-night start again, or stop to cancel the armed ones",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def start(args: argparse.Namespace) -> int:
     begin = now()
     end = next_time(begin, args.until or DEFAULT_END)
@@ -854,8 +970,9 @@ def start(args: argparse.Namespace) -> int:
         previous = read_state()
         if previous and is_running(previous):
             print("already running")
+            arm_missing(previous)
             print("\n".join(describe(previous)))
-            return 0
+            return missing_line(previous)
         if previous and not previous.get("stopped_at"):
             stop_shift(previous)  # an earlier night that no round closed
         report_lines = checks()
@@ -866,41 +983,24 @@ def start(args: argparse.Namespace) -> int:
             "open_ids": None if tasks is None else [t.get("id") for t in tasks],
             "marks": {},
             "jobs": {},
-            "missing": [],
+            # Listed before arming, so a start killed halfway leaves them named.
+            "missing": [hhmm(t) for t in times],
         }
         write_state(state)
-        jobs: dict[str, str] = {}
-        missing: list[str] = []
-        for moment in times:
-            try:
-                jobs[hhmm(moment)] = arm(moment, end)
-            except Unknown as exc:
-                missing.append(hhmm(moment))
-                print(f"zen-night: round {hhmm(moment)} not armed: {exc}")
-            state["jobs"], state["missing"] = jobs, missing
-            write_state(state)
-        state["caffeinate_pid"] = keep_awake(int((end - begin).total_seconds()))
-        write_state(state)
+        arm_missing(state)
     print("\n".join([*describe(state), *report_lines]))
     if tasks is None:
         print(f"open tasks: unknown ({error}); closed and opened will not be counted")
     else:
         print(f"open tasks: {len(tasks)}")
-    if state["caffeinate_pid"] is None:
+    if not state.get("caffeinate_pid"):
         print("caffeinate: not available, the machine may sleep")
-    if missing:
-        print(
-            f"zen-night: missing rounds {', '.join(missing)}; "
-            "the rest stay armed (zen-night stop cancels them)",
-            file=sys.stderr,
-        )
-        return 1
-    return 0
+    return missing_line(state)
 
 
-def cancel_rounds(state: State) -> list[str]:
+def cancel_rounds(state: State | None) -> list[str]:
     """Cancel every pending round; returns what could not be cancelled."""
-    ids = set(state["jobs"].values())
+    ids = set(state["jobs"].values()) if state else set()
     try:
         pending = run_list(["zen-report", "list", "--json"], TOOL_TIMEOUT)
     except Unknown as exc:
@@ -912,40 +1012,34 @@ def cancel_rounds(state: State) -> list[str]:
             try:
                 run(["zen-report", "cancel", str(job.get("id")), "--json"], ARM_TIMEOUT)
             except Unknown as exc:
-                failed.append(f"{job.get('id')}: {exc}")
+                # It fired or was cancelled since the list.
+                if not re.search(r"already (sent|cancelled|missed)", exc.output):
+                    failed.append(f"{job.get('id')}: {exc}")
     return failed
 
 
-def release_awake(pid: int | None) -> None:
-    if not pid:
-        return
-    try:
-        out = subprocess.run(
-            ["ps", "-o", "command=", "-p", str(pid)],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=10,
-        )
-        # The pid may have been reused since.
-        if "caffeinate" in out.stdout:
+def release_awake(pid: int | None, seconds: int | None) -> None:
+    if pid and is_caffeinate(pid, seconds):
+        try:
             os.killpg(pid, signal.SIGTERM)
-    except (OSError, subprocess.SubprocessError):
-        pass
+        except (ProcessLookupError, PermissionError):
+            pass
 
 
-def stop_shift(state: State) -> int:
+def stop_shift(state: State, quiet: bool = False) -> int:
     """Cancel, release and report; the caller holds the lock."""
     cancelling = Call(lambda: cancel_rounds(state))
-    release_awake(state.pop("caffeinate_pid", None))
+    release_awake(state.pop("caffeinate_pid", None), state.get("caffeinate_secs"))
     if not state.get("stopped_at"):
         state["stopped_at"] = min(now(), when(state["end"])).isoformat()
     write_state(state)
     problems: list[str] = []
     try:
-        print_report(count(state), False)
+        shift = count(state, now() > when(state["stopped_at"]) + LATE)
+        if not quiet:
+            print_report(shift, False)
     except NightError as exc:
-        problems.append(str(exc))
+        problems.append(f"{exc}; run `zen-night report` to store this shift's row")
     try:
         failed = cancelling.get(time.monotonic() + ARM_TIMEOUT)
     except Unknown as exc:
@@ -959,25 +1053,29 @@ def stop_shift(state: State) -> int:
 
 def stop(_: argparse.Namespace) -> int:
     with locked():
-        state = read_state()
-        if state is None:
-            print("no shift")
-            return 0
-        if state.get("stopped_at"):
-            # Recounting later would overwrite that night with today's board.
+        broken = ""
+        try:
+            state = read_state()
+        except NightError as exc:
+            state, broken = None, str(exc)
+        # A stored stop is not recounted: that would count another day's board.
+        if state is None or state.get("stopped_at"):
             failed = cancel_rounds(state)
+            if broken:
+                failed.insert(0, f"{broken}; night rounds were cancelled by key")
             for line in failed:
                 print(f"zen-night: {line}", file=sys.stderr)
-            print("already stopped")
+            print("already stopped" if state else "no shift")
             return 1 if failed else 0
         print(f"stopping the shift started {state['start']}")
         return stop_shift(state)
 
 
 def mark(args: argparse.Namespace) -> int:
-    num = task_number(args.id)
-    if not num:
+    match = re.fullmatch(r"#?(?:MB-)?(\d+)", args.id.strip())
+    if not match:
         raise NightError(f"{args.id!r} is not a task number", 2)
+    num = match[1]
     why = args.why.strip()
     if args.state in NEEDS_WHY and not why:
         raise NightError(f"mark {args.state} needs a reason", 2)
@@ -985,6 +1083,15 @@ def mark(args: argparse.Namespace) -> int:
         state = read_state()
         if state is None:
             raise NightError("no shift")
+        if state.get("stopped_at"):
+            raise NightError("the shift is stopped: nothing to mark")
+        # Open at the start (it may be closed by now) or opened since.
+        if num not in {str(i) for i in state["open_ids"] or []}:
+            tasks, error = answer(open_tasks(), time.monotonic() + DEADLINE)
+            if tasks is None:
+                raise NightError(f"cannot tell whether #{num} is open: {error}")
+            if num not in {str(t.get("id")) for t in tasks}:
+                raise NightError(f"#{num} is no open task", 2)
         entry: Mark = {"state": args.state, "why": why, "at": now().isoformat()}
         state["marks"][num] = entry
         write_state(state)
@@ -1041,7 +1148,7 @@ def print_round(
         f"({show(slots['live'])} working, "
         f"{show(slots['at_rest'])} at rest; core {show(slots['core_live'])}/"
         f"{show(slots['core_cap'])}; approva {show(slots['approva_live'])}/"
-        f"{APPROVA_SLOTS} kept)"
+        f"{slots['approva_kept']} kept)"
     )
     used = limits["usage"]
     print(
@@ -1076,27 +1183,49 @@ def report_missing(state: State, notes: list[Json] | None) -> bool | None:
     )
 
 
+def print_stopped(reason: str, as_json: bool) -> None:
+    if as_json:
+        out = {"stopped": True, "stop_new": True, "stop_reasons": [reason]}
+        print(json.dumps(out))
+    else:
+        print(f"stopped: {reason}")
+        print("stop_new: yes")
+
+
 def round_(args: argparse.Namespace) -> int:
     with locked():
         state = read_state()
         if state is None:
             raise NightError("no shift")
         if state.get("stopped_at"):
-            print("the shift is stopped: nothing to do")
+            print_stopped("the shift is stopped", args.json)
             return 0
         end = when(state["end"])
         if now() >= end:
-            print("shift over")
-            return stop_shift(state)
+            if not args.json:
+                print("shift over")
+            code = stop_shift(state, quiet=args.json)
+            print_stopped("the shift is over", args.json)
+            return code
     got = gather(state)
-    moment = now()
-    closing_at = min(
-        next_time(when(state["start"]), CLOSING_AT), end - timedelta(hours=1)
-    )
-    closing = moment >= closing_at
     limits = got.limits
     with locked():
-        state = read_state() or state
+        # A stop, another start or the end may have come while reading.
+        current = read_state()
+        moment = now()
+        if (
+            current is None
+            or current.get("stopped_at")
+            or current["start"] != state["start"]
+            or moment >= end
+        ):
+            print_stopped("the shift ended during this round", args.json)
+            return 0
+        state = current
+        closing_at = min(
+            next_time(when(state["start"]), CLOSING_AT), end - timedelta(hours=1)
+        )
+        closing = moment >= closing_at
         if closing:
             state.setdefault("closing_since", hhmm(moment))
             write_state(state)
@@ -1233,7 +1362,7 @@ def store(row: Json, late: bool) -> list[Json]:
         db.close()
 
 
-def count(state: State) -> Shift:
+def count(state: State, late: bool) -> Shift:
     deadline = time.monotonic() + DEADLINE
     tasks_call = open_tasks()
     asks_call = listing(["zen-inbox", "list", "--json"])
@@ -1255,13 +1384,20 @@ def count(state: State) -> Shift:
         )
 
     rows = rounds_of(state)
-    hours = dict.fromkeys(REASONS, 0.0)
+    # One reading per half hour, the first: later runs follow chief's spawns.
+    slots: dict[datetime, Json] = {}
     for r in rows:
+        at = datetime.fromisoformat(str(r["at"]))
+        half = at.replace(minute=at.minute // 30 * 30, second=0, microsecond=0)
+        slots.setdefault(half, r)
+    hours = dict.fromkeys(REASONS, 0.0)
+    for r in slots.values():
         free, reason = r.get("free"), str(r.get("reason"))
         if isinstance(free, int) and reason in hours:
             hours[reason] += free * ROUND_HOURS
     stood = gaps(state, rows)
     marks = state["marks"]
+    row_unmeasured = sum(not isinstance(r.get("free"), int) for r in slots.values())
     row: Json = {
         "start": state["start"],
         "end": state["end"],
@@ -1269,18 +1405,18 @@ def count(state: State) -> Shift:
         "opened": opened,
         "asks_waiting": waiting,
         "rounds": len(rows),
-        "unmeasured_rounds": sum(not isinstance(r.get("free"), int) for r in rows),
+        "unmeasured_rounds": row_unmeasured,
         **{f"empty_{k}": v for k, v in hours.items()},
         "gaps": json.dumps(stood),
         "marks": json.dumps(marks),
         "updated_at": board.stamp(now()),
     }
-    history = store(row, now() > when(state["end"]) + LATE)
+    history = store(row, late)
     return {
         "start": state["start"],
         "end": state["end"],
         "rounds": len(rows),
-        "unmeasured_rounds": sum(not isinstance(r.get("free"), int) for r in rows),
+        "unmeasured_rounds": row_unmeasured,
         "closed": closed,
         "opened": opened,
         "asks_waiting": waiting,
@@ -1333,7 +1469,11 @@ def report(args: argparse.Namespace) -> int:
         state = read_state()
         if state is None:
             raise NightError("no shift")
-        out = count(state)
+        stopped = state.get("stopped_at")
+        ended = when(stopped or state["end"])
+        # An early stop already stored the night; a rerun must not recount it.
+        early = bool(stopped) and ended < when(state["end"])
+        out = count(state, early or now() > ended + LATE)
     print_report(out, args.json)
     return 0
 
@@ -1384,9 +1524,13 @@ def main(argv: list[str] | None = None) -> int:
     mark_p.add_argument("why", nargs="?", default="")
     mark_p.set_defaults(func=mark)
     args = parser.parse_args(argv)
+    for name in LEAKED_ENV:
+        os.environ.pop(name, None)
     try:
         return args.func(args)
     except NightError as exc:
+        if args.cmd == "round" and args.json:
+            print_stopped(str(exc), True)
         print(f"zen-night: {exc}", file=sys.stderr)
         return exc.code
 
