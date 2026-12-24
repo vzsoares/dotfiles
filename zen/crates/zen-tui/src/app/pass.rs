@@ -230,7 +230,12 @@ impl App {
         let cur = p.cur.clone();
         self.p = Some(p);
         self.remember();
-        if self.amended_since_shown(&cur) {
+        // Seen only where the question is drawn: elsewhere show() finds the amend.
+        let drawn = matches!(
+            self.scr,
+            Screen::Walk | Screen::Free | Screen::Full | Screen::Confirm
+        );
+        if drawn && self.amended_since_shown(&cur) {
             self.unmarked = Some(Unmarked::Amended);
             self.cursor = 0;
         }

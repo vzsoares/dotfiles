@@ -678,6 +678,8 @@ fn talked(name: &str, rec: &str, change: Option<&str>) -> Drv {
     d.app.update(Msg::Term(Event::Key(KeyCode::Enter.into())));
     if let Some(sql) = change {
         d.db(|ib| ib.exec(sql, []).map(drop));
+        // The db watcher wakes the panel while the popup is still up.
+        d.app.update(Msg::DbChanged);
     }
     d.settle();
     d.key("esc");
