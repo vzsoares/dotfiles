@@ -223,8 +223,9 @@ terminals. Model and effort need no guard.
 - **Held keys.** A question that has just come up takes no Enter and no answer
   letter (`a`-`d`, `f`, `s`, `t`) for 800 ms, the review no Enter for 1 s, and
   repeats closer than 200 ms stay ignored, so a key held down never sends and
-  answers one question at most (up to a repeat delay of 800 ms). An ignored press
-  shows `press enter again` and does not restart the wait.
+  answers one question at most (up to a repeat delay of 800 ms). An amended question
+  waits again. An ignored press shows `press enter again` and does not restart the
+  wait.
 - **After a copied command.** Any key but `y` only closes "Did you run it?".
 - **Leaving after a confirmed Approve or Done.** It stays picked, in memory
   only, until the panel quits; `n` on its confirm drops it. Skip keeps it and

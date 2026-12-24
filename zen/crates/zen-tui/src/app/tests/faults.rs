@@ -757,3 +757,21 @@ fn a_question_after_a_talk_is_back_on_its_recommendation() {
     let d = talked("talk-rec", "b", None);
     d.shows("› b ← rec");
 }
+
+#[test]
+fn a_question_amended_on_screen_takes_no_letter_at_once() {
+    if !pinned("faults::a_question_amended_on_screen_takes_no_letter_at_once") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let mut d = asks("amend-wait", &[("7.1", ab, ""), ("7.2", ab, "")]);
+    d.focus_on("spec-s1");
+    d.keys(&["enter", "enter"]);
+    d.wait(1000);
+    d.sql("UPDATE decisions SET rev = 2 WHERE id = '7.1'");
+    d.letter_after(100, 'a');
+    d.shows("press a again");
+    assert!(d.db(|ib| ib.drafts()).is_empty(), "{}", d.view());
+    d.letter_after(900, 'a');
+    assert_eq!(d.db(|ib| ib.drafts()).len(), 1, "{}", d.view());
+}

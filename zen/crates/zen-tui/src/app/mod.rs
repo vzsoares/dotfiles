@@ -1010,15 +1010,23 @@ impl App {
                 .is_some_and(|at| now.duration_since(at) < wait)
     }
 
-    /// Times a question or review that has just come on screen.
-    fn note_appeared(&mut self, (scr, cur): (Screen, String)) {
+    /// The revision of the question on screen.
+    fn shown_rev(&self) -> Option<i64> {
+        let cur = self.p.as_ref().map(|p| &*p.cur)?;
+        self.decision(cur).map(|d| d.rev)
+    }
+
+    /// Times a question, or a new text of it, or a review, that has just come
+    /// on screen.
+    fn note_appeared(&mut self, ((scr, cur), rev): ((Screen, String), Option<i64>)) {
         let new = match self.scr {
             // Back from the question's own screens it is not new.
             Screen::Walk => {
                 !(matches!(
                     scr,
                     Screen::Walk | Screen::Full | Screen::Free | Screen::Confirm
-                ) && self.on_screen().1 == cur)
+                ) && self.on_screen().1 == cur
+                    && self.shown_rev() == rev)
             }
             Screen::Review => scr != Screen::Review,
             _ => false,
@@ -1253,7 +1261,7 @@ impl App {
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
         let key = matches!(msg, Msg::Term(_));
         let was = [self.flash.text.clone(), self.copied.clone()];
-        let before = self.on_screen();
+        let before = (self.on_screen(), self.shown_rev());
         self.handle(msg);
         // Read before once_idle, which may move the cursor itself.
         let moved = key && scr == Screen::Delivery && self.cursor != cursor;
