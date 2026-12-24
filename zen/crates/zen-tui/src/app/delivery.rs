@@ -1,5 +1,7 @@
 //! The Delivery screen: agent-manager's lost, held and refused messages.
 
+use std::cmp::Reverse;
+
 use chrono::Duration;
 use zen_inbox::delivery::{self, Entry, ScanReport, clock};
 use zen_inbox::store::{age, parse_stamp};
@@ -57,12 +59,48 @@ impl App {
         self.snap.delivery.iter().filter(|e| e.is_open()).collect()
     }
 
-    /// The entries the screen lists: the closed ones too after a.
+    /// The entries the screen lists: the closed ones too after a, and always
+    /// the selected one that closed by itself, in the place it had.
     pub(super) fn delivery_shown(&self) -> Vec<&Entry> {
-        if self.dl_all {
-            self.snap.delivery.iter().collect()
-        } else {
-            self.open_delivery()
+        let held = self.dl_sel.filter(|(_, open)| *open).map(|(id, _)| id);
+        let stays = |e: &Entry| e.is_open() || Some(e.id) == held;
+        let mut shown: Vec<&Entry> = self
+            .snap
+            .delivery
+            .iter()
+            .filter(|e| self.dl_all || stays(e))
+            .collect();
+        shown.sort_by_key(|e| (!stays(e), Reverse(e.id)));
+        shown
+    }
+
+    /// Keeps the cursor on the selected message after anything that may have
+    /// reordered the rows; `moved` when the user chose another row.
+    pub(super) fn sync_delivery(&mut self, moved: bool) {
+        match self.scr {
+            Screen::Delivery => {}
+            Screen::DeliveryEntry => return,
+            _ => {
+                self.dl_sel = None;
+                return;
+            }
+        }
+        let find = |app: &Self, id| app.delivery_shown().iter().position(|e| e.id == id);
+        if !moved
+            && let Some((id, _)) = self.dl_sel
+            && let Some(at) = find(self, id)
+        {
+            self.cursor = at;
+            return;
+        }
+        self.clamp_cursor();
+        let chosen = self
+            .delivery_shown()
+            .get(self.cursor)
+            .map(|e| (e.id, e.is_open()));
+        self.dl_sel = chosen;
+        if let Some(at) = chosen.and_then(|(id, _)| find(self, id)) {
+            self.cursor = at;
         }
     }
 
@@ -134,12 +172,16 @@ impl App {
     pub(super) fn on_delivery_done(&mut self, flash: String, ok: bool, snap: Snap) {
         self.busy.clear();
         self.take(snap);
-        if self.scr == Screen::DeliveryEntry
-            && !self
-                .shown_entry()
-                .is_some_and(|e| e.is_open() || self.dl_all)
-        {
-            self.scr = Screen::Delivery;
+        // What the user closed leaves; what a refusal closed stays to be read.
+        if ok {
+            self.dl_sel = None;
+            if self.scr == Screen::DeliveryEntry
+                && !self
+                    .shown_entry()
+                    .is_some_and(|e| e.is_open() || self.dl_all)
+            {
+                self.scr = Screen::Delivery;
+            }
         }
         self.cursor = self
             .cursor
@@ -151,12 +193,6 @@ impl App {
         match k {
             "esc" | "q" if self.scr == Screen::DeliveryEntry => {
                 self.scr = Screen::Delivery;
-                // The rows may have changed while the entry was read.
-                let id = self.dl_entry;
-                let at = self.delivery_shown().iter().position(|e| e.id == id);
-                self.cursor = at.unwrap_or(self.cursor);
-                self.clamp_cursor();
-                self.reload();
                 self.hush();
             }
             "esc" | "q" => {
@@ -169,19 +205,21 @@ impl App {
                     self.dl_entry = e.id;
                     self.scr = Screen::DeliveryEntry;
                     self.hush();
-                    self.reload();
                 }
             }
             "a" => {
                 self.dl_all = !self.dl_all;
-                self.clamp_cursor();
-                self.reload();
             }
             "r" | "R" => {
                 let Some(e) = self.cursor_entry() else {
                     return;
                 };
-                if !e.is_open() || e.body.is_empty() {
+                if !e.is_open() {
+                    let why = e.how_closed(self.now());
+                    self.say(why, false);
+                    return;
+                }
+                if e.body.is_empty() {
                     self.say(format!("nothing to resend for entry {}", e.id), false);
                     return;
                 }
@@ -221,10 +259,7 @@ pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
             &" ".repeat(10),
         ));
     };
-    // "lost" beside a withdrawal would read as a failure.
-    if !e.withdrawn() {
-        field("kind", &e.kind_text());
-    }
+    field("kind", &e.kind_text());
     if e.is_open() {
         field("state", &e.state);
     } else {
@@ -238,7 +273,7 @@ pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
     if ["am_inbox", "status_poll"].contains(&e.source.as_str()) {
         field("message", &e.source_id);
     }
-    if !e.reason.is_empty() {
+    if e.is_open() && !e.reason.is_empty() {
         field("reason", &e.reason);
     }
     out.push(String::new());

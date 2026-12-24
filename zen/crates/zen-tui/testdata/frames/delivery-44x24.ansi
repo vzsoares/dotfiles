@@ -180,7 +180,7 @@
 [0;38;5;1m  /nonexistent/state.db[0m                     [0m
 [0;1;38;5;2m» resent entry 1 to spec-s1 as message 42[0m   [0m
 [0;1;38;5;5m› refused · spec-s2 → ? · 1h · send_session…[0m
-[0;2m  false drop at 09:21 · chief → spec-s2 · 2…[0m
+[0;2m  false drop at 09:21 · chief → spec-s2 · 2h[0m
 [0;2m  resent at 12:00 · chief → spec-s1 · 1h · …[0m
 [0m                                            [0m
 [0m                                            [0m
@@ -204,8 +204,8 @@
 [0;38;5;1munavailable: no agent-manager state.db at[0m   [0m
 [0;38;5;1m  /nonexistent/state.db[0m                     [0m
 [0;1;38;5;2m» dismissed entry 2[0m                         [0m
-[0;1;38;5;5m› false drop at 09:21 · chief → spec-s2 · 2…[0m
-[0;2m  dismissed at 12:00 · spec-s2 → ? · 1h · s…[0m
+[0;2m› false drop at 09:21 · chief → spec-s2 · 2h[0m
+[0;2m  dismissed at 12:00 · spec-s2 → ? · 1h[0m     [0m
 [0;2m  resent at 12:00 · chief → spec-s1 · 1h · …[0m
 [0m                                            [0m
 [0m                                            [0m

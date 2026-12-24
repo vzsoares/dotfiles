@@ -201,8 +201,6 @@ pub(crate) struct Watch {
     ids: Vec<String>,
     /// The open thread's task.
     task: String,
-    /// Closed delivery entries too.
-    closed: bool,
 }
 
 /// One read of everything the panel shows.
@@ -226,7 +224,8 @@ pub(crate) struct Snapshot {
     unresolved: Vec<String>,
     titles: HashMap<String, String>,
     thread: Option<Thread>,
-    /// Newest first; the closed ones only while the Delivery screen shows them.
+    /// Open ones first, newest first; the closed ones too, so that a reload
+    /// never drops the selected row.
     delivery: Vec<Entry>,
     false_week: i64,
     /// Delivery entries closed in the last 24 hours.
@@ -264,7 +263,7 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         failed_notes: ib.failed_notes()?,
         waiting_chats: ib.waiting_chats()?,
         titles: ib.task_titles()?,
-        delivery: zen_inbox::delivery::list(ib, w.closed)?,
+        delivery: zen_inbox::delivery::list(ib, true)?,
         false_week: zen_inbox::delivery::false_drops_week(ib)?,
         dl_closed: zen_inbox::delivery::closed_lately(ib)?,
         pass_due: !waiting.is_empty()
@@ -555,6 +554,9 @@ pub(crate) struct App {
 
     dl_all: bool,
     dl_entry: i64,
+    /// The message the Delivery cursor is on, and whether it was open when
+    /// chosen: rows leave by themselves, so a row number is not enough.
+    dl_sel: Option<(i64, bool)>,
     dl_why: String,
     dl_scanning: bool,
     dl_at: Option<Now>,
@@ -717,6 +719,7 @@ impl App {
             thread: ThreadView::default(),
             dl_all: false,
             dl_entry: 0,
+            dl_sel: None,
             dl_why: String::new(),
             dl_scanning: false,
             dl_at: None,
@@ -788,8 +791,6 @@ impl App {
         Watch {
             ids,
             task: self.thread.task.clone(),
-            // The shown entry may close under the reader.
-            closed: self.dl_all || self.scr == Screen::DeliveryEntry,
         }
     }
 
@@ -880,14 +881,7 @@ impl App {
         self.loading = false;
         self.loaded_at = Some(self.now());
         let ok = snap.is_ok();
-        let entry = self.cursor_entry().map(|e| e.id);
         self.take(snap);
-        if self.scr == Screen::Delivery {
-            // A key acts on the entry that was highlighted, whatever arrived.
-            let shown = self.delivery_shown();
-            let at = shown.iter().position(|e| Some(e.id) == entry);
-            self.cursor = at.unwrap_or(self.cursor);
-        }
         if ok {
             if draft_gen == self.draft_gen && !self.saving && self.draft_ops.is_empty() {
                 self.drafts.clone_from(&self.snap.drafts);
@@ -1131,7 +1125,10 @@ impl App {
     pub(crate) fn update(&mut self, msg: Msg) {
         let (scr, cursor) = (self.scr, self.cursor);
         let resized = matches!(msg, Msg::Term(Event::Resize(..)));
+        let key = matches!(msg, Msg::Term(_));
         self.handle(msg);
+        let moved = key && scr == Screen::Delivery && self.cursor != cursor;
+        self.sync_delivery(moved);
         self.quit_once_done();
         if self.scr != scr {
             self.paste_moved();

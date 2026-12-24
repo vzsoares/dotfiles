@@ -1075,42 +1075,33 @@ impl App {
                 ..Frame::default()
             };
         }
-        let (mut body, mut at) = (Vec::new(), None);
-        let room = self.w.saturating_sub(2).max(1);
-        for (i, e) in es.iter().enumerate() {
-            let (lead, st) = match (e.is_open(), e.kind.as_str()) {
-                _ if i == self.cursor => ("› ", CURSOR),
-                (false, _) => ("  ", FAINT),
-                (true, "lost") => ("  ", FAIL),
-                _ => ("  ", PLAIN),
+        let room = self.w.saturating_sub(2);
+        let items: Vec<_> = es
+            .iter()
+            .map(|e| {
+                let at = self.now();
+                // A narrow pane puts the word and the time where they survive.
+                let narrow = !e.is_open() && cells(&e.head(at)) > room;
+                item(if narrow { e.short(at) } else { e.line(at) }, "")
+            })
+            .collect();
+        let mut body = menu(&items, self.cursor, items.len(), self.w);
+        for (i, (l, e)) in body.iter_mut().zip(&es).enumerate() {
+            let st = match (e.is_open(), e.kind.as_str()) {
+                (false, _) => FAINT,
+                _ if i == self.cursor => continue,
+                (true, "lost") => FAIL,
+                _ => continue,
             };
-            if i == self.cursor {
-                at = Some(body.len());
-            }
-            // A closed row wraps until how it closed and who was involved show.
-            let rows = if e.is_open() {
-                1
-            } else {
-                wrap(&e.head(self.now()), room, "").len().max(1)
-            };
-            let mut text = wrap(&e.line(self.now()), room, "");
-            if rows == 1 {
-                text = vec![e.line(self.now())];
-            } else if text.len() > rows {
-                text.truncate(rows);
-                if let Some(last) = text.last_mut() {
-                    *last = clip(&format!("{last} …"), room);
-                }
-            }
-            for (n, t) in text.iter().enumerate() {
-                let lead = if n == 0 { lead } else { "  " };
-                body.push(line(format!("{lead}{}", clip(t, room)), st));
+            *l = std::mem::take(l).patch_style(st);
+            for s in &mut l.spans {
+                s.style = st;
             }
         }
         Frame {
             top,
             body,
-            cur: at,
+            cur: Some(self.cursor),
             help: true,
             ..Frame::default()
         }

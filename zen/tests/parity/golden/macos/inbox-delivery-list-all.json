@@ -1,6 +1,6 @@
 {
   "exit": 0,
-  "stdout": "3\theld · worker → s1 · 1h · a dialog on screen · “synthetic body second line”\n1\tlost · worker → spec-s1 · 1h · dropped; not in its transcripts · “synthetic body second line”\n2\tfalse drop at 11:30 · worker → spec-s1 · 1h · dropped; not in its transcripts\n",
+  "stdout": "3\theld · worker → s1 · 1h · a dialog on screen · “synthetic body second line”\n1\tlost · worker → spec-s1 · 1h · dropped; not in its transcripts · “synthetic body second line”\n2\tfalse drop at 11:30 · worker → spec-s1 · 1h\n",
   "stderr": "",
   "files": {},
   "calls": [],

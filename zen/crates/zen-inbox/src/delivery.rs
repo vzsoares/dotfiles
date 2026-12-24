@@ -67,19 +67,37 @@ impl Entry {
     }
 
     /// Closed because the message was withdrawn, returned or replaced.
-    pub fn withdrawn(&self) -> bool {
+    fn withdrawn(&self) -> bool {
         [WITHDRAWN, RETURNED, REPLACED]
             .iter()
             .any(|p| self.resolution.starts_with(p))
     }
 
-    /// How a closed entry ended, in words, and when.
-    pub fn how_closed(&self, at: DateTime<Utc>) -> String {
-        let how = match self.resolution.as_str() {
+    fn ending(&self) -> &str {
+        match self.resolution.as_str() {
             "auto" => "false drop",
             "delivered_late" => "delivered late",
             other => other,
+        }
+    }
+
+    /// A closed row for a pane too narrow for [`Entry::head`]: one word and
+    /// the time first.
+    pub fn short(&self, at: DateTime<Utc>) -> String {
+        let how = self.ending();
+        let word = if self.withdrawn() {
+            how.split(' ').next().unwrap_or(how)
+        } else {
+            how
         };
+        let when =
+            parse_stamp(&self.closed_at).map_or_else(String::new, |t| format!(" {}", clock(t, at)));
+        format!("{word}{when} · {} → {}", self.sender, self.recipient())
+    }
+
+    /// How a closed entry ended, in words, and when.
+    pub fn how_closed(&self, at: DateTime<Utc>) -> String {
+        let how = self.ending();
         match parse_stamp(&self.closed_at) {
             Some(t) => format!("{how} at {}", clock(t, at)),
             None => how.into(),
@@ -91,7 +109,7 @@ impl Entry {
     /// still shows it.
     pub fn line(&self, at: DateTime<Utc>) -> String {
         let mut parts = vec![self.head(at)];
-        if !self.reason.is_empty() && !self.withdrawn() {
+        if self.is_open() && !self.reason.is_empty() {
             parts.push(self.reason.clone());
         }
         let preview = self.body.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -101,7 +119,7 @@ impl Entry {
         parts.join(" · ")
     }
 
-    /// The part of [`Entry::line`] a closed row never clips.
+    /// How it is or ended, who, and its age.
     pub fn head(&self, at: DateTime<Utc>) -> String {
         let how = if self.is_open() {
             self.kind_text()

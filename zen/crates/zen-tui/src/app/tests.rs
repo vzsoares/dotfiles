@@ -14,6 +14,7 @@ use zen_inbox::store::Decision;
 use super::*;
 use crate::line::text_of;
 
+mod closing;
 mod faults;
 mod gaps;
 mod pictures;
