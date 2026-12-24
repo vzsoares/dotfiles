@@ -392,3 +392,108 @@ fn an_approve_given_here_is_open_for_twelve_hours() {
         assert_eq!(!approvals(&d).is_empty(), open, "{hours} hours, {at}");
     }
 }
+
+const BY_HIDDEN: &str = "7.1 was replaced by 9.1; nothing was sent for 7.1";
+
+/// [`round`] plus `step`, an ask that the hidden push ask 9.1 waits for.
+fn hidden(name: &str, size: (usize, usize), step: &str, sid: &str) -> Drv {
+    let mut d = round(name, size, &user());
+    let ask = question(step).replace("'s2', 'spec-s2'", &format!("'{sid}', 'spec-{sid}'"));
+    let push = push_sql("9.1", "demo", "").replace("'s2', 'spec-s2'", "'s1', 'spec-s1'");
+    let wait = "UPDATE decisions SET status = 'blocked', after_id = ";
+    d.sql_all(&format!("{ask}{push}{wait}'{step}' WHERE id = '9.1';"));
+    d.focus_on("#7");
+    d
+}
+
+/// Another process answers the step, which opens 9.1.
+fn opens(d: &Drv, step: &str) {
+    d.db(|ib| {
+        ib.record(step, Some("a"), None, "", None)?;
+        ib.tell_waiting();
+        Ok(())
+    });
+    assert_eq!(d.ask("9.1").status, "open");
+}
+
+fn nothing_approved(d: &Drv, what: &str) {
+    let old = d.ask("7.1");
+    assert_eq!(
+        (&*old.status, &*old.replaced_by, &*old.answer_option),
+        ("withdrawn", "9.1", ""),
+        "{what}"
+    );
+    let new = d.ask("9.1");
+    assert_eq!((&*new.status, &*new.answer_option), ("open", ""), "{what}");
+    let sends = d.fake.w().sends.clone();
+    assert!(
+        sends.iter().all(|(_, m)| !m.contains("Approve")),
+        "{sends:?}"
+    );
+}
+
+#[test]
+fn a_hidden_push_that_opens_replaces_the_question_on_screen() {
+    if !pinned("late::a_hidden_push_that_opens_replaces_the_question_on_screen") {
+        return;
+    }
+    for size in SIZES {
+        // On screen, then picked and not sent.
+        for keys in [&["enter", "enter"][..], &["enter", "enter", "a", "y"]] {
+            let mut d = hidden(&format!("hidden-{}", keys.len()), size, "8.1", "s1");
+            d.keys(keys);
+            assert_eq!(d.app.picks.contains_key("7.1"), keys.len() == 4);
+            opens(&d, "8.1");
+            d.send(Msg::DbChanged);
+            d.shows(BY_HIDDEN);
+            d.fits("replaced on screen");
+            d.shows("7.2");
+            d.keys(&["down", "a", "enter"]);
+            nothing_approved(&d, "refreshed");
+            assert_eq!(d.ask("7.2").answer_option, "a", "{}", d.view());
+        }
+    }
+}
+
+#[test]
+fn a_send_before_the_refresh_approves_nothing_for_a_hidden_push() {
+    if !pinned("late::a_send_before_the_refresh_approves_nothing_for_a_hidden_push") {
+        return;
+    }
+    for size in SIZES {
+        let mut d = hidden("hidden-send", size, "8.1", "s1");
+        d.keys(&["enter", "enter", "a", "y", "a"]);
+        d.shows("Review: Send");
+        assert!(d.app.picks.contains_key("7.1"), "{}", d.view());
+        opens(&d, "8.1");
+        d.key("enter");
+        says_both(&d, BY_HIDDEN, "sent", "send");
+        nothing_approved(&d, "send");
+        d.send(Msg::DbChanged);
+        says_both(&d, BY_HIDDEN, "sent", "after the refresh");
+    }
+}
+
+#[test]
+fn a_send_that_opens_the_hidden_push_itself_approves_nothing() {
+    if !pinned("late::a_send_that_opens_the_hidden_push_itself_approves_nothing") {
+        return;
+    }
+    for size in SIZES {
+        let mut d = hidden("hidden-own", size, "6.1", "s2");
+        d.keys(&["enter", "enter", "a", "a", "y", "a"]);
+        d.shows("Review: Send");
+        d.key("enter");
+        assert_eq!(d.ask("6.1").answer_option, "a", "{}", d.view());
+        says_both(&d, BY_HIDDEN, "sent", "own send");
+        nothing_approved(&d, "own send");
+        // An approve stored before its step is an answer already given.
+        let mut d = hidden("hidden-own-after", size, "8.1", "s2");
+        d.keys(&["enter", "enter", "a", "y", "a", "a"]);
+        d.shows("Review: Send");
+        d.key("enter");
+        d.hides("was replaced by");
+        assert_eq!(d.ask("7.1").answer_option, "a", "{}", d.view());
+        assert_eq!(d.ask("9.1").status, "open");
+    }
+}
