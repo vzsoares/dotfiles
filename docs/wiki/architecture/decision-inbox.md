@@ -378,10 +378,10 @@ step withdraws that ask when it failed. The code is `zen/crates/zen-inbox/src/af
 | Step | Has run when | Never runs when |
 | --- | --- | --- |
 | `--prod push`, `run`, `deploy` | its approval is used | Hold, or 12 h pass unused |
-| `--prod release` | its push went out (`pushed_at`) | Hold, 12 h unused, or used and not pushed in 12 h |
+| `--prod release` | the pre-push hook lets its push through (`pushed_at`) | Hold, 12 h unused, or used and not pushed in 12 h |
 | `--manual` | answered Done | any other answer |
 | `--agent-runs` | its asker calls `zen-inbox ran <id>` after an Approve, or the user marked it as run in the panel | any other answer, or no option starts with "Approve" |
-| any other ask | it is answered | – |
+| any other ask | it is answered, "Later" too | – |
 
 Withdrawn, deleted for good and replaced steps never run either; a replaced one names
 the ask that took its place.
@@ -398,10 +398,10 @@ the ask that took its place.
   approval used, result not checked`, below a force push warning and `Replaces …`. An ask
   filed after the approval was used opens at once, without the line.
 - **Approval time.** The 12 hours of a hidden `--prod` ask begin at its answer.
-- **Never.** The ask stays hidden and its asker gets one message (`after_told`) to
-  withdraw or refile it (`after_told` holds the reason it heard). A session that is down hears it on a later pass. An asker that is
-  gone, or whose name two live sessions share, gets a `refused` entry in Delivery, and the
-  panel's pass says so.
+- **Never.** The ask stays hidden and its asker gets one message to withdraw or refile
+  it (`after_told` holds the reason it heard). A session that is down hears it on a later
+  pass. For an asker that is gone, or whose name two live sessions share, the message
+  becomes a `refused` entry in Delivery, and the panel's pass says so.
 - **Not reported.** An approved `--agent-runs` step whose asker has not called `ran` 12
   hours after the answer: the hidden asks stay hidden, and each asker gets one message.
   `ran` still works after that. The delivered Approve ends `then run: zen-inbox ran <id>`

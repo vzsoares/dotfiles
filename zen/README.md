@@ -295,8 +295,8 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
   count, and it holds back no other answer. `zen-inbox list` prints `9.2 waits for
   9.1: "…" comes after "…"`. It appears and rings when the step has run: a prod ask
   used (a release: pushed), a manual step Done, an `--agent-runs` ask
-  reported with `ran`, any other ask answered. If the step never will, the asker
-  gets one message to withdraw or refile it.
+  reported with `ran`, any other ask answered. If the step never will, or nobody
+  reports an approved one within 12 hours, the asker gets one message.
 - Every list row and view header leads with `{project} ● {type}`, the project name
   in its stable colour and the type in a fixed one: `note`, `decision` (an
   `--agent-runs` ask is one and keeps its "The agent runs this" line), `gate`,

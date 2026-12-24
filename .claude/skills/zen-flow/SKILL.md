@@ -547,7 +547,9 @@ set), and you skip your run. After you ran an approved `--agent-runs` step, call
 of what a deploy installs, the next step of a chain) takes `--after <id>`: the user does
 not see it until that step has run, and you get one message if it never will. A push,
 deploy or run counts as run once its approval is used: if it failed, withdraw what it
-opened (`zen-inbox withdraw <id>`, `--force` for chief). A
+opened (`zen-inbox withdraw <id>`, `--force` for chief). A step that must really have
+happened is an `--agent-runs`, `--manual` or `--prod` ask: a plain one counts as run on
+any answer, "Later" too. A
 terminal named `cockpit` in group `chief` runs `zen-inbox watch`: one row per asking
 session (zen-bell rings once per session per poll). Opening one shows the task context, then
 its questions; the user walks them (pick, free text, skip) and sends them from a
