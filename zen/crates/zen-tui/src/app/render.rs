@@ -275,10 +275,12 @@ impl App {
             Screen::Review => self.view_review(),
             Screen::Jump => self.view_jump(),
             Screen::All => self.view_all(),
-            Screen::TalkWho => self.view_marks(
-                "Talk about which? (space marks, none means all)",
-                &self.round_open(),
-            ),
+            Screen::TalkWho => {
+                let head = "Talk about which? (space marks, none means all)";
+                let mut f = self.view_marks(head, &self.round_open());
+                f.top.splice(0..0, self.last_event());
+                f
+            }
             Screen::TalkPick => self.view_marks(
                 "Which did the talk settle? (space marks, none leaves all open)",
                 &self.talk_open,
@@ -375,14 +377,34 @@ impl App {
         (n > 0).then(|| format!("{n} picked, not sent yet"))
     }
 
-    /// The copy toast, else the walk's last event, on one row.
+    /// The copy toast, else [`Self::last_event`].
     fn banner(&self) -> Vec<L> {
-        let last = self.p.as_ref().and_then(|p| p.notes.last());
-        let row = |n: &String| line(clip(&format!("» {n}"), self.w), BANNER);
         if !self.copied.is_empty() {
             return self.copied_lines();
         }
-        last.map(row).into_iter().collect()
+        self.last_event()
+    }
+
+    /// The last thing that changed the walk, or the session off a walk.
+    fn last_event(&self) -> Vec<L> {
+        let last = match &self.p {
+            Some(p) => p.notes.last(),
+            None => self.markers.last(),
+        };
+        last.map(|n| self.event_rows(n)).unwrap_or_default()
+    }
+
+    /// Two rows at most: an answer given elsewhere can be long.
+    fn event_rows(&self, event: &str) -> Vec<L> {
+        let text = event.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut rows = wrap_rest(&format!("» {text}"), self.w, "", "  ");
+        if rows.len() > 2 {
+            rows.truncate(2);
+            if let Some(last) = rows.last_mut() {
+                *last = clip(&format!("{last} …"), self.w);
+            }
+        }
+        lines(rows, BANNER)
     }
 
     /// A text box under a one-line title and any flash.
@@ -576,9 +598,7 @@ impl App {
     fn view_session(&self) -> Frame {
         let top = [self.copied_lines(), self.session_unsent()].concat();
         let marks = self.markers.iter();
-        let mut body: Vec<L> = marks
-            .map(|m| line(clip(&format!("» {m}"), self.w), BANNER))
-            .collect();
+        let mut body: Vec<L> = marks.flat_map(|m| self.event_rows(m)).collect();
         let open = self.session_open();
         body.extend(view::session_lines(
             &open,

@@ -1005,9 +1005,30 @@ fn questions_closed_or_asked_elsewhere_move_the_walk() {
         "INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at) \
          VALUES ('570.3', '570', 3, 's1', 'spec-s1', 'New?', 'open', '2026-12-01T11:59:00+00:00', '')",
     );
-    d.shows("570.3 asked; added to the walk");
+    d.shows("570.3 asked; added to your questions");
     d.key("esc");
     d.shows("× 570.1");
+}
+
+#[test]
+fn a_long_answer_given_elsewhere_takes_two_rows() {
+    if !pinned("a_long_answer_given_elsewhere_takes_two_rows") {
+        return;
+    }
+    let mut d = Drv::new("long-elsewhere", "rich", 44, 24, &user());
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter"]);
+    let answer = "one more word ".repeat(60);
+    d.sql(&format!(
+        "UPDATE decisions SET status = 'answered', answer_kind = 'text', \
+         answer_text = '{answer}' WHERE id = '570.1'"
+    ));
+    d.shows("570.1 answered elsewhere: free text: one");
+    d.shows("570.2 Which cache?");
+    let view = d.view();
+    let rows = view.lines().filter(|l| l.contains("more word"));
+    assert!(rows.count() <= 2, "{view}");
+    assert!(view.contains('…'), "{view}");
 }
 
 #[test]
@@ -1156,7 +1177,7 @@ fn a_push_ask_replaced_while_it_is_confirmed_is_not_approved() {
     d.send(Msg::DbChanged);
     d.app.out.extend(check);
     d.settle();
-    d.shows("680.1 replaced by 681.1");
+    d.shows("680.1 was replaced by 681.1; nothing was sent for 680.1");
     assert!(d.db(Inbox::drafts).is_empty());
     assert_eq!(d.ask("680.1").answer_option, "");
 
@@ -1173,6 +1194,80 @@ fn a_push_ask_replaced_while_it_is_confirmed_is_not_approved() {
     );
     let sends = d.fake.w().sends.clone();
     assert!(sends.iter().all(|(_, m)| !m.contains("680.1")), "{sends:?}");
+}
+
+/// What a second push ask for the same branch does to 680.1.
+const REPLACE: &str = "UPDATE decisions SET status = 'withdrawn', replaced_by = '680.2', rev = rev + 1 \
+     WHERE id = '680.1'; \
+     INSERT INTO decisions (id, task, seq, session_id, session_name, question, context, rec, status, created_at, updated_at) \
+     VALUES ('680.2', '680', 2, 's2', 'spec-s2', 'push dotfiles master@222222222222?', 'Replaces 680.1 (#680)', 'a', 'open', \
+     '2026-12-01T11:30:00+00:00', ''); \
+     INSERT INTO decision_options (decision_id, letter, text) VALUES ('680.2', 'a', 'Approve'), ('680.2', 'b', 'Hold'); \
+     INSERT INTO prod_actions (decision_id, action, repo, branch, sha, cmd) \
+     VALUES ('680.2', 'push', 'dotfiles', 'master', '2222222222222222222222222222222222222222', '')";
+const REPLACED: &str = "680.1 was replaced by 680.2; nothing was sent for 680.1";
+
+fn replace_push(d: &mut Drv) {
+    d.db(|ib| Ok(ib.conn.execute_batch(REPLACE)?));
+    d.send(Msg::DbChanged);
+}
+
+#[test]
+fn a_push_ask_replaced_while_it_is_answered_says_so() {
+    if !pinned("a_push_ask_replaced_while_it_is_answered_says_so") {
+        return;
+    }
+    for (w, h) in [(92, 29), (44, 24)] {
+        let mut d = Drv::new("replaced-answer", "push", w, h, &user());
+        d.focus_on("#680 ");
+        d.keys(&["enter", "enter"]);
+        d.shows("680.1 push");
+        replace_push(&mut d);
+        d.shows("680.2 push");
+        d.shows(REPLACED);
+        d.hides("asked; added");
+        assert!(d.fake.w().sends.is_empty());
+    }
+}
+
+#[test]
+fn a_push_ask_replaced_on_the_review_says_so() {
+    if !pinned("a_push_ask_replaced_on_the_review_says_so") {
+        return;
+    }
+    let mut d = Drv::open("replaced-review", "push");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a", "y"]);
+    d.shows("Review: Send");
+    replace_push(&mut d);
+    d.hides("Review: Send");
+    d.shows("680.2 push");
+    d.shows(REPLACED);
+    d.hides("asked; added");
+    assert!(d.fake.w().sends.is_empty());
+}
+
+#[test]
+fn a_push_ask_replaced_in_the_talk_picker_says_so() {
+    if !pinned("a_push_ask_replaced_in_the_talk_picker_says_so") {
+        return;
+    }
+    // From the question, then from the session screen.
+    for (name, keys) in [
+        ("replaced-talk-q", &["enter", "enter", "t"][..]),
+        ("replaced-talk-s", &["enter", "t"][..]),
+    ] {
+        let mut d = Drv::open(name, "push");
+        d.focus_on("#680 ");
+        d.keys(keys);
+        d.shows("] 680.1 push");
+        d.hides("»");
+        replace_push(&mut d);
+        d.shows("Talk about which?");
+        d.shows("] 680.2 push");
+        d.shows(REPLACED);
+        assert!(d.fake.w().sends.is_empty());
+    }
 }
 
 #[test]

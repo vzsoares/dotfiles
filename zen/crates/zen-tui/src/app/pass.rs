@@ -107,7 +107,9 @@ pub(crate) struct Sent {
 /// How a decision left the walk while it was on screen.
 fn closed_marker(d: &Decision) -> String {
     let how = match (d.status.as_str(), d.answer_kind.as_str()) {
-        ("withdrawn", _) if !d.replaced_by.is_empty() => d.state(),
+        ("withdrawn", _) if !d.replaced_by.is_empty() => {
+            format!("was {}; nothing was sent for {}", d.state(), d.id)
+        }
         ("withdrawn", _) => format!("withdrawn by {}", d.session_name),
         (_, "talk") => "resolved in talk elsewhere".into(),
         (_, ANSWER_NOTE) => "closed by a note elsewhere".into(),
@@ -196,7 +198,9 @@ impl App {
     }
 
     /// Follows the walk: a question closed elsewhere leaves it, an amended
-    /// one loses its staged answer, a new one joins its end.
+    /// one loses its staged answer, a new one joins its end. Screens show only
+    /// the last note, so a replacement is noted last, the current question's
+    /// after the others.
     pub(super) fn live_pass(&mut self) {
         let open = self.round_open();
         let before = self.on_screen();
@@ -205,13 +209,18 @@ impl App {
         };
         let was = (p.staged.len(), p.order.len(), p.gone.len());
         let mut cur_gone = false;
+        let mut replaced: Vec<Decision> = Vec::new();
         for id in &p.order {
             let Some(d) = self.decision(id) else {
                 continue;
             };
             if d.status != "open" {
                 if p.gone.insert(id.clone()) {
-                    p.notes.push(closed_marker(d));
+                    if d.replaced_by.is_empty() {
+                        p.notes.push(closed_marker(d));
+                    } else {
+                        replaced.push(d.clone());
+                    }
                     p.staged.remove(id);
                     self.drafts.remove(id);
                 }
@@ -223,12 +232,17 @@ impl App {
         }
         for d in open {
             if !p.order.contains(&d.id) {
-                p.notes.push(format!("{} asked; added to the walk", d.id));
+                if !replaced.iter().any(|old| old.replaced_by == d.id) {
+                    p.notes
+                        .push(format!("{} asked; added to your questions", d.id));
+                }
                 p.order.push(d.id);
             }
         }
         let changed = was != (p.staged.len(), p.order.len(), p.gone.len());
         let cur = p.cur.clone();
+        replaced.sort_by_key(|d| d.id == p.cur);
+        p.notes.extend(replaced.iter().map(closed_marker));
         self.p = Some(p);
         self.remember();
         // Seen only where the question is drawn: elsewhere show() finds the amend.
