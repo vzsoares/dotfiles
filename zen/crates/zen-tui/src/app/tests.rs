@@ -1186,7 +1186,7 @@ fn a_push_ask_replaced_while_it_is_confirmed_is_not_approved() {
     approve(&mut d);
     d.db(|ib| ib.exec(replace, []));
     d.key("enter");
-    d.shows("680.1 already replaced by 681.1");
+    d.shows("680.1 was replaced by 681.1; nothing was sent for 680.1");
     let a = d.ask("680.1");
     assert_eq!(
         (a.status.as_str(), a.answer_option.as_str()),
@@ -1268,6 +1268,143 @@ fn a_push_ask_replaced_in_the_talk_picker_says_so() {
         d.shows(REPLACED);
         assert!(d.fake.w().sends.is_empty());
     }
+}
+
+#[test]
+fn a_push_ask_replaced_on_review_all_says_so() {
+    if !pinned("a_push_ask_replaced_on_review_all_says_so") {
+        return;
+    }
+    let mut d = Drv::open("replaced-all", "push");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "r"]);
+    d.shows("680.1 push");
+    replace_push(&mut d);
+    d.shows("Review all");
+    d.shows("680.2 push");
+    d.shows(REPLACED);
+}
+
+/// Every screen that shows a question, by the keys from its list row, and
+/// what is on it before the question is replaced.
+const ON_SCREEN: &[(&str, &[&str], &str)] = &[
+    ("session", &["enter"], "680.1 push"),
+    ("review-all", &["enter", "r"], "Review all"),
+    ("question", &["enter", "enter"], "680.1 push"),
+    ("copied", &["enter", "enter", "y"], "680.1 push"),
+    ("full", &["enter", "enter", "v"], "680.1"),
+    ("free-empty", &["enter", "enter", "f"], "680.1 push"),
+    ("free-typed", &["enter", "enter", "f", "type:wait"], "wait"),
+    ("confirm", &["enter", "enter", "a"], "Approve? y/N"),
+    ("walk-list", &["enter", "enter", "esc"], "680.1 push"),
+    ("review", &["enter", "enter", "a", "y"], "Review: Send"),
+    ("review-list", &["enter", "enter", "a", "y", "l"], "680.1"),
+    (
+        "review-note",
+        &["enter", "enter", "a", "y", "n", "type:go on"],
+        "go on",
+    ),
+    ("talk-session", &["enter", "t"], "Talk about which?"),
+    ("talk-all", &["enter", "r", "t"], "Talk about which?"),
+    (
+        "talk-question",
+        &["enter", "enter", "t"],
+        "Talk about which?",
+    ),
+    (
+        "settle",
+        &["enter", "t", "enter"],
+        "Which did the talk settle?",
+    ),
+    (
+        "settle-question",
+        &["enter", "enter", "t", "enter"],
+        "Which did the talk settle?",
+    ),
+    (
+        "settle-note",
+        &["enter", "t", "enter", "space", "enter", "type:done"],
+        "done",
+    ),
+];
+
+#[test]
+fn every_screen_says_that_its_push_ask_was_replaced() {
+    if !pinned("every_screen_says_that_its_push_ask_was_replaced") {
+        return;
+    }
+    // The new ask may also come from another session, under its own task.
+    let elsewhere = REPLACE
+        .replace("680.2", "570.2")
+        .replace("'680', 2, 's2', 'spec-s2'", "'570', 2, 's1', 'spec-s1'");
+    assert!(elsewhere.contains("'570', 2, 's1'"));
+    // A second item gives the task a thread to open.
+    let note = "INSERT INTO notes (session_id, session_name, task, title, body, created_at) \
+                VALUES ('s2', 'spec-s2', '680', 'Built', 'Ready.', '2026-12-01T11:10:00+00:00')";
+    let round = |w: usize, h: usize, sql: &str, new: &str| {
+        let line = REPLACED.replace("680.2", new);
+        let mut bad = Vec::new();
+        let mut run = |name: &str, at: &str, keys: &[&str], before: &str| {
+            let mut d = Drv::new(&format!("on-{name}-{w}-{new}"), "push", w, h, &user());
+            if name == "thread" {
+                d.sql(note);
+            }
+            if !at.is_empty() {
+                d.focus_on(at);
+            }
+            d.keys(keys);
+            d.shows(before);
+            d.db(|ib| Ok(ib.conn.execute_batch(sql)?));
+            d.send(Msg::DbChanged);
+            d.fits(name);
+            if !d.text().contains(&line) {
+                bad.push(format!("{name} {w}x{h} {new}\n{}", d.view()));
+            }
+            let sends = d.fake.w().sends.clone();
+            assert!(sends.iter().all(|(_, m)| !m.contains("Approve")), "{name}");
+        };
+        run("inbox", "", &["enter"], "push dotfiles");
+        run("thread", "#680", &["o"], "680.1 ");
+        for (name, keys, before) in ON_SCREEN {
+            run(name, "#680 ", keys, before);
+        }
+        bad
+    };
+    let round = &round;
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let runs = [
+            s.spawn(|| round(92, 29, REPLACE, "680.2")),
+            s.spawn(|| round(44, 24, REPLACE, "680.2")),
+            s.spawn(|| round(92, 29, &elsewhere, "570.2")),
+            s.spawn(|| round(44, 24, &elsewhere, "570.2")),
+        ];
+        runs.into_iter()
+            .flat_map(|r| r.join().unwrap_or_else(|_| vec!["a run panicked".into()]))
+            .collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+}
+
+#[test]
+fn a_push_ask_replaced_during_its_talk_says_so() {
+    if !pinned("a_push_ask_replaced_during_its_talk_says_so") {
+        return;
+    }
+    let mut d = Drv::open("replaced-popup", "push");
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "t"]);
+    // The popup is up: its command is out while the db changes.
+    d.app.update(Msg::Term(Event::Key(KeyCode::Enter.into())));
+    let talk: Vec<Cmd> = std::mem::take(&mut d.app.out);
+    replace_push(&mut d);
+    d.app.out.extend(talk);
+    d.settle();
+    d.shows("Which did the talk settle?");
+    d.shows("] 680.2 push");
+    d.shows(REPLACED);
+    d.key("esc");
+    d.shows("680.2 push");
+    d.hides("680.1 push");
 }
 
 #[test]

@@ -821,11 +821,35 @@ impl App {
             ids.extend(p.order.iter().cloned());
         }
         ids.extend(self.talk_open.iter().map(|d| d.id.clone()));
+        if self.lists_questions() {
+            ids.extend(self.snap.open.iter().map(|d| d.id.clone()));
+        }
         ids.sort_unstable();
         ids.dedup();
         Watch {
             ids,
             task: self.thread.task.clone(),
+        }
+    }
+
+    /// Whether the open Inbox or a thread, which show questions of every
+    /// session, is on screen.
+    fn lists_questions(&self) -> bool {
+        self.scr == Screen::Thread || (self.scr == Screen::List && self.inbox_open)
+    }
+
+    /// Says which of the questions listed before a read it found replaced.
+    fn say_replaced(&mut self, was: &[Decision]) {
+        let task = (self.scr == Screen::Thread).then_some(&self.thread.task);
+        let gone: Vec<String> = was
+            .iter()
+            .filter(|d| task.is_none_or(|t| d.task == *t))
+            .filter_map(|d| self.snap.by_id.get(&d.id))
+            .filter(|d| !d.replaced_by.is_empty())
+            .map(pass::closed_marker)
+            .collect();
+        if !gone.is_empty() {
+            self.say(gone.join("; "), false);
         }
     }
 
@@ -898,6 +922,7 @@ impl App {
             Ok(s) => {
                 let focused = self.focused_row();
                 let had = self.inbox_count() != (0, 0);
+                let listed = self.lists_questions();
                 let before = std::mem::replace(&mut self.snap, *s);
                 self.loaded = true;
                 self.drop_stale_picks(&before);
@@ -907,6 +932,9 @@ impl App {
                 self.refresh_note();
                 self.refresh_thread();
                 self.refocus(&focused);
+                if listed {
+                    self.say_replaced(&before.open);
+                }
             }
             Err(e) => self.say(e, false),
         }
@@ -940,12 +968,15 @@ impl App {
         self.tick();
     }
 
-    /// Brings the screen up to the snapshot.
+    /// Brings the round or the session on screen up to the snapshot.
     fn follow(&mut self) {
         self.skipped_live = false;
         if self.p.is_some() {
             self.live_pass();
-        } else if matches!(self.scr, Screen::Session | Screen::All | Screen::TalkWho) {
+        } else if matches!(
+            self.scr,
+            Screen::Session | Screen::All | Screen::TalkWho | Screen::TalkPick | Screen::TalkNote
+        ) {
             self.live_session();
         }
     }
@@ -1351,6 +1382,7 @@ impl App {
                 self.busy.clear();
                 self.take(snap);
                 self.finish_talk(&ids, flash);
+                self.follow();
             }
             Msg::Retried { flash, ok, snap } => {
                 self.busy.clear();

@@ -104,8 +104,17 @@ pub(crate) struct Sent {
     snap: Snap,
 }
 
+/// How a decision found closed at a send or a step was closed.
+fn already(d: &Decision) -> String {
+    if d.replaced_by.is_empty() {
+        format!("{} already {}", d.id, d.state())
+    } else {
+        closed_marker(d)
+    }
+}
+
 /// How a decision left the walk while it was on screen.
-fn closed_marker(d: &Decision) -> String {
+pub(super) fn closed_marker(d: &Decision) -> String {
     let how = match (d.status.as_str(), d.answer_kind.as_str()) {
         ("withdrawn", _) if !d.replaced_by.is_empty() => {
             format!("was {}; nothing was sent for {}", d.state(), d.id)
@@ -183,7 +192,9 @@ impl App {
             }
             self.known.insert(id, false);
         }
-        if open.is_empty() {
+        // The talk's pick keeps what it was opened with, and any typed note.
+        let picking = matches!(self.scr, Screen::TalkPick | Screen::TalkNote);
+        if open.is_empty() && !picking {
             let flash = if self.markers.is_empty() {
                 "nothing open for that session".into()
             } else {
@@ -242,7 +253,13 @@ impl App {
         let changed = was != (p.staged.len(), p.order.len(), p.gone.len());
         let cur = p.cur.clone();
         replaced.sort_by_key(|d| d.id == p.cur);
-        p.notes.extend(replaced.iter().map(closed_marker));
+        for d in &replaced {
+            let note = closed_marker(d);
+            if !self.copied.is_empty() {
+                self.copied += &format!("; {note}");
+            }
+            p.notes.push(note);
+        }
         self.p = Some(p);
         self.remember();
         // Seen only where the question is drawn: elsewhere show() finds the amend.
@@ -401,7 +418,7 @@ impl App {
                 continue;
             };
             if p.gone.insert(id.clone()) {
-                p.notes.push(format!("{id} already {}", d.state()));
+                p.notes.push(already(d));
                 p.staged.remove(id);
                 self.drafts.remove(id);
             }
@@ -1365,7 +1382,7 @@ fn record(
             }
             Err(e) if e.amended(id) => m.amended.push(id.clone()),
             Err(e) => m.notes.push(match ib.get(id) {
-                Ok(d) if d.status != "open" => format!("{id} already {}", d.state()),
+                Ok(d) if d.status != "open" => already(&d),
                 _ => format!("{id}: {}", e.msg),
             }),
         }

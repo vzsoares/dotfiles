@@ -10,7 +10,7 @@ use zen_inbox::text::{plain, rstrip};
 
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
-use super::pass::{REVIEW_MENU, SESSION_MENU, items};
+use super::pass::{REVIEW_MENU, SESSION_MENU, closed_marker, items};
 use super::pictures::{add_mark, marker};
 use super::{App, Screen, Unmarked};
 use crate::line::{
@@ -264,8 +264,12 @@ impl App {
                     .unwrap_or_default();
                 let mut f = self.titled_box(&head);
                 if self.free_gone() {
-                    let why = "closed elsewhere: this text cannot be saved; esc drops it";
-                    f = self.lost_box(&head, why);
+                    let how = match self.decision(&self.free_id) {
+                        Some(d) if !d.replaced_by.is_empty() => closed_marker(d),
+                        _ => "closed elsewhere".into(),
+                    };
+                    let why = format!("{how}: this text cannot be saved; esc drops it");
+                    f = self.lost_box(&head, &why);
                 }
                 if self.ta.is_blank() || self.leaving() || self.free_gone() {
                     f.s = Some(Screen::FreeBlank);
@@ -281,10 +285,12 @@ impl App {
                 f.top.splice(0..0, self.last_event());
                 f
             }
-            Screen::TalkPick => self.view_marks(
-                "Which did the talk settle? (space marks, none leaves all open)",
-                &self.talk_open,
-            ),
+            Screen::TalkPick => {
+                let head = "Which did the talk settle? (space marks, none leaves all open)";
+                let mut f = self.view_marks(head, &self.talk_open);
+                f.top.splice(0..0, self.last_event());
+                f
+            }
             Screen::TalkNote => self.titled_box("note (optional)"),
             Screen::ReviewNote => {
                 let title = match self.note_origin() {
@@ -412,6 +418,9 @@ impl App {
         let mut top = vec![raw(clip(title, self.w))];
         top.extend(self.toast(&self.flash.text, BANNER));
         top.extend(self.copied_lines());
+        if matches!(self.scr, Screen::ReviewNote | Screen::TalkNote) {
+            top.extend(self.last_event());
+        }
         self.view_box(top)
     }
 
@@ -961,6 +970,7 @@ impl App {
             top: [
                 vec![heading(clip(&head, self.w))],
                 self.copied_lines(),
+                self.last_event(),
                 self.session_unsent(),
                 if self.has_typed_note() {
                     self.note_warning("it is in the review's note box")

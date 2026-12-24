@@ -161,6 +161,7 @@ impl App {
             self.scr = Screen::TalkPick;
             self.cursor = 0;
         }
+        self.follow();
     }
 
     pub(super) fn key_talk_pick(&mut self, k: &str) {
@@ -253,7 +254,7 @@ impl App {
             p.notes.push(flash);
         }
         let cur = p.cur.clone();
-        if resolved.contains(&cur) {
+        if p.gone.contains(&cur) {
             let before = self.on_screen();
             self.advance();
             self.unasked(before);
