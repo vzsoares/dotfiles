@@ -281,8 +281,12 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         s.last_closed = ib.last_closed()?;
     }
     for id in &w.ids {
-        if let Ok(d) = ib.get(id) {
-            s.by_id.insert(id.clone(), d);
+        let mut id = id.clone();
+        // And whatever replaced it in turn: the screen may never have shown those.
+        while !id.is_empty() && !s.by_id.contains_key(&id) {
+            let Ok(d) = ib.get(&id) else { break };
+            id.clone_from(&d.replaced_by);
+            s.by_id.insert(d.id.clone(), d);
         }
     }
     Ok(s)
@@ -535,6 +539,7 @@ pub(crate) struct App {
     talk_cursor: usize,
     talk_told: String,
     talk_open: Vec<Decision>,
+    glance: pass::Glance,
     marked: HashSet<String>,
 
     /// Why prod asks are locked here while the panel is not the user's.
@@ -721,6 +726,7 @@ impl App {
             talk_cursor: 0,
             talk_told: String::new(),
             talk_open: Vec::new(),
+            glance: pass::Glance::default(),
             marked: HashSet::new(),
             prod_block: plain_why(&access.reason),
             cockpit: access.via_cockpit,
@@ -824,6 +830,7 @@ impl App {
         if self.lists_questions() {
             ids.extend(self.snap.open.iter().map(|d| d.id.clone()));
         }
+        ids.extend(self.glance.news().cloned());
         ids.sort_unstable();
         ids.dedup();
         Watch {
@@ -838,18 +845,33 @@ impl App {
         self.scr == Screen::Thread || (self.scr == Screen::List && self.inbox_open)
     }
 
-    /// Says which of the questions listed before a read it found replaced.
+    /// Says which of the questions listed before a read it found replaced, and
+    /// follows the line a closed question left here.
     fn say_replaced(&mut self, was: &[Decision]) {
+        let listed = self.lists_questions();
         let task = (self.scr == Screen::Thread).then_some(&self.thread.task);
+        let told = self.glance.holds(self.now())
+            && !self.glance.line.is_empty()
+            && self.flash.text.contains(&self.glance.line);
+        let ours = |d: &&Decision| {
+            (listed && task.is_none_or(|t| d.task == *t))
+                || (told && self.glance.news().any(|id| *id == d.id))
+        };
         let swaps: Vec<_> = was
             .iter()
-            .filter(|d| task.is_none_or(|t| d.task == *t))
+            .filter(ours)
             .filter_map(|d| self.snap.by_id.get(&d.id))
             .filter(|d| !d.replaced_by.is_empty())
-            .map(pass::swap)
+            .map(|d| self.swap(d))
             .collect();
         if !swaps.is_empty() {
-            self.say(pass::replaced_line(&swaps), false);
+            let (line, was) = self.tell_swaps(swaps);
+            let text = if told {
+                self.flash.text.replace(&was, &line)
+            } else {
+                line
+            };
+            self.say(text, false);
         }
     }
 
@@ -922,7 +944,6 @@ impl App {
             Ok(s) => {
                 let focused = self.focused_row();
                 let had = self.inbox_count() != (0, 0);
-                let listed = self.lists_questions();
                 let before = std::mem::replace(&mut self.snap, *s);
                 self.loaded = true;
                 self.drop_stale_picks(&before);
@@ -932,7 +953,7 @@ impl App {
                 self.refresh_note();
                 self.refresh_thread();
                 self.refocus(&focused);
-                if listed {
+                if matches!(self.scr, Screen::List | Screen::Thread) {
                     self.say_replaced(&before.open);
                 }
             }
@@ -1469,6 +1490,7 @@ impl App {
     }
 
     fn on_key(&mut self, k: KeyEvent) {
+        self.glance = pass::Glance::default();
         let name = key_name(&k);
         if !matches!(name.as_str(), "q" | "esc" | "ctrl+c")
             && std::mem::take(&mut self.quit_asked)

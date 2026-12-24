@@ -10,7 +10,7 @@ use zen_inbox::text::{plain, rstrip};
 
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
-use super::pass::{REVIEW_MENU, SESSION_MENU, items, replaced_line, swap};
+use super::pass::{REVIEW_MENU, SESSION_MENU, items, replaced_line};
 use super::pictures::{add_mark, marker};
 use super::{App, Screen, Unmarked};
 use crate::line::{
@@ -265,7 +265,7 @@ impl App {
                 let mut f = self.titled_box(&head);
                 if self.free_gone() {
                     let how = match self.decision(&self.free_id) {
-                        Some(d) if !d.replaced_by.is_empty() => replaced_line(&[swap(d)]),
+                        Some(d) if !d.replaced_by.is_empty() => replaced_line(&[self.swap(d)]),
                         _ => "closed elsewhere".into(),
                     };
                     let why = format!("{how}: this text cannot be saved; esc drops it");

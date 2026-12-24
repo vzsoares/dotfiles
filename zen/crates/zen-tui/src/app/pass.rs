@@ -12,10 +12,10 @@ use zen_inbox::text::plain;
 
 use super::layout::{Item, item, question_menu};
 use super::notes::screen_line;
-use super::{App, Msg, ROUND_CHANGED, Screen, Snap, Then, Unmarked};
+use super::{App, Msg, ROUND_CHANGED, Screen, Snap, Then, Unmarked, since};
 use crate::line::clip;
 use crate::textbox::TextBox;
-use crate::view::{self, plural};
+use crate::view::{self, Now, plural};
 
 pub(super) const FREE_HINT: &str = "answer (empty cancels)";
 pub(super) const NOTE_HINT: &str = "note (optional)";
@@ -138,9 +138,40 @@ fn closed_marker(d: &Decision) -> String {
     format!("{} {how}", d.id)
 }
 
-/// A replaced decision and the one that replaced it.
-pub(super) fn swap(d: &Decision) -> (String, String) {
-    (d.id.clone(), d.replaced_by.clone())
+/// A replaced decision and the last of those that replaced it in turn.
+pub(super) fn swap(d: &Decision, get: impl Fn(&str) -> Option<Decision>) -> (String, String) {
+    let mut new = d.replaced_by.clone();
+    // Bounded: a damaged db could hold a loop.
+    for _ in 0..1000 {
+        match get(&new) {
+            Some(next) if !next.replaced_by.is_empty() => new = next.replaced_by,
+            _ => break,
+        }
+    }
+    (d.id.clone(), new)
+}
+
+/// The replacements shown since the last key, told as one step from the
+/// question the user was looking at.
+#[derive(Debug, Default)]
+pub(super) struct Glance {
+    swaps: Vec<(String, String)>,
+    pub line: String,
+    at: Option<Now>,
+}
+
+impl Glance {
+    /// Seconds; longer without a key, the newer question was read as its own.
+    const LASTS: i64 = 5;
+
+    pub(super) fn holds(&self, now: Now) -> bool {
+        since(self.at, now) < Self::LASTS
+    }
+
+    /// The questions that took a replaced one's place.
+    pub(super) fn news(&self) -> impl Iterator<Item = &String> {
+        self.swaps.iter().map(|(_, new)| new)
+    }
 }
 
 fn closed_state(d: &Decision) -> String {
@@ -154,6 +185,33 @@ fn closed_state(d: &Decision) -> String {
 }
 
 impl App {
+    pub(super) fn swap(&self, d: &Decision) -> (String, String) {
+        swap(d, |id| self.decision(id).cloned())
+    }
+
+    /// Adds replacements to those of the same glance; the line to show, and
+    /// the one it takes the place of.
+    pub(super) fn tell_swaps(&mut self, new: Vec<(String, String)>) -> (String, String) {
+        let now = self.now();
+        if !self.glance.holds(now) {
+            self.glance = Glance::default();
+        }
+        let g = &mut self.glance;
+        for (old, end) in new {
+            let mut chained = false;
+            for s in g.swaps.iter_mut().filter(|s| s.1 == old) {
+                s.1.clone_from(&end);
+                chained = true;
+            }
+            if !chained {
+                g.swaps.push((old, end));
+            }
+        }
+        g.at = Some(now);
+        let was = std::mem::replace(&mut g.line, replaced_line(&g.swaps));
+        (g.line.clone(), was)
+    }
+
     /// Back to the list, forgetting the session and thread on screen.
     pub(super) fn show_list(&mut self, flash: impl Into<String>) {
         self.scr = Screen::List;
@@ -200,14 +258,16 @@ impl App {
         let mut swaps = Vec::new();
         for id in closed {
             match self.snap.by_id.get(&id) {
-                Some(d) if !d.replaced_by.is_empty() => swaps.push(swap(d)),
+                Some(d) if !d.replaced_by.is_empty() => swaps.push(self.swap(d)),
                 Some(d) => self.markers.push(closed_marker(d)),
                 None => {}
             }
             self.known.insert(id, false);
         }
         if !swaps.is_empty() {
-            self.markers.push(replaced_line(&swaps));
+            let (line, was) = self.tell_swaps(swaps);
+            self.markers.retain(|m| *m != was);
+            self.markers.push(line);
         }
         // The talk's pick keeps what it was opened with, and any typed note.
         let picking = matches!(self.scr, Screen::TalkPick | Screen::TalkNote);
@@ -246,7 +306,7 @@ impl App {
                     if d.replaced_by.is_empty() {
                         p.notes.push(closed_marker(d));
                     } else {
-                        swaps.push(swap(d));
+                        swaps.push(self.swap(d));
                     }
                     p.staged.remove(id);
                     self.drafts.remove(id);
@@ -269,8 +329,11 @@ impl App {
         let changed = was != (p.staged.len(), p.order.len(), p.gone.len());
         let cur = p.cur.clone();
         if !swaps.is_empty() {
-            let note = replaced_line(&swaps);
-            if !self.copied.is_empty() {
+            let (note, was) = self.tell_swaps(swaps);
+            p.notes.retain(|n| *n != was);
+            if !was.is_empty() && self.copied.contains(&was) {
+                self.copied = self.copied.replace(&was, &note);
+            } else if !self.copied.is_empty() {
                 self.copied += &format!("; {note}");
             }
             p.notes.push(note);
@@ -437,14 +500,16 @@ impl App {
                 if d.replaced_by.is_empty() {
                     p.notes.push(format!("{id} already {}", d.state()));
                 } else {
-                    swaps.push(swap(d));
+                    swaps.push(self.swap(d));
                 }
                 p.staged.remove(id);
                 self.drafts.remove(id);
             }
         }
         if !swaps.is_empty() {
-            p.notes.push(replaced_line(&swaps));
+            let (note, was) = self.tell_swaps(swaps);
+            p.notes.retain(|n| *n != was);
+            p.notes.push(note);
         }
         self.p = Some(p);
         if let Some(id) = self.next() {
@@ -1292,7 +1357,12 @@ impl App {
             .filter_map(|id| self.decision(id).filter(|d| d.status != "open"))
             .map(|d| {
                 let q = clip(&plain(&d.question), (self.w / 3).max(10));
-                format!("  × {}  {q} · {}", d.id, closed_state(d))
+                let how = if d.replaced_by.is_empty() {
+                    closed_state(d)
+                } else {
+                    format!("replaced by {}", self.swap(d).1)
+                };
+                format!("  × {}  {q} · {how}", d.id)
             })
             .collect()
     }
@@ -1406,7 +1476,9 @@ fn record(
             }
             Err(e) if e.amended(id) => m.amended.push(id.clone()),
             Err(e) => match ib.get(id) {
-                Ok(d) if !d.replaced_by.is_empty() => swaps.push(swap(&d)),
+                Ok(d) if !d.replaced_by.is_empty() => {
+                    swaps.push(swap(&d, |id| ib.get(id).ok()));
+                }
                 Ok(d) if d.status != "open" => {
                     m.notes.push(format!("{id} already {}", d.state()));
                 }

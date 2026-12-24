@@ -1333,6 +1333,57 @@ const ON_SCREEN: &[(&str, &[&str], &str)] = &[
     ),
 ];
 
+/// Runs each step as one refresh on every screen that shows 680.1; the screens
+/// that do not end with `line`.
+fn unsaid(tag: &str, (w, h): (usize, usize), steps: &[&str], line: &str) -> Vec<String> {
+    // A second item gives the task a thread to open.
+    let note = "INSERT INTO notes (session_id, session_name, task, title, body, created_at) \
+                VALUES ('s2', 'spec-s2', '680', 'Built', 'Ready.', '2026-12-01T11:10:00+00:00')";
+    let mut bad = Vec::new();
+    let mut run = |name: &str, at: &str, keys: &[&str], before: &str| {
+        let mut d = Drv::new(&format!("on-{name}-{w}-{tag}"), "push", w, h, &user());
+        if name == "thread" {
+            d.sql(note);
+        }
+        if !at.is_empty() {
+            d.focus_on(at);
+        }
+        d.keys(keys);
+        d.shows(before);
+        for sql in steps {
+            d.sql_all(sql);
+        }
+        d.fits(name);
+        let text = d.text();
+        if !text.contains(line) || text.matches("was replaced by").count() != 1 {
+            bad.push(format!("{name} {w}x{h} {tag}\n{}", d.view()));
+        }
+        let sends = d.fake.w().sends.clone();
+        assert!(sends.iter().all(|(_, m)| !m.contains("Approve")), "{name}");
+    };
+    run("inbox", "", &["enter"], "push dotfiles");
+    run("thread", "#680", &["o"], "680.1 ");
+    for (name, keys, before) in ON_SCREEN {
+        run(name, "#680 ", keys, before);
+    }
+    bad
+}
+
+/// [`unsaid`] for each (tag, steps, line), wide and narrow, all at once.
+fn all_say(cases: &[(&str, &[&str], &str)]) {
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let runs: Vec<_> = cases
+            .iter()
+            .flat_map(|c| [(c, (92, 29)), (c, (44, 24))])
+            .map(|((tag, steps, line), size)| s.spawn(move || unsaid(tag, size, steps, line)))
+            .collect();
+        runs.into_iter()
+            .flat_map(|r| r.join().unwrap_or_else(|_| vec!["a run panicked".into()]))
+            .collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+}
+
 #[test]
 fn every_screen_says_that_its_push_ask_was_replaced() {
     if !pinned("every_screen_says_that_its_push_ask_was_replaced") {
@@ -1343,51 +1394,49 @@ fn every_screen_says_that_its_push_ask_was_replaced() {
         .replace("680.2", "570.2")
         .replace("'680', 2, 's2', 'spec-s2'", "'570', 2, 's1', 'spec-s1'");
     assert!(elsewhere.contains("'570', 2, 's1'"));
-    // A second item gives the task a thread to open.
-    let note = "INSERT INTO notes (session_id, session_name, task, title, body, created_at) \
-                VALUES ('s2', 'spec-s2', '680', 'Built', 'Ready.', '2026-12-01T11:10:00+00:00')";
-    let round = |w: usize, h: usize, sql: &str, new: &str| {
-        let line = REPLACED.replace("680.2", new);
-        let mut bad = Vec::new();
-        let mut run = |name: &str, at: &str, keys: &[&str], before: &str| {
-            let mut d = Drv::new(&format!("on-{name}-{w}-{new}"), "push", w, h, &user());
-            if name == "thread" {
-                d.sql(note);
-            }
-            if !at.is_empty() {
-                d.focus_on(at);
-            }
-            d.keys(keys);
-            d.shows(before);
-            d.db(|ib| Ok(ib.conn.execute_batch(sql)?));
-            d.send(Msg::DbChanged);
-            d.fits(name);
-            if !d.text().contains(&line) {
-                bad.push(format!("{name} {w}x{h} {new}\n{}", d.view()));
-            }
-            let sends = d.fake.w().sends.clone();
-            assert!(sends.iter().all(|(_, m)| !m.contains("Approve")), "{name}");
-        };
-        run("inbox", "", &["enter"], "push dotfiles");
-        run("thread", "#680", &["o"], "680.1 ");
-        for (name, keys, before) in ON_SCREEN {
-            run(name, "#680 ", keys, before);
+    all_say(&[
+        ("same", &[REPLACE], REPLACED),
+        ("other", &[&elsewhere], &REPLACED.replace("680.2", "570.2")),
+    ]);
+}
+
+#[test]
+fn every_screen_names_the_last_of_a_chain_of_push_asks() {
+    if !pinned("every_screen_names_the_last_of_a_chain_of_push_asks") {
+        return;
+    }
+    let third = push_sql("680.3", "dotfiles", "680.2");
+    let fourth = push_sql("680.4", "dotfiles", "680.3");
+    let once = format!("{REPLACE}; {third} {fourth}");
+    let line = REPLACED.replace("680.2", "680.4");
+    all_say(&[
+        ("once", &[&once], &line),
+        ("apart", &[REPLACE, &third, &fourth], &line),
+    ]);
+}
+
+#[test]
+fn a_push_ask_read_before_it_was_replaced_is_named_itself() {
+    if !pinned("a_push_ask_read_before_it_was_replaced_is_named_itself") {
+        return;
+    }
+    let third = push_sql("680.3", "dotfiles", "680.2");
+    let own = "680.2 was replaced by 680.3; nothing was sent for 680.2";
+    for how in ["key", "time"] {
+        let mut d = Drv::open(&format!("chain-{how}"), "push");
+        d.focus_on("#680 ");
+        d.keys(&["enter", "enter"]);
+        replace_push(&mut d);
+        d.shows(REPLACED);
+        if how == "key" {
+            d.keys(&["v", "esc"]);
+        } else {
+            let now = (d.app.now)();
+            d.app.now = Box::new(move || now + chrono::TimeDelta::seconds(5));
         }
-        bad
-    };
-    let round = &round;
-    let bad: Vec<String> = std::thread::scope(|s| {
-        let runs = [
-            s.spawn(|| round(92, 29, REPLACE, "680.2")),
-            s.spawn(|| round(44, 24, REPLACE, "680.2")),
-            s.spawn(|| round(92, 29, &elsewhere, "570.2")),
-            s.spawn(|| round(44, 24, &elsewhere, "570.2")),
-        ];
-        runs.into_iter()
-            .flat_map(|r| r.join().unwrap_or_else(|_| vec!["a run panicked".into()]))
-            .collect()
-    });
-    assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+        d.sql_all(&third);
+        d.shows(own);
+    }
 }
 
 /// An open push ask of session s2 for `repo`, and the end of the one it
