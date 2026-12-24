@@ -3,8 +3,9 @@
 use serde_json::{Map, Value};
 use zen_flowdb::rusqlite::params;
 
-use super::approval::check_prod;
+use super::approval::{PUSH, check_prod};
 use super::attach::{self, Usage};
+use super::send::answer_target;
 use super::store::{
     Decision, Inbox, KIND_AGENT_RUNS, KIND_MANUAL, LETTERS, ProdAction, Result, err, stamp,
 };
@@ -110,6 +111,15 @@ pub struct AskInput {
     pub attach: Vec<String>,
 }
 
+/// What filing an ask did.
+pub struct Filed {
+    pub ask: Decision,
+    /// The open push asks `ask` took the place of, as they were.
+    pub replaced: Vec<Decision>,
+    /// `ask` was open already for the same commit; nothing was written.
+    pub existed: bool,
+}
+
 /// The question a prod-action ask shows.
 pub fn prod_question(p: &ProdAction) -> String {
     if p.action == "run" {
@@ -121,18 +131,23 @@ pub fn prod_question(p: &ProdAction) -> String {
 }
 
 impl Inbox {
-    /// Records a prod-action ask with its standard question and options.
-    pub fn ask_prod(&self, mut a: AskInput, p: ProdAction) -> Result<Decision> {
+    /// Records a prod-action ask with its standard question and options. A push
+    /// ask takes the place of the open ones for its repo and branch.
+    pub fn ask_prod(&self, mut a: AskInput, p: ProdAction) -> Result<Filed> {
         check_prod(&p)?;
         a.question = prod_question(&p);
         a.options = PROD_OPTIONS.iter().map(|s| (*s).to_owned()).collect();
         a.rec = "a".into();
         a.gate = false;
         a.prod = Some(p);
-        self.ask(a)
+        self.file(a)
     }
 
-    pub fn ask(&self, mut a: AskInput) -> Result<Decision> {
+    pub fn ask(&self, a: AskInput) -> Result<Decision> {
+        self.file(a).map(|f| f.ask)
+    }
+
+    fn file(&self, mut a: AskInput) -> Result<Filed> {
         check_task(&a.task)?;
         let mut kind = "";
         if a.manual && a.agent_runs {
@@ -182,6 +197,12 @@ impl Inbox {
         let gate = i64::from(a.gate);
         let mut added = Vec::new();
         let done = self.immediate(|ib| {
+            let old = ib.open_pushes(a.prod.as_ref())?;
+            if let ([d], Some(p)) = (old.as_slice(), &a.prod)
+                && d.prod.as_ref().is_some_and(|o| o.sha == p.sha)
+            {
+                return Ok((d.id.clone(), Vec::new(), true));
+            }
             let seq: i64 = ib.conn.query_row(
                 "SELECT MAX(COALESCE((SELECT MAX(seq) FROM decisions WHERE task = ?1 AND gate = ?2), 0), \
                  COALESCE((SELECT seq FROM decision_seq WHERE task = ?1 AND gate = ?2), 0))",
@@ -194,6 +215,7 @@ impl Inbox {
                 (true, 1) => format!("{}.g", a.task),
                 (true, _) => format!("{}.g{seq}", a.task),
             };
+            let context = ib.replace(&old, &id, &a.context)?;
             ib.exec(
                 "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, body, \
                  context, rec, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
@@ -207,7 +229,7 @@ impl Inbox {
                     a.name,
                     a.question,
                     a.body,
-                    a.context,
+                    context,
                     a.rec,
                     kind,
                     now,
@@ -227,15 +249,117 @@ impl Inbox {
                 let some = |s: &String| (!s.is_empty()).then(|| s.clone());
                 ib.upsert_brief(&a.session_id, &a.task, some(&a.title), some(&a.brief))?;
             }
-            Ok(id)
+            Ok((id, old, false))
         });
         match done {
-            Ok(id) => self.get(&id),
+            Ok((id, replaced, existed)) => Ok(Filed {
+                ask: self.get(&id)?,
+                replaced,
+                existed,
+            }),
             Err(e) => {
                 attach::remove_copies(&added);
                 Err(e)
             }
         }
+    }
+
+    /// The open push asks for the repo and branch of a push; none for another ask.
+    fn open_pushes(&self, p: Option<&ProdAction>) -> Result<Vec<Decision>> {
+        let Some(p) = p.filter(|p| p.action == PUSH) else {
+            return Ok(Vec::new());
+        };
+        self.select(
+            "status = 'open' AND id IN (SELECT decision_id FROM prod_actions \
+             WHERE action = ?1 AND repo = ?2 AND branch = ?3)",
+            params![PUSH, p.repo, p.branch],
+        )
+    }
+
+    /// Closes `old` as replaced by `id`. Returns `context` under a line naming
+    /// them, and the tasks of the asks they had replaced.
+    fn replace(&self, old: &[Decision], id: &str, context: &str) -> Result<String> {
+        if old.is_empty() {
+            return Ok(context.to_owned());
+        }
+        let now = stamp();
+        let mut tasks: Vec<String> = old.iter().map(|d| d.task.clone()).collect();
+        let mut earlier = Vec::new();
+        for d in old {
+            self.exec(
+                "DELETE FROM decision_drafts WHERE decision_id = ?1",
+                [&d.id],
+            )?;
+            self.exec(
+                "UPDATE decisions SET status = 'withdrawn', replaced_by = ?1, answered_at = ?2, \
+                 updated_at = ?2, rev = rev + 1 WHERE id = ?3",
+                params![id, now, d.id],
+            )?;
+            for t in self.strings(
+                "WITH RECURSIVE was(id) AS (VALUES (?1) UNION \
+                 SELECT d.id FROM decisions d JOIN was ON d.replaced_by = was.id) \
+                 SELECT task FROM decisions WHERE id IN was ORDER BY created_at DESC, rowid DESC",
+                [&d.id],
+            )? {
+                if !tasks.contains(&t) {
+                    earlier.push(format!("#{t}"));
+                    tasks.push(t);
+                }
+            }
+        }
+        let named: Vec<String> = old
+            .iter()
+            .map(|d| format!("{} (#{})", d.id, d.task))
+            .collect();
+        let mut line = format!("Replaces {}", named.join(", "));
+        if !earlier.is_empty() {
+            line += &format!("; also covers {}", earlier.join(", "));
+        }
+        if !blank(context) {
+            line += &format!("\n{context}");
+        }
+        Ok(line)
+    }
+
+    /// Tells the session behind each replaced ask, unless it filed `new`
+    /// itself. The ask is filed either way: returns who could not be told.
+    pub fn tell_replaced(&self, new: &Decision, old: &[Decision]) -> Vec<String> {
+        let others = || old.iter().filter(|d| d.session_id != new.session_id);
+        if others().next().is_none() {
+            return Vec::new();
+        }
+        let sessions = self.am.sessions();
+        let mut failed = Vec::new();
+        for d in others() {
+            let t = answer_target(&sessions, &d.session_id, &d.session_name);
+            if t.id == new.session_id {
+                continue;
+            }
+            let body = format!(
+                "[zen-inbox] {} was replaced by {}; your commit is in that push.",
+                d.id, new.id
+            );
+            let mut error = t.reason;
+            if !t.id.is_empty() {
+                let (ok, _, e) = self.am.send(&t.id, &body);
+                if ok {
+                    continue;
+                }
+                error = e;
+            }
+            // A session that is gone for good leaves nobody to resend to.
+            if !t.id.is_empty() || t.down {
+                let key = format!("replaced:{}", d.id);
+                if let Err(e) = self.note_refusal(&key, &t.id, &d.session_name, &body, &error) {
+                    error += &format!("; {}", e.msg);
+                }
+            }
+            failed.push(format!(
+                "{} was not told that {} was replaced: {error}",
+                d.session_name, d.id
+            ));
+        }
+        failed
     }
 
     fn insert_options(&self, id: &str, options: &[String]) -> Result<()> {
@@ -310,7 +434,7 @@ impl Inbox {
     pub fn open_owned(&self, id: &str, caller: &str, force: bool) -> Result<Decision> {
         let d = self.get(id)?;
         if d.status != "open" {
-            return err(1, format!("{id} is {}", d.status));
+            return err(1, format!("{id} is {}", d.state()));
         }
         if !force && caller != d.session_id {
             return err(

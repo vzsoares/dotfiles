@@ -1,0 +1,180 @@
+=== start
+[0;1mcockpit · 1 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;5m› Inbox · 1 decision · 0 notes[0m                                                              [0m
+[0m                                                                                            [0m
+[0;38;5;3mThreads · 1[0m                                                                                 [0m
+[0;38;5;1m  [0;1;38;5;203mapproval[0;38;5;1m spec-s2 · #680 Ship it · 1 open · 1h · [idle][0m                                    [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                  [0m
+=== open 680
+[0;1mcockpit · 1 prod[0m                                                                   [0;2mquota n/a[0m
+[0m#680 Ship it                                                                                [0m
+[0masked by spec-s2 · idle · 1h                                                                [0m
+[0m                                                                                            [0m
+[0m680.1  push dotfiles master@0123456789ab?                                                   [0m
+[0m│ Replaces 570.1 (#570)                                                                     [0m
+[0m│ Tests pass.                                                                               [0m
+[0ma) Approve  ← rec                                                                           [0m
+[0mb) Hold                                                                                     [0m
+[0;1;38;5;5m› Answer[0m                                                                                    [0m
+[0m  Review all                                                                                [0m
+[0m  Talk                                                                                      [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                 [0m
+=== enter
+[0;1mcockpit · 1 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.                          [0m
+[0m#680 Ship it                                                                                [0m
+[0masked by spec-s2 · idle · 1h                                                                [0m
+[0m                                                                                            [0m
+[0m680.1  push dotfiles master@0123456789ab?                                                   [0m
+[0m│ Replaces 570.1 (#570)                                                                     [0m
+[0m│ Tests pass.                                                                               [0m
+[0ma) Approve  ← rec                                                                           [0m
+[0mb) Hold                                                                                     [0m
+[0;1;38;5;5m› a  ← rec[0m                                                                                  [0m
+[0m  b                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== a
+[0;1mcockpit · 1 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;203mapproval[0m 680.1  prod approval                                                               [0m
+[0maction push                                                                                 [0m
+[0mrepo   dotfiles                                                                             [0m
+[0mbranch master                                                                               [0m
+[0msha                                                                                         [0m
+[0m0123456789abcdef0123456789abcdef01234567                                                    [0m
+[0m                                                                                            [0m
+[0mApprove? y/N                                                                                [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1my[0m approve[0;2m · [0;1mn/esc[0m back                                                                      [0m
+=== n
+[0;1mcockpit · 1 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.                          [0m
+[0m#680 Ship it                                                                                [0m
+[0masked by spec-s2 · idle · 1h                                                                [0m
+[0m                                                                                            [0m
+[0m680.1  push dotfiles master@0123456789ab?                                                   [0m
+[0m│ Replaces 570.1 (#570)                                                                     [0m
+[0m│ Tests pass.                                                                               [0m
+[0ma) Approve  ← rec                                                                           [0m
+[0mb) Hold                                                                                     [0m
+[0;1;38;5;5m› a  ← rec[0m                                                                                  [0m
+[0m  b                                                                                         [0m
+[0m  Free text                                                                                 [0m
+[0m  Skip                                                                                      [0m
+[0m  Talk                                                                                      [0m
+[0m  View full                                                                                 [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip[0;2m · [0;1mt[0m talk[0;2m · [0;1mv[0m full[0;2m · [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list     [0m
+[0;1m?[0m help                                                                                      [0m
+=== esc
+[0;1mcockpit · 1 prod[0m                                                                   [0;2mquota n/a[0m
+[0;1mspec-s2 · decisions · 0/1 drafted[0m                                                           [0m
+[0;1;38;5;5m› ○ 680.1  push dotfiles master@01234567…[0m                                                   [0m
+[0m  Back                                                                                      [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0m                                                                                            [0m
+[0;1m↑↓[0;2m · [0;1menter[0m open[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                                                         [0m

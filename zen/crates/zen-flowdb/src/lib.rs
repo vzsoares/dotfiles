@@ -34,6 +34,7 @@ pub const INBOX_MIGRATIONS: &[&str] = &[
     include_str!("inbox/v17.sql"),
     include_str!("inbox/v18.sql"),
     include_str!("inbox/v19.sql"),
+    include_str!("inbox/v20.sql"),
 ];
 
 /// A database at the current inbox schema, for tests to seed from.
@@ -57,7 +58,8 @@ pub const INBOX_SCHEMA: &str = concat!(
     include_str!("inbox/v17.sql"),
     include_str!("inbox/v18.sql"),
     include_str!("inbox/v19.sql"),
-    "PRAGMA user_version = 19;\n",
+    include_str!("inbox/v20.sql"),
+    "PRAGMA user_version = 20;\n",
 );
 
 /// Every telemetry table and the columns the Rust zen-telemetry reads or writes.

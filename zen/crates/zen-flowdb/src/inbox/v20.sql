@@ -1,0 +1,1 @@
+ALTER TABLE decisions ADD COLUMN replaced_by TEXT NOT NULL DEFAULT '';

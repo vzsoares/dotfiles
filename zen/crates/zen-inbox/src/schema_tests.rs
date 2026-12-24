@@ -4,8 +4,8 @@ use zen_flowdb::rusqlite::{Connection, types::Value};
 
 use super::*;
 
-/// `sqlite3 .schema` of a v19 database.
-const GO_SCHEMA: &str = include_str!("../testdata/go_schema_v19.sql");
+/// `sqlite3 .schema` of a v20 database.
+const GO_SCHEMA: &str = include_str!("../testdata/go_schema_v20.sql");
 
 struct Dir(PathBuf);
 
@@ -123,6 +123,43 @@ fn old_databases_move_to_the_current_version_with_their_rows() {
         let new: Vec<_> = layout(&conn).into_iter().map(|(t, _)| t).collect();
         assert!(new.iter().any(|t| t == "attachments"), "{name}");
     }
+}
+
+#[test]
+fn a_v19_database_migrates_once() {
+    let d = Dir::new("v19");
+    let path = d.0.join("zen-flow.db");
+    let old = Connection::open(&path).and_then(|c| {
+        c.execute_batch(&INBOX_MIGRATIONS[..19].concat())?;
+        c.execute_batch(
+            "PRAGMA user_version = 19;
+             INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, updated_at)
+               VALUES ('7.1', '7', 1, 's1', 'spec-s1', 'push r main?', 'withdrawn', 't', 't');
+             INSERT INTO prod_actions (decision_id, action, repo, branch, sha)
+               VALUES ('7.1', 'push', 'r', 'main', 'f');",
+        )?;
+        let tables = layout(&c);
+        Ok((rows(&c, &tables), tables))
+    });
+    assert!(old.is_ok(), "{old:?}");
+    let Ok((before, tables)) = old else { return };
+    let mut cookies = Vec::new();
+    for _ in 0..2 {
+        let conn = open(&path);
+        assert!(conn.is_ok(), "{conn:?}");
+        let Ok(conn) = conn else { return };
+        assert_eq!(version(&conn), Ok(20));
+        assert_eq!(schema(&conn), GO_SCHEMA);
+        assert_eq!(rows(&conn, &tables), before);
+        let replaced = conn.query_row("SELECT replaced_by FROM decisions", [], |r| {
+            r.get::<_, String>(0)
+        });
+        assert_eq!(replaced.as_deref(), Ok(""));
+        cookies.push(conn.query_row("PRAGMA schema_version", [], |r| r.get::<_, i64>(0)));
+        assert_eq!(conn.total_changes(), 0);
+    }
+    // SQLite counts every schema change here; the second open made none.
+    assert_eq!(cookies[0], cookies[1]);
 }
 
 #[test]

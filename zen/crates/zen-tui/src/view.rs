@@ -615,7 +615,7 @@ pub fn review_lines(d: &Decision, s: Option<&Draft>, width: usize, p: Painter) -
 /// A decision's outcome on one line, with held when it waits to be sent.
 fn decision_state(d: &Decision) -> String {
     let state = match (d.status.as_str(), d.answer_kind.as_str()) {
-        ("open" | "withdrawn", _) => return d.status.clone(),
+        ("open" | "withdrawn", _) => return d.state(),
         (_, "talk") => "talk".into(),
         (_, ANSWER_NOTE) => "note".into(),
         (_, "pick") => format!(

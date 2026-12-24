@@ -14,6 +14,7 @@ pub mod notes;
 pub mod panel;
 pub mod pass;
 mod print_ranges;
+mod release;
 pub mod schema;
 pub mod send;
 pub mod store;
@@ -29,7 +30,7 @@ use serde_json::Value;
 use zen_core::py;
 
 use args::{Flag, Parsed, array, b, s, short};
-use ask::{AmendInput, AskInput};
+use ask::{AmendInput, AskInput, Filed};
 use notes::NoteInput;
 use store::{Error, Inbox, ProdAction};
 
@@ -457,7 +458,7 @@ fn cmd_ask(argv: &[String]) -> Out {
         agent_runs: p.flag("agent-runs"),
         attach: p.array("attach"),
     };
-    let d = if p.changed("prod") {
+    let filed = if p.changed("prod") {
         let prod = ProdAction {
             action: p.str("prod"),
             repo: p.str("repo"),
@@ -466,15 +467,41 @@ fn cmd_ask(argv: &[String]) -> Out {
             cmd: p.str("cmd"),
             ..ProdAction::default()
         };
-        ib.ask_prod(input, prod)?
+        approval::check_prod(&prod)?;
+        let warning = if prod.action == approval::RELEASE {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            release::check(&prod, &cwd, &ib.home)?
+        } else {
+            None
+        };
+        let filed = ib.ask_prod(input, prod)?;
+        if let Some(w) = warning {
+            eprintln!("zen-inbox: {w}");
+        }
+        filed
     } else {
-        ib.ask(input)?
+        Filed {
+            ask: ib.ask(input)?,
+            replaced: Vec::new(),
+            existed: false,
+        }
     };
-    resolve_later(&ib, &d.task);
+    let d = &filed.ask;
+    if filed.existed {
+        eprintln!(
+            "zen-inbox: {} ({}) already asks for this commit; nothing new filed",
+            d.id, d.session_name
+        );
+    } else {
+        resolve_later(&ib, &d.task);
+    }
     if p.flag("json") {
         dumps(&d.json());
     } else {
         out(&d.id);
+    }
+    for line in ib.tell_replaced(d, &filed.replaced) {
+        eprintln!("zen-inbox: {line}");
     }
     Ok(())
 }
@@ -749,7 +776,11 @@ fn cmd_show(argv: &[String]) -> Out {
     }
     out(&format!(
         "{}  [{}]  {} ({})  {}",
-        d.id, d.status, d.session_name, d.session_id, d.created_at
+        d.id,
+        d.state(),
+        d.session_name,
+        d.session_id,
+        d.created_at
     ));
     out(text::rstrip(&format!("#{} {}", d.task, d.title)));
     if !d.brief.is_empty() {

@@ -17,6 +17,8 @@
    "keys": ["enter", "b", "s", "s", "n", "type:go on", "ctrl+d"]},
   {"name": "prod", "seed": "rich", "user": true, "sizes": [[92, 29], [44, 24]], "start": "680",
    "keys": ["enter", "a", "n", "a", "y", "a", "y", "esc", "esc"]},
+  {"name": "push-replaced", "seed": "push", "user": true, "sizes": [[92, 29], [44, 24]], "start": "680",
+   "keys": ["enter", "a", "n", "esc"]},
   {"name": "locked", "seed": "rich", "user": false, "sizes": [[92, 29], [44, 24]], "start": "680",
    "keys": ["enter", "a", "f", "?", "esc"]},
   {"name": "manual", "seed": "rich", "user": true, "sizes": [[92, 29], [44, 20]], "start": "929",

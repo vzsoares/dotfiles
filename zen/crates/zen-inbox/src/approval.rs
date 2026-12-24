@@ -12,6 +12,7 @@ use super::store::{ANSWER_NOTE, Decision, Inbox, ProdAction, Result, err, stamp,
 use super::text::{blank, is_print, repr};
 
 pub const RELEASE: &str = "release";
+pub const PUSH: &str = "push";
 pub const RUN: &str = "run";
 /// How long after its answer an approved prod action counts as open.
 const OPEN_FOR: Duration = Duration::from_secs(12 * 3600);
@@ -86,7 +87,7 @@ fn approve_error(d: &Decision) -> String {
     let picked = d.option_text(&d.answer_option);
     match () {
         _ if d.status == "open" => "not answered".into(),
-        _ if d.status != "answered" => d.status.clone(),
+        _ if d.status != "answered" => d.state(),
         _ if d.answer_kind == "talk" => "resolved in talk, not Approve".into(),
         _ if d.answer_kind == ANSWER_NOTE => "closed by note, not Approve".into(),
         _ if d.answer_kind != "pick" => "answered with free text, not Approve".into(),

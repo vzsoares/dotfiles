@@ -132,6 +132,15 @@ impl Sandbox {
         rows.map(|r| r.expect(sql)).collect()
     }
 
+    /// Empties the asks and the delivery log.
+    fn sql_all_gone(&self) {
+        self.run("s1", &["list"]);
+        self.sql(
+            "DELETE FROM prod_actions; DELETE FROM decision_options; DELETE FROM decisions; \
+             DELETE FROM delivery_log;",
+        );
+    }
+
     fn lines(&self, name: &str) -> Vec<String> {
         fs::read_to_string(self.path(name))
             .unwrap_or_default()
@@ -619,15 +628,15 @@ fn no_cli_call_closes_a_prod_ask() {
 #[test]
 fn a_prod_ask_is_withdrawn_by_its_asker_or_by_force() {
     let s = Sandbox::new("withdraw");
-    let ask = |task| {
+    let ask = |task, branch| {
         s.run(
             "s1",
             &[
-                "ask", task, "--prod", "push", "--repo", "r", "--branch", "main", "--sha", SHA,
+                "ask", task, "--prod", "push", "--repo", "r", "--branch", branch, "--sha", SHA,
             ],
         )
     };
-    let (own, other) = (ask("796"), ask("797"));
+    let (own, other) = (ask("796", "main"), ask("797", "prod"));
     s.run("s1", &["withdraw", &own]);
     let out = s.run_at("chief", NOW, &["withdraw", &other]);
     assert_eq!(out.status.code(), Some(1));
@@ -639,6 +648,354 @@ fn a_prod_ask_is_withdrawn_by_its_asker_or_by_force() {
     let mut check = vec!["approval", "check", &own];
     check.extend(BOUND);
     assert_eq!(s.run_at("s1", NOW, &check).status.code(), Some(1));
+}
+
+const SHA2: &str = "fedcba9876543210fedcba9876543210fedcba98";
+const SHA3: &str = "00000000000000000000000000000000000000ff";
+
+fn prod_ask<'a>(task: &'a str, action: &'a str, on: [&'a str; 3]) -> Vec<&'a str> {
+    let [repo, branch, sha] = on;
+    vec![
+        "ask", task, "--prod", action, "--repo", repo, "--branch", branch, "--sha", sha,
+    ]
+}
+
+const STATES: &str = "SELECT id || ' ' || status || ' ' || replaced_by FROM decisions ORDER BY id";
+
+#[test]
+fn a_push_ask_replaces_the_open_one_and_names_every_task() {
+    let s = Sandbox::new("replace");
+    let push = |who: &str, task: &str, sha: &str, more: &[&str]| {
+        let mut call = prod_ask(task, "push", ["r", "main", sha]);
+        call.extend(more);
+        s.run(who, &call)
+    };
+    assert_eq!(push("s1", "70", SHA, &[]), "70.1");
+    s.sql("INSERT INTO decision_drafts (decision_id, kind, rev, updated_at) VALUES ('70.1', 'pick', 0, 't')");
+    assert_eq!(
+        push("c1", "71", SHA2, &["--context", "Tests pass."]),
+        "71.1"
+    );
+    assert_eq!(s.rows(STATES), ["70.1 withdrawn 71.1", "71.1 open "]);
+    assert_eq!(
+        s.rows("SELECT context FROM decisions WHERE id = '71.1'"),
+        ["Replaces 70.1 (#70)\nTests pass."]
+    );
+    assert!(s.rows("SELECT decision_id FROM decision_drafts").is_empty());
+    assert_eq!(push("c1", "72", SHA3, &[]), "72.1");
+    assert_eq!(
+        s.rows("SELECT context FROM decisions WHERE id = '72.1'"),
+        ["Replaces 71.1 (#71); also covers #70"]
+    );
+    // Only the other session is told, once.
+    assert_eq!(s.lines("sends"), ["s1"]);
+    assert_eq!(
+        s.lines("bodies"),
+        ["[zen-inbox] 70.1 was replaced by 71.1; your commit is in that push."]
+    );
+    assert!(
+        s.run("s1", &["show", "70.1"])
+            .starts_with("70.1  [replaced by 71.1]")
+    );
+    assert!(
+        s.run("s1", &["show", "70.1", "--json"])
+            .contains("\"replaced_by\": \"71.1\"")
+    );
+    let mut check = vec!["approval", "check", "70.1"];
+    check.extend(BOUND);
+    let out = s.run_at("s1", NOW, &check);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("replaced by 71.1"));
+}
+
+#[test]
+fn a_push_ask_for_the_commit_already_asked_files_nothing() {
+    let s = Sandbox::new("same-commit");
+    s.run("s1", &prod_ask("70", "push", ["r", "main", SHA]));
+    let before = s.rows("SELECT id || rev || updated_at || context FROM decisions");
+    let out = s.run_at(
+        "c1",
+        "2026-11-10T13:00:00Z",
+        &prod_ask("71", "push", ["r", "main", SHA]),
+    );
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "70.1\n");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "zen-inbox: 70.1 (spec-s1) already asks for this commit; nothing new filed\n"
+    );
+    assert_eq!(
+        s.rows("SELECT id || rev || updated_at || context FROM decisions"),
+        before
+    );
+    assert!(s.lines("sends").is_empty());
+}
+
+#[test]
+fn a_push_ask_leaves_approved_and_unrelated_asks_alone() {
+    let s = Sandbox::new("kept");
+    let used = s.approved_ask("60", "push");
+    let mut call = vec!["approval", "use", &used];
+    call.extend(BOUND);
+    s.run("s1", &call);
+    s.approved_ask("61", "push");
+    for (task, action, on) in [
+        ("62", "push", ["r", "dev", SHA]),
+        ("63", "push", ["other", "main", SHA]),
+        ("64", "release", ["r", "main", SHA]),
+        ("65", "deploy", ["r", "main", SHA]),
+        ("66", "tag", ["r", "main", SHA]),
+    ] {
+        s.run("s1", &prod_ask(task, action, on));
+    }
+    s.run(
+        "s1",
+        &["ask", "67", "--prod", "run", "--repo", "r", "--cmd", "ls"],
+    );
+    let all = "SELECT d.id || d.status || d.rev || d.updated_at || d.replaced_by || p.used_at || p.used_by \
+               FROM decisions d JOIN prod_actions p ON p.decision_id = d.id WHERE d.id < '68' ORDER BY d.id";
+    let before = s.rows(all);
+    assert_eq!(before.len(), 8);
+    s.run("s1", &prod_ask("68", "push", ["r", "main", SHA2]));
+    // Neither do the other actions replace each other.
+    for action in ["release", "deploy", "tag"] {
+        s.run("s1", &prod_ask("69", action, ["r", "main", SHA2]));
+    }
+    assert_eq!(s.rows(all), before);
+    let context = "SELECT context FROM decisions WHERE id >= '68'";
+    assert_eq!(s.rows(context), ["", "", "", ""]);
+}
+
+#[test]
+fn a_push_ask_that_fails_half_way_keeps_the_old_one_open() {
+    let s = Sandbox::new("half-way");
+    s.run("s1", &prod_ask("70", "push", ["r", "main", SHA]));
+    let row =
+        "SELECT id || status || rev || replaced_by || answered_at || updated_at FROM decisions";
+    let before = s.rows(row);
+    s.sql(
+        "CREATE TRIGGER stop BEFORE INSERT ON prod_actions BEGIN SELECT RAISE(ABORT, 'stop'); END",
+    );
+    let out = s.run_at("c1", NOW, &prod_ask("71", "push", ["r", "main", SHA2]));
+    assert_eq!(out.status.code(), Some(4));
+    assert_eq!(s.rows(row), before);
+    assert!(s.lines("sends").is_empty());
+}
+
+#[test]
+fn push_asks_filed_at_once_leave_one_open() {
+    let s = Sandbox::new("replace-race");
+    s.run("s1", &["list"]);
+    let shas: Vec<String> = (0..6).map(|i| format!("{i}{}", &SHA[1..])).collect();
+    let runs: Vec<_> = (0..6)
+        .map(|i| {
+            let who = if i % 2 == 0 { "s1" } else { "c1" };
+            let task = format!("{}", 70 + i);
+            let call = prod_ask(&task, "push", ["r", "main", &shas[i]]);
+            (who.to_owned(), args(&call))
+        })
+        .collect();
+    assert_eq!(codes(&s.race(&runs)), [0; 6]);
+    assert_eq!(
+        s.rows("SELECT id FROM decisions WHERE status = 'open'")
+            .len(),
+        1
+    );
+    let replaced = "SELECT id FROM decisions WHERE status = 'withdrawn' AND replaced_by != ''";
+    assert_eq!(s.rows(replaced).len(), 5);
+}
+
+#[test]
+fn several_open_push_asks_from_before_all_give_way() {
+    let s = Sandbox::new("replace-many");
+    s.run("s1", &prod_ask("70", "push", ["r", "main", SHA]));
+    s.run("s1", &prod_ask("71", "push", ["r", "dev", SHA2]));
+    s.sql("UPDATE prod_actions SET branch = 'main'");
+    // One of them has this very commit; it is still two asks too many.
+    assert_eq!(
+        s.run("s1", &prod_ask("72", "push", ["r", "main", SHA2])),
+        "72.1"
+    );
+    assert_eq!(
+        s.rows(STATES),
+        ["70.1 withdrawn 72.1", "71.1 withdrawn 72.1", "72.1 open "]
+    );
+    assert_eq!(
+        s.rows("SELECT context FROM decisions WHERE id = '72.1'"),
+        ["Replaces 70.1 (#70), 71.1 (#71)"]
+    );
+}
+
+#[test]
+fn an_asker_that_cannot_be_told_does_not_stop_the_new_ask() {
+    let s = Sandbox::new("untold");
+    let log = "SELECT source_id || ' ' || recipient_name || ' ' || reason FROM delivery_log";
+    for (sessions, refuse, logged) in [
+        // Refused, down, then gone for good: nobody to resend to.
+        (SESSIONS, "no such pane", 1),
+        (
+            r#"[{"id":"s1","name":"spec-s1","status":"idle","running":false}]"#,
+            "",
+            1,
+        ),
+        ("[]", "", 0),
+    ] {
+        s.sql_all_gone();
+        fs::write(s.path("sessions.json"), SESSIONS).expect("write sessions");
+        let old = s.run("s1", &prod_ask("70", "push", ["r", "main", SHA]));
+        fs::write(s.path("sessions.json"), sessions).expect("write sessions");
+        if !refuse.is_empty() {
+            fs::write(s.path("refuse"), refuse).expect("write refusal");
+        }
+        let out = s.run_at("c1", NOW, &prod_ask("71", "push", ["r", "main", SHA2]));
+        let _ = fs::remove_file(s.path("refuse"));
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert_eq!(out.status.code(), Some(0), "{said}");
+        assert!(
+            said.starts_with(&format!(
+                "zen-inbox: spec-s1 was not told that {old} was replaced: "
+            )),
+            "{said}"
+        );
+        assert_eq!(
+            s.rows("SELECT id FROM decisions WHERE status = 'open'")
+                .len(),
+            1
+        );
+        let rows = s.rows(log);
+        assert_eq!(rows.len(), logged, "{rows:?}");
+        assert!(
+            rows.iter()
+                .all(|r| r.starts_with(&format!("replaced:{old} spec-s1 ")))
+        );
+    }
+}
+
+/// A repo `name` under `dir` on main, with `branches` and a saved release target.
+fn repo(s: &Sandbox, dir: &str, name: &str, branches: &[&str], target: Option<&str>) -> PathBuf {
+    let path = s.path(dir).join(name);
+    fs::create_dir_all(&path).expect("create repo dir");
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(&path)
+            .output()
+            .expect("run git");
+        assert!(out.status.success(), "{args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+    for b in branches {
+        git(&["branch", b]);
+    }
+    if let Some(t) = target {
+        let saved = format!(r#"{{"schema":1,"branches":{{"source":"dev","target":"{t}"}}}}"#);
+        fs::write(path.join(".git/zen-release.json"), saved).expect("write release config");
+    }
+    path
+}
+
+#[test]
+fn a_release_ask_for_the_wrong_branch_is_refused() {
+    let s = Sandbox::new("release-branch");
+    let shop = repo(&s, "code", "shop", &["dev", "prod"], Some("prod"));
+    let blog = repo(&s, "code", "blog", &["dev"], None);
+    let both = repo(&s, "code", "both", &["dev", "prod"], None);
+    let odd = repo(&s, "code", "odd", &[], None);
+    fs::write(odd.join(".git/zen-release.json"), "{").expect("write broken config");
+    // "listed" is only in the vault's lists; "flow" only in the other one.
+    repo(&s, "home/src", "listed", &[], Some("live"));
+    repo(&s, "home/src", "flow", &[], Some("live"));
+    fs::create_dir_all(s.path("home/.claude")).expect("create .claude");
+    fs::create_dir_all(s.path("home/vault/config")).expect("create vault");
+    for (file, text) in [
+        (".claude/second-brain.json", r#"{"vault":"~/vault"}"#),
+        (
+            "vault/config/zen-merge.json",
+            r#"{"repos":{"~/src/gone":{},"~/src/listed":{}}}"#,
+        ),
+        (
+            "vault/config/zen-flow.json",
+            r#"{"repos":{"release_routine":["~/src/flow"]}}"#,
+        ),
+    ] {
+        fs::write(s.path("home").join(file), text).expect("write vault file");
+    }
+    let unknown = "zen-inbox: repo nowhere not found: its release branch was not checked\n";
+    for (cwd, name, branch, code, said) in [
+        (&shop, "shop", "prod", 0, ""),
+        (
+            &shop,
+            "shop",
+            "dev",
+            2,
+            "zen-inbox: shop releases to prod, not dev\n",
+        ),
+        (&blog, "blog", "main", 0, ""),
+        (&blog, "blog", "master", 0, ""),
+        (
+            &blog,
+            "blog",
+            "dev",
+            2,
+            "zen-inbox: blog has no release branch set: it releases to main or master, not dev\n",
+        ),
+        // zen-release picks prod here before it has saved anything.
+        (&both, "both", "prod", 0, ""),
+        (
+            &both,
+            "both",
+            "dev",
+            2,
+            "zen-inbox: both releases to prod, not dev\n",
+        ),
+        (&shop, "listed", "live", 0, ""),
+        (
+            &shop,
+            "listed",
+            "main",
+            2,
+            "zen-inbox: listed releases to live, not main\n",
+        ),
+        (
+            &shop,
+            "flow",
+            "main",
+            2,
+            "zen-inbox: flow releases to live, not main\n",
+        ),
+        (&shop, "nowhere", "dev", 0, unknown),
+    ] {
+        let out = s
+            .command("s1", NOW, &prod_ask("90", "release", [name, branch, SHA]))
+            .current_dir(cwd)
+            .output()
+            .expect("run zen-inbox");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(code), "{name} {branch}: {err}");
+        assert_eq!(err, said, "{name} {branch}");
+    }
+    let at = |cwd: &PathBuf, call: &[&str]| {
+        let mut c = s.command("s1", NOW, call);
+        c.current_dir(cwd).output().expect("run zen-inbox")
+    };
+    let out = at(&odd, &prod_ask("90", "release", ["odd", "main", SHA]));
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("release config unreadable"));
+    assert_eq!(s.rows("SELECT id FROM decisions").len(), 6);
+    // Only release is bound to the release branch.
+    for action in ["push", "tag", "deploy"] {
+        let out = at(&shop, &prod_ask("91", action, ["shop", "dev", SHA]));
+        assert_eq!(out.status.code(), Some(0), "{action}");
+        assert!(out.stderr.is_empty(), "{action}");
+    }
 }
 
 #[test]

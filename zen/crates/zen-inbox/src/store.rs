@@ -118,6 +118,15 @@ pub fn db_path(home: &Path) -> Result<PathBuf> {
     if let Some(v) = std::env::var_os("ZEN_FLOW_DB").filter(|v| !v.is_empty()) {
         return Ok(expand_user(&v.to_string_lossy(), home));
     }
+    let config = vault(home)?.join("config");
+    if !config.is_dir() {
+        return err(4, format!("vault config dir missing: {}", config.display()));
+    }
+    Ok(config.join("zen-flow.db"))
+}
+
+/// The vault `~/.claude/second-brain.json` names.
+pub(crate) fn vault(home: &Path) -> Result<PathBuf> {
     let brain = home.join(".claude").join("second-brain.json");
     let raw = std::fs::read(&brain).map_err(|e| Error {
         msg: format!(
@@ -134,14 +143,10 @@ pub fn db_path(home: &Path) -> Result<PathBuf> {
     let Some(vault) = cfg.get("vault").and_then(Value::as_str) else {
         return err(4, format!("no vault in {}", brain.display()));
     };
-    let config = expand_user(vault, home).join("config");
-    if !config.is_dir() {
-        return err(4, format!("vault config dir missing: {}", config.display()));
-    }
-    Ok(config.join("zen-flow.db"))
+    Ok(expand_user(vault, home))
 }
 
-fn expand_user(p: &str, home: &Path) -> PathBuf {
+pub(crate) fn expand_user(p: &str, home: &Path) -> PathBuf {
     if p == "~" {
         return home.to_path_buf();
     }
@@ -310,7 +315,8 @@ impl Inbox {
 
 const COLUMNS: &str = "id, task, seq, gate, session_id, session_name, question, context, rec, \
     status, amended, answer_kind, answer_option, answer_text, note, created_at, updated_at, \
-    answered_at, delivery, message_id, delivery_error, rev, body, kind, confirmed_at, deleted_at";
+    answered_at, delivery, message_id, delivery_error, rev, body, kind, confirmed_at, deleted_at, \
+    replaced_by";
 
 /// What a prod-action ask approves; a run binds repo and cmd only.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -360,6 +366,8 @@ pub struct Decision {
     pub kind: String,
     pub confirmed_at: String,
     pub deleted_at: String,
+    /// The newer push ask that closed this one.
+    pub replaced_by: String,
 }
 
 impl Decision {
@@ -391,8 +399,18 @@ impl Decision {
             kind: r.get(23)?,
             confirmed_at: r.get(24)?,
             deleted_at: r.get(25)?,
+            replaced_by: r.get(26)?,
             ..Decision::default()
         })
+    }
+
+    /// The status, or which ask replaced this one.
+    pub fn state(&self) -> String {
+        if self.replaced_by.is_empty() {
+            self.status.clone()
+        } else {
+            format!("replaced by {}", self.replaced_by)
+        }
     }
 
     pub fn option_text(&self, letter: &str) -> &str {
@@ -464,6 +482,9 @@ impl Decision {
         if !self.kind.is_empty() {
             put("kind", json!(self.kind));
             put("confirmed_at", json!(self.confirmed_at));
+        }
+        if !self.replaced_by.is_empty() {
+            put("replaced_by", json!(self.replaced_by));
         }
         Value::Object(m)
     }

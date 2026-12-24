@@ -1138,6 +1138,43 @@ fn an_ask_amended_while_the_cockpit_is_checked_is_not_approved() {
 }
 
 #[test]
+fn a_push_ask_replaced_while_it_is_confirmed_is_not_approved() {
+    if !pinned("a_push_ask_replaced_while_it_is_confirmed_is_not_approved") {
+        return;
+    }
+    let replace = "UPDATE decisions SET status = 'withdrawn', replaced_by = '681.1', rev = rev + 1 \
+                   WHERE id = '680.1'";
+    // Replaced while the cockpit check is out.
+    let mut d = Drv::new("replaced-confirm", "rich", 92, 29, &cockpit());
+    d.focus_on("#680 ");
+    d.keys(&["enter", "enter", "a"]);
+    d.app
+        .update(Msg::Term(Event::Key(KeyCode::Char('y').into())));
+    let check: Vec<Cmd> = std::mem::take(&mut d.app.out);
+    d.db(|ib| ib.exec(replace, []));
+    d.send(Msg::DbChanged);
+    d.app.out.extend(check);
+    d.settle();
+    d.shows("680.1 replaced by 681.1");
+    assert!(d.db(Inbox::drafts).is_empty());
+    assert_eq!(d.ask("680.1").answer_option, "");
+
+    // Approved in the panel, replaced before the send, no db event seen yet.
+    let mut d = Drv::new("replaced-send", "rich", 92, 29, &cockpit());
+    approve(&mut d);
+    d.db(|ib| ib.exec(replace, []));
+    d.key("enter");
+    d.shows("680.1 already replaced by 681.1");
+    let a = d.ask("680.1");
+    assert_eq!(
+        (a.status.as_str(), a.answer_option.as_str()),
+        ("withdrawn", "")
+    );
+    let sends = d.fake.w().sends.clone();
+    assert!(sends.iter().all(|(_, m)| !m.contains("680.1")), "{sends:?}");
+}
+
+#[test]
 fn you_ran_it_is_recorded_only_for_the_text_that_was_copied() {
     if !pinned("you_ran_it_is_recorded_only_for_the_text_that_was_copied") {
         return;

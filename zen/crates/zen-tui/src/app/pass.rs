@@ -107,6 +107,7 @@ pub(crate) struct Sent {
 /// How a decision left the walk while it was on screen.
 fn closed_marker(d: &Decision) -> String {
     let how = match (d.status.as_str(), d.answer_kind.as_str()) {
+        ("withdrawn", _) if !d.replaced_by.is_empty() => d.state(),
         ("withdrawn", _) => format!("withdrawn by {}", d.session_name),
         (_, "talk") => "resolved in talk elsewhere".into(),
         (_, ANSWER_NOTE) => "closed by a note elsewhere".into(),
@@ -122,7 +123,7 @@ fn closed_marker(d: &Decision) -> String {
 
 fn closed_state(d: &Decision) -> String {
     match (d.status.as_str(), d.answer_kind.as_str()) {
-        ("withdrawn", _) => "withdrawn".into(),
+        ("withdrawn", _) => d.state(),
         (_, "talk") => "resolved in talk".into(),
         (_, ANSWER_NOTE) => "closed by note".into(),
         (_, "pick") => format!("answered: {}", d.answer_option),
@@ -386,7 +387,7 @@ impl App {
                 continue;
             };
             if p.gone.insert(id.clone()) {
-                p.notes.push(format!("{id} already {}", d.status));
+                p.notes.push(format!("{id} already {}", d.state()));
                 p.staged.remove(id);
                 self.drafts.remove(id);
             }
@@ -1350,7 +1351,7 @@ fn record(
             }
             Err(e) if e.amended(id) => m.amended.push(id.clone()),
             Err(e) => m.notes.push(match ib.get(id) {
-                Ok(d) if d.status != "open" => format!("{id} already {}", d.status),
+                Ok(d) if d.status != "open" => format!("{id} already {}", d.state()),
                 _ => format!("{id}: {}", e.msg),
             }),
         }
