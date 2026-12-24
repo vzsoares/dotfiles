@@ -206,7 +206,7 @@ impl App {
                         }
                     }
                     if !ids.is_empty() {
-                        errors.extend(ib.tell_waiting().iter().map(|l| screen_line(l)));
+                        errors.extend(ib.tell_waiting().iter().map(|t| screen_line(&t.text)));
                         parts.push(format!("resolved {}", ids.join(", ")));
                     }
                     if sent.is_some()

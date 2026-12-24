@@ -91,3 +91,27 @@ fn a_task_thread_leaves_a_hidden_ask_out() {
     d.sql("UPDATE decisions SET status = 'open' WHERE id = '8.1'");
     assert_eq!(shown(&d), 2);
 }
+
+#[test]
+fn a_pass_shows_who_could_not_be_told() {
+    if !pinned("after::a_pass_shows_who_could_not_be_told") {
+        return;
+    }
+    let mut d = chain("after-gone");
+    d.fake.w().sessions.retain(|s| field(s, "id") != "s2");
+    d.sql(
+        "UPDATE decisions SET status = 'answered', answer_kind = 'pick', answer_option = 'b', \
+         answered_at = '2026-12-01T11:30:00+00:00', delivery = 'sent' WHERE id = '7.1'",
+    );
+    d.pass(120);
+    d.shows("spec-s2 was not told (");
+    assert!(!d.app.flash.ok);
+    let logged = d.db(|ib| zen_inbox::delivery::list(ib, true));
+    assert_eq!(logged.len(), 1, "{logged:?}");
+    assert!(
+        logged[0]
+            .body
+            .contains("8.1 \"Does the new build start?\" stays hidden")
+    );
+    assert!(d.fake.w().sends.is_empty());
+}

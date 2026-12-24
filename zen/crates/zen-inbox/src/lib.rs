@@ -523,8 +523,8 @@ fn cmd_ask(argv: &[String]) -> Out {
 
 /// Tells the askers of asks this command left waiting for good.
 fn tell_waiting(ib: &Inbox) {
-    for line in ib.tell_waiting() {
-        eprintln!("zen-inbox: {line}");
+    for t in ib.tell_waiting() {
+        eprintln!("zen-inbox: {}", t.text);
     }
 }
 

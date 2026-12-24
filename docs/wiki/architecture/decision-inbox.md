@@ -394,7 +394,9 @@ the ask that took its place.
   waits until b itself has opened and run.
 - **Approval time.** The 12 hours of a hidden `--prod` ask begin at its answer.
 - **Never.** The ask stays hidden and its asker gets one message (`after_told`) to
-  withdraw or refile it. A session that is down hears it on a later pass.
+  withdraw or refile it. A session that is down hears it on a later pass. An asker that is
+  gone, or whose name two live sessions share, gets a `refused` entry in Delivery, and the
+  panel's pass says so.
 - **Refused at filing.** An unknown id, a step that can never run, and a circle.
 - **Push asks.** A hidden push ask neither replaces nor is replaced. When it opens it
   replaces the open one of its repo and branch, unless one filed later for another

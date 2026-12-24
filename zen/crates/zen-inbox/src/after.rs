@@ -26,6 +26,13 @@ pub enum Step {
     },
 }
 
+/// What came of telling an asker; `failed` when it does not know yet.
+#[derive(Debug)]
+pub struct Told {
+    pub text: String,
+    pub failed: bool,
+}
+
 fn never(why: String) -> Step {
     Step::Never {
         why,
@@ -306,18 +313,21 @@ impl Inbox {
     /// Tells the asker of each blocked ask that can no longer open, once, and
     /// of each push ask an opened one replaced. Runs after the commit. Returns
     /// lines for this process: its own asks, and who could not be told.
-    pub fn tell_waiting(&self) -> Vec<String> {
+    pub fn tell_waiting(&self) -> Vec<Told> {
         let mut lines = Vec::new();
         for (new, old) in self.replaced.take() {
             lines.extend(self.tell_swapped(&new, &[old], true));
         }
         if let Err(e) = self.tell_stuck(&mut lines) {
-            lines.push(e.msg);
+            lines.push(Told {
+                text: e.msg,
+                failed: true,
+            });
         }
         lines
     }
 
-    fn tell_stuck(&self, lines: &mut Vec<String>) -> Result<()> {
+    fn tell_stuck(&self, lines: &mut Vec<Told>) -> Result<()> {
         let mut stuck = Vec::new();
         for d in self.blocked()? {
             let why = self.never_opens(&d)?;
@@ -349,21 +359,27 @@ impl Inbox {
                 continue;
             }
             if own {
-                lines.push(text);
+                lines.push(Told {
+                    text,
+                    failed: false,
+                });
                 continue;
             }
+            let body = format!("[zen-inbox] {text}");
             let mut error = t.reason;
             if !t.id.is_empty() {
-                let body = format!("[zen-inbox] {text}");
                 let (ok, _, e) = self.am.send(&t.id, &body);
                 if ok {
                     continue;
                 }
                 error = e;
-                let key = format!("after:{}", d.id);
-                self.note_refusal(&key, &t.id, &d.session_name, &body, &error)?;
             }
-            lines.push(format!("{} was not told ({error}): {text}", d.session_name));
+            let key = format!("after:{}", d.id);
+            self.note_refusal(&key, &t.id, &d.session_name, &body, &error)?;
+            lines.push(Told {
+                text: format!("{} was not told ({error}): {text}", d.session_name),
+                failed: true,
+            });
         }
         Ok(())
     }

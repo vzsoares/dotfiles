@@ -484,13 +484,13 @@ impl Inbox {
     fn pass_into(&self, out: &mut Vec<Outcome>) -> Result<()> {
         if self.blocked_due()? {
             self.immediate(Inbox::open_ready)?;
-            out.extend(self.tell_waiting().into_iter().map(|text| Outcome {
+            out.extend(self.tell_waiting().into_iter().map(|t| Outcome {
                 noun: MESSAGES,
                 name: String::new(),
                 count: 1,
                 sent: false,
-                failed: false,
-                text,
+                failed: t.failed,
+                text: t.text,
             }));
         }
         let answers = group_by_session(self.select("delivery = 'waiting'", [])?);

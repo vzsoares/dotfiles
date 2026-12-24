@@ -488,3 +488,43 @@ fn an_answer_and_a_run_at_once_open_the_ask_once() {
         ["1"]
     );
 }
+
+const REFUSED: &str = "SELECT recipient_name || ': ' || body FROM delivery_log \
+                       WHERE state = 'open' ORDER BY id";
+
+#[test]
+fn an_asker_that_is_gone_leaves_the_message_in_delivery() {
+    let gone = r#"[{"id":"c1","name":"chief","status":"idle","running":true}]"#;
+    let shared = r#"[{"id":"s8","name":"spec-s1","status":"idle","running":true},
+{"id":"s9","name":"spec-s1","status":"idle","running":true}]"#;
+    for (name, sessions, why) in [
+        ("gone", gone, "session s1 is gone"),
+        ("shared", shared, "2 live sessions named spec-s1: s8, s9"),
+    ] {
+        // By the command that closed the step.
+        let s = Sandbox::new(&format!("after-{name}-cli"));
+        let a = s.ask("7");
+        let b = s.after(&a);
+        fs::write(s.path("sessions.json"), sessions).expect("write sessions");
+        let o = s.run_at("c1", NOW, &["withdraw", &a, "--force"]);
+        let e = String::from_utf8_lossy(&o.stderr);
+        assert!(e.contains(&format!("spec-s1 was not told ({why}")), "{e}");
+        let logged = s.rows(REFUSED).join("\n");
+        let want = format!("spec-s1: [zen-inbox] {b} \"Did it work?\" stays hidden: {a}");
+        assert!(logged.starts_with(&want), "{logged}");
+        assert_eq!(s.pass(NOW), "nothing waiting");
+
+        // By a pass, for a step that closed without one.
+        let s = Sandbox::new(&format!("after-{name}-pass"));
+        let a = s.file("s1", "7", "Install it", &["--manual"]);
+        s.after(&a);
+        s.panel(&a, "b");
+        fs::write(s.path("sessions.json"), sessions).expect("write sessions");
+        let o = s.run_at("", NOW, &["retry", "--waiting"]);
+        assert_eq!(o.status.code(), Some(3), "{o:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains(why), "{o:?}");
+        assert_eq!(s.pass(NOW), "nothing waiting");
+        assert_eq!(s.rows(REFUSED).len(), 1);
+        assert!(s.lines("sends").is_empty());
+    }
+}

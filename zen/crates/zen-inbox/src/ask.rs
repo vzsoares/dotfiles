@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 use zen_flowdb::rusqlite::params;
 
-use super::after::BLOCKED;
+use super::after::{BLOCKED, Told};
 use super::approval::{PUSH, check_prod};
 use super::attach::{self, Attachment, Source, Usage};
 use super::send::answer_target;
@@ -506,16 +506,12 @@ impl Inbox {
     /// Tells the session behind each replaced ask, unless it filed `new`
     /// itself. The ask is filed either way: returns who could not be told.
     pub fn tell_replaced(&self, new: &Decision, old: &[Decision]) -> Vec<String> {
-        self.tell_swapped(new, old, false)
+        let told = self.tell_swapped(new, old, false);
+        told.into_iter().map(|t| t.text).collect()
     }
 
     /// `opened`: `new` was hidden until now, so even its own asker is told.
-    pub(crate) fn tell_swapped(
-        &self,
-        new: &Decision,
-        old: &[Decision],
-        opened: bool,
-    ) -> Vec<String> {
+    pub(crate) fn tell_swapped(&self, new: &Decision, old: &[Decision], opened: bool) -> Vec<Told> {
         let others = || {
             old.iter()
                 .filter(|d| opened || d.session_id != new.session_id)
@@ -524,7 +520,7 @@ impl Inbox {
             return Vec::new();
         }
         let sessions = self.am.sessions();
-        let mut failed = Vec::new();
+        let mut told = Vec::new();
         for d in others() {
             let t = answer_target(&sessions, &d.session_id, &d.session_name);
             if !opened && t.id == new.session_id {
@@ -535,7 +531,10 @@ impl Inbox {
                 d.id, new.id
             );
             if !t.id.is_empty() && t.id == self.self_id {
-                failed.push(text);
+                told.push(Told {
+                    text,
+                    failed: false,
+                });
                 continue;
             }
             let body = format!("[zen-inbox] {text}");
@@ -554,12 +553,15 @@ impl Inbox {
                     error += &format!("; {}", e.msg);
                 }
             }
-            failed.push(format!(
-                "{} was not told that {} was replaced: {error}",
-                d.session_name, d.id
-            ));
+            told.push(Told {
+                text: format!(
+                    "{} was not told that {} was replaced: {error}",
+                    d.session_name, d.id
+                ),
+                failed: true,
+            });
         }
-        failed
+        told
     }
 
     fn insert_options(&self, id: &str, options: &[String]) -> Result<()> {
