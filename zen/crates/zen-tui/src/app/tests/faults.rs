@@ -614,6 +614,82 @@ fn a_question_seen_before_is_not_called_new() {
 }
 
 #[test]
+fn a_picked_answer_closed_from_outside_is_said_at_once() {
+    if !pinned("faults::a_picked_answer_closed_from_outside_is_said_at_once") {
+        return;
+    }
+    let ab: &[&str] = &["a", "b"];
+    let asked: &[(&str, &[&str], &str)] = &[("7.1", ab, ""), ("7.2", ab, ""), ("7.3", ab, "")];
+    let gone = "UPDATE decisions SET status = 'withdrawn' WHERE id = '7.1'; ";
+    let answered = "UPDATE decisions SET status = 'answered', answer_kind = 'pick', \
+                    answer_option = 'b' WHERE id = '7.1'; ";
+    let new = "INSERT INTO decisions (id, task, seq, session_id, session_name, question, created_at, updated_at) \
+               VALUES ('7.9', '7', 9, 's1', 'spec-s1', 'More?', '2026-12-01T11:59:00+00:00', ''); ";
+    let swapped = push_sql("7.8", "demo", "7.2").replace("'s2', 'spec-s2'", "'s1', 'spec-s1'");
+    let one = "7.1 closed: your picked option a was not sent; withdrawn by spec-s1";
+    // The keys, what one refresh brings, and the line it must leave.
+    let cases: &[(&[&str], String, &str)] = &[
+        (&["a"], gone.into(), one),
+        (&["a"], format!("{gone}{new}"), one),
+        (&["a", "v"], format!("{gone}{new}"), one),
+        (&["a", "f"], format!("{gone}{new}"), one),
+        (
+            &["a"],
+            format!("{answered}{new}"),
+            "7.1 closed: your picked option a was not sent; answered elsewhere: b: option b",
+        ),
+        (
+            &["f", "type:wait", "ctrl+d"],
+            gone.into(),
+            "7.1 closed: your typed answer was not sent; withdrawn by spec-s1",
+        ),
+        (
+            &["a", "a"],
+            format!("{gone}{}{new}", gone.replace("7.1", "7.2")),
+            "7.1 and 7.2 closed: your picks were not sent",
+        ),
+        (
+            &["a"],
+            format!("{gone}{}", gone.replace("7.1", "7.2")),
+            "7.1 closed: your picked option a was not sent; withdrawn by spec-s1; \
+             7.2 withdrawn by spec-s1",
+        ),
+        (
+            &["a", "a"],
+            format!("{gone}{swapped}"),
+            "7.2 was replaced by 7.8; nothing was sent for 7.2; \
+             7.1 closed: your picked option a was not sent",
+        ),
+    ];
+    for (w, h) in [(92, 29), (44, 24)] {
+        for (i, (keys, sql, line)) in cases.iter().enumerate() {
+            for toast in ["", "copied"] {
+                let name = format!("lost-pick-{w}-{i}{toast}");
+                let mut d = asks_in(Drv::new(&name, "", w, h, &user()), asked);
+                d.focus_on("spec-s1");
+                d.keys(&["enter", "enter"]);
+                d.keys(keys);
+                d.app.copied = toast.into();
+                d.sql_all(sql);
+                // These screens show no count: the line waits on the question.
+                if matches!(d.app.scr, Screen::Full | Screen::Free) {
+                    d.key("esc");
+                    d.shows(&format!("» {line}"));
+                    continue;
+                }
+                d.shows(&format!(
+                    "» {toast}{}{line}",
+                    if toast.is_empty() { "" } else { "; " }
+                ));
+                d.hides("picked, not sent yet");
+                d.fits(&name);
+                assert!(d.fake.w().sends.is_empty(), "{}", d.view());
+            }
+        }
+    }
+}
+
+#[test]
 fn a_question_that_arrives_on_the_review_is_not_selected() {
     if !pinned("faults::a_question_that_arrives_on_the_review_is_not_selected") {
         return;

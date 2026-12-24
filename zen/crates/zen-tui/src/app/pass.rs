@@ -65,6 +65,15 @@ impl Pass {
         self.staged.values().filter(|s| s.kind != "skip").count()
     }
 
+    /// Takes out the note that holds `was`, with `now` in its place.
+    fn retell(&mut self, was: &str, now: String) -> String {
+        let at = self
+            .notes
+            .iter()
+            .position(|n| !was.is_empty() && n.contains(was));
+        at.map_or(now.clone(), |i| self.notes.remove(i).replace(was, &now))
+    }
+
     /// The flash for leaving the walk unsent.
     fn stopped(&self, how: &str, drafts: &HashMap<String, Draft>, lost: &[String]) -> String {
         let mut kept = if self.recorded.is_empty() {
@@ -126,7 +135,29 @@ pub(super) fn replaced_line(swaps: &[(String, String)]) -> String {
 
 /// How a decision left the walk while it was on screen.
 fn closed_marker(d: &Decision) -> String {
-    let how = match (d.status.as_str(), d.answer_kind.as_str()) {
+    format!("{} {}", d.id, closed_how(d))
+}
+
+/// Says that the answers picked for these closed questions went nowhere.
+fn lost_picks(lost: &[(Decision, Draft)]) -> String {
+    if let [(d, s)] = lost {
+        let what = if s.kind == "pick" {
+            format!("your picked {}", clip(&plain(d.option_text(&s.option)), 28))
+        } else {
+            "your typed answer".into()
+        };
+        return format!("{} closed: {what} was not sent; {}", d.id, closed_how(d));
+    }
+    let ids: Vec<&str> = lost.iter().map(|(d, _)| &*d.id).collect();
+    let (last, first) = ids.split_last().unwrap_or((&"", &[]));
+    format!(
+        "{} and {last} closed: your picks were not sent",
+        first.join(", ")
+    )
+}
+
+fn closed_how(d: &Decision) -> String {
+    match (d.status.as_str(), d.answer_kind.as_str()) {
         ("withdrawn", _) => format!("withdrawn by {}", d.session_name),
         (_, "talk") => "resolved in talk elsewhere".into(),
         (_, ANSWER_NOTE) => "closed by a note elsewhere".into(),
@@ -136,8 +167,7 @@ fn closed_marker(d: &Decision) -> String {
             d.option_text(&d.answer_option)
         ),
         _ => format!("answered elsewhere: free text: {}", d.answer_text),
-    };
-    format!("{} {how}", d.id)
+    }
 }
 
 /// A replaced decision and the last of those that replaced it in turn.
@@ -293,7 +323,7 @@ impl App {
 
     /// Follows the walk: a question closed elsewhere leaves it, an amended
     /// one loses its staged answer, a new one joins its end. Screens show only
-    /// the last note, so the replacements are noted last, in one.
+    /// the last note, so what this refresh took from the user is one last note.
     pub(super) fn live_pass(&mut self) {
         let open = self.round_open();
         let before = self.on_screen();
@@ -303,24 +333,28 @@ impl App {
         let was = (p.staged.len(), p.order.len(), p.gone.len());
         let mut cur_gone = false;
         let mut swaps = Vec::new();
+        let (mut notes, mut changes, mut lost) = (Vec::new(), Vec::new(), Vec::new());
         for id in &p.order {
             let Some(d) = self.decision(id) else {
                 continue;
             };
             if d.status != "open" {
                 if p.gone.insert(id.clone()) {
-                    if d.replaced_by.is_empty() {
-                        p.notes.push(closed_marker(d));
-                    } else {
-                        swaps.push(self.swap(d));
+                    let picked = p.staged.remove(id).filter(|s| s.kind != "skip");
+                    match picked {
+                        _ if !d.replaced_by.is_empty() => swaps.push(self.swap(d)),
+                        Some(s) => lost.push((d.clone(), s)),
+                        None => notes.push(closed_marker(d)),
                     }
-                    p.staged.remove(id);
                     self.drafts.remove(id);
                 }
                 cur_gone |= *id == p.cur;
             } else if p.staged.get(id).is_some_and(|s| s.rev != d.rev) {
                 p.staged.remove(id);
-                p.notes.push(format!("{id} changed: review your draft"));
+                // A dropped Approve or Done has its own line.
+                if !self.lost.iter().any(|(of, _)| of == id) {
+                    changes.push(format!("{id} changed: review your draft"));
+                }
             }
         }
         for d in open {
@@ -334,15 +368,33 @@ impl App {
         }
         let changed = was != (p.staged.len(), p.order.len(), p.gone.len());
         let cur = p.cur.clone();
+        let mut last = Vec::new();
+        let mut said = Vec::new();
         if !swaps.is_empty() {
             let (note, was) = self.tell_swaps(swaps);
-            p.notes.retain(|n| *n != was);
             if !was.is_empty() && self.copied.contains(&was) {
                 self.copied = self.copied.replace(&was, &note);
-            } else if !self.copied.is_empty() {
-                self.copied += &format!("; {note}");
+            } else {
+                said.push(note.clone());
             }
-            p.notes.push(note);
+            last.push(p.retell(&was, note));
+        }
+        if !lost.is_empty() {
+            self.lost
+                .retain(|(id, _)| !lost.iter().any(|(d, _)| d.id == *id));
+            changes.insert(0, lost_picks(&lost));
+        }
+        if last.is_empty() && changes.is_empty() {
+            p.notes.append(&mut notes);
+        }
+        changes.append(&mut notes);
+        last.extend_from_slice(&changes);
+        said.extend(changes);
+        if !self.copied.is_empty() && !said.is_empty() {
+            self.copied += &format!("; {}", said.join("; "));
+        }
+        if !last.is_empty() {
+            p.notes.push(last.join("; "));
         }
         self.p = Some(p);
         self.remember();
@@ -514,7 +566,7 @@ impl App {
         }
         if !swaps.is_empty() {
             let (note, was) = self.tell_swaps(swaps);
-            p.notes.retain(|n| *n != was);
+            let note = p.retell(&was, note);
             p.notes.push(note);
         }
         self.p = Some(p);
@@ -793,7 +845,7 @@ impl App {
             } else {
                 format!("{id} closed: your picked {label} was not sent")
             };
-            self.lost.push(line);
+            self.lost.push((id, line));
         }
     }
 
@@ -802,7 +854,8 @@ impl App {
         let told = self.glance.holds(self.now());
         let mut swaps = std::mem::take(&mut self.lost_swaps);
         swaps.retain(|(old, _)| !told || !self.glance.told(old));
-        let mut lost = std::mem::take(&mut self.lost);
+        let lost = std::mem::take(&mut self.lost).into_iter();
+        let mut lost: Vec<String> = lost.map(|(_, line)| line).collect();
         if !swaps.is_empty() {
             lost.push(self.tell_swaps(swaps).0);
         }

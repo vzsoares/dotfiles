@@ -487,8 +487,8 @@ pub(crate) struct App {
     unmarked: Option<Unmarked>,
     /// The round changed under the review note box: a submit would miss it.
     changed_under_note: bool,
-    /// Lines on dropped picks, said once nothing is in flight.
-    lost: Vec<String>,
+    /// Lines on dropped picks by ID, said once nothing is in flight.
+    lost: Vec<(String, String)>,
     /// The same for picks whose ask was replaced, as (old, new).
     lost_swaps: Vec<(String, String)>,
     /// The ids of the send in flight, which reports on them itself.
@@ -1043,7 +1043,12 @@ impl App {
         };
         if !lost.is_empty() {
             // Keep what this update said; an older line may still claim the pick.
-            let event = self.event();
+            // The session screen shows its events beside this line.
+            let event = if self.p.is_some() {
+                self.event()
+            } else {
+                String::new()
+            };
             let now = [&self.flash.text, &self.copied, &event];
             let new = now
                 .into_iter()
