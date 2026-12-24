@@ -788,7 +788,8 @@ impl App {
         Watch {
             ids,
             task: self.thread.task.clone(),
-            closed: self.dl_all,
+            // The shown entry may close under the reader.
+            closed: self.dl_all || self.scr == Screen::DeliveryEntry,
         }
     }
 

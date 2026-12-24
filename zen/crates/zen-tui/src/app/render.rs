@@ -1075,24 +1075,42 @@ impl App {
                 ..Frame::default()
             };
         }
-        let items: Vec<_> = es.iter().map(|e| item(e.line(self.now()), "")).collect();
-        let mut body = menu(&items, self.cursor, items.len(), self.w);
-        for (i, (l, e)) in body.iter_mut().zip(&es).enumerate() {
-            let st = match (e.is_open(), e.kind.as_str()) {
-                _ if i == self.cursor => continue,
-                (false, _) => FAINT,
-                (true, "lost") => FAIL,
-                _ => continue,
+        let (mut body, mut at) = (Vec::new(), None);
+        let room = self.w.saturating_sub(2).max(1);
+        for (i, e) in es.iter().enumerate() {
+            let (lead, st) = match (e.is_open(), e.kind.as_str()) {
+                _ if i == self.cursor => ("› ", CURSOR),
+                (false, _) => ("  ", FAINT),
+                (true, "lost") => ("  ", FAIL),
+                _ => ("  ", PLAIN),
             };
-            *l = std::mem::take(l).patch_style(st);
-            for s in &mut l.spans {
-                s.style = st;
+            if i == self.cursor {
+                at = Some(body.len());
+            }
+            // A closed row wraps until how it closed and who was involved show.
+            let rows = if e.is_open() {
+                1
+            } else {
+                wrap(&e.head(self.now()), room, "").len().max(1)
+            };
+            let mut text = wrap(&e.line(self.now()), room, "");
+            if rows == 1 {
+                text = vec![e.line(self.now())];
+            } else if text.len() > rows {
+                text.truncate(rows);
+                if let Some(last) = text.last_mut() {
+                    *last = clip(&format!("{last} …"), room);
+                }
+            }
+            for (n, t) in text.iter().enumerate() {
+                let lead = if n == 0 { lead } else { "  " };
+                body.push(line(format!("{lead}{}", clip(t, room)), st));
             }
         }
         Frame {
             top,
             body,
-            cur: Some(self.cursor),
+            cur: at,
             help: true,
             ..Frame::default()
         }

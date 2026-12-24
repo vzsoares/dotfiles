@@ -1123,10 +1123,10 @@ fn a_returned_message_is_neither_failed_nor_resent() {
         .remove(0);
     // Its recipient is down, and it still says it was returned.
     refused(&s, &id, "returned to w at 11:51, never typed in");
-    assert_eq!(s.rows(LOG), ["1 held resolved returned to w"]);
+    assert_eq!(s.rows(LOG), ["1 lost resolved returned to w"]);
     // The notice waiting for its busy sender is no problem either.
     s.run("s1", &["delivery", "scan"]);
-    assert_eq!(s.rows(LOG), ["1 held resolved returned to w"]);
+    assert_eq!(s.rows(LOG), ["1 lost resolved returned to w"]);
     assert_eq!(s.lines("sends"), [""; 0]);
     // The sender ended before reading the notice: that one is lost.
     state
@@ -1135,7 +1135,7 @@ fn a_returned_message_is_neither_failed_nor_resent() {
     s.run("s1", &["delivery", "scan"]);
     assert_eq!(
         s.rows(LOG),
-        ["1 held resolved returned to w", "2 lost open "]
+        ["1 lost resolved returned to w", "2 lost open "]
     );
 }
 

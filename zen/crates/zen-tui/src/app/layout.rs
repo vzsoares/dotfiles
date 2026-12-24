@@ -66,7 +66,13 @@ impl super::App {
             } else {
                 &[]
             };
-            let hidden: &[&str] = if self.no_resend(s) { &["r", "R"] } else { &[] };
+            let hidden: &[&str] = if self.no_dismiss(s) {
+                &["r", "R", "x"]
+            } else if self.no_resend(s) {
+                &["r", "R"]
+            } else {
+                &[]
+            };
             return footer_lines(s, self.w, scroll, extra, hidden);
         }
         let mut keys = self.list_keys();
@@ -74,6 +80,12 @@ impl super::App {
             keys.extend(scroll_keys(s).iter().map(|k| (*k, 8)));
         }
         vec![paint_keys(&fit_keys(keys, self.w))]
+    }
+
+    /// Whether a Delivery screen has no open entry to act on.
+    pub(super) fn no_dismiss(&self, s: Screen) -> bool {
+        matches!(s, Screen::Delivery | Screen::DeliveryEntry)
+            && !self.cursor_entry().is_some_and(|e| e.is_open())
     }
 
     /// Whether a Delivery screen's entry has nothing r or R could resend.
@@ -701,6 +713,15 @@ fn help_text(s: Screen) -> &'static str {
 pub(super) fn help_tail(s: Screen) -> &'static str {
     let t = help_text(s);
     t.rmatch_indices(' ').nth(2).map_or(t, |(i, _)| &t[i + 1..])
+}
+
+/// The help of a Delivery screen with no open entry to act on.
+pub(super) fn closed_help(s: Screen) -> &'static str {
+    if s == Screen::Delivery {
+        "agent-manager delivery problems, newest first. enter shows one in full; a shows or hides the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+    } else {
+        "This entry is closed: nothing is left to do. J/K scroll."
+    }
 }
 
 /// The help of a Delivery screen whose entry cannot be resent.

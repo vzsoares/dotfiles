@@ -67,7 +67,7 @@ impl Entry {
     }
 
     /// Closed because the message was withdrawn, returned or replaced.
-    fn withdrawn(&self) -> bool {
+    pub fn withdrawn(&self) -> bool {
         [WITHDRAWN, RETURNED, REPLACED]
             .iter()
             .any(|p| self.resolution.starts_with(p))
@@ -90,15 +90,7 @@ impl Entry {
     /// A closed one leads with how and when it closed, where a clipped row
     /// still shows it.
     pub fn line(&self, at: DateTime<Utc>) -> String {
-        let mut parts = vec![
-            if self.is_open() {
-                self.kind_text()
-            } else {
-                self.how_closed(at)
-            },
-            format!("{} → {}", self.sender, self.recipient()),
-            age(self.when(), at),
-        ];
+        let mut parts = vec![self.head(at)];
         if !self.reason.is_empty() && !self.withdrawn() {
             parts.push(self.reason.clone());
         }
@@ -107,6 +99,17 @@ impl Entry {
             parts.push(format!("“{preview}”"));
         }
         parts.join(" · ")
+    }
+
+    /// The part of [`Entry::line`] a closed row never clips.
+    pub fn head(&self, at: DateTime<Utc>) -> String {
+        let how = if self.is_open() {
+            self.kind_text()
+        } else {
+            self.how_closed(at)
+        };
+        let to = self.recipient();
+        format!("{how} · {} → {to} · {}", self.sender, age(self.when(), at))
     }
 }
 
@@ -173,12 +176,11 @@ fn withdrawal(w: Withdrawn) -> (&'static str, Option<DateTime<Utc>>) {
         Withdrawn::Replaced(t) => (REPLACED, t),
     }
 }
-/// Closes a withdrawn message's entry as of the withdrawal; "lost" would read
-/// as a failure.
+/// Closes a withdrawn message's entry as of the withdrawal.
 fn close_withdrawn(ib: &Inbox, w: Withdrawn, source: &str, source_id: &str) -> Result<()> {
     let (words, at) = withdrawal(w);
     ib.exec(
-        "UPDATE delivery_log SET kind=CASE kind WHEN 'lost' THEN 'held' ELSE kind END, state='resolved', resolution=?1 || sender, closed_at=?2, last_seen=?3 WHERE state='open' AND source=?4 AND source_id=?5",
+        "UPDATE delivery_log SET state='resolved', resolution=?1 || sender, closed_at=?2, last_seen=?3 WHERE state='open' AND source=?4 AND source_id=?5",
         params![words, at.map_or_else(stamp, stamp_of), stamp(), source, source_id],
     )?;
     Ok(())

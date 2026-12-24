@@ -151,6 +151,12 @@ impl App {
         match k {
             "esc" | "q" if self.scr == Screen::DeliveryEntry => {
                 self.scr = Screen::Delivery;
+                // The rows may have changed while the entry was read.
+                let id = self.dl_entry;
+                let at = self.delivery_shown().iter().position(|e| e.id == id);
+                self.cursor = at.unwrap_or(self.cursor);
+                self.clamp_cursor();
+                self.reload();
                 self.hush();
             }
             "esc" | "q" => {
@@ -163,6 +169,7 @@ impl App {
                     self.dl_entry = e.id;
                     self.scr = Screen::DeliveryEntry;
                     self.hush();
+                    self.reload();
                 }
             }
             "a" => {
@@ -214,7 +221,10 @@ pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
             &" ".repeat(10),
         ));
     };
-    field("kind", &e.kind_text());
+    // "lost" beside a withdrawal would read as a failure.
+    if !e.withdrawn() {
+        field("kind", &e.kind_text());
+    }
     if e.is_open() {
         field("state", &e.state);
     } else {

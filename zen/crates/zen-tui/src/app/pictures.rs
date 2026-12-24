@@ -213,7 +213,9 @@ impl App {
 
     /// The screen's ? help, with the `o` line when its item has pictures.
     pub(super) fn help_for(&self, s: Screen) -> Vec<String> {
-        let mut out = if self.no_resend(s) {
+        let mut out = if self.no_dismiss(s) {
+            crate::line::wrap(super::layout::closed_help(s), self.w, "")
+        } else if self.no_resend(s) {
             crate::line::wrap(super::layout::no_resend_help(s), self.w, "")
         } else {
             super::layout::help_lines(s, self.w)
