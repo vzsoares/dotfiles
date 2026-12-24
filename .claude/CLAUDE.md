@@ -48,6 +48,16 @@ and must work on the first try:
   with ` \` continuations (one flag or pipe stage per line). The terminal
   hard-wraps longer lines and the copy pastes broken.
 
+# Shell commands and deletes
+
+- Write shell that bash and zsh both read: no zsh-only expansion flags such as
+  `${(f)x}` or `${(k)x}`, and no nested `${${x}}`.
+- `rm` goes alone in its own call with a literal absolute path: no `$VAR`,
+  `$(...)`, glob or `bash -c` on that line. Run the substitution first, print the
+  paths, then remove the printed paths.
+- Never work around a flagged delete by splitting it, wrapping it in a script or
+  reissuing it through another tool. If the check still asks, it waits for me.
+
 # Code comments
 
 - Comments are objective and minimal: state only what the code cannot show
