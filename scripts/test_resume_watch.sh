@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # Tests for scripts/resume-watch.sh. Run with:  bash scripts/test_resume_watch.sh
 # agent-manager and claude are stubs on PATH; the real ones are never called.
+# ZEN_BIN=<zen> runs the same cases against the binary.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WATCH="$HERE/resume-watch.sh"
+WATCH=(bash "$HERE/resume-watch.sh")
+[ -z "${ZEN_BIN:-}" ] || WATCH=("$ZEN_BIN" resume-watch)
+# The loop (it sleeps in-process in the binary) and the refused switch are the
+# script's own.
+script_only() { [ -z "${ZEN_BIN:-}" ]; }
 TMP="$(mktemp -d)"
 FAILS=0
 
@@ -94,27 +99,27 @@ scans() { grep -c '^delivery scan$' "$STUB_DIR/inbox" 2>/dev/null || echo 0; }
 
 LIMIT_SCREEN="You've hit your usage limit. Your limit will reset at 3pm."
 
-bash "$WATCH" --help | grep -q '^usage: zen-resume-watch'
+"${WATCH[@]}" --help | grep -q '^usage: zen-resume-watch'
 check "--help prints usage" $?
-bash "$WATCH" --bogus >/dev/null 2>&1
+"${WATCH[@]}" --bogus >/dev/null 2>&1
 if [ $? = 2 ]; then ok "unknown flag exits 2"; else bad "unknown flag exits 2"; fi
 
 reset
 echo '{"sessions":[{"id":"c1","name":"chief","tool":"claude","running":false,"archived":false}]}' >"$STUB_DIR/sessions.json"
-bash "$WATCH" --once >/dev/null
+"${WATCH[@]}" --once >/dev/null
 if [ "$(calls)" = "revive c1" ]; then ok "dead chief is revived"; else bad "dead chief is revived"; fi
 
 reset
 echo '[{"id":"c1","name":"chief","tool":"claude","running":false,"archived":true},
 {"id":"c2","name":"chief","tool":"claude","running":true,"archived":false},
 {"id":"w1","name":"worker","tool":"claude","running":false,"archived":false}]' >"$STUB_DIR/sessions.json"
-bash "$WATCH" --once >/dev/null
+"${WATCH[@]}" --once >/dev/null
 if [ -z "$(calls)" ]; then ok "archived, live and non-chief sessions are left alone"; else bad "archived, live and non-chief sessions are left alone"; fi
 
 reset
 echo '[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false}]' >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
-bash "$WATCH" --once >"$TMP/out"
+"${WATCH[@]}" --once >"$TMP/out"
 if [ -z "$(calls)" ] && grep -q 'probe passed' "$TMP/out"; then ok "limit screen with a passing probe sends nothing"; else bad "limit screen with a passing probe sends nothing"; fi
 
 reset
@@ -122,7 +127,7 @@ echo '[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":fals
 {"id":"w2","name":"worker","tool":"claude","running":true,"archived":false}]' >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 echo "all quiet" >"$STUB_DIR/screen-w2"
-STUB_PROBE_FAILS=2 bash "$WATCH" --once >/dev/null
+STUB_PROBE_FAILS=2 "${WATCH[@]}" --once >/dev/null
 if [ "$(calls)" = "send w1 The Claude usage limit has reset. Continue exactly where you left off." ]; then ok "failing then passing probe resumes only the limited session"; else bad "failing then passing probe resumes only the limited session"; fi
 
 SEND="send w1 The Claude usage limit has reset. Continue exactly where you left off."
@@ -137,7 +142,7 @@ late() { # $1 = probe, $2 = w2's last transcript line
 	echo "$TWO" >"$STUB_DIR/sessions.json"
 	echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 	echo "all quiet" >"$STUB_DIR/screen-w2"
-	STUB_PROBE_FAILS=2 STUB_LATE_AT=$1 STUB_LATE_STOP=$2 bash "$WATCH" --once >/dev/null
+	STUB_PROBE_FAILS=2 STUB_LATE_AT=$1 STUB_LATE_STOP=$2 "${WATCH[@]}" --once >/dev/null
 }
 for at in 1 2; do
 	late "$at" "$STOPPED"
@@ -160,7 +165,7 @@ for text in "You've hit your 5-hour limit · resets 4pm (America/Sao_Paulo)" \
 	rm -f "$HOME"/.claude/projects/p/*.jsonl
 	echo "$ONE" >"$STUB_DIR/sessions.json"
 	echo "$text" >"$STUB_DIR/screen-w1"
-	STUB_PROBE_FAILS=1 bash "$WATCH" --once >/dev/null
+	STUB_PROBE_FAILS=1 "${WATCH[@]}" --once >/dev/null
 	if [ "$(calls)" = "$SEND" ]; then ok "resumes on: $text"; else bad "resumes on: $text"; fi
 done
 
@@ -169,13 +174,13 @@ reset
 echo "$ONE" >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 echo "$QUOTED" >"$HOME/.claude/projects/p/c-w1.jsonl"
-STUB_PROBE_FAILS=1 bash "$WATCH" --once >"$TMP/out"
+STUB_PROBE_FAILS=1 "${WATCH[@]}" --once >"$TMP/out"
 if [ -z "$(calls)" ] && [ ! -s "$TMP/out" ] && [ ! -e "$STUB_DIR/probes" ]; then ok "a screen only quoting the limit is no limited session"; else bad "a screen only quoting the limit is no limited session"; fi
 reset
 echo "$ONE" >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 echo "$STOPPED" >"$HOME/.claude/projects/p/c-w1.jsonl"
-STUB_PROBE_FAILS=1 bash "$WATCH" --once >/dev/null
+STUB_PROBE_FAILS=1 "${WATCH[@]}" --once >/dev/null
 if [ "$(calls)" = "$SEND" ]; then ok "a screen and transcript both stopped are resumed"; else bad "a screen and transcript both stopped are resumed"; fi
 rm -f "$HOME"/.claude/projects/p/*.jsonl
 
@@ -194,15 +199,17 @@ model_limit() { # $1 = hours since the stop, $2 = the error text
 	stop_at "$1" "$2"
 }
 export ZEN_RESUME_STATE="$TMP/watch-state"
+export TZ=America/Sao_Paulo
 
 model_limit 0 "You've hit your Opus 5.6 limit · resets $(clock 2) (America/Sao_Paulo)"
-bash "$WATCH" --once >"$TMP/out"
+"${WATCH[@]}" --once >"$TMP/out"
 if [ -z "$(calls)" ] && grep -q 'w1 stopped on a limit the probe does not see; it resets at .*: resuming then' "$TMP/out" \
 	&& ! grep -q ignored "$TMP/out" && grep -q '^w1 ' "$ZEN_RESUME_STATE/waiting"; then ok "a model limit waits for its reset time"; else bad "a model limit waits for its reset time"; fi
 # Due: sent once, and not again.
+stop_at 3 "You've hit your Opus 5.6 limit · resets $(clock -2) (America/Sao_Paulo)"
 echo "w1 1" >"$ZEN_RESUME_STATE/waiting"
-bash "$WATCH" --once >/dev/null
-bash "$WATCH" --once >/dev/null
+"${WATCH[@]}" --once >/dev/null
+"${WATCH[@]}" --once >/dev/null
 if [ "$(calls)" = "$SEND" ]; then ok "a due wait is sent once"; else bad "a due wait is sent once"; fi
 
 reset
@@ -210,33 +217,95 @@ echo "$ONE" >"$STUB_DIR/sessions.json"
 echo "all quiet" >"$STUB_DIR/screen-w1"
 echo '{"type":"user","message":{"content":"never mind"}}' >"$HOME/.claude/projects/p/c-w1.jsonl"
 echo "w1 1" >"$ZEN_RESUME_STATE/waiting"
-bash "$WATCH" --once >"$TMP/out"
+"${WATCH[@]}" --once >"$TMP/out"
 if [ -z "$(calls)" ] && grep -q 'w1 moved on since the limit: not messaged' "$TMP/out"; then ok "a due wait for a session that moved on sends nothing"; else bad "a due wait for a session that moved on sends nothing"; fi
 
-model_limit 30 "You've hit your Opus 5.6 limit · resets $(clock -29) (America/Sao_Paulo)"
-bash "$WATCH" --once >/dev/null
-bash "$WATCH" --once >/dev/null
+model_limit 3 "You've hit your Opus 5.6 limit · resets $(clock -2) (America/Sao_Paulo)"
+"${WATCH[@]}" --once >/dev/null
+"${WATCH[@]}" --once >/dev/null
 if [ "$(calls)" = "$SEND" ]; then ok "a reset already past is resumed once"; else bad "a reset already past is resumed once"; fi
 
 model_limit 0 "You've hit your Opus 5.6 limit"
-bash "$WATCH" --once >"$TMP/out"
+"${WATCH[@]}" --once >"$TMP/out"
 echo "You've hit your Opus 5.6 limit (redrawn)" >"$STUB_DIR/screen-w1"
-bash "$WATCH" --once >>"$TMP/out"
+"${WATCH[@]}" --once >>"$TMP/out"
 if [ -z "$(calls)" ] && ! grep -q ignored "$TMP/out" \
 	&& [ "$(grep -c 'w1 stopped on a limit the probe does not see and shows no reset time: it needs you' "$TMP/out")" = 1 ]; then ok "a limit with no reset time is said once and not sent"; else bad "a limit with no reset time is said once and not sent"; fi
 
 # The user moves the session on while the limit is waited out.
 model_limit 1 "You've hit your limit"
-STUB_PROBE_FAILS=2 STUB_MOVE_AT=2 bash "$WATCH" --once >"$TMP/out"
+STUB_PROBE_FAILS=2 STUB_MOVE_AT=2 "${WATCH[@]}" --once >"$TMP/out"
 if [ -z "$(calls)" ] && grep -q 'w1 moved on since the limit: not messaged' "$TMP/out"; then ok "a session that moved on during the wait gets nothing"; else bad "a session that moved on during the wait gets nothing"; fi
 # And between a failed send and its retry.
 model_limit 1 "You've hit your limit"
-STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 bash "$WATCH" --once >/dev/null
+STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 "${WATCH[@]}" --once >/dev/null
 echo '{"type":"user","message":{"content":"never mind"}}' >"$HOME/.claude/projects/p/c-w1.jsonl"
 echo "all quiet" >"$STUB_DIR/screen-w1"
-bash "$WATCH" --once >"$TMP/out"
+"${WATCH[@]}" --once >"$TMP/out"
 if [ "$(calls)" = "$SEND" ] && grep -q 'w1 moved on since the limit: not messaged' "$TMP/out"; then ok "a retry for a session that moved on sends nothing"; else bad "a retry for a session that moved on sends nothing"; fi
-unset ZEN_RESUME_STATE
+# Sent but still queued: the transcript has not moved, the screen has.
+model_limit 3 "You've hit your Opus 5.6 limit · resets $(clock -2) (America/Sao_Paulo)"
+bash_run() { "${WATCH[@]}" --once >>"$TMP/out"; }
+: >"$TMP/out"
+for n in 1 2 3 4; do
+	echo "You've hit your Opus 5.6 limit (screen $n)" >"$STUB_DIR/screen-w1"
+	bash_run
+done
+if [ "$(calls)" = "$SEND" ]; then ok "one stop is answered once"; else bad "one stop is answered once"; fi
+
+# After a confirmed wait only a model limit still waits for its printed time.
+for text in "5-hour limit" "session limit" "weekly limit" "usage limit" "limit"; do
+	model_limit 0 "You've hit your $text · resets $(clock 2) (America/Sao_Paulo)"
+	STUB_PROBE_FAILS=1 "${WATCH[@]}" --once >/dev/null
+	if [ "$(calls)" = "$SEND" ]; then ok "after a wait: $text is resumed at once"; else bad "after a wait: $text is resumed at once"; fi
+done
+model_limit 0 "You've hit your Opus 5.6 limit · resets $(clock 2) (America/Sao_Paulo)"
+STUB_PROBE_FAILS=1 "${WATCH[@]}" --once >"$TMP/out"
+if [ -z "$(calls)" ] && grep -q 'resuming then' "$TMP/out"; then ok "after a wait: a model limit still waits"; else bad "after a wait: a model limit still waits"; fi
+
+# A stop from long ago is named once and left alone.
+for text in "Opus 5.6 limit · resets $(clock -20) (America/Sao_Paulo)" "Opus 5.6 limit" "5-hour limit · resets $(clock -20)"; do
+	model_limit 30 "You've hit your $text"
+	: >"$TMP/out"
+	bash_run
+	echo "You've hit your limit (redrawn)" >"$STUB_DIR/screen-w1"
+	STUB_PROBE_FAILS=1 bash_run
+	if [ -z "$(calls)" ] && [ "$(grep -c 'w1 stopped 30h ago, not resumed: it needs you' "$TMP/out")" = 1 ]; then ok "an old stop is not resumed: $text"; else bad "an old stop is not resumed: $text"; fi
+done
+
+# A due wait looks again: a newer stop is waited for.
+model_limit 0 "You've hit your Opus 5.6 limit · resets $(clock 2) (America/Sao_Paulo)"
+echo "all quiet" >"$STUB_DIR/screen-w1"
+mkdir -p "$ZEN_RESUME_STATE"
+echo "w1 1" >"$ZEN_RESUME_STATE/waiting"
+"${WATCH[@]}" --once >"$TMP/out"
+if [ -z "$(calls)" ] && grep -q 'resuming then' "$TMP/out" && grep -q '^w1 ..' "$ZEN_RESUME_STATE/waiting"; then ok "a due wait waits again for a newer stop"; else bad "a due wait waits again for a newer stop"; fi
+
+# A time in another zone than this machine's cannot be read.
+model_limit 0 "You've hit your Opus 5.6 limit · resets $(clock 2) (Europe/Paris)"
+: >"$TMP/out"
+bash_run
+echo "You've hit your limit (redrawn)" >"$STUB_DIR/screen-w1"
+bash_run
+if [ -z "$(calls)" ] && [ "$(grep -c "w1 stopped on a limit that resets on Europe/Paris time, not this machine's: it needs you" "$TMP/out")" = 1 ]; then ok "a reset time in another zone needs the user"; else bad "a reset time in another zone needs the user"; fi
+
+# Stamped just after its own reset minute: already reset, not tomorrow's.
+model_limit 0 "You've hit your Opus 5.6 limit · resets $(clock -0.05) (America/Sao_Paulo)"
+"${WATCH[@]}" --once >/dev/null
+if [ "$(calls)" = "$SEND" ]; then ok "a stop stamped after its reset minute is resumed"; else bad "a stop stamped after its reset minute is resumed"; fi
+
+# The time shown is the reset time; one daylight saving skips moves an hour on.
+# $1 = stamp, $2 = text's time, $3 = shown, $4 = the reset as UTC.
+shown() {
+	model_limit 0 "x"
+	echo "{\"type\":\"assistant\",\"isApiErrorMessage\":true,\"error\":\"rate_limit\",\"timestamp\":\"$1\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"You've hit your Opus 5.6 limit · resets $2\"}]}}" >"$HOME/.claude/projects/p/c-w1.jsonl"
+	"${WATCH[@]}" --once >"$TMP/out"
+	due=$(python3 -c 'import datetime,sys; print(int(datetime.datetime.fromisoformat(sys.argv[1]).timestamp())+60)' "$4")
+	if grep -q "it resets at $3: resuming then" "$TMP/out" && [ "$(cat "$ZEN_RESUME_STATE/waiting")" = "w1 $due" ]; then ok "the reset shown: $3"; else bad "the reset shown: $3"; fi
+}
+shown 2031-05-06T12:00:00.000Z "4pm (America/Sao_Paulo)" "May 06 16:00" 2031-05-06T19:00:00+00:00
+TZ=America/New_York shown 2031-03-09T05:00:00.000Z "2:30am (America/New_York)" "Mar 09 03:30" 2031-03-09T07:30:00+00:00
+unset ZEN_RESUME_STATE TZ
 rm -f "$HOME"/.claude/projects/p/*.jsonl
 
 RUNNING='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":false}]'
@@ -246,8 +315,8 @@ echo "$RUNNING" >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 export ZEN_RESUME_STATE="$TMP/watch-state"
 rm -rf "$ZEN_RESUME_STATE"
-STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 bash "$WATCH" --once >"$TMP/out1"
-STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 bash "$WATCH" --once >"$TMP/out2"
+STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 "${WATCH[@]}" --once >"$TMP/out1"
+STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 "${WATCH[@]}" --once >"$TMP/out2"
 if grep -q 'could not message w1' "$TMP/out1" && grep -q 'resumed w1' "$TMP/out2" \
 	&& [ "$(calls)" = "$SEND
 $SEND" ] && [ "$(cat "$STUB_DIR/probes")" = 2 ]; then ok "failed send is retried without a new probe"; else bad "failed send is retried without a new probe"; fi
@@ -256,9 +325,9 @@ reset
 echo "$RUNNING" >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 rm -rf "$ZEN_RESUME_STATE"
-STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 bash "$WATCH" --once >/dev/null
+STUB_PROBE_FAILS=1 STUB_SEND_FAILS=1 "${WATCH[@]}" --once >/dev/null
 echo '[{"id":"w9","name":"other","tool":"claude","running":true,"archived":false}]' >"$STUB_DIR/sessions.json"
-STUB_SEND_FAILS=1 bash "$WATCH" --once >"$TMP/out"
+STUB_SEND_FAILS=1 "${WATCH[@]}" --once >"$TMP/out"
 if grep -q 'dropped w1: not running' "$TMP/out" && [ "$(calls)" = "$SEND" ]; then ok "pending id that stopped running is dropped"; else bad "pending id that stopped running is dropped"; fi
 
 reset
@@ -266,9 +335,9 @@ echo "$RUNNING" >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
 rm -rf "$ZEN_RESUME_STATE"
 export STUB_SEND_FAILS=99
-STUB_PROBE_FAILS=1 bash "$WATCH" --once >/dev/null
-for _ in 1 2 3; do bash "$WATCH" --once >>"$TMP/out3"; done
-bash "$WATCH" --once >>"$TMP/out3"
+STUB_PROBE_FAILS=1 "${WATCH[@]}" --once >/dev/null
+for _ in 1 2 3; do "${WATCH[@]}" --once >>"$TMP/out3"; done
+"${WATCH[@]}" --once >>"$TMP/out3"
 if [ "$(grep -c 'giving up on w1' "$TMP/out3")" = 1 ] && [ "$(calls | wc -l | tr -d ' ')" = 4 ]; then ok "gives up after 3 retries and sends nothing more"; else bad "gives up after 3 retries and sends nothing more"; fi
 unset STUB_SEND_FAILS ZEN_RESUME_STATE
 
@@ -276,23 +345,24 @@ IDLE='[{"id":"w1","name":"worker","tool":"claude","running":true,"archived":fals
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
-STUB_ROTATE_OUT="12:00 rotated orchestrator" bash "$WATCH" --once >"$TMP/out"
+STUB_ROTATE_OUT="12:00 rotated orchestrator" "${WATCH[@]}" --once >"$TMP/out"
 if [ "$(ticks)" = "tick probes=0" ] && grep -qx '12:00 rotated orchestrator' "$TMP/out"; then ok "--once runs zen-rotate tick once and shows its output"; else bad "--once runs zen-rotate tick once and shows its output"; fi
 
+if script_only; then
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
-STUB_PASSES=3 bash "$WATCH" >/dev/null
+STUB_PASSES=3 "${WATCH[@]}" >/dev/null
 if [ "$(ticks | wc -l | tr -d ' ')" = 3 ] && [ "$(cat "$STUB_DIR/sleeps")" = 3 ]; then ok "the loop ticks once per minute pass"; else bad "the loop ticks once per minute pass"; fi
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
 echo "$LIMIT_SCREEN" >"$STUB_DIR/screen-w1"
-STUB_PROBE_FAILS=3 bash "$WATCH" --once >/dev/null
+STUB_PROBE_FAILS=3 "${WATCH[@]}" --once >/dev/null
 if [ "$(ticks)" = "tick probes=4" ]; then ok "no tick while a confirmed limit is waited out"; else bad "no tick while a confirmed limit is waited out"; fi
 
 reset
 echo '{"sessions":[{"id":"c1","name":"chief","tool":"claude","running":false,"archived":false}]}' >"$STUB_DIR/sessions.json"
-STUB_ROTATE_FAIL=1 STUB_PASSES=2 bash "$WATCH" >"$TMP/out"
+STUB_ROTATE_FAIL=1 STUB_PASSES=2 "${WATCH[@]}" >"$TMP/out"
 rc=$?
 if [ "$rc" = 0 ] && [ "$(grep -c 'zen-rotate tick failed (exit 1): zen-rotate: boom$' "$TMP/out")" = 2 ] \
 	&& [ "$(calls)" = "revive c1" ]; then ok "a failing tick prints one line per pass and the loop goes on"; else bad "a failing tick prints one line per pass and the loop goes on"; fi
@@ -300,7 +370,7 @@ if [ "$rc" = 0 ] && [ "$(grep -c 'zen-rotate tick failed (exit 1): zen-rotate: b
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
 mv "$TMP/bin/zen-rotate" "$TMP/zen-rotate.off"
-PATH="$TMP/bin:/usr/bin:/bin" bash "$WATCH" --once >"$TMP/out"
+PATH="$TMP/bin:/usr/bin:/bin" "${WATCH[@]}" --once >"$TMP/out"
 rc=$?
 mv "$TMP/zen-rotate.off" "$TMP/bin/zen-rotate"
 if [ "$rc" = 0 ] && [ "$(grep -c 'zen-rotate tick failed (exit 127)' "$TMP/out")" = 1 ] \
@@ -308,17 +378,17 @@ if [ "$rc" = 0 ] && [ "$(grep -c 'zen-rotate tick failed (exit 127)' "$TMP/out")
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
-bash "$WATCH" --once >"$TMP/out"
+"${WATCH[@]}" --once >"$TMP/out"
 if [ "$(scans)" = 1 ] && [ ! -s "$TMP/out" ]; then ok "--once runs one quiet delivery scan"; else bad "--once runs one quiet delivery scan"; fi
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
-STUB_PASSES=11 bash "$WATCH" >/dev/null
+STUB_PASSES=11 "${WATCH[@]}" >/dev/null
 if [ "$(scans)" = 3 ] && [ "$(ticks | wc -l | tr -d ' ')" = 11 ]; then ok "the loop scans deliveries every 5th pass"; else bad "the loop scans deliveries every 5th pass ($(scans) scans)"; fi
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
-STUB_INBOX_FAIL=1 STUB_PASSES=6 bash "$WATCH" >"$TMP/out"
+STUB_INBOX_FAIL=1 STUB_PASSES=6 "${WATCH[@]}" >"$TMP/out"
 rc=$?
 if [ "$rc" = 0 ] && [ "$(grep -c 'zen-inbox delivery scan failed (exit 4): zen-inbox: db unavailable$' "$TMP/out")" = 2 ] \
 	&& [ "$(ticks | wc -l | tr -d ' ')" = 6 ]; then ok "a failing scan prints one line and the loop goes on"; else bad "a failing scan prints one line and the loop goes on"; fi
@@ -326,7 +396,7 @@ if [ "$rc" = 0 ] && [ "$(grep -c 'zen-inbox delivery scan failed (exit 4): zen-i
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
 mv "$TMP/bin/zen-inbox" "$TMP/zen-inbox.off"
-PATH="$TMP/bin:/usr/bin:/bin" bash "$WATCH" --once >"$TMP/out"
+PATH="$TMP/bin:/usr/bin:/bin" "${WATCH[@]}" --once >"$TMP/out"
 rc=$?
 mv "$TMP/zen-inbox.off" "$TMP/bin/zen-inbox"
 if [ "$rc" = 0 ] && [ "$(grep -c 'zen-inbox delivery scan failed (exit 127)' "$TMP/out")" = 1 ] \
@@ -334,13 +404,14 @@ if [ "$rc" = 0 ] && [ "$(grep -c 'zen-inbox delivery scan failed (exit 127)' "$T
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"
-STUB_LIMIT_SWITCH=true bash "$WATCH" --once >"$TMP/out"
+STUB_LIMIT_SWITCH=true "${WATCH[@]}" --once >"$TMP/out"
 if grep -q 'shell fallback offers no Codex switch' "$TMP/out"; then ok "a true limit_switch is named, not ignored"; else bad "a true limit_switch is named, not ignored"; fi
 
 reset
 rc=0
-bash "$WATCH" switch w1 >"$TMP/out" 2>&1 || rc=$?
+"${WATCH[@]}" switch w1 >"$TMP/out" 2>&1 || rc=$?
 if [ "$rc" = 1 ] && grep -q 'not in this shell fallback' "$TMP/out" && [ -z "$(calls)" ]; then ok "switch is refused and runs nothing"; else bad "switch is refused and runs nothing"; fi
+fi
 
 echo
 if [ "$FAILS" = 0 ]; then

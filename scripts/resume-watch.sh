@@ -148,10 +148,8 @@ retry_pending() {
 	while read -r id n; do
 		if ! printf '%s\n' "$running" | grep -qxF "$id"; then
 			echo "$(stamp) dropped $id: not running"
-		elif only_quotes_limit "$id"; then
-			echo "$(stamp) $id moved on since the limit: not messaged"
-		elif send_continue "$id"; then
-			echo "$(stamp) resumed $id"
+		elif attempt "$id" </dev/null; then
+			:
 		elif [ $((n + 1)) -ge "$MAX_RETRIES" ]; then
 			echo "$(stamp) giving up on $id"
 		else
@@ -162,8 +160,10 @@ retry_pending() {
 }
 
 # What the session's transcript says, tab separated: "none" (no transcript),
-# "moved" (it does not end on a limit stop) or "stopped", then the epoch and
-# time to resume at ("-" when the error names none) and the stop's timestamp.
+# "moved" (it does not end on a limit stop) or "stopped" with: the epoch to
+# send at, the reset time shown, the stop's timestamp, 1 for one model's limit,
+# the stop's epoch, the epoch its age counts from, and another machine's zone.
+# "-" for what there is none of.
 limit_stop() {
 	agent-manager sessions --json 2>/dev/null | python3 -I -c '
 import datetime as dt, glob, json, os, re, sys
@@ -190,27 +190,41 @@ if stop is None:
 content = (stop.get("message") or {}).get("content") or [{}]
 text = content if isinstance(content, str) else content[0].get("text", "")
 stamp = stop.get("timestamp") or "-"
-due = shown = "-"
-m = re.search(r"\bresets?(?:\s+at)?\s+(?:([A-Z][a-z]{2}) (\d{1,2}) at )?(\d{1,2})(?::(\d{2}))?\s*([ap])m", text)
-if m and stamp != "-":
-    at = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+due = shown = since = ref = zone = "-"
+words = re.search(r"hit your ((?:\S+ ){0,3})limit", text, re.I)
+model = int(bool(words) and words[1].strip().lower() not in ("", "5-hour", "session", "weekly", "usage"))
+at = None
+if stamp != "-":
+    at = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    since = ref = int(at.timestamp())
+    at = at.astimezone().replace(tzinfo=None)
+m = re.search(r"\bresets?(?:\s+at)?\s+(?:([A-Z][a-z]{2}) (\d{1,2}) at )?(\d{1,2})(?::(\d{2}))?\s*([ap])m(?:\s*\(([^)]+)\))?", text)
+if m and at:
+    local = os.environ.get("TZ", "").lstrip(":") or os.path.realpath("/etc/localtime").partition("zoneinfo/")[2]
     months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     hour = int(m[3]) % 12 + (12 if m[5] == "p" else 0)
     try:
-        if m[1]:
-            t = dt.datetime(at.year, months.index(m[1]) + 1, int(m[2]), hour, int(m[4] or 0))
-            if t < at - dt.timedelta(days=1):
-                t = t.replace(year=t.year + 1)
+        if m[6] and m[6] != local:
+            zone = m[6]
         else:
-            t = at.replace(hour=hour, minute=int(m[4] or 0), second=0, microsecond=0)
-            if t <= at:
-                t += dt.timedelta(days=1)
-        # A minute late rather than a second early.
-        due = str(int(t.timestamp()) + 60)
-        shown = t.strftime("%H:%M" if t.date() == dt.date.today() else "%b %d %H:%M")
+            if m[1]:
+                t = dt.datetime(at.year, months.index(m[1]) + 1, int(m[2]), hour, int(m[4] or 0))
+                if t < at - dt.timedelta(days=1):
+                    t = t.replace(year=t.year + 1)
+            else:
+                t = at.replace(hour=hour, minute=int(m[4] or 0), second=0, microsecond=0)
+                # The stop may be stamped just after its own reset minute.
+                if at - t > dt.timedelta(minutes=5):
+                    t += dt.timedelta(days=1)
+            # A time daylight saving skips lands an hour on.
+            ref = int(t.timestamp())
+            t = dt.datetime.fromtimestamp(ref)
+            # A minute late rather than a second early.
+            due = ref + 60
+            shown = t.strftime("%H:%M" if t.date() == dt.date.today() else "%b %d %H:%M")
     except ValueError:
         pass
-print("stopped", due, shown, stamp, sep="\t")
+print("stopped", due, shown, stamp, model, since, ref, zone, sep="\t")
 ' "$1"
 }
 
@@ -219,16 +233,33 @@ only_quotes_limit() {
 	[ "$(limit_stop "$1")" = moved ]
 }
 
-# Sends unless the session has moved on since its limit; a failed send waits.
-resume() {
-	if only_quotes_limit "$1"; then
+# Whether this stop already got its "Continue".
+answered() { # $1 = id, $2 = the stop's timestamp
+	[ "${2:--}" != - ] && grep -qxF "sent $1 $2" "$SEEN"
+}
+
+# Sends once for a stop, and not once the session has moved on. 1 = the send
+# failed.
+attempt() {
+	local state due shown at rest
+	IFS=$'\t' read -r state due shown at rest <<<"$(limit_stop "$1")"
+	if [ "$state" = moved ]; then
 		echo "$(stamp) $1 moved on since the limit: not messaged"
+	elif answered "$1" "$at"; then
+		return 0
 	elif send_continue "$1"; then
 		echo "$(stamp) resumed $1"
+		[ "${at:--}" = - ] || echo "sent $1 $at" >>"$SEEN"
 	else
-		echo "$(stamp) could not message $1"
-		grep -q "^$1 " "$PENDING" || echo "$1 0" >>"$PENDING"
+		return 1
 	fi
+}
+
+# A failed send waits.
+resume() {
+	attempt "$1" && return 0
+	echo "$(stamp) could not message $1"
+	grep -q "^$1 " "$PENDING" || echo "$1 0" >>"$PENDING"
 }
 
 # WAITING lines are "<id> <due epoch>": a reset time still ahead.
@@ -239,26 +270,48 @@ defer() { # $1 = id, $2 = due, $3 = the time shown
 	echo "$(stamp) $1 stopped on a limit the probe does not see; it resets at $3: resuming then"
 }
 
-# What a passed probe means for one session; $2 = 1 after a confirmed wait.
+# Says a line about a stop once.
+tell() { # $1 = id, $2 = the stop's timestamp, $3 = the line
+	grep -qxF "told $1 $2" "$SEEN" && return 0
+	echo "told $1 $2" >>"$SEEN"
+	echo "$(stamp) $1 $3"
+}
+
+# What to do about one limited session; $2 = 1 after a confirmed wait.
 dispose() {
-	local id=$1 waited=$2 state due shown at
-	IFS=$'\t' read -r state due shown at <<<"$(limit_stop "$id")"
-	if [ "$state" = stopped ] && [ "$due" != - ] && [ "$due" -gt "$(date +%s)" ]; then
-		defer "$id" "$due" "$shown"
-	elif [ "$waited" = 1 ] || { [ "$state" = stopped ] && [ "$due" != - ]; }; then
+	local id=$1 waited=$2 state due shown at model since ref zone now
+	IFS=$'\t' read -r state due shown at model since ref zone <<<"$(limit_stop "$id")"
+	case "$state" in
+	stopped) ;;
+	moved)
+		echo "$(stamp) $id moved on since the limit: not messaged"
+		return 0
+		;;
+	*)
+		if [ "$waited" = 1 ]; then resume "$id"; else ignored+=("$id"); fi
+		return 0
+		;;
+	esac
+	answered "$id" "$at" && return 0
+	now=$(date +%s)
+	if [ "$ref" != - ] && [ $((now - ref)) -gt 43200 ]; then
+		tell "$id" "$at" "stopped $(((now - since) / 3600))h ago, not resumed: it needs you"
+	elif [ "$waited" = 1 ] && [ "$model" = 0 ]; then
 		resume "$id"
-	elif [ "$state" = stopped ]; then
-		grep -qxF "told $id $at" "$SEEN" && return 0
-		echo "told $id $at" >>"$SEEN"
-		echo "$(stamp) $id stopped on a limit the probe does not see and shows no reset time: it needs you"
+	elif [ "$zone" != - ]; then
+		tell "$id" "$at" "stopped on a limit that resets on $zone time, not this machine's: it needs you"
+	elif [ "$due" != - ] && [ "$due" -gt "$now" ]; then
+		defer "$id" "$due" "$shown"
+	elif [ "$due" != - ]; then
+		resume "$id"
 	else
-		ignored+=("$id")
+		tell "$id" "$at" "stopped on a limit the probe does not see and shows no reset time: it needs you"
 	fi
 }
 
 resume_waiting() {
 	[ -s "$WAITING" ] || return 0
-	local running id due now
+	local running id due now ignored
 	running=$(sessions_where running)
 	[ -n "$running" ] || return 0
 	now=$(date +%s)
@@ -268,7 +321,11 @@ resume_waiting() {
 		grep -v "^$id " "$WAITING" >"$WAITING.new"
 		mv "$WAITING.new" "$WAITING"
 		if printf '%s\n' "$running" | grep -qxF "$id"; then
-			resume "$id"
+			# Looked at again: a newer stop is waited for.
+			ignored=()
+			dispose "$id" 0
+			# Its transcript is gone: the wait was for a confirmed stop.
+			[ "${#ignored[@]}" -eq 0 ] || resume "$id"
 		else
 			echo "$(stamp) dropped $id: not running"
 		fi
