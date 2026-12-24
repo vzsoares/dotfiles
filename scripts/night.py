@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -98,12 +99,9 @@ NEEDS_WHY = ("parked", "failed", "skipped")
 LEAKED_ENV = ("ZEN_REPORT_LOCKED", "ZEN_REPORT_OUT")
 USAGE_MAX_AGE = 60 * 60
 HOOK = HERE.parent / "git" / "hooks" / "pre-push"
-# Runs the hook's own two functions, without the rest of the hook.
-AGENT_CHECK = r"""
-eval "$(sed -n '/^agent_in() {$/,/^}$/p;/^agent_reason() {$/,/^}$/p' "$1")"
-declare -F agent_in agent_reason >/dev/null || exit 3
-agent_reason
-"""
+# The hook's own agent_in and agent_reason run here, and only while their text
+# hashes to this: after a hook edit, read it and update the pin.
+HOOK_SHA256 = "3df27787ca106f70a7f1a01a6344375f5e281a7bce1c69a6c18f1117476d0067"
 REASONS = ("no_work", "usage_limit", "disk", "none", "unknown")
 ROUTINE = re.compile(r"(report-\d\d|survey|board-sweep|am-prune)-\d{4}")
 NUMBER = re.compile(r"(?<!\d)\d{3,5}(?!\d)")
@@ -738,17 +736,37 @@ def empty_reason(lists: dict[str, Part], limits: Limits) -> str:
 # --------------------------------------------------------------------------- #
 
 
+def hook_functions(hook: str) -> str:
+    """The text of agent_in() and agent_reason(), every definition of each."""
+    text, inside = "", False
+    for line in hook.splitlines(keepends=True):
+        if line.rstrip("\n") in ("agent_in() {", "agent_reason() {"):
+            inside = True
+        if inside:
+            text += line
+            inside = line.rstrip("\n") != "}"
+    return text
+
+
 def agent_reason() -> str | None:
     """Why the caller looks like an agent, by git/hooks/pre-push's rule."""
     try:
+        code = hook_functions(HOOK.read_text())
+        if hashlib.sha256(code.encode()).hexdigest() != HOOK_SHA256:
+            return (
+                f"agent check refused: agent_in/agent_reason in {HOOK} changed; "
+                "read them, then update HOOK_SHA256 in scripts/night.py"
+            )
         done = subprocess.run(
-            ["bash", "-c", AGENT_CHECK, "zen-night", str(HOOK)],
+            ["bash", "-c", f"{code}agent_reason\n"],
             capture_output=True,
             text=True,
             check=False,
             timeout=TOOL_TIMEOUT,
         )
-    except (OSError, subprocess.SubprocessError) as exc:
+    except OSError as exc:
+        return f"agent check failed (HOOK_SHA256 guards {HOOK}): {exc}"
+    except (UnicodeError, subprocess.SubprocessError) as exc:
         return f"agent check failed: {exc}"
     if done.returncode == 1:
         return None
@@ -970,6 +988,9 @@ def start(args: argparse.Namespace) -> int:
         previous = read_state()
         if previous and is_running(previous):
             print("already running")
+            if args.until:
+                kept = hhmm(when(previous["end"]))
+                print(f"--until {args.until} ignored: the shift's end {kept} is kept")
             arm_missing(previous)
             print("\n".join(describe(previous)))
             return missing_line(previous)
@@ -1066,6 +1087,11 @@ def stop(_: argparse.Namespace) -> int:
             for line in failed:
                 print(f"zen-night: {line}", file=sys.stderr)
             print("already stopped" if state else "no shift")
+            if state is None:
+                print(
+                    "zen-night: caffeinate may still hold the machine awake "
+                    "until the end hour"
+                )
             return 1 if failed else 0
         print(f"stopping the shift started {state['start']}")
         return stop_shift(state)
@@ -1089,9 +1115,11 @@ def mark(args: argparse.Namespace) -> int:
         if num not in {str(i) for i in state["open_ids"] or []}:
             tasks, error = answer(open_tasks(), time.monotonic() + DEADLINE)
             if tasks is None:
-                raise NightError(f"cannot tell whether #{num} is open: {error}")
-            if num not in {str(t.get("id")) for t in tasks}:
-                raise NightError(f"#{num} is no open task", 2)
+                print(
+                    f"zen-night: warning: cannot tell whether #{num} is open: {error}"
+                )
+            elif num not in {str(t.get("id")) for t in tasks}:
+                print(f"zen-night: warning: #{num} is on no list; recorded anyway")
         entry: Mark = {"state": args.state, "why": why, "at": now().isoformat()}
         state["marks"][num] = entry
         write_state(state)

@@ -14,6 +14,7 @@ Run with:  uv run scripts/test_night.py
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -40,6 +41,7 @@ night = importlib.util.module_from_spec(_spec)
 sys.modules["night"] = night
 _spec.loader.exec_module(night)
 REAL_AGENT_REASON = night.agent_reason
+REAL_COMMAND_OF = night.command_of
 
 EVENING = "2030-03-04T22:10:00"
 
@@ -1102,16 +1104,21 @@ def test_a_locked_database_at_stop_says_what_to_run(env: Night) -> None:
     assert code == 1 and "run `zen-night report`" in out
 
 
-def test_mark_refuses_what_is_not_an_open_task(env: Night) -> None:
+def test_mark_refuses_only_a_malformed_number(env: Night) -> None:
     env.reply("zen-board check", [task(14)])
     env.begin()
     assert env.run("mark", "14a", "done")[0] == 2
-    assert env.run("mark", "99", "done")[0] == 2
+    code, out = env.run("mark", "#14", "done")
+    assert code == 0 and "warning" not in out
     env.reply("zen-board check", [task(15)])
-    assert env.run("mark", "15", "done")[0] == 0  # opened during the night
-    assert env.run("mark", "#14", "done")[0] == 0  # closed during the night
+    code, out = env.run("mark", "15", "done")  # opened during the night
+    assert code == 0 and "warning" not in out
+    code, out = env.run("mark", "99", "done")
+    assert code == 0 and "warning: #99 is on no list" in out
     env.reply("zen-board check", "", code=1)
-    assert env.run("mark", "99", "done")[0] == 1
+    code, out = env.run("mark", "98", "parked", "login")
+    assert code == 0 and "warning: cannot tell whether #98" in out
+    assert sorted(env.state()["marks"]) == ["14", "15", "98", "99"]
     env.run("stop")
     code, out = env.run("mark", "14", "done")
     assert code == 1 and "stopped" in out
@@ -1161,6 +1168,102 @@ def test_an_answered_ask_is_not_open(env: Night) -> None:
     assert ids(env.round()["new"]) == [13]
     got = json.loads(env.run("report", "--json")[1])
     assert got["asks_waiting"] == 0
+
+
+# --------------------------------------------------------------------------- #
+# the pre-push hook's agent check                                             #
+# --------------------------------------------------------------------------- #
+
+
+def test_the_pin_matches_the_real_hook() -> None:
+    """Fails on a hook edit: read it, then update night.HOOK_SHA256."""
+    text = night.hook_functions((REPO / "git/hooks/pre-push").read_text())
+    assert hashlib.sha256(text.encode()).hexdigest() == night.HOOK_SHA256
+
+
+def check_with_hook(env: Night, tmp_path: Path, text: str | None) -> str | None:
+    hook = tmp_path / "pre-push"
+    if text is not None:
+        hook.write_text(text)
+    env.monkeypatch.setattr(night, "HOOK", hook)
+    for name in night.board.AGENT_ENV:
+        env.monkeypatch.delenv(name, raising=False)
+    return REAL_AGENT_REASON()
+
+
+@pytest.mark.parametrize("text", [None, "", "#!/bin/bash\nexit 0\n"])
+def test_a_missing_or_empty_hook_refuses(
+    env: Night, tmp_path: Path, text: str | None
+) -> None:
+    why = check_with_hook(env, tmp_path, text)
+    assert why is not None and "HOOK_SHA256" in why
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("agent_reason() {\n", "agent_reason() {\n\ttouch MARKER\n"),
+        ("agent_in() {\n", "agent_in() {\n\ta_new_helper\n"),
+        (
+            "# One line per gated ref",
+            "agent_reason() {\n\ttouch MARKER\n\treturn 1\n}\n# One line",
+        ),
+        (
+            "\treturn 1\n}\n\n# One line",
+            "\treturn 1\n} # end\ntouch MARKER\n# One line",
+        ),
+    ],
+)
+def test_a_changed_hook_refuses_and_runs_nothing(
+    env: Night, tmp_path: Path, old: str, new: str
+) -> None:
+    real = (REPO / "git/hooks/pre-push").read_text()
+    assert real.count(old) == 1
+    marker = tmp_path / "ran"
+    text = real.replace(old, new.replace("MARKER", str(marker)))
+    why = check_with_hook(env, tmp_path, text)
+    assert why is not None and "HOOK_SHA256" in why
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("code", [0, 2, 3, 127])
+def test_only_exit_one_means_the_user(env: Night, tmp_path: Path, code: int) -> None:
+    fake = tmp_path / "bash-bin"
+    fake.mkdir()
+    (fake / "bash").write_text(f"#!/bin/sh\nexit {code}\n")
+    (fake / "bash").chmod(0o755)
+    env.monkeypatch.setenv("PATH", f"{fake}:/usr/bin:/bin")
+    assert REAL_AGENT_REASON() is not None
+    (fake / "bash").write_text("#!/bin/sh\nexit 1\n")
+    assert REAL_AGENT_REASON() is None
+
+
+def test_stop_without_state_warns_about_caffeinate(env: Night) -> None:
+    code, out = env.run("stop")
+    assert code == 0 and "caffeinate may still hold" in out
+    path = env.home / ".cache/zen/night/current.json"
+    path.write_text("{broken")
+    code, out = env.run("stop")
+    assert code == 1 and "caffeinate may still hold" in out
+
+
+def test_until_on_a_running_shift_is_said_to_be_ignored(env: Night) -> None:
+    env.begin()
+    code, out = env.run("start")
+    assert code == 0 and "--until" not in out
+    code, out = env.run("start", "--until", "07:00")
+    assert code == 0 and "--until 07:00 ignored" in out and "09:00" in out
+    assert env.state()["end"] == "2030-03-05T09:00:00"
+
+
+def test_command_of_reads_the_real_ps(env: Night) -> None:
+    proc = sleeper()
+    try:
+        assert REAL_COMMAND_OF(proc.pid) == "/bin/sleep 30"
+    finally:
+        proc.kill()
+        proc.wait()
+    assert REAL_COMMAND_OF(proc.pid) == ""
 
 
 # --------------------------------------------------------------------------- #
