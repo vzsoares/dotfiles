@@ -196,6 +196,17 @@ fn on_top(top: &[String], text: &str) -> String {
     parts.filter(|p| !blank(p)).collect::<Vec<_>>().join("\n")
 }
 
+/// The context of `d` with `line` first, but below its force push warnings.
+pub(crate) fn under_warnings(d: &Decision, line: &str) -> String {
+    let force = force_warnings(d);
+    let rest = if force.is_empty() {
+        d.context.clone()
+    } else {
+        split_force(&d.context).1
+    };
+    on_top(&force, &on_top(&[line.to_owned()], &rest))
+}
+
 /// The question a prod-action ask shows.
 pub fn prod_question(p: &ProdAction) -> String {
     if p.action == "run" {

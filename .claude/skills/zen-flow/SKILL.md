@@ -545,7 +545,9 @@ answer line ends `(user ran it; skip your run)` (`show <id> --json`: `confirmed_
 set), and you skip your run. After you ran an approved `--agent-runs` step, call
 `zen-inbox ran <id>`. An ask that only makes sense once an earlier one has run (a test
 of what a deploy installs, the next step of a chain) takes `--after <id>`: the user does
-not see it until that step has run, and you get one message if it never will. A
+not see it until that step has run, and you get one message if it never will. A push,
+deploy or run counts as run once its approval is used: if it failed, withdraw what it
+opened (`zen-inbox withdraw <id>`, `--force` for chief). A
 terminal named `cockpit` in group `chief` runs `zen-inbox watch`: one row per asking
 session (zen-bell rings once per session per poll). Opening one shows the task context, then
 its questions; the user walks them (pick, free text, skip) and sends them from a

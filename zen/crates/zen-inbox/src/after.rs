@@ -4,6 +4,7 @@
 use zen_flowdb::rusqlite::params;
 
 use super::approval::{HOURS, PUSH, approval_ended, has_run, past_hours};
+use super::ask::under_warnings;
 use super::attach;
 use super::send::answer_target;
 use super::store::{
@@ -119,6 +120,16 @@ fn answered(d: &Decision) -> Step {
     }
 }
 
+/// What the user reads on an ask that a prod step opened: an approval is used
+/// before its action ends, well or not.
+fn unchecked(step: &Decision) -> String {
+    format!(
+        "After {} \"{}\": approval used, result not checked",
+        step.id,
+        title(&step.question).trim_end_matches('?')
+    )
+}
+
 impl Inbox {
     /// Where the ask `id` stands as a step.
     pub fn step(&self, id: &str) -> Result<Step> {
@@ -211,6 +222,16 @@ impl Inbox {
              rev = rev + 1 WHERE id = ?2",
             params![stamp(), d.id],
         )?;
+        let mut d = d.clone();
+        let step = self.select_any("id = ?1", [&d.after_id])?;
+        if let Some(step) = step.first().filter(|s| s.prod.is_some()) {
+            d.context = under_warnings(&d, &unchecked(step));
+            self.exec(
+                "UPDATE decisions SET context = ?1 WHERE id = ?2",
+                [&d.context, &d.id],
+            )?;
+        }
+        let d = &d;
         let Some(p) = d.prod.as_ref().filter(|p| p.action == PUSH) else {
             return Ok(());
         };

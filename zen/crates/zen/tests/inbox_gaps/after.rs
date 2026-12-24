@@ -595,3 +595,56 @@ fn an_approve_names_ran_only_when_an_ask_waits_for_it() {
     assert_eq!(s.lines("sends").len(), 3);
     assert!(!s.told().contains("then run:"), "{}", s.told());
 }
+
+#[test]
+fn an_ask_opened_by_a_prod_step_says_its_result_is_not_checked() {
+    let context = |s: &Sandbox, id: &str| {
+        s.rows(&format!("SELECT context FROM decisions WHERE id = '{id}'"))
+            .concat()
+    };
+    for action in ["push", "deploy", "release"] {
+        let s = Sandbox::new(&format!("after-line-{action}"));
+        let a = s.approved(action);
+        let b = s.file(
+            "s1",
+            "9",
+            "Did it work?",
+            &["--context", "Look at it.", "--after", &a],
+        );
+        let mut bound = BOUND;
+        bound[1] = action;
+        s.run("s1", &[&["approval", "use", &a][..], &bound].concat());
+        if action == "release" {
+            s.run("s1", &[&["approval", "push", &a][..], &bound[2..]].concat());
+        }
+        assert_eq!(
+            context(&s, &b),
+            format!(
+                "After {a} \"{action} r main@0123456789ab\": approval used, result not checked\n\
+                 Look at it."
+            )
+        );
+    }
+
+    let s = Sandbox::new("after-line-order");
+    let a = s.approved("deploy");
+    let old = prod_ask("8", "push", ["r", "main", SHA]);
+    s.run(
+        "c1",
+        &[&old[..], &["--context", "force push over 1234"]].concat(),
+    );
+    let mut new = prod_ask("9", "push", ["r", "main", SHA]);
+    new.extend(["--context", "Tests pass.", "--after", &a]);
+    let new = s.run("s1", &new);
+    let mut bound = BOUND;
+    bound[1] = "deploy";
+    s.run("s1", &[&["approval", "use", &a][..], &bound].concat());
+    assert_eq!(
+        context(&s, &new),
+        format!(
+            "force push over 1234\nReplaces 8.1 (#8)\n\
+             After {a} \"deploy r main@0123456789ab\": approval used, result not checked\n\
+             Tests pass."
+        )
+    );
+}

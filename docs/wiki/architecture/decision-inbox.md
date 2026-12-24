@@ -370,8 +370,10 @@ writes the options `Done`/`Later` (rec `a` unless `--rec b`); `--manual` refuses
 ## Asks that wait for a step (#1408)
 
 `zen-inbox ask … --after <id>` files an ask that makes sense only once another has
-run, so the user is never asked to test something that is not installed yet. The code
-is `zen/crates/zen-inbox/src/after.rs`.
+run, so the user is not asked to test something before the step that installs it. For a
+prod step "has run" means its approval was used, which comes before the result: a push or
+deploy can still fail. The ask it opens then says so in its context, and whoever ran the
+step withdraws that ask when it failed. The code is `zen/crates/zen-inbox/src/after.rs`.
 
 | Step | Has run when | Never runs when |
 | --- | --- | --- |
@@ -392,6 +394,9 @@ the ask that took its place.
   sets `created_at` to now and raises `rev`; the panel rings then. A step that has
   already run opens the ask at once. No time opens one. In a chain a → b → c, c
   waits until b itself has opened and run.
+- **Prod step.** The opened ask's context gets the line `After 7.1 "push r main@…":
+  approval used, result not checked`, below a force push warning and `Replaces …`. An ask
+  filed after the approval was used opens at once, without the line.
 - **Approval time.** The 12 hours of a hidden `--prod` ask begin at its answer.
 - **Never.** The ask stays hidden and its asker gets one message (`after_told`) to
   withdraw or refile it (`after_told` holds the reason it heard). A session that is down hears it on a later pass. An asker that is
