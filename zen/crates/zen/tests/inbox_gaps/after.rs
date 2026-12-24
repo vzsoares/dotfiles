@@ -528,3 +528,70 @@ fn an_asker_that_is_gone_leaves_the_message_in_delivery() {
         assert!(s.lines("sends").is_empty());
     }
 }
+
+const ON_TIME: &str = "2026-11-10T23:59:00Z";
+
+#[test]
+fn an_approved_step_nobody_reports_is_told_after_12_hours() {
+    let s = Sandbox::new("after-unreported");
+    let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    let b = s.file("c1", "8", "Start it?", &["--agent-runs", "--after", &a]);
+    let c = s.file("c1", "9", "Did it work?", &["--after", &b]);
+    s.run("", &["answer", &a, "a"]);
+    assert!(
+        s.told()
+            .contains("a: Approve: an agent runs it; then run: zen-inbox ran 7.1")
+    );
+    assert_eq!(s.pass(ON_TIME), "nothing waiting");
+    s.pass(LATER);
+    s.pass(LATER);
+    assert_eq!(s.lines("sends"), ["s1", "c1", "c1"]);
+    let why = "7.1 \"Install it?\" was approved 12 h ago and nobody reported that it ran. \
+               If it ran, spec-s1 calls zen-inbox ran 7.1";
+    for hidden in ["8.1 \"Start it?\"", "9.1 \"Did it work?\""] {
+        let want = format!("[zen-inbox] {hidden} stays hidden: {why}");
+        assert!(s.told().contains(&want), "{}", s.told());
+    }
+    let o = s.run_at("c1", LATER, &["list"]);
+    let list = String::from_utf8_lossy(&o.stdout).replace("\n    ", " ");
+    assert!(list.contains("nobody reported that it ran"), "{list}");
+    assert!(!list.contains("never opens"), "{list}");
+    assert_eq!([s.status(&b), s.status(&c)], ["blocked", "blocked"]);
+
+    // Reporting it late still opens what waits, and a new reason is told anew.
+    let o = s.run_at("s1", LATER, &["ran", &a]);
+    assert_eq!(
+        String::from_utf8_lossy(&o.stdout),
+        "7.1 has run\nopened 8.1: Start it?\n"
+    );
+    assert_eq!(s.pass(LATER), "nothing waiting");
+    s.run("", &["withdraw", &b, "--force"]);
+    assert_eq!(s.told().matches("9.1 \"Did it work?\" stays").count(), 2);
+    assert!(s.told().contains("8.1 \"Start it?\" was withdrawn"));
+}
+
+#[test]
+fn an_unreported_step_with_a_gone_asker_goes_to_delivery() {
+    let s = Sandbox::new("after-unreported-gone");
+    let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+    s.after(&a);
+    s.run("", &["answer", &a, "a"]);
+    fs::write(s.path("sessions.json"), "[]").expect("write sessions");
+    s.pass(LATER);
+    let logged = s.rows(REFUSED).join("\n");
+    assert!(logged.contains("nobody reported that it ran"), "{logged}");
+}
+
+#[test]
+fn an_approve_names_ran_only_when_an_ask_waits_for_it() {
+    let s = Sandbox::new("after-hint");
+    for letter in ["a", "b"] {
+        let a = s.file("s1", "7", "Install it?", &["--agent-runs"]);
+        if letter == "b" {
+            s.after(&a);
+        }
+        s.run("", &["answer", &a, letter]);
+    }
+    assert_eq!(s.lines("sends").len(), 3);
+    assert!(!s.told().contains("then run:"), "{}", s.told());
+}

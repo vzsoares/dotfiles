@@ -19,7 +19,8 @@ pub const PUSH: &str = "push";
 pub const RUN: &str = "run";
 /// How long an approved prod action can be used after its answer, and a used
 /// release pushed after its use.
-const OPEN_FOR: Duration = Duration::from_secs(12 * 3600);
+const OPEN_FOR: Duration = Duration::from_secs(HOURS * 3600);
+pub(crate) const HOURS: u64 = 12;
 /// How far ahead of the clock a stored time may be.
 const CLOCK_SLIP: Duration = Duration::from_secs(5 * 60);
 const GIVEN: &str = "approved";
@@ -111,7 +112,6 @@ fn window(done: &str, then: &str, at: Option<DateTime<Utc>>) -> String {
         return format!("the time it was {done} cannot be read; file the ask again");
     };
     let show = |t: DateTime<Utc>| t.with_timezone(&Local).format("%Y-%m-%d %H:%M %:z");
-    let hours = OPEN_FOR.as_secs() / 3600;
     let ahead = then - at;
     if ahead.to_std().is_ok_and(|d| d > CLOCK_SLIP) {
         return format!(
@@ -122,9 +122,9 @@ fn window(done: &str, then: &str, at: Option<DateTime<Utc>>) -> String {
     }
     if (-ahead).to_std().is_ok_and(|d| d > OPEN_FOR) {
         let limit = if done == USED {
-            format!("a used release can push for {hours} hours")
+            format!("a used release can push for {HOURS} hours")
         } else {
-            format!("an approval lasts {hours} hours")
+            format!("an approval lasts {HOURS} hours")
         };
         return format!("{done} at {}, and {limit}; file the ask again", show(then));
     }
@@ -140,6 +140,12 @@ fn push_window(answered_at: &str, used_at: &str, at: DateTime<Utc>) -> String {
     } else {
         used
     }
+}
+
+/// Whether an answer given at `then` is older than an approval lasts.
+pub(crate) fn past_hours(then: &str) -> bool {
+    let age = parse_stamp(then).map(|t| (now() - t).to_std());
+    age.is_some_and(|a| a.is_ok_and(|a| a > OPEN_FOR))
 }
 
 /// Whether an approved action ran: a release once its push went out, any other

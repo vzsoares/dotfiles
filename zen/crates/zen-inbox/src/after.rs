@@ -3,7 +3,7 @@
 
 use zen_flowdb::rusqlite::params;
 
-use super::approval::{PUSH, approval_ended, has_run};
+use super::approval::{HOURS, PUSH, approval_ended, has_run, past_hours};
 use super::attach;
 use super::send::answer_target;
 use super::store::{
@@ -19,11 +19,27 @@ const NAME_WIDTH: usize = 70;
 pub enum Step {
     Ran,
     Waits,
+    /// Approved long ago, and its asker has not reported the run.
+    Unreported {
+        id: String,
+        /// Who can report it.
+        asker: String,
+        why: String,
+    },
     Never {
         why: String,
         /// The ask that took the step's place, "" for none.
         instead: String,
     },
+}
+
+/// Why a blocked ask does not open, and what its asker can do.
+pub struct Stuck {
+    /// What `after_told` holds once the asker has heard this.
+    mark: String,
+    pub never: bool,
+    pub why: String,
+    pub advice: String,
 }
 
 /// What came of telling an asker; `failed` when it does not know yet.
@@ -62,7 +78,7 @@ fn said(d: &Decision) -> String {
 }
 
 /// Whether the user approved an --agent-runs ask.
-fn agent_may_run(d: &Decision) -> bool {
+pub(crate) fn agent_may_run(d: &Decision) -> bool {
     d.answer_kind == "pick" && approves(d.option_text(&d.answer_option))
 }
 
@@ -89,6 +105,14 @@ fn answered(d: &Decision) -> Step {
         KIND_MANUAL if d.answer_kind == "pick" && d.manual_done(&d.answer_option) => Step::Ran,
         KIND_MANUAL => refused(),
         KIND_AGENT_RUNS if !d.ran_at.is_empty() || d.user_ran() => Step::Ran,
+        KIND_AGENT_RUNS if agent_may_run(d) && past_hours(&d.answered_at) => Step::Unreported {
+            id: d.id.clone(),
+            asker: d.session_name.clone(),
+            why: format!(
+                "{} was approved {HOURS} h ago and nobody reported that it ran",
+                named(d)
+            ),
+        },
         KIND_AGENT_RUNS if agent_may_run(d) => Step::Waits,
         KIND_AGENT_RUNS => refused(),
         _ => Step::Ran,
@@ -121,6 +145,7 @@ impl Inbox {
             "answered" => answered(&d),
             BLOCKED => match self.step_from(&d.after_id, seen)? {
                 Step::Never { why, .. } => never(format!("{} never opens: {why}", named(&d))),
+                late @ Step::Unreported { .. } => late,
                 _ => Step::Waits,
             },
             _ if d.kind == KIND_AGENT_RUNS && !d.options.iter().any(|(_, t)| approves(t)) => never(
@@ -153,7 +178,7 @@ impl Inbox {
         self.get(id)?;
         match self.step(id)? {
             Step::Ran => Ok(false),
-            Step::Waits => Ok(true),
+            Step::Waits | Step::Unreported { .. } => Ok(true),
             Step::Never { why, instead } if instead.is_empty() => {
                 err(1, format!("--after {id} would never open: {why}"))
             }
@@ -280,37 +305,52 @@ impl Inbox {
 
     // ------------------------------------------------------------ telling --
 
-    /// Why the blocked ask `d` never opens, with what to do; "" while it may.
-    pub fn never_opens(&self, d: &Decision) -> Result<String> {
+    /// Why the blocked ask `d` stays shut; None while it may still open.
+    pub fn stuck(&self, d: &Decision) -> Result<Option<Stuck>> {
         Ok(match self.step(&d.after_id)? {
+            Step::Ran | Step::Waits => None,
+            Step::Unreported { id, asker, why } => Some(Stuck {
+                mark: format!("unreported {id}"),
+                never: false,
+                advice: format!(
+                    "If it ran, {asker} calls zen-inbox ran {id}; if nobody can, withdraw {} \
+                     and file it again without --after",
+                    d.id
+                ),
+                why,
+            }),
             Step::Never { why, instead } => {
                 let again = if instead.is_empty() {
                     String::new()
                 } else {
                     format!(" with --after {instead}")
                 };
-                format!(
-                    "{why}. Withdraw {0}, or withdraw it and file it again{again}",
-                    d.id
-                )
+                Some(Stuck {
+                    mark: "never".into(),
+                    never: true,
+                    advice: format!(
+                        "Withdraw {0}, or withdraw it and file it again{again}",
+                        d.id
+                    ),
+                    why,
+                })
             }
-            _ => String::new(),
         })
     }
 
-    /// Whether a blocked ask can open, or its asker has yet to hear it cannot.
+    /// Whether a blocked ask can open, or its asker has yet to hear why not.
     pub fn blocked_due(&self) -> Result<bool> {
         for d in self.blocked()? {
-            match self.step(&d.after_id)? {
-                Step::Ran => return Ok(true),
-                Step::Never { .. } if d.after_told.is_empty() => return Ok(true),
-                _ => {}
+            if self.step(&d.after_id)? == Step::Ran
+                || self.stuck(&d)?.is_some_and(|s| s.mark != d.after_told)
+            {
+                return Ok(true);
             }
         }
         Ok(false)
     }
 
-    /// Tells the asker of each blocked ask that can no longer open, once, and
+    /// Tells the asker of each blocked ask that stays shut, once per reason, and
     /// of each push ask an opened one replaced. Runs after the commit. Returns
     /// lines for this process: its own asks, and who could not be told.
     pub fn tell_waiting(&self) -> Vec<Told> {
@@ -328,19 +368,18 @@ impl Inbox {
     }
 
     fn tell_stuck(&self, lines: &mut Vec<Told>) -> Result<()> {
-        let mut stuck = Vec::new();
+        let mut due = Vec::new();
         for d in self.blocked()? {
-            let why = self.never_opens(&d)?;
-            if d.after_told.is_empty() && !why.is_empty() {
-                stuck.push((d, why));
+            if let Some(s) = self.stuck(&d)?.filter(|s| s.mark != d.after_told) {
+                due.push((d, s));
             }
         }
-        if stuck.is_empty() {
+        if due.is_empty() {
             return Ok(());
         }
         let sessions = self.am.sessions();
-        for (d, why) in stuck {
-            let text = format!("{} stays hidden: {why}.", named(&d));
+        for (d, s) in due {
+            let text = format!("{} stays hidden: {}. {}.", named(&d), s.why, s.advice);
             let own = !self.self_id.is_empty();
             let t = answer_target(&sessions, &d.session_id, &d.session_name);
             let own = own && (d.session_id == self.self_id || t.id == self.self_id);
@@ -349,10 +388,14 @@ impl Inbox {
                 continue;
             }
             let claimed = self.immediate(|ib| {
+                // The step may have run since it was read.
+                if ib.stuck(&d)?.is_none_or(|now| now.mark != s.mark) {
+                    return Ok(0);
+                }
                 ib.exec(
                     "UPDATE decisions SET after_told = ?1 \
-                     WHERE id = ?2 AND status = 'blocked' AND after_told = ''",
-                    params![stamp(), d.id],
+                     WHERE id = ?2 AND status = 'blocked' AND after_told = ?3",
+                    params![s.mark, d.id, d.after_told],
                 )
             })?;
             if claimed == 0 {
@@ -374,7 +417,7 @@ impl Inbox {
                 }
                 error = e;
             }
-            let key = format!("after:{}", d.id);
+            let key = format!("after:{}:{}", d.id, s.mark);
             self.note_refusal(&key, &t.id, &d.session_name, &body, &error)?;
             lines.push(Told {
                 text: format!("{} was not told ({error}): {text}", d.session_name),
@@ -390,9 +433,9 @@ impl Inbox {
             .iter()
             .map(|d| {
                 let mut line = d.waits();
-                let why = self.never_opens(d)?;
-                if !why.is_empty() {
-                    line += &format!("; it never opens: {why}");
+                if let Some(s) = self.stuck(d)? {
+                    let what = if s.never { "it never opens: " } else { "" };
+                    line += &format!("; {what}{}. {}", s.why, s.advice);
                 }
                 Ok(line)
             })

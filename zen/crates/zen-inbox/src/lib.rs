@@ -846,9 +846,9 @@ fn cmd_show(argv: &[String]) -> Out {
     }
     if d.status == after::BLOCKED {
         out(&d.waits());
-        let why = ib.never_opens(&d)?;
-        if !why.is_empty() {
-            out(&format!("never opens: {why}"));
+        if let Some(s) = ib.stuck(&d)? {
+            let what = if s.never { "never opens: " } else { "" };
+            out(&format!("{what}{}. {}", s.why, s.advice));
         }
     }
     if d.status == "answered" {

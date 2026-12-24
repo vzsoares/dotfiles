@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
 use zen_flowdb::rusqlite::{self, Connection, OptionalExtension, Params, Row, params};
 
-use super::after::BLOCKED;
+use super::after::{self, BLOCKED};
 use super::client::{Client, Exec};
 use super::schema;
 use super::text::{self, repr};
@@ -276,6 +276,12 @@ impl Inbox {
         d.options = q
             .query_map([&d.id], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
+        d.report_run = d.kind == KIND_AGENT_RUNS
+            && d.status == "answered"
+            && d.ran_at.is_empty()
+            && !d.user_ran()
+            && after::agent_may_run(d)
+            && !self.waited_for(&d.id)?.is_empty();
         if let Some((title, brief)) = self
             .conn
             .query_row(
@@ -384,10 +390,12 @@ pub struct Decision {
     /// The step this ask was filed after, and its question.
     pub after_id: String,
     pub after_question: String,
-    /// When the asker heard that this blocked ask can never open.
+    /// Why this blocked ask stays shut, as its asker last heard it.
     pub after_told: String,
     /// When the asker reported that it ran this --agent-runs ask.
     pub ran_at: String,
+    /// An ask waits for the asker to report that it ran this one.
+    pub report_run: bool,
 }
 
 impl Decision {
@@ -423,6 +431,7 @@ impl Decision {
             after_id: r.get(27)?,
             after_told: r.get(28)?,
             ran_at: r.get(29)?,
+            report_run: false,
             ..Decision::default()
         })
     }
@@ -541,6 +550,9 @@ pub fn answer_line(d: &Decision, width: Option<usize>) -> String {
         _ => format!("free text: {}", d.answer_text),
     };
     answer += &confirm_note(d);
+    if d.report_run {
+        answer += &format!("; then run: zen-inbox ran {}", d.id);
+    }
     let question = match width {
         Some(w) => text::clip(&d.question, w),
         None => d.question.clone(),

@@ -394,9 +394,13 @@ the ask that took its place.
   waits until b itself has opened and run.
 - **Approval time.** The 12 hours of a hidden `--prod` ask begin at its answer.
 - **Never.** The ask stays hidden and its asker gets one message (`after_told`) to
-  withdraw or refile it. A session that is down hears it on a later pass. An asker that is
+  withdraw or refile it (`after_told` holds the reason it heard). A session that is down hears it on a later pass. An asker that is
   gone, or whose name two live sessions share, gets a `refused` entry in Delivery, and the
   panel's pass says so.
+- **Not reported.** An approved `--agent-runs` step whose asker has not called `ran` 12
+  hours after the answer: the hidden asks stay hidden, and each asker gets one message.
+  `ran` still works after that. The delivered Approve ends `then run: zen-inbox ran <id>`
+  when an ask waits for it.
 - **Refused at filing.** An unknown id, a step that can never run, and a circle.
 - **Push asks.** A hidden push ask neither replaces nor is replaced. When it opens it
   replaces the open one of its repo and branch, unless one filed later for another
