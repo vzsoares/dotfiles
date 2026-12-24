@@ -1233,8 +1233,8 @@ fn a_message_that_cannot_be_checked_is_not_sent() {
             state
                 .execute_batch("DELETE FROM session_inbox")
                 .expect("age out");
-            "message 1 can no longer be checked: nanduti has dropped it from its log, \
-             so a copy could arrive twice; nothing sent"
+            "message 1 can no longer be checked (nanduti has dropped it from its log): \
+             nothing sent"
         } else {
             drop(state);
             fs::remove_file(s.path("state.db")).expect("remove state");
@@ -1246,9 +1246,48 @@ fn a_message_that_cannot_be_checked_is_not_sent() {
             let err = String::from_utf8_lossy(&out.stderr);
             assert_eq!(out.status.code(), Some(3), "{gone}: {err}");
             assert!(err.contains(why), "{gone}: {err}");
+            let out = "look at spec-s1's screen and send the text yourself if it is missing; \
+                       x dismisses the entry";
+            assert!(err.contains(out), "{gone}: {err}");
         }
         assert_eq!(s.lines("sends"), [""; 0]);
         assert_eq!(s.rows(LOG), ["1 held open "]);
+    }
+}
+
+#[test]
+fn a_lost_message_is_still_resent_once_it_cannot_be_checked() {
+    for gone in ["row", "file"] {
+        let s = Sandbox::new(&format!("lost-{gone}"));
+        let state = cancellable(&s, &[(1, "s1"), (2, "d1")]);
+        // Dropped and in no transcript, and waiting for an archived session.
+        state
+            .execute_batch("UPDATE session_inbox SET dropped_at = 1 WHERE id = 1")
+            .expect("drop");
+        s.run("s1", &["delivery", "scan"]);
+        let kinds = s.rows("SELECT kind FROM delivery_log ORDER BY source_id");
+        assert!(!kinds.contains(&"held".to_string()), "{kinds:?}");
+        let ids = s.rows("SELECT CAST(id AS TEXT) FROM delivery_log ORDER BY source_id");
+        // What zen-inbox logs when message-status says dropped.
+        s.sql(
+            "INSERT INTO delivery_log (kind, source, source_id, sender, recipient_name, body, reason, \
+             first_seen, last_seen) VALUES ('unverified', 'status_poll', '7', 'zen-inbox', 'spec-s1', \
+             'made-up text', 'dropped', '2026-11-10T11:50:00+00:00', '2026-11-10T11:50:00+00:00')",
+        );
+        let polled =
+            s.rows("SELECT CAST(id AS TEXT) FROM delivery_log WHERE source = 'status_poll'");
+        if gone == "row" {
+            state
+                .execute_batch("DELETE FROM session_inbox")
+                .expect("age out");
+        } else {
+            drop(state);
+            fs::remove_file(s.path("state.db")).expect("remove state");
+        }
+        s.run("s1", &["delivery", "resend", &ids[0]]);
+        s.run("s1", &["delivery", "resend", "--to-chief", &ids[1]]);
+        s.run("s1", &["delivery", "resend", &polled[0]]);
+        assert_eq!(s.lines("sends"), ["s1", "c1", "s1"], "{gone}");
     }
 }
 

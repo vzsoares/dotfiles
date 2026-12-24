@@ -12,7 +12,7 @@ use super::{
 };
 use super::{
     am,
-    delivery_state::{Message, Session, State, Withdrawn, transcript_verdict},
+    delivery_state::{Message, Session, State, Withdrawn, state_path, transcript_verdict},
     send::Outgoing,
     store::{Inbox, Result, age, err, now, parse_stamp, stamp, stamp_of},
 };
@@ -708,26 +708,36 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry) -> Result<()> {
         let sessions = st.sessions().map_err(|x| x.to_string())?;
         Ok((rows, sessions))
     });
+    // Pruned after a day, or no state.db: only an entry last seen queued could
+    // still arrive twice.
+    let may_be_queued = e.state == "open" && e.kind == "held";
+    let way_out = format!(
+        "look at {}'s screen and send the text yourself if it is missing; x dismisses the entry",
+        e.recipient()
+    );
     let (mut rows, sessions) = match read {
         Ok(read) => read,
         // A closed entry is not resent either way, and says why itself.
         Err(_) if e.state != "open" => return Ok(()),
+        Err(_) if !may_be_queued && !state_path().exists() => return Ok(()),
         Err(why) => {
             return err(
                 3,
-                format!("could not check where message {mid} stands: {why}; nothing sent"),
+                format!(
+                    "could not check where message {mid} stands: {why}; nothing sent; {way_out}"
+                ),
             );
         }
     };
     let Some(m) = rows.pop() else {
-        if e.state != "open" {
+        if !may_be_queued {
             return Ok(());
         }
         return err(
             3,
             format!(
-                "message {mid} can no longer be checked: nanduti has dropped it from its log, \
-                 so a copy could arrive twice; nothing sent"
+                "message {mid} can no longer be checked (nanduti has dropped it from its log): \
+                 nothing sent; {way_out}"
             ),
         );
     };

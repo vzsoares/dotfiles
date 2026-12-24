@@ -544,7 +544,8 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
 - **Held entries**: `R` sends nothing while the message is still queued (only its sender can
   withdraw it, so a copy would arrive twice) and says what it waits on; a dated routine
   session's still goes to chief. Delivered meanwhile, it sends nothing and closes the entry
-  as delivered late.
+  as delivered late. With no `state.db`, or the row pruned,
+  only an entry last seen `held` is refused.
 - **Agents**: on `dropped`, run `zen-inbox delivery check <message id>` and resend only
   on `lost` (orchestrator and chief presets, zen-flow skill).
 - **Retention**: closed entries are pruned 30 days after `closed_at`; open ones stay.

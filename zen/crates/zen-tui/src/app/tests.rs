@@ -1589,8 +1589,6 @@ fn the_delivery_cursor_stays_on_its_entry() {
         return;
     }
     let mut d = Drv::open("dl-cursor", "rich");
-    // No state.db here: a source that needs no look at nanduti's log.
-    d.sql("UPDATE delivery_log SET source = 'telemetry' WHERE id = 1");
     d.keys(&["down", "enter", "down"]);
     d.shows("› lost · chief → spec-s1");
     d.sql(
