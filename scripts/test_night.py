@@ -601,6 +601,56 @@ def test_load_edges(env: Night, load: int, cap: int, core: int) -> None:
     assert slots["approva_live"] == 1
 
 
+def test_sessions_at_rest_take_no_slot(env: Night) -> None:
+    env.begin()
+    core = f"{env.home}/code/personal/core-worktrees/x"
+    resting = [
+        session(f"{100 + n}-r", status="finished", group="approva", directory=core)
+        for n in range(10)
+    ]
+    env.reply("agent-manager", [*resting, session("201-a"), session("202-b")])
+    env.reply("zen-board check", [task(10), task(100, "In Progress")])
+    env.clock("2030-03-04T22:30:00")
+    got = env.round()
+    slots = got["slots"]
+    assert (slots["live"], slots["at_rest"], slots["free"]) == (2, 10, 3)
+    assert (slots["core_live"], slots["approva_live"]) == (0, 0)
+    # A session at rest still holds its task.
+    assert ids(got["forgotten"]) == []
+    assert len(got["in_flight"]["items"]) == 1
+    _, out = env.run("round")
+    assert "2 working, 10 at rest" in out
+    hours = json.loads(env.run("report", "--json")[1])["empty_hours"]
+    assert hours["none"] == 3.0  # two rounds, 3 free slots each
+
+
+@pytest.mark.parametrize(
+    ("status", "working", "at_rest"),
+    [
+        ("starting", 1, 0),
+        ("working", 1, 0),
+        ("waiting", 1, 0),
+        ("finished", 0, 1),
+        ("idle", 0, 1),
+        ("errored", 0, 1),
+        ("dead", 0, 0),
+        ("made-up", 1, 0),
+        (None, 1, 0),
+    ],
+)
+def test_which_statuses_take_a_slot(
+    env: Night, status: str | None, working: int, at_rest: int
+) -> None:
+    env.begin()
+    env.reply("agent-manager", [session("101-a", status=status)])
+    slots = env.round()["slots"]
+    assert (slots["live"], slots["at_rest"], slots["free"]) == (
+        working,
+        at_rest,
+        5 - working,
+    )
+
+
 @pytest.mark.parametrize(("disk", "builds"), [(9, False), (10, True)])
 def test_disk_edges(env: Night, disk: int, builds: bool) -> None:
     env.begin()

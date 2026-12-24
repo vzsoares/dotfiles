@@ -83,6 +83,8 @@ LOAD_VERY_HIGH = 150
 CAP, CAP_LOADED = 5, 3
 CORE_CAP, CORE_CAP_LOADED = 3, 2
 APPROVA_SLOTS = 2
+# The window is open but no turn runs. Any other status, unknown ones too, works.
+AT_REST = ("finished", "idle", "errored")
 CORE_DIR = re.compile(r"/code/personal/core(-worktrees)?(/|$)")
 MIN_FREE_BYTES = 10 * 10**9
 USAGE_STOP = 85
@@ -120,6 +122,7 @@ class Slots(TypedDict):
     core_cap: int | None
     live: int | None
     free: int | None
+    at_rest: int | None
     core_live: int | None
     approva_live: int | None
 
@@ -457,13 +460,14 @@ def measure(sessions: list[Json] | None) -> Limits:
         "core_cap": core_cap,
         "live": None,
         "free": None,
+        "at_rest": None,
         "core_live": None,
         "approva_live": None,
     }
     if sessions is None:
         stop.append("live workers unknown")
     else:
-        workers = [
+        held = [
             s
             for s in sessions
             if sessions_lib.is_live(s)
@@ -471,7 +475,9 @@ def measure(sessions: list[Json] | None) -> Limits:
             and not is_routine(s)
             and NUMBER.search(str(s.get("name", "")))
         ]
+        workers = [s for s in held if s.get("status") not in AT_REST]
         slots["live"] = len(workers)
+        slots["at_rest"] = len(held) - len(workers)
         slots["core_live"] = sum(
             bool(CORE_DIR.search(str(s.get("directory", "")))) for s in workers
         )
@@ -1032,7 +1038,8 @@ def print_round(
 
     print(
         f"slots: {show(slots['free'])} free of {show(slots['cap'])} "
-        f"({show(slots['live'])} live; core {show(slots['core_live'])}/"
+        f"({show(slots['live'])} working, "
+        f"{show(slots['at_rest'])} at rest; core {show(slots['core_live'])}/"
         f"{show(slots['core_cap'])}; approva {show(slots['approva_live'])}/"
         f"{APPROVA_SLOTS} kept)"
     )
