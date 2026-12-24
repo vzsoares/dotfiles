@@ -754,7 +754,7 @@ fn cmd_list(argv: &[String]) -> Out {
         return Ok(());
     }
     for d in ds {
-        let mut state = d.status.clone();
+        let mut state = d.state();
         if d.delivery != "none" {
             state = format!("{state}/{}", d.delivery);
         }

@@ -701,6 +701,12 @@ fn a_push_ask_replaces_the_open_one_and_names_every_task() {
         s.run("s1", &["show", "70.1"])
             .starts_with("70.1  [replaced by 71.1]")
     );
+    let listed = |all: &str| {
+        all.lines()
+            .any(|l| l.starts_with("70.1\treplaced by 71.1\t"))
+    };
+    let all = s.run("s1", &["list", "--all"]);
+    assert!(listed(&all), "{all}");
     assert!(
         s.run("s1", &["show", "70.1", "--json"])
             .contains("\"replaced_by\": \"71.1\"")
