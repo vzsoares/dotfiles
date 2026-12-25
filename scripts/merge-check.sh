@@ -231,6 +231,9 @@ map_path() {
     pi-box/test/link.sh | pi-box/test/wrapper.sh) sh_test "$p" ;;
     pi-box/spend.py | pi-box/contract.py) py_test pi-box/test/test_spend.py ;;
     pi-box/eval/*) py_test pi-box/eval/test_eval.py ;;
+    zen-relay/* | launchd/zen-relay.plist)
+      add s1 5-zen-relay "zen-relay: bun test" . bun test ./zen-relay/
+      ;;
     launchd/*) py_test scripts/test_report.py ;;
     git/*)
       py_test scripts/test_prepush.py

@@ -55,7 +55,8 @@ gnupg/        # gpg-agent.conf; macos.conf / linux.conf are full per-OS files
               #   (gpg-agent.conf has no import directive, unlike alacritty's
               #   toml), linked to ~/.gnupg/gpg-agent.conf by ./link
 launchd/      # macOS launchd agent for zen-report (local.zen.report, every minute);
-              #   `launchd/link` renders the plist into ~/Library/LaunchAgents
+              #   `launchd/link` renders the plist into ~/Library/LaunchAgents;
+              #   zen-relay.plist is rendered by `zen-relay install` instead
 nanduti/      # nanduti (Rust agent-manager) config: settings, launch
               #   options (claude yolo) and startup terminals (cockpit,
               #   resume-watch) in config.json; ./link
@@ -113,6 +114,10 @@ zen/          # Rust workspace: one `zen` binary for the ported zen-* tools
               #   ./link-bin` relinks the scripts.
               #   test: `cd zen && cargo test` (parity vs the old scripts);
               #   `bash scripts/test_link_bin.sh`
+zen-relay/    # CONNECT relay (macOS, launchd local.zen.relay) for apps on
+              #   the tailnet: a secret and allowed hosts per app, kept in
+              #   ~/.config/zen-relay/; `zen-relay` command, one bun file
+              #   test: `bun test ./zen-relay/` -- see its README
 zen.json      # personal settings (bell, git fetch, wrapup) read via
               #   `zen-config`; per-machine overrides go in
               #   ~/.config/zen/config.json (untracked)

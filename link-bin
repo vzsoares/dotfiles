@@ -54,6 +54,7 @@ LINKS=(
     "zen-wrapup:scripts/wrapup.sh"
     "zen-diagram:mermaid/src/cli.ts"
     "zen-view:scripts/view.py"
+    "zen-relay:zen-relay/relay.ts"
     "zen-telemetry:scripts/telemetry/bin/zen-telemetry"
     "pi-box:pi-box/wrapper"
 )

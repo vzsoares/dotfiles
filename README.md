@@ -47,6 +47,7 @@ typst/        # long-form writing (books, TCC) — template + nvim setup
 zsh/          # zsh aliases, plugins, themes
 .claude/      # Claude Code settings & skills
 scripts/      # utility scripts (release, commit, run, ...)
+zen-relay/    # per-app CONNECT relay over Tailscale (macOS)
 ```
 
 ### pi agent
