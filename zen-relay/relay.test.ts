@@ -815,9 +815,7 @@ function cli(extra: Record<string, string> = {}) {
     defer(() => {
         const pid = join(home, 'pid');
         if (!existsSync(pid)) return;
-        try {
-            process.kill(Number(readFileSync(pid, 'utf8')));
-        } catch {}
+        Bun.spawnSync(['kill', readFileSync(pid, 'utf8').trim()]);
     });
     const run = (...args: string[]) => {
         const done = Bun.spawnSync(
