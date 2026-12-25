@@ -42,15 +42,17 @@ export const DEFAULT_TUNNEL_MINUTES = 3;
 export const MAX_TUNNEL_MINUTES = 30;
 export const MAX_TUNNELS = 20;
 export const MAX_APP_TUNNELS = 8;
-/** Connections that have not shown a secret yet; the oldest makes room. */
+/** Connections that have not shown a secret yet; see `crowded`. */
 export const MAX_SILENT = 8;
 
 const MAX_HEADER = 8 * 1024;
 const HEADER_MS = 10_000;
 const CONNECT_MS = 15_000;
 const IDLE_MS = 180_000;
-/** A refused peer that never hangs up is cut after this. */
-const LINGER_MS = 1_000;
+/** A stolen secret must not fill the disk with tunnel lines. */
+export const MAX_TUNNEL_LINES = 120;
+/** The call `status` and `install` make; from this machine it is not logged. */
+const PROBE = 'CONNECT probe.invalid:443 HTTP/1.1';
 /** The same failure again is counted, and written at most this often. */
 const REPEAT_MS = 60 * 60_000;
 
@@ -253,12 +255,17 @@ const SPECIAL_V6 = blockList(
     'ipv6',
 );
 
-/** The networks this machine sits on: a home LAN may use public IPv6. */
+/**
+ * The networks this machine sits on: a home LAN may use public IPv6, and its
+ * other subnets share the delegated prefix, at most a /48.
+ */
 function onLink(interfaces: Interfaces): BlockList {
     const list = new BlockList();
     for (const i of Object.values(interfaces).flatMap((l) => l ?? [])) {
         const type = i.family === 'IPv4' ? 'ipv4' : 'ipv6';
-        const prefix = Number(i.cidr?.split('/')[1] ?? 0);
+        let prefix = Number(i.cidr?.split('/')[1] ?? 0);
+        if (type === 'ipv6' && GLOBAL_V6.check(i.address, type))
+            prefix = Math.min(prefix || 48, 48);
         if (prefix >= (type === 'ipv4' ? 8 : 16))
             list.addSubnet(i.address, prefix, type);
         else list.addAddress(i.address, type);
@@ -288,9 +295,12 @@ export function isPublicAddress(
  * A Mac that dozes mid-send leaves the request half done, so it stays awake
  * while a tunnel is open (a closed lid still sleeps).
  */
-function caffeinate(): () => void {
-    if (process.platform !== 'darwin') return () => {};
-    const child = spawn(
+export function caffeinate(
+    run: typeof spawn = spawn,
+    platform: string = process.platform,
+): () => void {
+    if (platform !== 'darwin') return () => {};
+    const child = run(
         '/usr/bin/caffeinate',
         ['-i', '-w', String(process.pid)],
         { stdio: 'ignore' },
@@ -314,6 +324,21 @@ export function peerAllowed(host: string, peer: string | undefined): boolean {
     return peer !== undefined && inTailnetRange(peer);
 }
 
+/** A literal address: nothing is looked up again after the check. */
+export const upstreamAt = (address: string) => ({ host: address, port: 443 });
+
+/**
+ * The connection to drop: the oldest of the caller holding the most, so one
+ * device flooding only pushes out its own.
+ */
+export function crowded<T>(waiting: Iterable<[T, string]>): T | undefined {
+    const all = [...waiting];
+    const held = new Map<string, number>();
+    for (const [, peer] of all) held.set(peer, (held.get(peer) ?? 0) + 1);
+    const most = Math.max(...held.values());
+    return all.find(([, peer]) => held.get(peer) === most)?.[0];
+}
+
 export type RelayOptions = {
     host: string;
     port: number;
@@ -328,6 +353,10 @@ export type RelayOptions = {
     minuteMs?: number;
     /** Tests only. */
     connectMs?: number;
+    /** Tests only. */
+    headerMs?: number;
+    /** Tests only. */
+    idleMs?: number;
     /** Holds the machine awake until the returned function is called. */
     keepAwake?: () => () => void;
     log?: (line: string) => void;
@@ -346,22 +375,23 @@ function within<T>(ms: number, promise: Promise<T>): Promise<T> {
 export function startRelay(options: RelayOptions): Server {
     const log = options.log ?? ((line: string) => console.log(line));
     const resolve = options.resolve ?? systemResolve;
-    // A literal address: nothing is looked up again after the check.
     const dial =
-        options.dial ??
-        ((address: string) => connect({ host: address, port: 443 }));
+        options.dial ?? ((address: string) => connect(upstreamAt(address)));
     const interfaces = options.interfaces ?? networkInterfaces;
     const keepAwake = options.keepAwake ?? caffeinate;
     const connectMs = options.connectMs ?? CONNECT_MS;
     const decoy = randomBytes(32);
-    const silent = new Set<Socket>();
+    const silent = new Map<Socket, string>();
     const perApp = new Map<string, number>();
     let authorised = 0;
     let tunnels = 0;
     let release = () => {};
-    const failures = new Map<string, { at: number; repeats: number }>();
+    const seen = new Map<
+        string,
+        { at: number; lines: number; repeats: number }
+    >();
 
-    /** Every tunnel gets its line; a repeated failure must not fill the disk. */
+    /** Each app and result has its hourly share of lines; the rest is counted. */
     const report = (
         app: string,
         result: string,
@@ -371,13 +401,18 @@ export function startRelay(options: RelayOptions): Server {
     ) => {
         const now = Date.now();
         const key = `${app} ${result}`;
-        const last = failures.get(key);
-        if (last && now - last.at < REPEAT_MS) {
-            last.repeats += 1;
+        let window = seen.get(key);
+        let repeats = '';
+        if (!window || now - window.at >= REPEAT_MS) {
+            if (window?.repeats) repeats = ` repeats=${window.repeats}`;
+            window = { at: now, lines: 0, repeats: 0 };
+            seen.set(key, window);
+        }
+        if (window.lines >= (result === 'tunnel' ? MAX_TUNNEL_LINES : 1)) {
+            window.repeats += 1;
             return;
         }
-        if (result !== 'tunnel') failures.set(key, { at: now, repeats: 0 });
-        const repeats = last?.repeats ? ` repeats=${last.repeats}` : '';
+        window.lines += 1;
         const to = host ? ` host=${host}` : '';
         log(
             `${new Date(now).toISOString()} app=${app} ${result}${to} up=${up} down=${down}${repeats}`,
@@ -431,19 +466,20 @@ export function startRelay(options: RelayOptions): Server {
         let counted = false;
         let held = false;
         let cap: ReturnType<typeof setTimeout> | undefined;
-        let linger: ReturnType<typeof setTimeout> | undefined;
-        silent.add(client);
+        silent.set(client, client.remoteAddress ?? '');
         if (silent.size > MAX_SILENT) {
-            const [oldest] = silent;
-            oldest?.destroy();
-            if (oldest) silent.delete(oldest);
+            const out = crowded(silent);
+            out?.destroy();
+            if (out) silent.delete(out);
         }
-        const timer = setTimeout(() => client.destroy(), HEADER_MS);
-        client.setTimeout(IDLE_MS, () => client.destroy());
+        const timer = setTimeout(
+            () => client.destroy(),
+            options.headerMs ?? HEADER_MS,
+        );
+        client.setTimeout(options.idleMs ?? IDLE_MS, () => client.destroy());
         client.on('close', () => {
             clearTimeout(timer);
             clearTimeout(cap);
-            clearTimeout(linger);
             upstream?.destroy();
             silent.delete(client);
             if (counted) {
@@ -454,7 +490,7 @@ export function startRelay(options: RelayOptions): Server {
                 tunnels -= 1;
                 if (tunnels === 0) release();
             }
-            report(name, result, target, up, down);
+            if (result !== 'probe') report(name, result, target, up, down);
         });
 
         const refuse = (status: string, why: string) => {
@@ -464,7 +500,6 @@ export function startRelay(options: RelayOptions): Server {
             client.end(
                 `HTTP/1.1 ${status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`,
             );
-            linger = setTimeout(() => client.destroy(), LINGER_MS);
         };
 
         /** After the tunnel stands, the first bytes must open a TLS handshake. */
@@ -562,7 +597,11 @@ export function startRelay(options: RelayOptions): Server {
             if (!app?.secret || !right)
                 return refuse(
                     '407 Proxy Authentication Required',
-                    'wrong_secret',
+                    line === PROBE &&
+                        basic === undefined &&
+                        client.remoteAddress === options.host
+                        ? 'probe'
+                        : 'wrong_secret',
                 );
             const [method, asked = ''] = line.split(' ');
             const host = asked.toLowerCase().match(/^([a-z0-9.-]+):443$/)?.[1];
@@ -655,22 +694,36 @@ export async function waitForAddress(
     }
 }
 
-async function serve(env: Record<string, string | undefined>) {
+export async function serve(
+    env: Record<string, string | undefined>,
+    {
+        read = networkInterfaces,
+        everyMs = 30_000,
+        exit = (code: number): void => process.exit(code),
+        log = (line: string) => console.log(line),
+    } = {},
+): Promise<Server> {
     const port = Number(env.ZEN_RELAY_PORT ?? DEFAULT_PORT);
-    const apps = appStore(paths(env.HOME), (line) => console.log(line));
+    const apps = appStore(paths(env.HOME), log);
     apps();
-    const host = await waitForAddress(env.ZEN_RELAY_LISTEN);
-    const server = startRelay({ host, port, apps });
+    const host = await waitForAddress(env.ZEN_RELAY_LISTEN, read, everyMs, log);
+    const server = startRelay({ host, port, apps, log });
     // A failed listen (address gone) must end the process: launchd restarts it.
     server.on('error', (e) => {
         console.error(`cannot listen: ${e.message}`);
-        process.exit(1);
+        exit(1);
     });
-    server.on('listening', () => console.log(`listening on ${host}:${port}`));
-    watchAddress(host, () => {
-        console.error('the Tailscale address is gone');
-        process.exit(1);
-    });
+    server.on('listening', () => log(`listening on ${host}:${port}`));
+    watchAddress(
+        host,
+        () => {
+            log('the Tailscale address is gone');
+            exit(1);
+        },
+        read,
+        everyMs,
+    );
+    return server;
 }
 
 // ---- the command -----------------------------------------------------------
@@ -810,15 +863,26 @@ function add(args: string[], apply: boolean, minutes: number | undefined) {
     out('Saved. The running relay uses it from the next call.');
 }
 
+/** The apps, or why they cannot be read: a secret can be dealt with anyway. */
+function appsOrProblem(file: string) {
+    try {
+        return { apps: readApps(file), problem: null };
+    } catch (e) {
+        return { apps: new Map<string, AppRule>(), problem: reason(e) };
+    }
+}
+
 function remove(args: string[], apply: boolean) {
     const at = paths();
     const app = needApp(args);
-    const apps = editableApps(at.apps);
+    const { apps, problem } = appsOrProblem(at.apps);
     const secret = join(at.secrets, app);
     if (!apps.has(app) && !existsSync(secret))
         throw new Stop(`no app named ${app}`);
     out(`app      ${app} (will be removed)`);
     out(`secret   ${secret} (will be deleted)`);
+    if (problem)
+        out(`BROKEN   ${at.apps}: ${problem}. Take ${app} out of it by hand.`);
     if (!apply) return lookedOnly();
     rmSync(secret, { force: true });
     if (apps.delete(app)) writeApps(at.apps, apps);
@@ -828,9 +892,12 @@ function remove(args: string[], apply: boolean) {
 function newSecret(args: string[], apply: boolean) {
     const at = paths();
     const app = needApp(args);
-    if (!editableApps(at.apps).has(app)) throw new Stop(`no app named ${app}`);
+    const { apps, problem } = appsOrProblem(at.apps);
+    if (!apps.has(app) && !(problem && existsSync(join(at.secrets, app))))
+        throw new Stop(`no app named ${app}`);
     out(`secret   ${join(at.secrets, app)} (will be replaced)`);
     out(`setting  ${setting(app, at.unit)}`);
+    if (problem) out(`BROKEN   ${at.apps}: ${problem}. Fix it too.`);
     if (!apply) return lookedOnly();
     writeSecret(at.secrets, app);
     out("Replaced. The old secret is refused; write the app's setting again.");
@@ -858,7 +925,7 @@ function probe(host: string, port: number): Promise<string | null> {
     return new Promise((resolve) => {
         let got = '';
         const socket = connect(port, host, () =>
-            socket.write('CONNECT probe.invalid:443 HTTP/1.1\r\n\r\n'),
+            socket.write(`${PROBE}\r\n\r\n`),
         );
         const timer = setTimeout(() => socket.destroy(), 2_000);
         socket.on('data', (d) => {
@@ -1063,7 +1130,8 @@ export async function main(argv: string[]) {
         flags.has(flag) ? Number(flags.get(flag) || Number.NaN) : undefined;
     switch (command) {
         case 'serve':
-            return serve(process.env);
+            await serve(process.env);
+            return;
         case 'list':
             return list();
         case 'add':

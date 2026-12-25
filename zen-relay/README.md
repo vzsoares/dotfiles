@@ -53,13 +53,15 @@ log stay. `--purge` deletes them too.
 - With an app's secret: TLS to that app's hosts, from this Mac's internet
   address, and it can keep the Mac awake. The relay does not read the server
   name inside TLS, so a host on a shared CDN opens that CDN's other sites too.
-- A device on the tailnet can also fill the slots for connections that have not
-  shown a secret yet, delaying an app's calls.
-- Not checked: this home's public address (a name pointing at the router).
+- A device on the tailnet can also fill the 8 slots for connections that have
+  not shown a secret yet. One flooding device pushes out its own; several
+  together can block an app's new calls.
+- Not checked: this home's public IPv4 address (a name pointing at the router),
+  or an IPv6 network of the home outside the /48 of this Mac's own address.
 
 ## Log
 
 `~/Library/Logs/zen-relay.log`: time, app, result (`tunnel`, `wrong_secret`,
 `refused_target`, `private_address`, `not_tls`, `unreachable`, `busy`), the
-allowed host and byte counts. A repeated failure at most once an hour; never a
-secret, nor anything a stranger sent.
+allowed host and byte counts. A repeated failure at most once an hour, tunnels
+at most 120 lines an hour per app; never a secret, nor anything a stranger sent.

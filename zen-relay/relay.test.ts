@@ -20,25 +20,30 @@ import {
     connect,
     createServer,
     type Server,
-    type Socket,
+    Socket,
 } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import {
     appStore,
+    caffeinate,
+    crowded,
     isHostName,
     isPublicAddress,
     lastResults,
     listenAddress,
     MAX_APP_TUNNELS,
     MAX_SILENT,
+    MAX_TUNNEL_LINES,
     MAX_TUNNELS,
     parseApps,
     paths,
     peerAllowed,
     type RelayOptions,
+    serve,
     startRelay,
+    upstreamAt,
     waitForAddress,
     watchAddress,
 } from './relay';
@@ -386,6 +391,7 @@ test('only public addresses count as public', () => {
         '2001::1',
         '2001:db8::1',
         '2002:c0a8:1::1',
+        '2606:4700::1111%en0',
         'not-an-address',
         '127.1',
     ])
@@ -424,6 +430,8 @@ test("an address on this machine's own network is refused, public range or not",
     };
     expect(isPublicAddress('2606:4700:10::99', lan)).toBe(false);
     expect(isPublicAddress(PUBLIC, lan)).toBe(false);
+    // Another subnet of the delegated prefix, then another network altogether.
+    expect(isPublicAddress('2606:4700:10:7::99', lan)).toBe(false);
     expect(isPublicAddress('2606:4700:11::99', lan)).toBe(true);
     expect(isPublicAddress('1.1.1.1', lan)).toBe(true);
 });
@@ -784,6 +792,117 @@ test('status reads the last result of each app', () => {
     ]);
 });
 
+test('a flood from one caller only pushes out its own connections', () => {
+    const waiting: [string, string][] = [
+        ['app', '100.90.0.1'],
+        ['x1', '100.90.0.2'],
+        ['x2', '100.90.0.2'],
+    ];
+    expect(crowded(waiting)).toBe('x1');
+    expect(crowded(waiting.slice(0, 2))).toBe('app');
+});
+
+test('silence, idleness and a lookup or connect that hangs all end', async () => {
+    const slow = await start({ headerMs: 100 });
+    expect(await send(slow.port, 'CONNECT a:443 HT').answer).toBe('');
+
+    const idle = await start({ idleMs: 150 });
+    const call = await tunnel(idle.port);
+    await until(() => call.socket.destroyed || call.socket.readableEnded);
+    await until(() => idle.awake.held === 0);
+
+    const lookup = await start({
+        connectMs: 100,
+        resolve: () => new Promise<string[]>(() => {}),
+    });
+    const ask = head('alpha', SECRET_A, `${HOST_A}:443`);
+    expect(await send(lookup.port, ask).answer).toStartWith('HTTP/1.1 502');
+
+    const dead = await start({ connectMs: 100, dial: () => new Socket() });
+    expect(await send(dead.port, ask).answer).toStartWith('HTTP/1.1 502');
+});
+
+test('a refused caller that never hangs up is not kept', async () => {
+    const relay = await start();
+    // Bun.connect, because node:net here hangs up despite allowHalfOpen.
+    const socket = await Bun.connect({
+        hostname: '127.0.0.1',
+        port: relay.port,
+        allowHalfOpen: true,
+        socket: { data() {}, end() {}, error() {} },
+    });
+    defer(() => socket.end());
+    socket.write('CONNECT a:443 HTTP/1.1\r\n\r\n');
+    await Bun.sleep(100);
+    expect(
+        await new Promise<number>((r) =>
+            relay.server.getConnections((_, n) => r(n)),
+        ),
+    ).toBe(0);
+});
+
+test('tunnel lines have an hourly ceiling', async () => {
+    const relay = await start();
+    for (let i = 0; i < MAX_TUNNEL_LINES + 5; i++) {
+        const call = await tunnel(relay.port);
+        call.socket.destroy();
+    }
+    await Bun.sleep(50);
+    expect(relay.lines).toHaveLength(MAX_TUNNEL_LINES);
+}, 20_000);
+
+test('it dials port 443, and keeps the Mac up with caffeinate', () => {
+    expect(upstreamAt(PUBLIC)).toEqual({ host: PUBLIC, port: 443 });
+    const ran: unknown[] = [];
+    let killed = 0;
+    const fake = ((command: string, args: string[]) => {
+        ran.push([command, args]);
+        return { on: () => {}, kill: () => killed++ };
+    }) as unknown as Parameters<typeof caffeinate>[0];
+    const release = caffeinate(fake, 'darwin');
+    expect(ran).toEqual([
+        ['/usr/bin/caffeinate', ['-i', '-w', String(process.pid)]],
+    ]);
+    release();
+    expect(killed).toBe(1);
+    caffeinate(fake, 'linux')();
+    expect(ran).toHaveLength(1);
+});
+
+test('the service ends when its address leaves, and its own probe is not logged', async () => {
+    const home = tempHome();
+    let up = true;
+    const lines: string[] = [];
+    const exits: number[] = [];
+    const lo = {
+        family: 'IPv4' as const,
+        address: '127.0.0.1',
+        netmask: '',
+        mac: '',
+        internal: true,
+        cidr: null,
+    };
+    const server = await serve(
+        { HOME: home, ZEN_RELAY_PORT: '0', ZEN_RELAY_LISTEN: '127.0.0.1' },
+        {
+            read: () => (up ? { lo0: [lo] } : {}),
+            everyMs: 10,
+            exit: (code) => void exits.push(code),
+            log: (l) => lines.push(l),
+        },
+    );
+    defer(() => server.close());
+    const port = await listening(server);
+    const probe = 'CONNECT probe.invalid:443 HTTP/1.1\r\n\r\n';
+    expect(await send(port, probe).answer).toStartWith('HTTP/1.1 407');
+    await Bun.sleep(30);
+    expect(lines.filter((l) => l.includes('app='))).toEqual([]);
+    expect(exits).toEqual([]);
+    up = false;
+    await until(() => exits.length === 1);
+    expect(exits).toEqual([1]);
+});
+
 /** A launchctl that runs the plist's program on loopback, and records calls. */
 const STUB = `#!/bin/bash
 state="$STUB_STATE"
@@ -918,6 +1037,14 @@ describe('the command', () => {
         putApps(home, '{');
         expect(run('add', 'alpha', HOST_A, '--apply').code).toBe(1);
         expect(readFileSync(at.apps, 'utf8')).toBe('{');
+        // A leaked secret can still be replaced or deleted.
+        putSecret(home, 'alpha', SECRET_A);
+        const file = join(at.secrets, 'alpha');
+        expect(run('new-secret', 'alpha', '--apply').code).toBe(0);
+        expect(readFileSync(file, 'utf8')).not.toContain(SECRET_A);
+        const removed = run('remove', 'alpha', '--apply');
+        expect(removed.out).toContain('by hand');
+        expect([removed.code, existsSync(file)]).toEqual([0, false]);
     });
 
     test.skipIf(process.platform === 'darwin')(
