@@ -164,9 +164,9 @@ Checked Sat 26 Dec: part of 1 of 12 lines seen. A yes checks the rest first.
 - **B4 Removed address still shows.** Event page: the host removes their own web address, the old link stays. **Right:** the normal link is back. (likely, small)
 - **B5 "Premium" on a free start.** New invite, last step: it says "Premium", but the site starts free. **Right:** it says "free". (likely, small)
 - **B6 Gallery stays Portuguese.** In English or Spanish, design names stay Portuguese; "boda" finds nothing. **Right:** both work. (likely, names seen, small)
-- **B7 Samples don't match.** A girl's video says "Téo", a boy's says "Lara"; a wedding design may show a child's party. **Right:** they fit. (likely, wedding not checked, small)
+- **B7 Samples don't match.** A girl's video says "Téo", a boy's "Lara"; a wedding one may show a child's party. **Right:** they fit. (likely, party not checked, small)
 - **B8 PDF is awkward.** Invite PDF: buttons need two clicks; a photo group can split over two pages. **Right:** one click, photos together. (likely, medium)
-- **B9 Small looks.** Design page cuts its big title; accented names look odd in shared links; PDF previews are hot pink. **Right:** as typed, real colors. (likely, small)
+- **B9 Small looks.** Design page cuts its big title; accented names look odd in shared links; PDF previews are pink. **Right:** as typed, real colors. (likely, small)
 
 ## New: does not exist yet
 
