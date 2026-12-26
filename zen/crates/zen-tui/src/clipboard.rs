@@ -309,16 +309,27 @@ fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Receiver<Vec<u8>> {
     rx
 }
 
+/// Marks the one unit-test process that may run [`copy`].
+#[cfg(test)]
+const CHILD: &str = "ZEN_CLIP_CHILD";
+
 /// Sets the terminal clipboard by OSC 52, which tmux (set-clipboard on) and
 /// SSH carry through, and also pbcopy on a local Mac.
 pub fn copy(s: &str) {
+    // A test must reach neither the user's terminal nor their clipboard.
+    #[cfg(test)]
+    if std::env::var_os(CHILD).is_none() {
+        return;
+    }
     let osc = format!("\x1b]52;c;{}\x07", base64(s.as_bytes()));
     let mut out = std::io::stdout();
     let _ = out.write_all(osc.as_bytes()).and_then(|()| out.flush());
     if !cfg!(target_os = "macos") || zen_inbox::client::remote() {
         return;
     }
+    // Without a UTF-8 locale pbcopy reads the bytes as MacRoman.
     let child = Command::new("pbcopy")
+        .env("LC_ALL", "en_US.UTF-8")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
