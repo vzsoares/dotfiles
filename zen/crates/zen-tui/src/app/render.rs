@@ -255,7 +255,10 @@ impl App {
                     "{} · model is {now}. Type a new model; empty keeps it. {RESTART}",
                     self.target_name()
                 );
-                self.view_box([self.wrapped(&head), self.toast(&self.flash.text, BANNER)].concat())
+                let mut top = self.wrapped(&head);
+                top.extend(self.toast(&self.flash.text, BANNER));
+                top.extend(self.copied_lines());
+                self.view_box(top)
             }
             Screen::Session => self.view_session(),
             Screen::Walk => self.view_walk(),

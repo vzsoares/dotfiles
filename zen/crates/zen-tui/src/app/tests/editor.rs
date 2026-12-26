@@ -105,13 +105,26 @@ fn every_box_goes_to_the_editor_and_back() {
         for (script, why) in [
             ("true\n", ""),
             ("echo junk >\"$1\"; exit 1\n", "the editor exited 1"),
-            ("echo junk >\"$1\"; kill -9 $$\n", "the editor was killed"),
+            ("kill -9 $$\n", "the editor was killed: text unchanged"),
+            (
+                "echo junk >\"$1\"; kill -9 $$\n",
+                "the editor was killed: text unchanged; your save is in",
+            ),
             ("rm \"$1\"\n", "cannot read the edited file"),
         ] {
             edit_with(&mut d, script);
             assert_eq!(raw(&d), "olá ação", "{name} {script}");
             d.shows(why);
         }
+        // The one save that was not given up is kept, and only that one.
+        let kept: Vec<_> = std::fs::read_dir(&d.ctx.cache)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("kept-"))
+            .map(|e| std::fs::read_to_string(e.path()).unwrap_or_default())
+            .collect();
+        assert_eq!(kept, ["junk\n"], "{name}");
         // Emptied is emptied, and one u brings the text back.
         edit_with(&mut d, ": >\"$1\"\n");
         assert_eq!((raw(&d).as_str(), d.app.scr), ("", *scr), "{name}");
@@ -290,6 +303,26 @@ fn nothing_puts_a_second_line_or_a_file_in_a_one_line_field() {
     assert!(!got.contains('\n'), "{got:?}");
     assert_eq!(raw(&d), "1 2");
     assert_eq!(sent(&d), 0);
+
+    // A long paste is one line too, not a chip, and so is a chip yanked.
+    for b in &BOXES[5..] {
+        let mut d = open(&format!("long-{}", b.0), b);
+        set(&mut d, "");
+        paste(&mut d, "1\r\n2\r\n3\r\n4\r\n5\r\n");
+        assert_eq!(raw(&d), "1 2 3 4 5", "{}", b.0);
+    }
+    let mut d = open("line-yank", &BOXES[2]);
+    paste(&mut d, "1\n2\n3\n4\n5");
+    d.keys(&["esc", "type:yy", "esc", "esc"]);
+    d.focus_on("Swept");
+    d.keys(&["T", "esc", "type:p"]);
+    assert!(raw(&d).contains("1 2 3 4 5"), "{}", raw(&d));
+
+    // ctrl+c, the other way out of insert mode, asks once before it quits.
+    let mut d = open("quit-model", &BOXES[6]);
+    d.keys(&["type:zz", "ctrl+c", "ctrl+c"]);
+    d.shows("ctrl+c again to quit");
+    assert!(!d.app.quit);
 
     // A file chip yanked elsewhere stays there.
     let mut d = open("line-chip", &BOXES[2]);

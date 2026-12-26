@@ -108,9 +108,12 @@ impl Port<'_> {
         }
         match self.input.load(regs, which, self.text, &Local::now()) {
             // Whole lines have nowhere to go in one.
-            Ok(reg) => reg.map(|r| Register {
-                lines: r.lines && !self.line,
-                ..r
+            Ok(reg) => reg.map(|r| match self.line {
+                false => r,
+                true => Register {
+                    text: self.input.expand_pastes(&r.text),
+                    lines: false,
+                },
             }),
             Err(why) => {
                 *self.refused = Some(why);
@@ -316,6 +319,12 @@ impl TextBox {
 
     /// Inserts a pasted text.
     pub fn paste(&mut self, text: &str, how: Paste) {
+        if self.line {
+            let text = text.replace("\r\n", "\n");
+            // Never a chip, which would carry its line breaks to the send.
+            let s = one_line(text.trim_end_matches(['\n', '\r']));
+            return self.put(&s, how);
+        }
         // Most terminals send a pasted newline as CR.
         let mut s = if text.contains('\n') {
             self.input.paste(text)
@@ -324,9 +333,6 @@ impl TextBox {
         };
         if self.vim.is_some() {
             s = s.replace("\r\n", "\n");
-        }
-        if self.line {
-            s = one_line(s.trim_end_matches(['\n', '\r']));
         }
         self.put(&s, how);
     }

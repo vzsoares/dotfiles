@@ -1902,6 +1902,10 @@ impl App {
                 Screen::Free => !self.ta.is_blank() && self.ta.value() != self.free_was,
                 Screen::TalkNote => !self.ti.is_blank(),
                 Screen::Refile => self.ti.value() != self.refile_note.task,
+                Screen::Model => {
+                    let was = zen_am::field(&self.agents.target, "model");
+                    self.ti.mode().is_some() && self.ti.value() != was
+                }
                 _ => false,
             }
     }

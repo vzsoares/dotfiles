@@ -45,6 +45,13 @@ impl App {
             }
             Edited::Same => {}
             Edited::Failed(why) => self.note_paste(&format!("{why}: text unchanged")),
+            Edited::Kept { why, file } => {
+                let file = file.strip_prefix(&self.home).map_or_else(
+                    |_| file.display().to_string(),
+                    |p| format!("~/{}", p.display()),
+                );
+                self.note_paste(&format!("{why}: text unchanged; your save is in {file}"));
+            }
         }
     }
 }

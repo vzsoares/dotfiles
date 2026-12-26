@@ -9,10 +9,14 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use zen_inbox::attach;
+
 /// Starts the temp files' names.
 const PREFIX: &str = "edit-";
 /// What a panel that died left behind goes after this.
 const KEEP: Duration = Duration::from_secs(86_400);
+/// Starts the names of saves no box took.
+const KEPT: &str = "kept-";
 /// Their config would hard-wrap the message, and keep copies of it.
 const VIM_SET: &str = "setlocal textwidth=0 wrapmargin=0 noswapfile noundofile";
 /// The popup's server has its own environment: these follow the panel's.
@@ -32,6 +36,11 @@ pub enum Edited {
     Same,
     /// Why the text stays as it was.
     Failed(String),
+    /// The editor died after a save: the text stays, and the save is in `file`.
+    Kept {
+        why: String,
+        file: PathBuf,
+    },
 }
 
 /// `$VISUAL`, else `$EDITOR`, else nvim.
@@ -101,6 +110,32 @@ impl Temp {
     }
 }
 
+impl Temp {
+    /// The editor did not end by itself, so what it saved was not given up.
+    fn died(&self, why: &str, was: &str) -> Edited {
+        let why = why.to_owned();
+        if !matches!(self.read(was), Edited::Saved(s) if !s.is_empty()) {
+            return Edited::Failed(why);
+        }
+        let name = self.text.file_name().unwrap_or_default().to_string_lossy();
+        let file = self.text.with_file_name(name.replacen(PREFIX, KEPT, 1));
+        match fs::rename(&self.text, &file) {
+            Ok(()) => Edited::Kept { why, file },
+            Err(_) => Edited::Failed(why),
+        }
+    }
+
+    /// What an editor that ended with `code` left; a shell reports a signal
+    /// as 128 and up, or as no code at all.
+    fn ended(&self, code: Option<i32>, was: &str) -> Edited {
+        match code {
+            Some(0) => self.read(was),
+            Some(n) if n <= 128 => Edited::Failed(format!("the editor exited {n}")),
+            _ => self.died("the editor was killed", was),
+        }
+    }
+}
+
 /// The arguments the editor gets: the file, after the vim settings.
 fn arguments(editor: &str, file: &Path) -> Vec<String> {
     let program = editor.split_whitespace().next().unwrap_or_default();
@@ -136,16 +171,8 @@ pub fn edit(
     cmd.args(&args);
     match terminal(&mut cmd) {
         Err(e) => Edited::Failed(format!("cannot run the editor ({e})")),
-        Ok(s) if s.success() => temp.read(content),
-        Ok(s) => Edited::Failed(
-            s.code()
-                .map_or_else(|| "the editor was killed".into(), exited),
-        ),
+        Ok(s) => temp.ended(s.code(), content),
     }
-}
-
-fn exited(code: i32) -> String {
-    format!("the editor exited {code}")
 }
 
 /// None when no popup could open, so the editor never ran.
@@ -180,19 +207,26 @@ fn in_popup(editor: &str, args: &[String], temp: &Temp, content: &str) -> Option
             .then(|| Edited::Failed("the editor popup did not open".into()));
     };
     Some(match status.trim().parse::<i32>() {
-        Ok(0) => temp.read(content),
-        Ok(code) => Edited::Failed(exited(code)),
-        Err(_) => Edited::Failed("the editor closed before it finished".into()),
+        Ok(code) => temp.ended(Some(code), content),
+        Err(_) => temp.died("the editor closed before it finished", content),
     })
 }
 
-/// Removes the temp files of panels that died with an editor open.
+/// Removes the temp files of panels that died with an editor open, and old
+/// kept saves.
 pub fn prune(dir: &Path, now: SystemTime) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        let ours = entry.file_name().to_string_lossy().starts_with(PREFIX);
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let keep = if name.starts_with(PREFIX) {
+            KEEP
+        } else if name.starts_with(KEPT) {
+            attach::DRAFT_KEEP
+        } else {
+            continue;
+        };
         let age = entry.metadata().and_then(|m| m.modified());
-        let old = age.is_ok_and(|t| now.duration_since(t).is_ok_and(|a| a > KEEP));
-        if ours && old {
+        if age.is_ok_and(|t| now.duration_since(t).is_ok_and(|a| a > keep)) {
             let _ = fs::remove_file(entry.path());
         }
     }
@@ -218,13 +252,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("zen-tui-prune-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         assert!(fs::create_dir_all(&dir).is_ok());
-        for name in ["edit-1.md", "edit-1.status", "message-1.md"] {
+        for name in ["edit-1.md", "edit-1.status", "kept-2.md", "message-1.md"] {
             assert!(fs::write(dir.join(name), "x").is_ok());
         }
         let left = || fs::read_dir(&dir).map_or(0, Iterator::count);
         prune(&dir, SystemTime::now());
-        assert_eq!(left(), 3);
+        assert_eq!(left(), 4);
         prune(&dir, SystemTime::now() + KEEP * 2);
+        assert_eq!(left(), 2);
+        prune(&dir, SystemTime::now() + attach::DRAFT_KEEP * 2);
         assert_eq!(left(), 1);
         let _ = fs::remove_dir_all(&dir);
     }

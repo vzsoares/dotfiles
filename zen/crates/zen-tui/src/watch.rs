@@ -23,7 +23,7 @@ use notify::{RecursiveMode, Watcher};
 use ratatui::Terminal;
 use ratatui::backend::{Backend, CrosstermBackend};
 use ratatui::style::Style;
-use rustix::termios::{self, OptionalActions};
+use rustix::termios::{self, OptionalActions, QueueSelector};
 use serde_json::Value;
 use signal_hook::consts::{SIGINT, SIGQUIT};
 use signal_hook::flag;
@@ -49,8 +49,7 @@ const MOUSE_ON: &str = "\x1b[?1000h\x1b[?1006h";
 const MOUSE_OFF: &str = "\x1b[?1006l\x1b[?1000l";
 /// Modes an editor that was killed may leave on: motion and focus reports,
 /// paste brackets, application keys, a scroll region, colours, key protocols.
-const EDITOR_LEFT: &str =
-    "\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?2004l\x1b[?1l\x1b>\x1b[r\x1b[0m\x1b[<u\x1b[>4;0m";
+const EDITOR_LEFT: &str = "\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?2004l\x1b[?1l\x1b>\x1b[r\x1b[0m\x1b[0 q\x1b[<u\x1b[>4;0m";
 
 /// Puts the terminal back however the panel ends.
 struct Screen;
@@ -111,6 +110,10 @@ fn suspended(cmd: &mut Command) -> io::Result<ExitStatus> {
         let _ = termios::tcsetattr(io::stdin(), OptionalActions::Now, mode);
     }
     let _ = enable_raw_mode();
+    // What arrived in cooked mode wakes no poll until the next key, so late
+    // replies to the editor's terminal queries are waited for and flushed.
+    thread::sleep(REPLIES);
+    let _ = termios::tcflush(io::stdin(), QueueSelector::IFlush);
     let _ = Screen::modes();
     print!("\x1b[2J");
     let _ = io::stdout().flush();
@@ -278,6 +281,17 @@ fn start(app: &mut App, ctx: &Arc<Ctx>, tx: &Sender<Msg>) {
     }
 }
 
+/// How long the terminal must be still before an editor's late replies are
+/// taken to be over, and the most that is waited for it.
+const REPLIES: Duration = Duration::from_millis(100);
+const REPLIES_CAP: Duration = Duration::from_secs(1);
+
+/// Drops what the terminal sends until nothing comes for `quiet`.
+fn drain(quiet: Duration) {
+    let until = Instant::now() + REPLIES_CAP;
+    while event::poll(quiet).unwrap_or(false) && event::read().is_ok() && Instant::now() < until {}
+}
+
 /// The key that may start an editor.
 fn editor_key(e: &Event) -> bool {
     matches!(e, Event::Key(k) if k.kind != KeyEventKind::Release
@@ -351,7 +365,9 @@ pub fn run(mut ctx: Ctx) -> Result<(), String> {
             suspended(cmd)
         });
         // Typed at the panel meanwhile, or ahead of the editor: not for it.
-        while event::poll(Duration::ZERO).unwrap_or(false) && event::read().is_ok() {}
+        // After a suspended one, its terminal queries may still be answered.
+        let quiet = if redraw { REPLIES } else { Duration::ZERO };
+        drain(quiet);
         (out, redraw)
     };
     let keys = Keys {

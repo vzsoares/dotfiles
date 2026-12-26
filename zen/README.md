@@ -414,8 +414,11 @@ neither.
   mode 0600, under `~/.cache/zen/cockpit/`, and removed after. Pasted texts are
   in it in full; a file stays its chip label. vi, vim and nvim are told not to
   wrap, nor to keep swap or undo files. Saving brings the text back as one `u`
-  step and never sends it; an editor that exits non-zero (`:cq`) or is killed
-  leaves the box as it was. The panel reads no key meanwhile.
+  step and never sends it; an editor that exits non-zero (`:cq`) leaves the box
+  as it was. One that is killed, or whose popup goes away, leaves it too, and
+  what you had saved stays as `kept-*.md` in that folder for 14 days, named under
+  the header. If the panel itself dies with the editor open, the `edit-*` files
+  stay until a start a day later. The panel reads no key meanwhile.
 
 #### Pasting files and screenshots into a text box
 
