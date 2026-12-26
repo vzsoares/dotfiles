@@ -1,10 +1,12 @@
 //! One task's timeline: its notes, decisions and chats, oldest first.
 
+use ratatui::text::Span;
 use zen_inbox::notes::Note;
 use zen_inbox::panel::{Thread, ThreadItem};
 use zen_inbox::store::Decision;
 
-use super::pictures::{PicItem, add_mark};
+use super::list::{Kind, lead};
+use super::pictures::{PicItem, add_mark, marker};
 use super::{App, Screen};
 use crate::line::{CURSOR, L, MIN_WIDTH, PLAIN, prefixed};
 use crate::view;
@@ -137,7 +139,15 @@ impl App {
     /// entry starts on.
     pub(super) fn thread_body(&self) -> (Vec<L>, Vec<usize>) {
         let w = self.w.saturating_sub(2).max(MIN_WIDTH);
-        let entries = view::thread_lines(&self.thread.data, w, self.now(), &self.md);
+        let head = |d: &Decision| {
+            let mut spans = lead(self.project_of(&d.task), Kind::of(d), self.dark);
+            let mark = marker(self.ask_pics(d).n);
+            if !mark.is_empty() {
+                spans.push(Span::raw(mark));
+            }
+            spans
+        };
+        let entries = view::thread_lines(&self.thread.data, w, self.now(), &self.md, &head);
         let (mut body, mut starts) = (Vec::new(), Vec::new());
         for (i, ls) in entries.into_iter().enumerate() {
             if i > 0 {
@@ -147,6 +157,8 @@ impl App {
             body.extend(ls.into_iter().enumerate().map(|(j, mut l)| {
                 if j == 0 {
                     let it = self.thread.data.items.get(i);
+                    // A decision's lead already holds its mark.
+                    let it = it.filter(|it| !matches!(it, ThreadItem::Decision(_)));
                     let n = it.map_or(0, |it| self.entry_pics(it).n);
                     add_mark(&mut l, n, w);
                 }

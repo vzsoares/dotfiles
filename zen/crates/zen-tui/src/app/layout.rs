@@ -23,6 +23,8 @@ pub(super) struct Frame {
     pub menu: Vec<L>,
     /// The body row to keep in view after the cursor moves.
     pub cur: Option<usize>,
+    /// How far under `cur` to show as well, when `cur` can stay in view.
+    pub tail: usize,
     /// Whether ? puts its help at the end of the body.
     pub help: bool,
 }
@@ -136,7 +138,11 @@ impl super::App {
         }
         let room = room(top.len(), menu.len(), foot.len());
         let cur = f.cur.filter(|_| follow);
-        let (start, end) = span(body.len(), room, self.scroll, cur);
+        let mut off = self.scroll;
+        if let Some(c) = cur {
+            off = span(body.len(), room, off, Some(c + f.tail)).0.min(c);
+        }
+        let (start, end) = span(body.len(), room, off, cur);
         let n = body.len();
         let marks = end - start < room && n > room;
         let mut out = top;
@@ -270,8 +276,10 @@ pub(super) struct WalkRoom {
 }
 
 /// Gives up the brief, then clips the context, then the asked-by line, the
-/// help, menu rows and the title until the question and its options fit;
-/// when those alone overflow, all of it scrolls, so no option is clipped.
+/// help, menu rows and the brief's title until the question and its options
+/// fit; when those alone overflow, all of it scrolls, so no option is clipped.
+/// The banner's later rows go before that; its first row only on a pane too
+/// short to pin it.
 pub(super) fn fit_walk(
     d: &Decision,
     b: &Brief,
@@ -303,6 +311,11 @@ pub(super) fn fit_walk(
     let least = 1 + warned.map(|l| wrap(&l, gutter, "").len()).sum::<usize>();
     let opts = view::option_lines(d, w, p);
     let gap = vec![L::default()];
+    let left = |top: usize| r.height.saturating_sub(r.footer + 1 + top);
+    // A pinned top leaves three body rows.
+    let pin = |rows: &[L]| (left(rows.len()) >= 3).then(|| rows.to_vec());
+    let lead = pin(&banner[..banner.len().min(1)]).unwrap_or_default();
+    let kept = pin(banner).unwrap_or_else(|| lead.clone());
     let all = r.items..=r.items;
     let paged = 1..=r.items.saturating_sub(1);
     let stages = [
@@ -317,7 +330,8 @@ pub(super) fn fit_walk(
         (head.clone(), true, true, all.clone()),
         (head.clone(), true, false, all),
         (head.clone(), true, false, paged.clone()),
-        (Vec::new(), true, false, paged),
+        (kept.clone(), true, false, paged.clone()),
+        (lead, true, false, paged),
     ];
     for (top, clips, help, heights) in stages {
         // Help that was asked for is shown, by scrolling when it has to.
@@ -353,12 +367,7 @@ pub(super) fn fit_walk(
         }
     }
     // The title stays pinned while the rest scrolls, when that leaves room.
-    let left = |top: usize| r.height.saturating_sub(r.footer + 1 + top);
-    let top = if left(head.len()) < 3 {
-        Vec::new()
-    } else {
-        head
-    };
+    let top = if left(head.len()) >= 3 { head } else { kept };
     WalkFit {
         // Room for three body rows, their two markers and a scroll-hint row.
         menu: r.items.min(left(top.len()).saturating_sub(5)).max(1),
@@ -754,6 +763,33 @@ mod tests {
     use super::*;
     use crate::line::text_of;
     use crate::md::Md;
+
+    #[test]
+    fn a_tight_walk_gives_up_the_banners_later_rows_not_its_first() {
+        let d = Decision {
+            id: "1.1".into(),
+            question: "Push?".into(),
+            options: vec![("a".into(), "yes".into()), ("b".into(), "no".into())],
+            ..Decision::default()
+        };
+        let md = Md::default();
+        let banner: Vec<L> = ["lead", "hint", "more"].map(|t| line(t, PLAIN)).into();
+        // Lead, three question rows, one menu row and the footer fill six.
+        for height in 6..20 {
+            let room = WalkRoom {
+                width: 40,
+                height,
+                items: 7,
+                footer: 1,
+                help: 0,
+            };
+            let f = fit_walk(&d, &Brief::default(), &banner, "", &room, &md);
+            let top: Vec<String> = f.top.iter().map(text_of).collect();
+            assert_eq!(top.first().map(String::as_str), Some("lead"), "{height}");
+            let used = top.len() + f.body.len() + f.menu + 1;
+            assert!(used <= height, "{height} scrolls: {top:?}");
+        }
+    }
 
     #[test]
     fn spans_keep_the_cursor_and_never_leave_the_body() {

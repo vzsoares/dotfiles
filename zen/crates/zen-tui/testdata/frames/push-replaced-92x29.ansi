@@ -33,6 +33,7 @@
 [0m#680 Ship it                                                                                [0m
 [0masked by spec-s2 · idle · 1h                                                                [0m
 [0m                                                                                            [0m
+[0;1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.                          [0m
 [0m680.1  push dotfiles master@0123456789ab?                                                   [0m
 [0m│ Replaces 570.1 (#570)                                                                     [0m
 [0m│ Tests pass.                                                                               [0m
@@ -42,7 +43,6 @@
 [0m  Review all                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

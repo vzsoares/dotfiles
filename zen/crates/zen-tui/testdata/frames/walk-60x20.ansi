@@ -26,14 +26,14 @@
 [0m  once a poll. The board has them too.                      [0m
 [0masked by spec-s1 (work, dotfiles) · working · 2h            [0m
 [0m                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                         [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                                [0m
 [0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has   [0m
 [0m│ one writer at a time, and files need their own locks to be[0m
 [0m│ safe when two panels run.                                 [0m
 [0ma) a file per task, written next to the db and removed when [0m
 [0m   the task closes                                          [0m
-[0mb) keep them in the db  ← rec                               [0m
-[0;2m↓ 7 more[0m                                                    [0m
+[0;2m↓ 10 more[0m                                                   [0m
 [0;1;38;5;5m› Answer[0m                                                    [0m
 [0m  Review all                                                [0m
 [0m  Talk                                                      [0m
@@ -68,6 +68,7 @@
 [0m  once a poll. The board has them too.                      [0m
 [0masked by spec-s1 (work, dotfiles) · working · 2h            [0m
 [0m                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                         [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                                [0m
 [0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has   [0m
 [0m│ one writer at a time, and files need their own locks to be[0m
@@ -75,7 +76,6 @@
 [0ma) a file per task, written next to the db and removed when [0m
 [0m   the task closes                                          [0m
 [0mb) keep them in the db  ← rec                               [0m
-[0m                                                            [0m
 [0m                                                            [0m
 [0m                                                            [0m
 [0m                                                            [0m

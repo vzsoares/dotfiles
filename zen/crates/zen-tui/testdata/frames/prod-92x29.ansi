@@ -33,11 +33,13 @@
 [0m#680 Ship it                                                                                [0m
 [0masked by spec-s2 · idle · 1h                                                                [0m
 [0m                                                                                            [0m
+[0;1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.                          [0m
 [0m680.1  release dotfiles prod@0123456789ab?                                                  [0m
 [0m│ Tests pass.                                                                               [0m
 [0ma) Approve  ← rec                                                                           [0m
 [0mb) Hold                                                                                     [0m
 [0m                                                                                            [0m
+[0;1;38;5;203mapproval[0m Approve and the agent runs it. Nothing runs until you do.                          [0m
 [0m680.2  run in core: just migrate --env prod?                                                [0m
 [0m  [0;38;5;8m[1] copy[0m                                                                                  [0m
 [0m  [0;38;5;6;100m just migrate --env prod [0m                                                                 [0m
@@ -47,8 +49,6 @@
 [0m  Review all                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

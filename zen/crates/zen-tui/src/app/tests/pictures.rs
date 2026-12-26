@@ -282,10 +282,10 @@ fn review_all_marks_its_questions_and_opens_them() {
     d.focus_on("spec-s2");
     d.keys(&["enter"]);
     // The session screen's questions carry it too.
-    d.shows("Question 8.1? ▣ 1");
+    d.shows("decision ▣ 1 8.1 Question 8.1?");
     d.keys(&["r"]);
     assert_eq!(d.app.scr, Screen::All);
-    d.shows("Question 8.1? ▣ 1");
+    d.shows("decision ▣ 1 8.1 Question 8.1?");
     d.shows("o pictures");
     d.keys(&["o"]);
     d.shows("opened the pictures of 8.1");
@@ -293,4 +293,33 @@ fn review_all_marks_its_questions_and_opens_them() {
     d.keys(&["down", "o"]);
     d.shows(NO_PICTURES);
     assert_eq!(opened(&log), ["d8.1"]);
+}
+
+#[test]
+fn an_ask_screen_shows_the_marker_once_on_the_lead() {
+    if !pinned("pictures::an_ask_screen_shows_the_marker_once_on_the_lead") {
+        return;
+    }
+    let (mut d, _) = panel("mark-once", 92, 60);
+    ask(&mut d, "7.1", "7", "s1", FENCE, "2026-12-01T10:00:00+00:00");
+    let once = |d: &Drv, what: &str| {
+        let rows = d.app.view();
+        let marked: Vec<String> = rows
+            .iter()
+            .map(text_of)
+            .filter(|t| t.contains("▣ 1"))
+            .collect();
+        assert_eq!(marked.len(), 1, "{what}:\n{}", d.view());
+        assert!(marked[0].contains("decision ▣ 1"), "{what}: {marked:?}");
+    };
+    d.focus_on("#7 ");
+    d.key("enter");
+    once(&d, "session");
+    d.keys(&["down", "enter"]);
+    once(&d, "review all");
+    d.keys(&["esc", "up", "up", "enter", "v"]);
+    once(&d, "view full");
+    d.app.open_thread("7");
+    d.settle();
+    once(&d, "thread");
 }

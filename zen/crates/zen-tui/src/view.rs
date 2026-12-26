@@ -237,7 +237,7 @@ pub fn session_lines(
     width: usize,
     at: Now,
     p: Painter,
-    head: impl Fn(&Decision, &mut L),
+    head: impl Fn(&Decision) -> Vec<L>,
 ) -> Vec<L> {
     let mut out: Vec<L> = briefs(ds, ss, at)
         .iter()
@@ -245,11 +245,8 @@ pub fn session_lines(
         .collect();
     for d in by_id(ds) {
         out.push(L::default());
-        let mut ls = decision_lines(&d, width, p);
-        if let Some(first) = ls.first_mut() {
-            head(&d, first);
-        }
-        out.extend(ls);
+        out.extend(head(&d));
+        out.extend(decision_lines(&d, width, p));
     }
     out
 }
@@ -647,7 +644,7 @@ pub fn chat_status(status: &str) -> &str {
 }
 
 /// One timeline entry: a head line naming the item, then its text.
-fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter) -> Vec<L> {
+fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter, lead: Lead) -> Vec<L> {
     let head = |s: String| lines(wrap_rest(&s, width, "", "  "), FAINT);
     match it {
         ThreadItem::Note(n) => {
@@ -665,11 +662,8 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter) -> Vec<L> {
         }
         ThreadItem::Decision(d) => {
             let ago = age(&d.created_at, at);
-            let mut h = format!("{}{} · {} · {ago}", d.id, tags(d), d.session_name);
-            if d.prod.is_some() {
-                h += " · approval";
-            }
-            let mut out = head(h);
+            let h = format!("{}{} · {} · {ago}", d.id, tags(d), d.session_name);
+            let mut out = led_head(lead(d), &h, width);
             out.extend(painted(p, key(d, "question"), &d.question, width, "", ""));
             out.extend(cmd_lines(d, width, p));
             out.extend(body_lines(d, width, p));
@@ -704,11 +698,35 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter) -> Vec<L> {
     }
 }
 
+/// The coloured spans that start a decision's head in a thread.
+pub type Lead<'a> = &'a dyn Fn(&Decision) -> Vec<Span<'static>>;
+
+/// `lead` then `text`, faint, wrapped; `text` starts a row of its own when
+/// the lead leaves it too little room.
+fn led_head(lead: Vec<Span<'static>>, text: &str, width: usize) -> Vec<L> {
+    let mut first = L::from(lead);
+    let pad = first.width() + 1;
+    if pad + MIN_WIDTH > width {
+        let mut out = vec![first];
+        out.extend(lines(wrap_rest(text, width, "  ", "  "), FAINT));
+        return out;
+    }
+    let mut rows = wrap_rest(text, width, &" ".repeat(pad), "  ").into_iter();
+    if let Some(row) = rows.next() {
+        let after = row.trim_start().to_owned();
+        first.spans.push(Span::raw(" "));
+        first.spans.push(Span::styled(after, FAINT));
+    }
+    let mut out = vec![first];
+    out.extend(rows.map(|r| line(r, FAINT)));
+    out
+}
+
 /// Every entry of a thread, oldest first.
-pub fn thread_lines(th: &Thread, width: usize, at: Now, p: Painter) -> Vec<Vec<L>> {
+pub fn thread_lines(th: &Thread, width: usize, at: Now, p: Painter, lead: Lead) -> Vec<Vec<L>> {
     th.items
         .iter()
-        .map(|it| thread_entry(it, width, at, p))
+        .map(|it| thread_entry(it, width, at, p, lead))
         .collect()
 }
 

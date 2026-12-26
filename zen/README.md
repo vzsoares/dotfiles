@@ -297,7 +297,9 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
   used (a release: pushed), a manual step Done, an `--agent-runs` ask
   reported with `ran`, any other ask answered. If the step never will, or nobody
   reports an approved one within 12 hours, the asker gets one message.
-- Every list row and view header leads with `{project} ● {type}`, the project name
+- Every list row and view header leads with `{project} ● {type}`, as does each ask on
+  the screen `enter` opens on an ask row, on Review all, on View full and each
+  decision entry of the thread screen. The project name is
   in its stable colour and the type in a fixed one: `note`, `decision` (an
   `--agent-runs` ask is one and keeps its "The agent runs this" line), `gate`,
   `human action` (a `--manual` ask, with its "Did you run it? type y" confirm) and
@@ -322,7 +324,7 @@ one opens the next. Expanded threads (`threads_open`) whose task has nothing lef
 ### Project tag
 
 Every decision and note leads with its board project in its stable colour (list rows, walk
-and note headers). `zen-inbox projects [TASK]...` asks `zen-board project` and stores the
+and note headers, the enter-on-ask screen, Review all, View full and thread entries). `zen-inbox projects [TASK]...` asks `zen-board project` and stores the
 answer in `task_projects`; with no task it is the backfill over every open decision and
 visible note without an answer. `ask`/`note` start it detached, and the panel retries
 every 5 minutes, so a failing board only leaves the name off. Answers are re-asked

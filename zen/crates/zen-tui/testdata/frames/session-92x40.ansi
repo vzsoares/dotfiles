@@ -46,25 +46,25 @@
 [0m  too.                                                                                      [0m
 [0masked by spec-s1 (work, dotfiles) · working · 2h                                            [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                                                                [0m
 [0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files   [0m
 [0m│ need their own locks to be safe when two panels run.                                      [0m
 [0ma) a file per task, written next to the db and removed when the task closes                 [0m
 [0mb) keep them in the db  ← rec                                                               [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.2  Which cache?                                                                         [0m
 [0ma) sqlite  ← rec                                                                            [0m
 [0mb) redis                                                                                    [0m
 [0mc) none                                                                                     [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
 [0m570.g gate  Go ahead with the spec?                                                         [0m
 [0;1;38;5;5m› Answer[0m                                                                                    [0m
 [0m  Review all                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -87,25 +87,25 @@
 [0m  too.                                                                                      [0m
 [0masked by spec-s1 (work, dotfiles) · working · 2h                                            [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                                                                [0m
 [0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files   [0m
 [0m│ need their own locks to be safe when two panels run.                                      [0m
 [0ma) a file per task, written next to the db and removed when the task closes                 [0m
 [0mb) keep them in the db  ← rec                                                               [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.2  Which cache?                                                                         [0m
 [0ma) sqlite  ← rec                                                                            [0m
 [0mb) redis                                                                                    [0m
 [0mc) none                                                                                     [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
 [0m570.g gate  Go ahead with the spec?                                                         [0m
 [0;1;38;5;5m› Answer[0m                                                                                    [0m
 [0m  Review all                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -128,17 +128,20 @@
 [0m  too.                                                                                      [0m
 [0masked by spec-s1 (work, dotfiles) · working · 2h                                            [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                                                                [0m
 [0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files   [0m
 [0m│ need their own locks to be safe when two panels run.                                      [0m
 [0ma) a file per task, written next to the db and removed when the task closes                 [0m
 [0mb) keep them in the db  ← rec                                                               [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.2  Which cache?                                                                         [0m
 [0ma) sqlite  ← rec                                                                            [0m
 [0mb) redis                                                                                    [0m
 [0mc) none                                                                                     [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
 [0m570.g gate  Go ahead with the spec?                                                         [0m
 [0;1;38;5;5m› Answer[0m                                                                                    [0m
 [0m  Review all                                                                                [0m
@@ -158,28 +161,25 @@
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account[0;2m · [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help                 [0m
 === r
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1mReview all · spec-s1 · 3 open[0m                                                               [0m
-[0;1;38;5;5m› [0m570.1  Where do [0;1mbriefs[0m live?                                                              [0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
+[0m  570.1  Where do [0;1mbriefs[0m live?                                                              [0m
 [0m  │ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files [0m
 [0m  │ need their own locks to be safe when two panels run.                                    [0m
 [0m  a) a file per task, written next to the db and removed when the task closes               [0m
 [0m  b) keep them in the db  ← rec                                                             [0m
 [0m                                                                                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
 [0m  570.2  Which cache?                                                                       [0m
 [0m  a) sqlite  ← rec                                                                          [0m
 [0m  b) redis                                                                                  [0m
 [0m  c) none                                                                                   [0m
 [0m                                                                                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                           [0m
 [0m  570.g gate  Go ahead with the spec?                                                       [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -206,21 +206,21 @@
 === down
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1mReview all · spec-s1 · 3 open[0m                                                               [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
 [0m  570.1  Where do [0;1mbriefs[0m live?                                                              [0m
 [0m  │ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files [0m
 [0m  │ need their own locks to be safe when two panels run.                                    [0m
 [0m  a) a file per task, written next to the db and removed when the task closes               [0m
 [0m  b) keep them in the db  ← rec                                                             [0m
 [0m                                                                                            [0m
-[0;1;38;5;5m› [0m570.2  Which cache?                                                                       [0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
+[0m  570.2  Which cache?                                                                       [0m
 [0m  a) sqlite  ← rec                                                                          [0m
 [0m  b) redis                                                                                  [0m
 [0m  c) none                                                                                   [0m
 [0m                                                                                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                           [0m
 [0m  570.g gate  Go ahead with the spec?                                                       [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -247,21 +247,21 @@
 === down
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1mReview all · spec-s1 · 3 open[0m                                                               [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
 [0m  570.1  Where do [0;1mbriefs[0m live?                                                              [0m
 [0m  │ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files [0m
 [0m  │ need their own locks to be safe when two panels run.                                    [0m
 [0m  a) a file per task, written next to the db and removed when the task closes               [0m
 [0m  b) keep them in the db  ← rec                                                             [0m
 [0m                                                                                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
 [0m  570.2  Which cache?                                                                       [0m
 [0m  a) sqlite  ← rec                                                                          [0m
 [0m  b) redis                                                                                  [0m
 [0m  c) none                                                                                   [0m
 [0m                                                                                            [0m
-[0;1;38;5;5m› [0m570.g gate  Go ahead with the spec?                                                       [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                           [0m
+[0m  570.g gate  Go ahead with the spec?                                                       [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -288,21 +288,21 @@
 === J
 [0;1mcockpit · 2 prod[0m                                                                   [0;2mquota n/a[0m
 [0;1mReview all · spec-s1 · 3 open[0m                                                               [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
 [0m  570.1  Where do [0;1mbriefs[0m live?                                                              [0m
 [0m  │ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files [0m
 [0m  │ need their own locks to be safe when two panels run.                                    [0m
 [0m  a) a file per task, written next to the db and removed when the task closes               [0m
 [0m  b) keep them in the db  ← rec                                                             [0m
 [0m                                                                                            [0m
+[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                       [0m
 [0m  570.2  Which cache?                                                                       [0m
 [0m  a) sqlite  ← rec                                                                          [0m
 [0m  b) redis                                                                                  [0m
 [0m  c) none                                                                                   [0m
 [0m                                                                                            [0m
-[0;1;38;5;5m› [0m570.g gate  Go ahead with the spec?                                                       [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
+[0;1;38;5;5m› [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                           [0m
+[0m  570.g gate  Go ahead with the spec?                                                       [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
@@ -333,25 +333,25 @@
 [0m  too.                                                                                      [0m
 [0masked by spec-s1 (work, dotfiles) · working · 2h                                            [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.1  Where do [0;1mbriefs[0m live?                                                                [0m
 [0m│ Both options keep the panel fast. The db is [0;38;5;6;100mWAL[0m and has one writer at a time, and files   [0m
 [0m│ need their own locks to be safe when two panels run.                                      [0m
 [0ma) a file per task, written next to the db and removed when the task closes                 [0m
 [0mb) keep them in the db  ← rec                                                               [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                                                                         [0m
 [0m570.2  Which cache?                                                                         [0m
 [0ma) sqlite  ← rec                                                                            [0m
 [0mb) redis                                                                                    [0m
 [0mc) none                                                                                     [0m
 [0m                                                                                            [0m
+[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                                                                             [0m
 [0m570.g gate  Go ahead with the spec?                                                         [0m
 [0m  Answer                                                                                    [0m
 [0;1;38;5;5m› Review all[0m                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

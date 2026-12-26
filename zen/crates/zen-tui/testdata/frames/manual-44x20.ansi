@@ -24,22 +24,22 @@
 [0m#929                                        [0m
 [0masked by spec-s3 · idle · 30m               [0m
 [0m                                            [0m
+[0;1;38;5;220mhuman action[0m Run it yourself, then pick Done[0m
+[0m             and type y.                    [0m
 [0m929.1 manual  Turn on the key in the        [0m
 [0m  console?                                  [0m
 [0m  1. Open the console                       [0m
 [0m  2. Run:                                   [0m
 [0m                                            [0m
 [0m  [0;38;5;8m[1] copy[0m                                  [0m
-[0m  [0;38;5;6;100m just enable --key main [0m                  [0m
-[0ma) Done  ← rec                              [0m
-[0mb) Later                                    [0m
+[0;2m↓ 3 more[0m                                    [0m
 [0;1;38;5;5m› Answer[0m                                    [0m
 [0m  Review all                                [0m
 [0m  Talk                                      [0m
 [0m  Back                                      [0m
-[0m                                            [0m
-[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mt[0m talk[0;2m · [0;1mS[0m account  [0m
+[0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mS[0m account           [0m
 [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help              [0m
+[0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
 === enter
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;220mhuman action[0m Run it yourself, then pick Done[0m

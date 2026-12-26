@@ -33,6 +33,7 @@
 [0m#929                                                                                        [0m
 [0masked by spec-s3 · idle · 30m                                                               [0m
 [0m                                                                                            [0m
+[0;1;38;5;220mhuman action[0m Run it yourself, then pick Done and type y.                                    [0m
 [0m929.1 manual  Turn on the key in the console?                                               [0m
 [0m  1. Open the console                                                                       [0m
 [0m  2. Run:                                                                                   [0m
@@ -45,7 +46,6 @@
 [0m  Review all                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

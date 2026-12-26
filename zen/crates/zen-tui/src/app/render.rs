@@ -12,7 +12,7 @@ use zen_inbox::text::{plain, rstrip};
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
 use super::pass::{REVIEW_MENU, SESSION_MENU, items, replaced_line};
-use super::pictures::{add_mark, marker};
+use super::pictures::marker;
 use super::{App, Screen, Unmarked};
 use crate::line::{
     BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, OK, PLAIN, cells, clip, head as cut, line,
@@ -620,7 +620,7 @@ impl App {
             self.w,
             self.now(),
             &self.md,
-            |d, l| add_mark(l, self.ask_pics(d).n, self.w),
+            |d| self.tag_lines(d, self.w),
         ));
         let help = if self.show_help {
             self.help_for(Screen::Session).len()
@@ -649,7 +649,7 @@ impl App {
     }
 
     /// An ask's lead with what its kind means after it.
-    fn tag_lines(&self, d: &Decision) -> Vec<L> {
+    fn tag_lines(&self, d: &Decision, width: usize) -> Vec<L> {
         let mut head: L = lead(self.project_of(&d.task), Kind::of(d), self.dark).into();
         let mark = marker(self.ask_pics(d).n);
         if !mark.is_empty() {
@@ -660,7 +660,12 @@ impl App {
             return vec![head];
         }
         let pad = head.width() + 1;
-        let text = wrap_rest(hint, self.w.saturating_sub(pad), "", "");
+        if pad + MIN_WIDTH > width {
+            let mut out = vec![head];
+            out.extend(lines(wrap_rest(hint, width, "  ", "  "), PLAIN));
+            return out;
+        }
+        let text = wrap_rest(hint, width - pad, "", "");
         text.into_iter()
             .enumerate()
             .map(|(i, l)| {
@@ -743,7 +748,7 @@ impl App {
                 0
             },
         };
-        let banner = [self.tag_lines(d), self.round_banner()].concat();
+        let banner = [self.tag_lines(d, self.w), self.round_banner()].concat();
         let f = fit_walk(d, &self.brief(d), &banner, &self.notice(d), &room, &self.md);
         Frame {
             s: Some(s),
@@ -759,6 +764,7 @@ impl App {
             },
             cur: None,
             help: f.help,
+            ..Frame::default()
         }
     }
 
@@ -769,6 +775,7 @@ impl App {
         };
         let mut body = view::context_block(&self.brief(d), self.w, &self.md);
         body.push(L::default());
+        body.extend(self.tag_lines(d, self.w));
         body.extend(view::decision_lines(d, self.w, &self.md));
         Frame {
             top: self.copied_lines(),
@@ -951,14 +958,14 @@ impl App {
         let w = self.w.saturating_sub(2).max(MIN_WIDTH);
         let mut body = Vec::new();
         let mut cur = None;
+        let mut tail = 0;
         for (i, d) in open.iter().enumerate() {
             if i > 0 {
                 body.push(L::default());
             }
-            let mut ls = view::question_lines(d, w, &self.md);
-            if let Some(first) = ls.first_mut() {
-                add_mark(first, self.ask_pics(d).n, w);
-            }
+            let mut ls = self.tag_lines(d, w);
+            let lead_rows = ls.len();
+            ls.extend(view::question_lines(d, w, &self.md));
             if let Some(p) = &d.prod {
                 let fields = prod_lines(p, w.saturating_sub(2), false);
                 ls.extend(fields.into_iter().map(|l| raw(format!("  {l}"))));
@@ -975,6 +982,7 @@ impl App {
             }
             if i == self.cursor {
                 cur = Some(body.len());
+                tail = lead_rows;
             }
             body.extend(ls.into_iter().enumerate().map(|(j, l)| {
                 if i == self.cursor && j == 0 {
@@ -1000,6 +1008,7 @@ impl App {
             .concat(),
             body,
             cur,
+            tail,
             help: true,
             ..Frame::default()
         }

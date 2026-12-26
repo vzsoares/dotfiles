@@ -33,6 +33,7 @@
 [0m#926                                                                                        [0m
 [0masked by spec-s4 · waiting · 20m                                                            [0m
 [0m                                                                                            [0m
+[0;1;38;5;120mdecision[0m The agent runs this after you answer. Don't run it yourself.                       [0m
 [0m926.1  Run the deploy steps now?                                                            [0m
 [0m  Two commands:                                                                             [0m
 [0m                                                                                            [0m
@@ -49,7 +50,6 @@
 [0m  Review all                                                                                [0m
 [0m  Talk                                                                                      [0m
 [0m  Back                                                                                      [0m
-[0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
