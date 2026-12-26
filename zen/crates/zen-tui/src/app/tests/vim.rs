@@ -305,3 +305,130 @@ fn the_model_and_refile_boxes_stay_plain() {
     d.key("esc");
     assert_ne!(d.app.scr, Screen::Refile);
 }
+
+/// The free answer holding `text` and a file, saved, with keys to do it.
+fn saved(name: &str, keys: &[&str]) -> Drv {
+    let mut d = vim(name);
+    open(&mut d, &BOXES[0]);
+    let a = file(&d, "a.png", 5);
+    d.key("type:keep ");
+    paste(&mut d, &a);
+    d.keys(keys);
+    assert_eq!(d.app.scr, Screen::Walk, "{}", d.view());
+    d
+}
+
+#[test]
+fn a_file_named_twice_stays_until_neither_names_it() {
+    if !pinned("vim::a_file_named_twice_stays_until_neither_names_it") {
+        return;
+    }
+    for (i, one) in [
+        &["esc", "type:\"_dd"][..],
+        &["backspace", "backspace"],
+        &["esc", "type:ddx"],
+    ]
+    .iter()
+    .enumerate()
+    {
+        for out in [&["esc", "esc"][..], &["ctrl+d"]] {
+            let mut d = saved(
+                &format!("twice-{i}-{}", out.len()),
+                &["esc", "type:yyp", "esc"],
+            );
+            d.key("f");
+            d.keys(one);
+            d.keys(out);
+            assert_ne!(d.app.scr, Screen::Free, "{}", d.view());
+            assert_eq!(copies(&d), ["a.png"], "{one:?} {out:?}");
+        }
+    }
+    // With neither left it goes.
+    let mut d = saved("twice-none", &["esc", "type:yyp", "esc"]);
+    d.keys(&["f", "esc", "type:gg\"_dGix", "esc", "type:yy", "esc"]);
+    assert_eq!(d.app.scr, Screen::Walk);
+    assert!(copies(&d).is_empty(), "{:?}", copies(&d));
+}
+
+#[test]
+fn a_register_keeps_the_file_of_an_answer_saved_without_it() {
+    if !pinned("vim::a_register_keeps_the_file_of_an_answer_saved_without_it") {
+        return;
+    }
+    let mut d = saved("held-clip", &["esc", "type:\"+yy", "esc"]);
+    let text = d.copied.lock().map(|c| c.concat()).unwrap_or_default();
+    // Another yank leaves the file to the clipboard's register alone.
+    d.keys(&["f", "backspace", "backspace", "esc", "type:yy", "esc"]);
+    assert_eq!(d.app.scr, Screen::Walk);
+    let data = Data {
+        text,
+        ..Data::default()
+    };
+    holds(&mut d, Ok(data), 0);
+    d.keys(&["f", "esc", "type:\"+p"]);
+    assert!(raw(&d).contains("a.png"), "{}\n{}", raw(&d), d.view());
+
+    // The own register, put in another box.
+    let mut d = saved("held-own", &["esc", "type:yy", "esc"]);
+    d.keys(&["f", "backspace", "backspace", "esc", "esc", "esc", "esc"]);
+    d.focus_on("Swept");
+    d.keys(&["f", "esc", "type:p"]);
+    assert!(
+        raw(&d).contains("keep [Image #"),
+        "{}\n{}",
+        raw(&d),
+        d.view()
+    );
+}
+
+#[test]
+fn keys_typed_during_a_clipboard_put_wait_for_it() {
+    if !pinned("vim::keys_typed_during_a_clipboard_put_wait_for_it") {
+        return;
+    }
+    let clip = |d: &mut Drv, text: &str| {
+        let data = Data {
+            text: text.into(),
+            ..Data::default()
+        };
+        holds(d, Ok(data), 0);
+    };
+    let burst = |d: &mut Drv, keys: &str| {
+        for c in keys.chars() {
+            d.app
+                .update(Msg::Term(Event::Key(KeyEvent::from(KeyCode::Char(c)))));
+        }
+    };
+    let mut d = vim("wait");
+    d.keys(&[
+        "c",
+        "type:one",
+        "enter",
+        "type:two",
+        "enter",
+        "type:three",
+        "esc",
+    ]);
+    clip(&mut d, "CLIP\n");
+    burst(&mut d, "ggV\"+pjx");
+    assert_eq!(raw(&d), "one\ntwo\nthree");
+    d.settle();
+    assert_eq!(raw(&d), "CLIP\nwo\nthree");
+    // `.` puts it again.
+    clip(&mut d, "X\n");
+    d.key("type:\"+p");
+    clip(&mut d, "X\n");
+    d.key("type:.");
+    assert_eq!(raw(&d), "CLIP\nwo\nX\nX\nthree");
+    // ctrl+c gives the read up and keeps what was typed meanwhile.
+    clip(&mut d, "LATE");
+    burst(&mut d, "gg\"+pihey ");
+    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    d.app.update(Msg::Term(Event::Key(ctrl_c)));
+    assert_eq!(
+        (raw(&d).lines().next(), mode(&d)),
+        (Some("hey CLIP"), Some(Mode::Normal))
+    );
+    d.settle();
+    assert!(!raw(&d).contains("LATE") && !d.app.quit, "{}", raw(&d));
+}

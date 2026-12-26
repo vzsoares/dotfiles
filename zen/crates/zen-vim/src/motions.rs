@@ -91,6 +91,7 @@ fn forward(d: &Doc, from: usize, count: usize, big: bool, op: bool) -> usize {
         while d.class(i, big) == BLANK && !is_empty_line(d, i) {
             i = match inc(d, i) {
                 Step::End => return i,
+                Step::NextLine(_) if stop => return i,
                 Step::To(n, _) | Step::NextLine(n) => n,
             };
         }

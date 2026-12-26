@@ -7,8 +7,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::Local;
+use crossterm::event::Event;
 use zen_inbox::send::SEND_MARGIN;
-use zen_vim::Paste as Where;
+use zen_vim::{Mode, Paste as Where};
 
 use super::{App, Msg, Screen};
 use crate::clipboard::{Cancel, Data, Error};
@@ -26,6 +27,9 @@ pub(super) struct Paste {
     seq: u64,
     /// Where the read in flight goes.
     at: Where,
+    /// Keys and pastes that wait for it: in normal and visual mode they would
+    /// change what it replaces.
+    held: Option<Vec<Event>>,
     note: String,
     /// Esc was refused as over the limit: the next one leaves.
     leave: bool,
@@ -58,6 +62,9 @@ fn with_ssh(line: String, set: impl Fn(&str) -> bool) -> String {
 impl App {
     pub(super) fn on_paste(&mut self, text: &str) {
         if !self.busy.is_empty() || self.text_box().is_none() {
+            return;
+        }
+        if self.hold(|| Event::Paste(text.to_owned())) {
             return;
         }
         self.paste.note.clear();
@@ -136,6 +143,8 @@ impl App {
             return;
         }
         self.paste.at = at;
+        let mode = self.text_box().and_then(|b| b.mode());
+        self.paste.held = mode.filter(|m| *m != Mode::Insert).map(|_| Vec::new());
         self.paste.seq += 1;
         let (token, cancel) = (self.paste.seq, Cancel::default());
         self.paste.read = Some((token, cancel.clone()));
@@ -161,6 +170,56 @@ impl App {
             self.take_clip(clip.data);
         }
         let _ = std::fs::remove_dir_all(&clip.dir);
+        self.replay();
+    }
+
+    /// Keeps an event for after the read; false when none holds them back.
+    pub(super) fn hold(&mut self, event: impl FnOnce() -> Event) -> bool {
+        let Some(held) = self
+            .paste
+            .held
+            .as_mut()
+            .filter(|_| self.paste.read.is_some())
+        else {
+            return false;
+        };
+        held.push(event());
+        true
+    }
+
+    /// Runs what waited for the read, in the box it was typed in only.
+    fn replay(&mut self) {
+        if self.paste.read.is_some() {
+            return;
+        }
+        let scr = self.scr;
+        let mut held = self.paste.held.take().unwrap_or_default().into_iter();
+        for e in held.by_ref() {
+            // Why nothing came is still worth reading after those keys.
+            let note = self.paste.note.clone();
+            self.on_term(e);
+            if self.scr == scr && self.paste.note.is_empty() {
+                self.paste.note = note;
+            }
+            if self.scr != scr || !self.busy.is_empty() {
+                return;
+            }
+            // Another read began: the rest waits for it.
+            if self.paste.read.is_some() {
+                self.paste.held.get_or_insert_default().extend(held);
+                return;
+            }
+        }
+    }
+
+    /// Gives up the read for ctrl+c; what waited for it still counts.
+    pub(super) fn stop_read(&mut self) {
+        if self.paste.held.is_some() {
+            if let Some((_, cancel)) = self.paste.read.take() {
+                cancel.cancel();
+            }
+            self.replay();
+        }
     }
 
     fn take_clip(&mut self, data: Result<Data, Error>) {
@@ -194,6 +253,7 @@ impl App {
     }
 
     pub(super) fn cancel_read(&mut self) {
+        self.paste.held = None;
         if let Some((_, cancel)) = self.paste.read.take() {
             cancel.cancel();
         }

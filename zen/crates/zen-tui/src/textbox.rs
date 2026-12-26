@@ -157,8 +157,15 @@ impl TextBox {
             copied: None,
             refused: None,
         });
+        self.adopt();
         if self.vim.is_some() {
             self.at = self.text.len();
+        }
+    }
+
+    fn adopt(&mut self) {
+        if let Some(e) = &self.vim {
+            self.input.adopt(&e.regs.borrow());
         }
     }
 
@@ -235,6 +242,7 @@ impl TextBox {
         if let Some(e) = &mut self.vim {
             e.vim = Vim::new();
         }
+        self.adopt();
     }
 
     pub fn reset(&mut self) {

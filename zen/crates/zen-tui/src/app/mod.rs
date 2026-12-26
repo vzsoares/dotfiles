@@ -1618,6 +1618,7 @@ impl App {
             self.hush();
         }
         if name == "ctrl+c" {
+            self.stop_read();
             if self.quitting {
                 self.quit = true;
             } else if self.busy.is_empty() && self.text_box().is_some_and(TextBox::escape) {
@@ -1648,6 +1649,9 @@ impl App {
             return;
         }
         let w = self.w;
+        if self.text_box().is_some() && self.hold(|| Event::Key(k)) {
+            return;
+        }
         if self.text_box().is_some() {
             self.box_key(&name);
         }

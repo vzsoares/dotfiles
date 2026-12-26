@@ -271,6 +271,18 @@ impl Input {
         self.lazy = lazy;
     }
 
+    /// Shares the copies a register already holds, so that this message's end
+    /// does not remove them under it.
+    pub fn adopt(&mut self, regs: &Registers) {
+        let clip = regs.clip.as_ref().map(|(_, h)| h);
+        let held = || regs.own.iter().chain(clip).flat_map(|h| &h.files);
+        for f in &mut self.files {
+            if let Some(h) = held().find(|h| h.copy.path == f.copy.path) {
+                f.copy = Rc::clone(&h.copy);
+            }
+        }
+    }
+
     fn labels(&self) -> impl Iterator<Item = &String> {
         let pastes = self.pastes.iter().map(|(label, _)| label);
         pastes.chain(self.files.iter().map(|f| &f.label))
@@ -439,12 +451,20 @@ impl Input {
         let dir = dir.to_path_buf();
         let label = self.new_label(path.file_name()?.to_str()?, meta.len());
         self.draft.get_or_insert(dir);
+        // Two lines may name one copy, which goes with the last of them.
+        let same = self.files.iter().find(|f| f.copy.path == path);
+        let copy = same.map_or_else(
+            || {
+                Rc::new(FileCopy {
+                    path,
+                    kept: Cell::new(true),
+                })
+            },
+            |f| Rc::clone(&f.copy),
+        );
         self.files.push(FileChip {
             label: label.clone(),
-            copy: Rc::new(FileCopy {
-                path,
-                kept: Cell::new(true),
-            }),
+            copy,
             bytes: meta.len(),
             saved: true,
         });
@@ -497,9 +517,12 @@ impl Input {
     pub fn keep(&mut self, text: &str) {
         if self.lazy {
             // A copy no longer named goes when the box is left.
+            let in_text = |f: &&FileChip| text.contains(&f.label);
             for f in &self.files {
-                let named = text.contains(&f.label);
-                f.copy.kept.set(named || (f.copy.kept.get() && !f.saved));
+                f.copy.kept.set(f.copy.kept.get() && !f.saved);
+            }
+            for f in self.files.iter().filter(in_text) {
+                f.copy.kept.set(true);
             }
             return;
         }
@@ -511,6 +534,7 @@ impl Input {
             }
             !removed
         });
+        gone.retain(|p| self.files.iter().all(|f| f.copy.path != *p));
         for path in gone {
             // Its folder goes too once empty.
             let _ = fs::remove_file(&path);

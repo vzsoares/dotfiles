@@ -427,10 +427,7 @@ impl Vim {
                 self.go(buf, go, cmd.count, at);
                 return Act::Done;
             }
-            What::Do('.') => {
-                self.again(buf, cmd.count);
-                return Act::Done;
-            }
+            What::Do('.') => return self.again(buf, cmd.count),
             What::Do('u') => {
                 self.travel(buf, n, false);
                 return Act::Done;
@@ -445,8 +442,14 @@ impl Vim {
                 };
                 return Act::Done;
             }
-            What::Do('p') if cmd.reg == Reg::Clipboard => return Act::Clipboard(Paste::After),
-            What::Do('P') if cmd.reg == Reg::Clipboard => return Act::Clipboard(Paste::Before),
+            What::Do(k @ ('p' | 'P')) if cmd.reg == Reg::Clipboard => {
+                self.record(cmd, None);
+                return Act::Clipboard(if k == 'p' {
+                    Paste::After
+                } else {
+                    Paste::Before
+                });
+            }
             _ => {}
         }
         let mut undo_at = at;
@@ -586,13 +589,13 @@ impl Vim {
         }
     }
 
-    fn again(&mut self, buf: &mut dyn Buffer, count: Option<usize>) {
+    fn again(&mut self, buf: &mut dyn Buffer, count: Option<usize>) -> Act {
         let Some(mut dot) = self.dot.clone() else {
-            return;
+            return Act::Done;
         };
         dot.cmd.count = count.or(dot.cmd.count);
         self.replaying = true;
-        if let Some(s) = dot.shape {
+        let act = if let Some(s) = dot.shape {
             let d = doc(buf);
             let at = d.rest(buf.cursor());
             let mut end = at;
@@ -612,10 +615,10 @@ impl Vim {
             };
             let end = d.rest(end);
             buf.set_cursor(end);
-            self.run_visual(buf, dot.cmd);
+            self.run_visual(buf, dot.cmd)
         } else {
-            self.run(buf, dot.cmd);
-        }
+            self.run(buf, dot.cmd)
+        };
         if self.mode == Mode::Insert {
             let d = doc(buf);
             let at = buf.cursor();
@@ -632,6 +635,7 @@ impl Vim {
         }
         self.replaying = false;
         self.dot = Some(dot);
+        act
     }
 
     // ---------------------------------------------------------- visual --
@@ -710,7 +714,6 @@ impl Vim {
                 self.move_lines(buf, k == 'J');
                 return Act::Done;
             }
-            'p' | 'P' if cmd.reg == Reg::Clipboard => return Act::Clipboard(Paste::After),
             _ => {}
         }
         let Some(range) = self.selection(&d, at) else {
@@ -734,6 +737,10 @@ impl Vim {
                 n
             },
         };
+        if matches!(k, 'p' | 'P') && cmd.reg == Reg::Clipboard {
+            self.record(cmd, Some(shape));
+            return Act::Clipboard(Paste::After);
+        }
         let whole = was_lines || "XDSCY><".contains(k);
         let range = if whole {
             // A selected line break is the end of its own line.
