@@ -305,6 +305,8 @@ def test_effort_for_one_run_is_passed_and_recorded(launch_env):
     ("extra", "message"),
     [
         (["--effort", "high"], "--effort needs --asked"),
+        (["--effort", "", *ASKED], "--effort needs a level"),
+        (["--effort=max", *ASKED], "write --effort <value> as two words"),
         (["--effort", "high", "--asked", "  "], "--effort needs --asked"),
         (["--asked", "why"], "--asked goes with --effort"),
         (
@@ -352,6 +354,13 @@ def test_top_levels_refused_on_other_models(launch_env, model):
 
 def test_no_tier_defaults_to_a_top_level():
     assert not {r["effort"] for r in route.routes().values()} & {"xhigh", "max"}
+
+
+@pytest.mark.parametrize("args", [["--help"], ["complex", "--help"]])
+def test_spawn_help_names_effort_and_asked(launch_env, args):
+    result = spawn(launch_env, *args)
+    assert result.returncode == 0, result.stderr
+    assert '--effort <level> --asked "<the user\'s words>"' in result.stdout
 
 
 def test_prompt_may_start_with_dashes(launch_env):

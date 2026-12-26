@@ -45,6 +45,16 @@ KNOWN_FAMILIES = {
 }
 MODEL_ERROR = "issue with the selected model"
 WARNED: set[str] = set()
+SPAWN_HELP = """\
+options after the tier:
+  --effort <level> --asked "<the user's words>"
+      effort for this one run: low, medium or high, and on some models xhigh
+      or max; a refused level names what the model offers
+  --provider <name>  --model <id>
+  --name  --prompt  --saved  --env  --group  --directory <value>
+  --worktree  --no-worktree  --json
+Write each option and its value as two words.
+"""
 
 
 class RouteError(Exception):
@@ -293,6 +303,9 @@ def spawn(tier: str, args: list[str]) -> int:
     index = 0
     while index < len(args):
         flag = args[index]
+        if flag in ("-h", "--help"):
+            print(f"usage: zen-route spawn <tier> [options]\n\n{SPAWN_HELP}", end="")
+            return 0
         if flag in ("--worktree", "--no-worktree", "--worktree=false", "--json"):
             passthrough.append("--worktree=false" if flag == "--no-worktree" else flag)
             index += 1
@@ -319,6 +332,9 @@ def spawn(tier: str, args: list[str]) -> int:
                 passthrough += [flag, value]
             index += 2
         else:
+            option, joined, _ = flag.partition("=")
+            if joined and option in flags:
+                raise RouteError(f"write {option} <value> as two words, without =")
             raise RouteError(f"unsupported spawn option or missing value: {flag}")
     if "--worktree" in passthrough and "--worktree=false" in passthrough:
         raise RouteError("--worktree conflicts with --no-worktree / --worktree=false")
@@ -331,6 +347,8 @@ def spawn(tier: str, args: list[str]) -> int:
     if len(efforts) > 1 or len(asked) > 1:
         raise RouteError("--effort / --asked given more than once")
     words = " ".join(asked[0].split()) if asked else ""
+    if efforts and not efforts[0].strip():
+        raise RouteError("--effort needs a level, such as high; it got an empty one")
     if efforts and not words:
         raise RouteError('--effort needs --asked "<the user\'s words>"')
     if asked and not efforts:
@@ -948,10 +966,14 @@ def review(today: date, cache: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="zen-route", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("resolve", "spawn"):
-        sub = commands.add_parser(name)
+        sub = commands.add_parser(
+            name,
+            epilog=SPAWN_HELP if name == "spawn" else None,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
         sub.add_argument("tier", choices=(*TIERS, *ALIASES))
         if name == "resolve":
             sub.add_argument("--provider")
