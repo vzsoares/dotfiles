@@ -78,17 +78,20 @@ Checked <Sat 26 Dec>: <n> of <n> lines seen. A yes checks the rest first.
 
 - **Starts now:** one task. A line that is already fixed is dropped, and you are told.
 - **Comes back to you:** going live, <what else in this group>.
-- **Only some lines?** Press `f` and type them: `B1 B3 N2`.
+- **Only some lines?** Press `f` and type them: `B1 B3 N2`. The others leave the list.
 - **No answer:** nothing starts.
 ```
 
+- **`<task>`:** the new task has no number yet. Use the open task this pick was made
+  for, with its own title.
 - **Question:** one sentence that starts with the place. All asks of one task
   share the title, so only the question tells them apart.
 - **The a, b, c line:** the panel shows the choices' text under the body, so without
   it the reader scrolls to the end to learn what `a` means.
-- **Only bugs?** Ask `<Place>: fix these <n> bugs?`, with `Yes: start them` and
-  `No: they leave the list`. Leave out the New section. Only new things: the same,
-  with `build`.
+- **Only bugs, or only new things?** Drop the empty section and its count. Ask
+  `<Place>: fix these <n> bugs?` (or `build these <n> things?`) with two choices,
+  `Yes: start them` and `No: they leave the list`, and make the a, b line match.
+  Only new things: no `--rec`, unless the next rule allows it.
 - **`--rec`:** the bugs alone. New things are the user's taste, so recommend all
   only when they asked for that thing before, and say so in its line.
 - **No option "only the lines I name":** picking it names nothing. That is what
@@ -105,23 +108,22 @@ Checked <Sat 26 Dec>: <n> of <n> lines seen. A yes checks the rest first.
   bold names must be enough to choose.
 - **Then:** the screen or place, and what a person does and sees there.
 - **Right:** what they see once it works, never how to fix it.
-- **Two panel rows:** 170 characters at most, in one source line (the panel keeps
-  every line break you type). No sub-bullets: with the choices open, the panel
-  shows about 15 rows at a time.
+- **Two panel rows** (92 columns): 170 characters at most, in one source line (the
+  panel keeps every line break you type). No sub-bullets: with the choices open, the
+  panel shows about 15 rows at a time.
 - **Joining finds:** same kind and same screen, or a few small looks. The line
   takes the biggest size; a part we are less sure of says so in the brackets.
 - **At most 12 lines.** More? Split by place into a second ask, or leave out the
   least harmful and say so in one last line: `**Left out:** <what>`.
-- No tables and no code blocks in the body. Under 16 KB, which 12 lines never
-  reach.
+- No tables and no code blocks in the body; 16 KB at most.
 
 | Not this | This |
 | --- | --- |
 | "Premium" shown for a free start | the last step says "Premium", but the site starts free |
 | menus ignore the phone's Back | pressing Back with a menu open leaves the page |
 | raw HTTP_500 on the claim button | pressing **Claim** shows an error code, and nothing happens |
-| race, constraint, loader, stub | what a person sees when it goes wrong |
-| dev, prod | the test site, live |
+
+More of these under "Words and numbers" in [human-part.md](human-part.md).
 
 No secret, client name or private id. A hole in security says what could happen,
 not how to do it.
@@ -129,8 +131,8 @@ not how to do it.
 ## After the answer
 
 - **Yes to some or all:** `zen-board add "<title>" --project <p> --asked "<their
-  words>"`. The page keeps the lines with their B and N names, Now and Right: the
-  spec starts from them.
+  typed words, or the text of the choice they picked>"`. Then `zen-board note <id>
+  "From ask <ask id>: <lines>"`: the spec starts from `zen-inbox show <ask id>`.
 - **On the list:** mark each line `taken: #<id>` or `dropped <day>`.
 - **A question back:** the line failed. Answer, then rewrite it.
 
@@ -161,10 +163,10 @@ Checked Sat 26 Dec: part of 1 of 12 lines seen. A yes checks the rest first.
 - **B3 Video in the wrong language.** An English or Spanish invite gets a video in Portuguese. **Right:** it speaks the invite's language. (likely, medium)
 - **B4 Removed address still shows.** Event page: the host removes their own web address, the old link stays. **Right:** the normal link is back. (likely, small)
 - **B5 "Premium" on a free start.** New invite, last step: it says "Premium", but the site starts free. **Right:** it says "free". (likely, small)
-- **B6 Gallery stays Portuguese.** In English or Spanish, design names are not translated; "birthday" or "boda" finds nothing. **Right:** both work. (likely, names seen, small)
-- **B7 Samples don't match.** Gallery: two videos carry the wrong name; a wedding design may show a child's party. **Right:** all fit. (likely, wedding not checked, small)
+- **B6 Gallery stays Portuguese.** In English or Spanish, design names stay Portuguese; "boda" finds nothing. **Right:** both work. (likely, names seen, small)
+- **B7 Samples don't match.** A girl's video says "Téo", a boy's says "Lara"; a wedding design may show a child's party. **Right:** they fit. (likely, wedding not checked, small)
 - **B8 PDF is awkward.** Invite PDF: buttons need two clicks; a photo group can split over two pages. **Right:** one click, photos together. (likely, medium)
-- **B9 Small looks.** Design page: big title cut on wide screens. Shared link: odd accents. PDF previews: hot pink. **Right:** all look normal. (likely, small)
+- **B9 Small looks.** Design page cuts its big title; accented names look odd in shared links; PDF previews are hot pink. **Right:** as typed, real colors. (likely, small)
 
 ## New: does not exist yet
 
@@ -176,8 +178,8 @@ Checked Sat 26 Dec: part of 1 of 12 lines seen. A yes checks the rest first.
 
 - **Starts now:** one task. A line that is already fixed is dropped, and you are told.
 - **Comes back to you:** going live, N1 before it touches the other sites, a line much bigger than here.
-- **Only some lines?** Press `f` and type them: `B1 B3 N2`.
+- **Only some lines?** Press `f` and type them: `B1 B3 N2`. The others leave the list.
 - **No answer:** nothing starts.
 
-**Left out:** a long list of occasions, seen only by typing the page's address by hand.
+**Left out:** names like "Sala 3" read as an age, a sister site that drops www without a word (goes with N1), and five details few people meet.
 ```
