@@ -295,7 +295,16 @@ impl Inbox {
         self.immediate(|ib| {
             let d = ib.get(id)?;
             if d.status == "open" {
-                return err(1, format!("{id} is not answered yet"));
+                return err(
+                    1,
+                    format!(
+                        "{id} is not answered yet. End your turn: the answer arrives as a \
+                         message. If it approves, run the step, then call zen-inbox ran {id}"
+                    ),
+                );
+            }
+            if d.status == BLOCKED {
+                return err(1, ib.nothing_to_run(&d)?);
             }
             if d.status != "answered" {
                 return err(1, format!("{id} is {}", d.state()));
@@ -316,6 +325,29 @@ impl Inbox {
             opened.retain(|id| open.iter().any(|d| d.id == *id));
             Ok(Some(opened))
         })
+    }
+
+    /// What `ran` says of an ask that is still hidden.
+    fn nothing_to_run(&self, d: &Decision) -> Result<String> {
+        let stuck = self.stuck(d)?;
+        if let Some(s) = stuck.as_ref().filter(|s| s.never) {
+            return Ok(format!(
+                "{} has nothing to run: it never opens, because {}. {}",
+                d.id, s.why, s.advice
+            ));
+        }
+        let mut text = format!(
+            "{0} has nothing to run yet: it is hidden until {1} \"{2}\" has run, and only \
+             then is it asked. End your turn: the answer arrives as a message. If it approves, \
+             run the step, then call zen-inbox ran {0}",
+            d.id,
+            d.after_id,
+            title(&d.after_question)
+        );
+        if let Some(s) = stuck {
+            text += &format!(". Now: {}. {}", s.why, s.advice);
+        }
+        Ok(text)
     }
 
     /// Whether this process is the asking session, or the one its answers

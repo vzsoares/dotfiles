@@ -400,7 +400,9 @@ the ask that took its place.
 - **Hidden.** The ask has `status = 'blocked'`, so every reader of `status = 'open'`
   skips it: no row, bell, phone push, count or thread entry, and it holds back no
   answer of its session. `list` adds `9.2 waits for 9.1: "…" comes after "…"`;
-  `list --json` and `show` carry `after_id` and `after_question`.
+  `list --json` and `show` carry `after_id` and `after_question`. `show` heads it
+  `[blocked until 9.1 has run]`, or `[never opens]` once it cannot. `ran` on a hidden or
+  unanswered ask exits 1 and says what to do next.
 - **Opening.** The transaction that makes the step run turns `blocked` into `open`,
   sets `created_at` to now and raises `rev`; the panel rings then. A step that has
   already run opens the ask at once. No time opens one. In a chain a → b → c, c

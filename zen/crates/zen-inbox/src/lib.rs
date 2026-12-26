@@ -817,13 +817,17 @@ fn cmd_show(argv: &[String]) -> Out {
         dumps(&d.json());
         return Ok(());
     }
+    let stuck = match d.status == after::BLOCKED {
+        true => ib.stuck(&d)?,
+        false => None,
+    };
+    let state = match &stuck {
+        Some(s) if s.never => "never opens".into(),
+        _ => d.state(),
+    };
     out(&format!(
         "{}  [{}]  {} ({})  {}",
-        d.id,
-        d.state(),
-        d.session_name,
-        d.session_id,
-        d.created_at
+        d.id, state, d.session_name, d.session_id, d.created_at
     ));
     out(text::rstrip(&format!("#{} {}", d.task, d.title)));
     if !d.brief.is_empty() {
@@ -846,7 +850,7 @@ fn cmd_show(argv: &[String]) -> Out {
     }
     if d.status == after::BLOCKED {
         out(&d.waits());
-        if let Some(s) = ib.stuck(&d)? {
+        if let Some(s) = stuck {
             let what = if s.never { "never opens: " } else { "" };
             out(&format!("{what}{}. {}", s.why, s.advice));
         }

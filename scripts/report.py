@@ -61,6 +61,10 @@ from datetime import datetime, time, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# First argument of the run under the lock, then where its result line goes. Not
+# an environment variable: that would reach every session this starts.
+LOCKED_ARG = "--locked-result"
+result_file = ""
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 LOG_CAP = 1_000_000
 HANDLED = ("sent", "stale", "missed")
@@ -856,9 +860,8 @@ def add_once(args: argparse.Namespace) -> int:
 
 def emit(text: str) -> None:
     """Result line on stdout; under the lock wrapper it goes via a file."""
-    out = os.environ.get("ZEN_REPORT_OUT")
-    if out:
-        Path(out).write_text(text + "\n")
+    if result_file:
+        Path(result_file).write_text(text + "\n")
     else:
         print(text)
 
@@ -1021,13 +1024,12 @@ def locked(argv: list[str]) -> int:
         "--",
         sys.executable,
         str(Path(__file__).resolve()),
-        *argv,
     ]
     fd, result = tempfile.mkstemp(prefix="zen-report-out-")
     os.close(fd)
-    env = {**os.environ, "ZEN_REPORT_LOCKED": "1", "ZEN_REPORT_OUT": result}
+    cmd += [LOCKED_ARG, result, *argv]
     try:
-        r = subprocess.run(cmd, env=env, check=False, capture_output=True, text=True)
+        r = subprocess.run(cmd, check=False, capture_output=True, text=True)
         print(Path(result).read_text(), end="")
     finally:
         os.unlink(result)
@@ -1042,7 +1044,14 @@ def locked(argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global result_file
     argv = sys.argv[1:] if argv is None else argv
+    # An inherited marker must not skip the lock, nor reach anything started here.
+    for name in ("ZEN_REPORT_LOCKED", "ZEN_REPORT_OUT"):
+        os.environ.pop(name, None)
+    held = argv[:1] == [LOCKED_ARG] and len(argv) > 1
+    result_file = argv[1] if held else ""
+    argv = argv[2:] if held else argv
     p = argparse.ArgumentParser(
         prog="zen-report", description="Scheduled chief routines."
     )
@@ -1071,7 +1080,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "list":
             return list_once(args.all, args.json)
         if args.cmd in ("at", "cancel"):
-            if not os.environ.get("ZEN_REPORT_LOCKED"):
+            if not held:
                 return locked(argv)
             if args.cmd == "at":
                 return add_once(args)
@@ -1080,7 +1089,7 @@ def main(argv: list[str] | None = None) -> int:
         state_path = cache_dir() / "state.json"
         if args.cmd == "status":
             return status(jobs, state_path, args.json)
-        if not os.environ.get("ZEN_REPORT_LOCKED"):
+        if not held:
             if args.cmd == "tick" and not anything_due(jobs, state_path):
                 return 0
             return locked(argv)

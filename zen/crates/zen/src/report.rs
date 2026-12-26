@@ -6,8 +6,10 @@ use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
@@ -36,6 +38,11 @@ const SPAWN_TIMEOUT: &str = "agent-manager spawn timed out";
 const SENDER: &str = "zen-report";
 const CHIEF: &str = "chief";
 const USAGE: &str = "usage: zen-report [-h] {tick,status,run,at,list,cancel} ...\n";
+/// First argument of the run under the lock, then where its result line goes. Not
+/// an environment variable: that would reach every session this starts.
+const LOCKED_ARG: &str = "--locked-result";
+/// Set in the run under the lock.
+static RESULT: OnceLock<String> = OnceLock::new();
 
 #[derive(Clone, Default)]
 struct Spawn {
@@ -57,10 +64,19 @@ struct Job {
 type State = Map<String, Value>;
 
 pub fn run(args: Vec<OsString>) -> i32 {
-    let args: Vec<String> = args
+    let mut args: Vec<String> = args
         .iter()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
+    // An inherited marker must not reach anything started here.
+    let leaked = ["ZEN_REPORT_LOCKED", "ZEN_REPORT_OUT"];
+    if leaked.iter().any(|v| std::env::var_os(v).is_some()) {
+        return without(&leaked, &args);
+    }
+    if args.first().is_some_and(|a| a == LOCKED_ARG) && args.len() > 1 {
+        let _ = RESULT.set(args[1].clone());
+        args.drain(..2);
+    }
     let cmd = match parse_args(&args) {
         Ok(Some(c)) => c,
         Ok(None) => return 0,
@@ -195,22 +211,38 @@ fn parse_args(args: &[String]) -> Res<Option<Cmd>> {
     }))
 }
 
-fn locked_env() -> bool {
-    std::env::var_os("ZEN_REPORT_LOCKED").is_some_and(|v| !v.is_empty())
+/// Starts this command over without `vars`; returns only when that fails.
+fn without(vars: &[&str], args: &[String]) -> i32 {
+    let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) else {
+        eprintln!("{TOOL}: cannot find my own executable");
+        return 2;
+    };
+    let mut cmd = Command::new(exe);
+    cmd.arg("report").args(args);
+    for v in vars {
+        cmd.env_remove(v);
+    }
+    let e = cmd.exec();
+    eprintln!("{TOOL}: cannot restart: {e}");
+    2
+}
+
+fn under_lock() -> bool {
+    RESULT.get().is_some()
 }
 
 fn dispatch(argv: &[String], cmd: Cmd) -> Res<i32> {
     match cmd {
         Cmd::List { all, json } => return once::list(all, json),
         Cmd::At(a) => {
-            return if locked_env() {
+            return if under_lock() {
                 once::add(&a)
             } else {
                 Ok(locked(argv))
             };
         }
         Cmd::Cancel { id, json } => {
-            return if locked_env() {
+            return if under_lock() {
                 once::cancel(&id, json)
             } else {
                 Ok(locked(argv))
@@ -223,7 +255,7 @@ fn dispatch(argv: &[String], cmd: Cmd) -> Res<i32> {
     if let Cmd::Status { json } = cmd {
         return status(&jobs, &state_path, json);
     }
-    if !locked_env() {
+    if !under_lock() {
         if matches!(cmd, Cmd::Tick) && !anything_due(&jobs, &state_path)? {
             return Ok(0);
         }
@@ -339,7 +371,7 @@ fn banner(job: &str, slot: &str) {
 }
 
 fn emit(text: &str) {
-    match std::env::var_os("ZEN_REPORT_OUT").filter(|v| !v.is_empty()) {
+    match RESULT.get() {
         Some(p) => {
             let _ = fs::write(p, format!("{text}\n"));
         }
@@ -1052,9 +1084,9 @@ fn locked(argv: &[String]) -> i32 {
     cmd.args(["report", "--wait", "30", "--"])
         .arg(&exe)
         .arg("report")
-        .args(argv)
-        .env("ZEN_REPORT_LOCKED", "1")
-        .env("ZEN_REPORT_OUT", &result);
+        .arg(LOCKED_ARG)
+        .arg(&result)
+        .args(argv);
     let r = sh(&mut cmd, None);
     let body = fs::read_to_string(&result).unwrap_or_default();
     let _ = fs::remove_file(&result);

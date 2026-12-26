@@ -113,10 +113,9 @@ fn an_agent_runs_step_runs_when_its_asker_says_so_after_approve() {
     let a = s.file("s1", "9", "Install the build?", &["--agent-runs"]);
     let b = s.after(&a);
     let ran = ["ran", a.as_str()];
-    assert_eq!(
-        s.fails("s1", &ran),
-        (Some(1), "zen-inbox: 9.1 is not answered yet".into())
-    );
+    let open = "zen-inbox: 9.1 is not answered yet. End your turn: the answer arrives as a \
+                message. If it approves, run the step, then call zen-inbox ran 9.1";
+    assert_eq!(s.fails("s1", &ran), (Some(1), open.into()));
     s.run("", &["answer", &a, "a"]);
     // The same session and task: the blocked ask does not hold the approval back.
     assert_eq!(s.lines("sends"), ["s1"]);
@@ -838,4 +837,26 @@ fn a_step_that_runs_during_a_failed_send_leaves_no_delivery_entry() {
     assert!(o.status.success(), "{o:?}");
     let logged = s.rows("SELECT source_id FROM delivery_log WHERE state = 'open'");
     assert!(logged.is_empty(), "{logged:?}");
+}
+
+#[test]
+fn ran_and_show_say_what_a_hidden_ask_waits_for() {
+    let s = Sandbox::new("after-words");
+    let a = s.file("s1", "7", "Ship it?", &["-o", "Yes", "-o", "No"]);
+    let b = s.file("s1", "9", "Install?", &["--agent-runs", "--after", &a]);
+    let hidden = "zen-inbox: 9.1 has nothing to run yet: it is hidden until 7.1 \"Ship it?\" has \
+                  run, and only then is it asked. End your turn: the answer arrives as a \
+                  message. If it approves, run the step, then call zen-inbox ran 9.1";
+    assert_eq!(s.fails("s1", &["ran", &b]), (Some(1), hidden.into()));
+    let show = s.run("s1", &["show", &b]);
+    assert!(
+        show.starts_with("9.1  [blocked until 7.1 has run]"),
+        "{show}"
+    );
+    s.run("s1", &["withdraw", &a]);
+    let never = "zen-inbox: 9.1 has nothing to run: it never opens, because 7.1 \"Ship it?\" was \
+                 withdrawn. Withdraw 9.1, or withdraw it and file it again";
+    assert_eq!(s.fails("s1", &["ran", &b]), (Some(1), never.into()));
+    let show = s.run("s1", &["show", &b]);
+    assert!(show.starts_with("9.1  [never opens]  "), "{show}");
 }

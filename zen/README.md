@@ -291,7 +291,8 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
   it; skip your run)` and `show <id> --json` has a non-empty `confirmed_at` with
   `"kind": "agent-runs"`, so the asker skips its run. Without `-o` the options
   are `Approve: an agent runs it` and `Later`, rec `a`. After running it the asker
-  calls `zen-inbox ran <id>` (refused before an Approve, and from another session).
+  calls `zen-inbox ran <id>` (refused before an Approve, saying what to do next, and
+  from another session).
 - `ask ... --after <id>` hides an ask until the ask `<id>` has run: no row, bell or
   count, and it holds back no other answer. `zen-inbox list` prints `9.2 waits for
   9.1: "…" comes after "…"`. It appears and rings when the step has run: a prod ask

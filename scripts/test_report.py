@@ -51,6 +51,10 @@ AM_STUB = """#!/usr/bin/env python3
 import json, os, sys
 d = os.environ["FAKE_BIN"]
 args = sys.argv[1:]
+with open(os.path.join(d, "markers"), "a") as f:
+    for k in ("ZEN_REPORT_LOCKED", "ZEN_REPORT_OUT"):
+        if k in os.environ:
+            f.write(k + "\\n")
 if args[0] == "sessions":
     sys.stdout.write(open(os.path.join(d, "sessions.json")).read())
     sys.exit(0)
@@ -733,6 +737,19 @@ def test_once_file_private_and_persistent(env: dict[str, str]) -> None:
     assert stat.S_IMODE(once_file(env).stat().st_mode) == 0o600
     assert zr(env, NOW, "list").stdout.count("o1") == 1
     assert at(env, "+2h").stdout.strip() == "o2"
+
+
+def test_inherited_lock_markers_are_ignored_and_not_passed_on(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    stale = tmp_path / "stale-result"
+    inherited = {**env, "ZEN_REPORT_LOCKED": "1", "ZEN_REPORT_OUT": str(stale)}
+    added = zr(inherited, f"{WED}T09:30:00", "at", "+30m", "check the build")
+    assert added.stdout == "o1\n", added.stderr
+    cancelled = zr(inherited, f"{WED}T09:30:00", "cancel", "o1")
+    assert "o1" in cancelled.stdout, cancelled.stderr
+    assert (Path(env["FAKE_BIN"]) / "markers").read_text() == ""
+    assert not stale.exists()
 
 
 def test_at_warns_without_launchd(env: dict[str, str]) -> None:
