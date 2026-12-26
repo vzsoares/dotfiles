@@ -529,11 +529,15 @@ fn tell_waiting(ib: &Inbox) {
 }
 
 fn cmd_ran(argv: &[String]) -> Out {
-    let Some(p) = parse("ran", about("ran"), argv, &[], Arity::Exact(1))? else {
+    let Some(p) = parse("ran", about("ran"), argv, &[], Arity::Max(1))? else {
         return Ok(());
     };
+    let Some(id) = p.args.first() else {
+        return Err(usage_err(
+            "ran needs the ID of the ask you ran, such as: zen-inbox ran 12.1",
+        ));
+    };
     let ib = open()?;
-    let id = &p.args[0];
     let Some(opened) = ib.ran(id)? else {
         out(&format!("{id} was already reported as run"));
         return Ok(());

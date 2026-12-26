@@ -155,7 +155,7 @@ impl Inbox {
             "withdrawn" => never(format!("{} was withdrawn", named(&d))),
             "answered" => answered(&d),
             BLOCKED => match self.step_from(&d.after_id, seen)? {
-                Step::Never { why, .. } => never(format!("{} never opens: {why}", named(&d))),
+                Step::Never { why, .. } => never(format!("{why}, so {} never opens", named(&d))),
                 late @ Step::Unreported { .. } => late,
                 _ => Step::Waits,
             },
@@ -277,7 +277,10 @@ impl Inbox {
         if d.prod.is_some() {
             return err(
                 1,
-                format!("{id} is a prod-action ask; approval use records its run"),
+                format!(
+                    "{id} is a prod ask, so there is nothing to report with ran: zen-inbox \
+                     approval use records its run when you use the approval"
+                ),
             );
         }
         if d.kind != KIND_AGENT_RUNS {
@@ -388,7 +391,7 @@ impl Inbox {
                     mark: "never".into(),
                     never: true,
                     advice: format!(
-                        "Withdraw {0}, or withdraw it and file it again{again}",
+                        "Withdraw {0}; if it is still needed, file it again{again}",
                         d.id
                     ),
                     why,

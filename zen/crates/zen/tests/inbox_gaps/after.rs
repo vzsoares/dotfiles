@@ -55,7 +55,9 @@ impl Sandbox {
         let told = self.told();
         assert_eq!(told.matches("stays hidden").count(), 1, "{told}");
         assert!(told.contains(why), "{told}");
-        assert!(told.contains(&format!("Withdraw {b}, or withdraw it and file it again")));
+        assert!(told.contains(&format!(
+            "Withdraw {b}; if it is still needed, file it again"
+        )));
         let list = self.run("s1", &["list"]).replace("\n    ", " ");
         assert!(list.contains("it never opens: "), "{list}");
     }
@@ -149,7 +151,8 @@ fn ran_takes_only_an_approved_agent_runs_ask() {
         (&plain, "7.1 is not an --agent-runs ask"),
         (
             &prod,
-            "796.1 is a prod-action ask; approval use records its run",
+            "796.1 is a prod ask, so there is nothing to report with ran: zen-inbox approval \
+             use records its run when you use the approval",
         ),
         (&later, "7.2 was answered \"Later\", not approved"),
         (&words, "7.3 was answered in words, not approved"),
@@ -346,7 +349,7 @@ fn a_chain_that_breaks_tells_every_asker() {
     sends.sort();
     assert_eq!(sends, ["c1", "s1"]);
     assert!(s.told().contains(&format!(
-        "{c} \"Three?\" stays hidden: {b} \"Two?\" never opens: {a} \"Ship it?\" was withdrawn"
+        "{c} \"Three?\" stays hidden: {a} \"Ship it?\" was withdrawn, so {b} \"Two?\" never opens"
     )));
 }
 
@@ -855,7 +858,7 @@ fn ran_and_show_say_what_a_hidden_ask_waits_for() {
     );
     s.run("s1", &["withdraw", &a]);
     let never = "zen-inbox: 9.1 has nothing to run: it never opens, because 7.1 \"Ship it?\" was \
-                 withdrawn. Withdraw 9.1, or withdraw it and file it again";
+                 withdrawn. Withdraw 9.1; if it is still needed, file it again";
     assert_eq!(s.fails("s1", &["ran", &b]), (Some(1), never.into()));
     let show = s.run("s1", &["show", &b]);
     assert!(show.starts_with("9.1  [never opens]  "), "{show}");
