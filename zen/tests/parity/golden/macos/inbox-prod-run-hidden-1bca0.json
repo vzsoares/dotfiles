@@ -1,7 +1,7 @@
 {
   "exit": 2,
   "stdout": "",
-  "stderr": "zen-inbox: --repo and --cmd must be one line of printable UTF-8\n",
+  "stderr": "zen-inbox: --cmd has U+1BCA0 as character 2, which is invisible, looks like a space or is not plain text; the confirm screen must show exactly what runs, so retype it\n",
   "files": {},
   "calls": [
     "agent-manager [sessions] [--json]"

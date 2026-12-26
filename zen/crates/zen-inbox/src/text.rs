@@ -156,6 +156,31 @@ pub fn is_print(c: char) -> bool {
     after > 0 && u <= PRINT_RANGES[after - 1].1
 }
 
+/// Code points that pass [`is_print`] and draw as nothing or as a space: the
+/// default-ignorable marks and fillers, and the blank glyphs.
+pub fn is_blank_looking(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        0x034f
+            | 0x115f..=0x1160
+            | 0x17b4..=0x17b5
+            | 0x180b..=0x180f
+            | 0x2800
+            | 0x3164
+            | 0xfe00..=0xfe0f
+            | 0xffa0
+            | 0x13441..=0x13442
+            | 0x16fe4
+            | 0x1d159
+            | 0xe0100..=0xe01ef
+    )
+}
+
+/// Whether a reader sees `c` for what it is.
+pub fn shows(c: char) -> bool {
+    is_print(c) && !is_blank_looking(c)
+}
+
 /// Python's `repr()` of a str.
 pub fn repr(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') {
@@ -175,7 +200,7 @@ pub fn repr(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             _ if u < 0x20 || u == 0x7f => out.push_str(&format!("\\x{u:02x}")),
-            _ if u < 0x7f || is_print(c) => out.push(c),
+            _ if u < 0x7f || shows(c) => out.push(c),
             _ if u < 0x100 => out.push_str(&format!("\\x{u:02x}")),
             _ if u < 0x10000 => out.push_str(&format!("\\u{u:04x}")),
             _ => out.push_str(&format!("\\U{u:08x}")),
@@ -214,6 +239,19 @@ mod tests {
         assert_eq!(first_line("abc\ndef", 60), "abc");
         assert!(is_print('é') && is_print('😀') && is_print(' '));
         assert!(!is_print('\u{2028}') && !is_print('\u{a0}') && !is_print('\u{200b}'));
+    }
+
+    #[test]
+    fn blank_looking() {
+        let blank = "\u{34f}\u{115f}\u{1160}\u{17b4}\u{17b5}\u{180b}\u{180d}\u{180e}\u{180f}\u{2800}\
+                     \u{3164}\u{fe00}\u{fe0f}\u{ffa0}\u{13441}\u{16fe4}\u{1d159}\u{e0100}\u{e01ef}";
+        for c in blank.chars() {
+            assert!(!shows(c), "{c:?}");
+        }
+        for c in " 'a\"é\u{301}ç~\u{2801}\u{3163}😀".chars() {
+            assert!(shows(c), "{c:?}");
+        }
+        assert_eq!(repr("a\u{3164}b\u{fe0f}"), "'a\\u3164b\\ufe0f'");
     }
 
     #[test]

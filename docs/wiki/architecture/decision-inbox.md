@@ -1,7 +1,7 @@
 ---
 title: Decision Inbox — zen-inbox
 category: architecture
-updated: 2026-12-24
+updated: 2026-12-26
 related: [overview, release-tooling, agent-rotation]
 ---
 
@@ -290,10 +290,17 @@ pushed; exit 1 when none. zen-rotate holds a restart while it lists anything; se
 
 `zen-inbox ask <task> --prod run --repo R --cmd "<exact command>"` (#736) files an
 approval for a script or migration run against prod. It binds the repo (the main
-checkout folder name) and the command string, no branch or sha; `--cmd` must be one
-line of printable UTF-8 (no control, format or line-separator characters, no space but
-ASCII space), as must `--repo`, so the panel shows exactly what runs. The question is `run in <repo>: <cmd>?` and the y/N confirm prints the
-whole command, wrapped. `approval use|check <id> --action run --repo R --cmd C`
+checkout folder name) and the command string, no branch or sha. `--cmd` and `--repo`
+must be one line of text that shows as it is, so the panel shows exactly what runs: no
+control, format or line-separator character, no space but ASCII space, and none that
+draws as nothing or as a space (`is_blank_looking` in `text.rs`: U+2800, the Hangul
+fillers such as U+3164, variation selectors, and the other default-ignorable or blank
+code points; so an emoji spelled with U+FE0F is refused too). The refusal is exit 2 and
+names the flag, the code point and its position. Accented text passes. An ask filed
+before a character was refused cannot take Approve (Hold works), its approval cannot be
+used, and `approval open` leaves it out. The question is `run in <repo>: <cmd>?` and the
+y/N confirm prints the whole command, wrapped. `approval use|check <id> --action run
+--repo R --cmd C`
 (or `--match`) consumes it only when the command matches byte for byte, once.
 `--cmd` with any other action, or `--branch`/`--sha` with `run`, is exit 2.
 
@@ -331,6 +338,10 @@ delete push to `prod`/`main`/`master` runs `check --match` for every gated ref, 
   writes, editing the source `./link-bin` builds. The cockpit terminal must
   not inherit an agent env var from the agentmgr tmux server's environment, or the
   guard refuses there too.
+- **Accepted limit (#1428).** A panel that an agent starts detached from its own
+  process tree, with the three marker variables removed, passes the guard and can
+  answer a prod ask as the user. The guard stays as it is: it stops mistakes, not an
+  agent that sets out to get round it.
 
 ## Manual-step asks (#929)
 

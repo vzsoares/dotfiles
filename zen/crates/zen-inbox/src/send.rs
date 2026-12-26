@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use zen_flowdb::rusqlite::{OptionalExtension, params};
 
 use super::am::{self, Sessions};
+use super::approval;
 use super::notes::Note;
 use super::pass::reply_message;
 use super::store::{
@@ -354,6 +355,16 @@ impl Inbox {
             }
             if a.kind == "pick" && d.option_text(a.option).is_empty() {
                 return err(2, format!("{id} has no option {}", repr(a.option)));
+            }
+            if a.status == "answered"
+                && a.kind == "pick"
+                && d.option_text(a.option) == "Approve"
+                && let Some(why) = d.prod.as_ref().and_then(approval::unshowable)
+            {
+                return err(
+                    1,
+                    format!("{id} cannot be approved: {why}. Pick Hold; it must be filed again"),
+                );
             }
             let mut confirmed = if d.kind == KIND_AGENT_RUNS {
                 d.confirmed_at.clone()

@@ -12,7 +12,7 @@ use super::ask::prod_question;
 use super::store::{
     ANSWER_NOTE, Decision, Inbox, ProdAction, Result, err, now, parse_stamp, stamp,
 };
-use super::text::{blank, is_print, repr};
+use super::text::{blank, repr, shows};
 
 pub const RELEASE: &str = "release";
 pub const PUSH: &str = "push";
@@ -60,16 +60,40 @@ pub fn check_prod(p: &ProdAction) -> Result<()> {
     Ok(())
 }
 
+/// The first character of a run's repo or command that the confirm screen
+/// would not show for what it is.
+fn hidden(p: &ProdAction) -> Option<String> {
+    [("--repo", &p.repo), ("--cmd", &p.cmd)]
+        .into_iter()
+        .find_map(|(flag, s)| {
+            let (i, c) = s.chars().enumerate().find(|(_, c)| !shows(*c))?;
+            Some(format!(
+                "{flag} has U+{:04X} as character {}, which is invisible, looks like a space \
+                 or is not plain text",
+                u32::from(c),
+                i + 1
+            ))
+        })
+}
+
+/// Why an already filed ask cannot be approved, or what was approved cannot
+/// run; None for any action but a run.
+pub(crate) fn unshowable(p: &ProdAction) -> Option<String> {
+    hidden(p).filter(|_| p.action == RUN)
+}
+
 /// The user approves exactly what the confirm screen prints, so a run's
-/// command must be one line of printable text.
+/// command must be one line of text that shows.
 fn check_run(p: &ProdAction) -> Result<()> {
-    let printable = |s: &str| s.chars().all(is_print);
     if blank(&p.repo) || blank(&p.cmd) {
         err(2, "--prod run needs --repo and --cmd")
     } else if !p.branch.is_empty() || !p.sha.is_empty() {
         err(2, "--prod run binds --cmd, not --branch or --sha")
-    } else if !printable(&p.repo) || !printable(&p.cmd) {
-        err(2, "--repo and --cmd must be one line of printable UTF-8")
+    } else if let Some(why) = hidden(p) {
+        err(
+            2,
+            format!("{why}; the confirm screen must show exactly what runs, so retype it"),
+        )
     } else {
         Ok(())
     }
@@ -160,7 +184,9 @@ pub fn has_run(p: &ProdAction) -> bool {
 
 /// Why an approved action that has not run can no longer run; empty while it can.
 pub fn approval_ended(d: &Decision, p: &ProdAction) -> String {
-    if p.used_at.is_empty() {
+    if let Some(why) = unshowable(p) {
+        why
+    } else if p.used_at.is_empty() {
         window(GIVEN, &d.answered_at, Some(now()))
     } else {
         push_window(&d.answered_at, &p.used_at, now())
@@ -400,7 +426,9 @@ impl Inbox {
         })?;
         let mut open: Vec<OpenApproval> = rows.collect::<std::result::Result<_, _>>()?;
         let at = now();
-        open.retain(|o| window(GIVEN, &o.answered_at, Some(at)).is_empty());
+        open.retain(|o| {
+            window(GIVEN, &o.answered_at, Some(at)).is_empty() && unshowable(&o.p).is_none()
+        });
         Ok(open)
     }
 
@@ -500,18 +528,28 @@ mod tests {
             ..ProdAction::default()
         };
         assert!(check_prod(&run("just migrate")).is_ok());
-        for hidden in [
-            "a\u{2028}b",
-            "a\rb",
-            "a \x1b[2Kb",
-            "a \u{202e}b",
-            "a\u{a0}b",
+        for (cmd, code_point, at) in [
+            ("a\u{2028}b", "U+2028", 2),
+            ("a\rb", "U+000D", 2),
+            ("a \x1b[2Kb", "U+001B", 3),
+            ("a \u{202e}b", "U+202E", 3),
+            ("a\u{a0}b", "U+00A0", 2),
+            ("é\u{3164}", "U+3164", 2),
+            ("ls\u{2800}-l", "U+2800", 3),
+            ("a\u{fe0f}", "U+FE0F", 2),
+            ("a\u{e0100}", "U+E0100", 2),
         ] {
-            assert_eq!(
-                e(run(hidden)).map(|x| x.1).as_deref(),
-                Some("--repo and --cmd must be one line of printable UTF-8"),
-                "{hidden:?}"
+            let want = format!("--cmd has {code_point} as character {at}, ");
+            let got = e(run(cmd));
+            assert!(
+                got.as_ref()
+                    .is_some_and(|x| x.0 == 2 && x.1.starts_with(&want)),
+                "{cmd:?} {got:?}"
             );
         }
+        let mut repo = run("ls");
+        repo.repo = "co\u{3164}re".into();
+        assert!(e(repo).is_some_and(|x| x.1.starts_with("--repo has U+3164 as character 3, ")));
+        assert!(check_prod(&run("psql -c \"select 'não é já'\" --x='a b'")).is_ok());
     }
 }

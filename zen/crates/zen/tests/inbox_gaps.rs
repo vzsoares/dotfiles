@@ -2035,3 +2035,61 @@ fn a_state_db_without_cancel_columns_still_resends() {
     s.run("s1", &["delivery", "resend", &id]);
     assert_eq!(s.lines("sends"), ["s1"]);
 }
+
+#[test]
+fn a_run_ask_filed_with_a_blank_character_is_never_approved_or_used() {
+    let s = Sandbox::new("blank-run");
+    let file = |task: &str| {
+        let id = s.run(
+            "s1",
+            &["ask", task, "--prod", "run", "--repo", "r", "--cmd", "ls"],
+        );
+        // As a build that let it through would have stored it.
+        s.sql(&format!(
+            "UPDATE prod_actions SET cmd = 'ls\u{3164}-l' WHERE decision_id = '{id}'"
+        ));
+        id
+    };
+    let open = file("7");
+    let ib = zen_inbox::store::Inbox::open(&s.path("zen-flow.db")).expect("open inbox");
+    ib.user.store(true, std::sync::atomic::Ordering::Relaxed);
+    let refused = ib.record(&open, Some("a"), None, "", None).map(|d| d.id);
+    let want = format!("{open} cannot be approved: --cmd has U+3164 as character 3, ");
+    assert!(
+        refused.as_ref().is_err_and(|e| e.msg.starts_with(&want)),
+        "{:?}",
+        refused.err().map(|e| e.msg)
+    );
+    assert!(ib.record(&open, Some("b"), None, "", None).is_ok());
+
+    let done = file("8");
+    s.approve(&done);
+    let stderr = |args: &[&str]| {
+        let o = s.run_at("s1", NOW, args);
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    for target in [done.as_str(), "--match"] {
+        for verb in ["use", "check"] {
+            let call = |cmd| {
+                stderr(&[
+                    "approval", verb, target, "--action", "run", "--repo", "r", "--cmd", cmd,
+                ])
+            };
+            let (code, err) = call("ls\u{3164}-l");
+            assert_eq!(code, Some(2), "{err}");
+            assert!(err.contains("U+3164 as character 3"), "{err}");
+            let (code, err) = call("ls -l");
+            assert_eq!(code, Some(1), "{err}");
+            assert!(!err.contains('\u{3164}'), "{err}");
+        }
+    }
+    let (code, _) = stderr(&["approval", "open"]);
+    assert_eq!(code, Some(1));
+    assert_eq!(
+        s.rows("SELECT used_at FROM prod_actions WHERE used_at != ''"),
+        Vec::<String>::new()
+    );
+}
