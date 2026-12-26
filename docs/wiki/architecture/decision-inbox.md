@@ -404,7 +404,8 @@ the ask that took its place.
   skips it: no row, bell, phone push, count or thread entry, and it holds back no
   answer of its session. `list` adds `9.2 waits for 9.1: "…" comes after "…"`;
   `list --json` and `show` carry `after_id` and `after_question`. `show` heads it
-  `[blocked until 9.1 has run]`, or `[never opens]` once it cannot. `ran` on a hidden or
+  `[blocked until 9.1 has run]`, or `[never opens]` once it cannot, and both then say
+  `9.2 was to come after 9.1` in place of `waits for`. `ran` on a hidden or
   unanswered ask exits 1 and says what to do next.
 - **Opening.** The transaction that makes the step run turns `blocked` into `open`,
   sets `created_at` to now and raises `rev`; the panel rings then. A step that has

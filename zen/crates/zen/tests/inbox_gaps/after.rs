@@ -151,8 +151,8 @@ fn ran_takes_only_an_approved_agent_runs_ask() {
         (&plain, "7.1 is not an --agent-runs ask"),
         (
             &prod,
-            "796.1 is a prod ask, so there is nothing to report with ran: zen-inbox approval \
-             use records its run when you use the approval",
+            "796.1 is a prod ask: ran does not apply to it. Its run is recorded by itself when \
+             its approval is used",
         ),
         (&later, "7.2 was answered \"Later\", not approved"),
         (&words, "7.3 was answered in words, not approved"),
@@ -862,4 +862,12 @@ fn ran_and_show_say_what_a_hidden_ask_waits_for() {
     assert_eq!(s.fails("s1", &["ran", &b]), (Some(1), never.into()));
     let show = s.run("s1", &["show", &b]);
     assert!(show.starts_with("9.1  [never opens]  "), "{show}");
+    let was = "9.1 was to come after 7.1: \"Install?\" was to follow \"Ship it?\"";
+    let list = s.run("s1", &["list"]).replace("\n    ", " ");
+    for text in [&show, &list] {
+        assert!(
+            text.contains(was) && !text.contains("9.1 waits for"),
+            "{text}"
+        );
+    }
 }

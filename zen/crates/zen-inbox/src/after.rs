@@ -278,8 +278,8 @@ impl Inbox {
             return err(
                 1,
                 format!(
-                    "{id} is a prod ask, so there is nothing to report with ran: zen-inbox \
-                     approval use records its run when you use the approval"
+                    "{id} is a prod ask: ran does not apply to it. Its run is recorded by itself \
+                     when its approval is used"
                 ),
             );
         }
@@ -518,8 +518,9 @@ impl Inbox {
         self.blocked()?
             .iter()
             .map(|d| {
-                let mut line = d.waits();
-                if let Some(s) = self.stuck(d)? {
+                let stuck = self.stuck(d)?;
+                let mut line = d.waits(stuck.as_ref().is_some_and(|s| s.never));
+                if let Some(s) = stuck {
                     let what = if s.never { "it never opens: " } else { "" };
                     line += &format!("; {what}{}. {}", s.why, s.advice);
                 }
@@ -538,10 +539,15 @@ impl Inbox {
 }
 
 impl Decision {
-    /// What a blocked ask waits for, with both titles.
-    pub fn waits(&self) -> String {
+    /// What a blocked ask waits for, or `never` gets, with both titles.
+    pub fn waits(&self, never: bool) -> String {
+        let (tie, then) = if never {
+            ("was to come after", "was to follow")
+        } else {
+            ("waits for", "comes after")
+        };
         format!(
-            "{} waits for {}: \"{}\" comes after \"{}\"",
+            "{} {tie} {}: \"{}\" {then} \"{}\"",
             self.id,
             self.after_id,
             title(&self.question),

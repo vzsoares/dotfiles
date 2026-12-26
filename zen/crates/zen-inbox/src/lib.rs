@@ -512,7 +512,7 @@ fn cmd_ask(argv: &[String]) -> Out {
         out(&d.id);
     }
     if d.status == after::BLOCKED {
-        eprintln!("zen-inbox: {}; hidden until then", d.waits());
+        eprintln!("zen-inbox: {}; hidden until then", d.waits(false));
     }
     for line in ib.tell_replaced(d, &filed.replaced) {
         eprintln!("zen-inbox: {line}");
@@ -853,7 +853,7 @@ fn cmd_show(argv: &[String]) -> Out {
         out(&format!("  {letter}) {t}{mark}"));
     }
     if d.status == after::BLOCKED {
-        out(&d.waits());
+        out(&d.waits(stuck.as_ref().is_some_and(|s| s.never)));
         if let Some(s) = stuck {
             let what = if s.never { "never opens: " } else { "" };
             out(&format!("{what}{}. {}", s.why, s.advice));
