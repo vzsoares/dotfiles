@@ -35,6 +35,8 @@ return {
 				"tinymist", -- Typst LSP (also formats + exports PDF) -- see typst/
 			},
 			automatic_installation = true,
+			-- config.spell starts and stops this one.
+			automatic_enable = { exclude = { "ltex_plus" } },
 		},
 		dependencies = {
 			{ "mason-org/mason.nvim" },
@@ -304,8 +306,8 @@ return {
 				"cssls",
 				"marksman",
 				"tinymist",
-				"ltex_plus",
 			})
+			require("config.spell").apply_grammar()
 		end,
 	},
 	{

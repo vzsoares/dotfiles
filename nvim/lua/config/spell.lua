@@ -34,8 +34,8 @@ local STATE_FILE = vim.fn.stdpath("state") .. "/zenha-spell.json"
 
 --- @class SpellState
 --- @field lang_idx integer index into LANGS
---- @field enabled boolean|nil nil = never chosen (prose-only default)
-local state = { lang_idx = 1, enabled = nil }
+--- @field enabled boolean off until toggled with <leader>ts
+local state = { lang_idx = 1, enabled = false }
 
 local function load_state()
   local f = io.open(STATE_FILE, "r")
@@ -74,7 +74,7 @@ load_state()
 -- the default new windows inherit, so the restored choice applies everywhere,
 -- not just whichever window happens to exist at startup.
 vim.opt.spelllang = LANGS[state.lang_idx].spell
-vim.opt.spell = state.enabled == true
+vim.opt.spell = state.enabled
 -- Split camelCase/PascalCase into words, so identifiers in code don't drown the
 -- checker in false positives when spell is on in a source file.
 vim.opt.spelloptions = "camel"
@@ -136,31 +136,6 @@ function M.smart_action()
   vim.lsp.buf.code_action()
 end
 
--- LTeX's default `enabled` is the list of markup languages it checks. We stomp
--- it with `false` to switch grammar off, so stash the original to restore later
--- rather than guessing it back as `true` (which would widen the filetype set).
-local ltex_enabled_default = nil
-
---- Stash the server's own `enabled` list the first time we see it.
---- @param client vim.lsp.Client
-local function capture_ltex_default(client)
-  local cur = vim.tbl_get(client.settings or {}, "ltex", "enabled")
-  if type(cur) == "table" then
-    ltex_enabled_default = cur
-  end
-end
-
---- @param client vim.lsp.Client
---- @param patch table merged into the client's ltex settings
-local function push_ltex(client, patch)
-  capture_ltex_default(client)
-  local settings = vim.tbl_deep_extend("force", client.settings or {}, patch)
-  client.settings = settings
-  pcall(function()
-    client:notify("workspace/didChangeConfiguration", { settings = settings })
-  end)
-end
-
 --- Map a 'spelllang' value to the BCP-47 code LTeX expects, so the two are
 --- never describing different languages. Falls back to "auto" for anything
 --- unrecognised (including multi-language lists, which LTeX can't express).
@@ -186,30 +161,15 @@ end
 --- @param code string BCP-47 code, or "auto"
 local function set_ltex_language(code)
   for _, client in ipairs(vim.lsp.get_clients({ name = "ltex_plus" })) do
-    push_ltex(client, { ltex = { language = code } })
+    client.settings = vim.tbl_deep_extend("force", client.settings or {}, { ltex = { language = code } })
+    client:notify("workspace/didChangeConfiguration", { settings = client.settings })
   end
 end
 
---- Turn grammar checking on/off. `ltex.enabled = false` is documented to
---- disable every markup language, which is what <leader>ts should mean: no
---- spelling underlines AND no grammar diagnostics.
---- @param on boolean
-local function set_ltex_enabled(on)
-  for _, client in ipairs(vim.lsp.get_clients({ name = "ltex_plus" })) do
-    -- Capture before computing the value: on the first enable the stash would
-    -- otherwise still be empty and we'd widen `enabled` to `true`, checking
-    -- more filetypes than the server was configured for.
-    capture_ltex_default(client)
-    push_ltex(client, { ltex = { enabled = on and (ltex_enabled_default or true) or false } })
-    if not on then
-      -- Diagnostics already published stay on screen until the server retracts
-      -- them, so clear this client's namespace for immediate feedback.
-      local ok, ns = pcall(vim.lsp.diagnostic.get_namespace, client.id)
-      if ok then
-        pcall(vim.diagnostic.reset, ns)
-      end
-    end
-  end
+--- Start or stop the LTeX+ server to match the persisted choice. Stopping it is
+--- deliberate: it still publishes diagnostics with `ltex.enabled = false`.
+function M.apply_grammar()
+  vim.lsp.enable("ltex_plus", state.enabled)
 end
 
 -- <leader>tl pushes the language itself, but 'spelllang' can also change via
@@ -225,8 +185,7 @@ vim.api.nvim_create_autocmd("OptionSet", {
   desc = "Keep ltex.language in sync with 'spelllang'",
 })
 
---- Re-apply the persisted state to an LTeX+ client that just attached, so a
---- restart with the checker off doesn't come back with grammar still running.
+--- Give a newly attached LTeX+ client the speller's current language.
 vim.api.nvim_create_autocmd("LspAttach", {
   group = vim.api.nvim_create_augroup("zenha.spell.ltex", { clear = true }),
   callback = function(args)
@@ -235,11 +194,8 @@ vim.api.nvim_create_autocmd("LspAttach", {
       return
     end
     set_ltex_language(ltex_code_for(vim.bo.spelllang))
-    if state.enabled == false then
-      set_ltex_enabled(false)
-    end
   end,
-  desc = "Apply persisted spell state to a newly attached LTeX+ client",
+  desc = "Sync ltex.language on attach",
 })
 
 --- Toggle spell for the current window.
@@ -249,7 +205,7 @@ function M.toggle()
   vim.wo.spell = on
   state.enabled = on
   save_state()
-  set_ltex_enabled(on)
+  M.apply_grammar()
   vim.notify(
     ("Corretor ortográfico: %s · gramática: %s (%s)"):format(
       on and "ON" or "OFF",
@@ -278,7 +234,7 @@ function M.cycle_lang()
   state.lang_idx = idx
   state.enabled = true
   save_state()
-  set_ltex_enabled(true)
+  M.apply_grammar()
   set_ltex_language(mode.ltex)
   vim.notify(
     ("Idioma: %s  (gramática: %s)"):format(mode.label, mode.ltex),
@@ -307,35 +263,14 @@ vim.api.nvim_create_user_command("SpellFetchPtBr", M.fetch_dict, {
   desc = "Download the pt-BR spell dictionary",
 })
 
-local PROSE = {
-  markdown = true,
-  mdx = true,
-  gitcommit = true,
-  text = true,
-  tex = true,
-  rst = true,
-  asciidoc = true,
-  -- LTeX+ parses Typst markup too, so .typ gets grammar as well as spell.
-  typst = true,
-}
-
--- Decides spell for EVERY filetype, not just prose. It has to set the "off"
--- case too: 'spell' is window-local, so opening a .lua file in the window that
--- was just showing markdown would otherwise inherit spell=true and light up
--- every identifier.
+-- 'spell' is window-local, so reapply the choice whenever a filetype loads.
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("zenha.spell", { clear = true }),
   pattern = "*",
-  callback = function(args)
-    -- An explicit <leader>ts is a global choice and wins everywhere; only fall
-    -- back to the prose-only default while the user has never toggled.
-    if state.enabled ~= nil then
-      vim.opt_local.spell = state.enabled
-      return
-    end
-    vim.opt_local.spell = PROSE[vim.bo[args.buf].filetype] == true
+  callback = function()
+    vim.opt_local.spell = state.enabled
   end,
-  desc = "Spell on for prose filetypes, off elsewhere (unless explicitly toggled)",
+  desc = "Apply the persisted spell on/off choice to every filetype",
 })
 
 vim.keymap.set("n", "<leader>ts", M.toggle, { desc = "Toggle corretor ortográfico" })
