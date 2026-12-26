@@ -25,6 +25,9 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[1] / "agents/routing.json"
 TIERS = ("routine", "normal", "complex")
+EFFORT_ORDER = ("low", "medium", "high", "xhigh", "max")
+# Approved per model in routing.json: a newer model never inherits these.
+PER_MODEL_EFFORTS = {"xhigh", "max"}
 ALIASES = {"haiku": "routine", "sonnet": "normal", "opus": "complex"}
 MODELS_URL = "https://platform.claude.com/docs/en/models/overview"
 # Keyed by availability source; a family outside KNOWN_FAMILIES is reported as new.
@@ -123,7 +126,7 @@ def merge(name: str, entry: dict, extra: dict) -> None:
     for model, efforts in entry.get("allowlist", {}).items():
         parsed = parse_id(source, model)
         if parsed:
-            levels.setdefault(parsed[0], set()).update(efforts)
+            levels.setdefault(parsed[0], set()).update(set(efforts) - PER_MODEL_EFFORTS)
     for model, efforts in extra.get("allow", {}).items():
         parsed = parse_id(source, model)
         if (
@@ -228,7 +231,20 @@ def route_args(
         route = {"model": models[0], "effort": route["effort"]}
     if effort:
         route = {**route, "effort": effort}
-    if not available(route, catalog(name, entry)):
+    models_found = catalog(name, entry)
+    if not available(route, models_found):
+        offered = sorted(
+            models_found.get(route["model"], set()),
+            key=lambda level: (
+                EFFORT_ORDER.index(level) if level in EFFORT_ORDER else 99,
+                level,
+            ),
+        )
+        if effort and offered:
+            raise RouteError(
+                f"{name}: {route['model']} does not offer effort {effort}; "
+                f"it offers {', '.join(offered)}"
+            )
         raise RouteError(
             f"{name}: {route['model']} / {route['effort']} unavailable "
             "(is the model in its catalog or allowlist?); "
@@ -437,7 +453,11 @@ def switch(name: str, tier: str, entry: dict, model: str) -> str:
         extra = data.setdefault(name, {})
         extra.get("skip", {}).pop(model, None)
         if entry.get("availability") == "allowlist" and model not in entry["allowlist"]:
-            extra.setdefault("allow", {})[model] = entry["allowlist"][previous]
+            extra.setdefault("allow", {})[model] = [
+                level
+                for level in entry["allowlist"][previous]
+                if level not in PER_MODEL_EFFORTS
+            ]
         extra.setdefault("tiers", {})[tier] = {
             "model": model,
             "effort": effort,

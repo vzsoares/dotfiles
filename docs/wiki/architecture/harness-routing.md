@@ -35,9 +35,17 @@ same way (task 1400).
 
 `spawn --effort <level> --asked "<the user's words>"` sets the effort of one run.
 `--effort` without `--asked` (or the reverse) is refused, as is a level the model
-does not offer. The command adds an `effort <provider>/<tier> <default> -> <level>`
-line with the session name and the words to `~/.cache/zen/routing/overlay.log`.
-Tiers, defaults and role profiles do not change.
+does not offer; that refusal names the levels the model does offer. The command
+adds an `effort <provider>/<tier> <default> -> <level>` line with the session name
+and the words to `~/.cache/zen/routing/overlay.log`. Tiers, defaults and role
+profiles do not change.
+
+Claude models offer low, medium and high; `claude-opus-5-6` and
+`claude-sonnet-5-6` also offer `xhigh` and `max` (ask 1431.2). No tier or
+fallback uses those two, so a claude session gets them from `zen-route` only
+through `--effort` with `--asked`. A newer model applied by `zen-route models`
+does not inherit them: listing them is a new approval. `agent-manager switch`
+does not take them.
 
 Read-only roles (`explorer`, `reviewer`) are enforced by the role env profile
 (`role-<name>`, applied by the Claude shim). They must pass `--env role-<name>`, and a

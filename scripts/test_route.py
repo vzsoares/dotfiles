@@ -298,7 +298,10 @@ def test_effort_for_one_run_is_passed_and_recorded(launch_env):
         (["--effort", "high"], "--effort needs --asked"),
         (["--effort", "high", "--asked", "  "], "--effort needs --asked"),
         (["--asked", "why"], "--asked goes with --effort"),
-        (["--effort", "enormous", *ASKED], "unavailable"),
+        (
+            ["--effort", "enormous", *ASKED],
+            "does not offer effort enormous; it offers low, medium, high, xhigh, max",
+        ),
         (["--effort", "high", "--effort", "low", *ASKED], "given more than once"),
     ],
 )
@@ -308,6 +311,38 @@ def test_effort_is_refused(launch_env, extra, message):
     assert message in result.stderr
     assert not result.stdout
     assert not route_log(launch_env)
+
+
+@pytest.mark.parametrize("level", ["xhigh", "max"])
+@pytest.mark.parametrize(
+    ("tier", "model"),
+    [("normal", "claude-sonnet-5-6"), ("complex", "claude-opus-5-6")],
+)
+def test_top_levels_need_the_users_words(launch_env, tier, model, level):
+    asked = spawn(launch_env, tier, "--effort", level, *ASKED)
+    assert asked.returncode == 0, asked.stderr
+    assert asked.stdout.splitlines()[-4:] == ["--model", model, "--effort", level]
+    silent = spawn(launch_env, tier, "--effort", level)
+    assert silent.returncode == 2
+    assert "--effort needs --asked" in silent.stderr
+    assert not silent.stdout
+
+
+@pytest.mark.parametrize(
+    "model", ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+)
+def test_top_levels_refused_on_other_models(launch_env, model):
+    result = spawn(launch_env, "complex", "--model", model, "--effort", "max", *ASKED)
+    assert result.returncode == 2
+    assert (
+        f"{model} does not offer effort max; it offers low, medium, high\n"
+        in result.stderr
+    )
+    assert not result.stdout
+
+
+def test_no_tier_defaults_to_a_top_level():
+    assert not {r["effort"] for r in route.routes().values()} & {"xhigh", "max"}
 
 
 def test_prompt_may_start_with_dashes(launch_env):
@@ -606,6 +641,8 @@ def test_newer_version_is_applied(world):
     assert report["switched"][0] in report["note"]
     assert normal() == {"model": NEXT, "effort": "medium"}
     entry = route.config()["providers"]["claude"]
+    # The routed model lists xhigh and max; its successor does not get them.
+    assert "max" in entry["allowlist"]["claude-sonnet-5-6"]
     assert entry["allowlist"][NEXT] == ["low", "medium", "high"]
     assert "claude-sonnet-5-6" in entry["allowlist"]
     assert not list(route.cache_dir().glob(".overlay.json.*"))
