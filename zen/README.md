@@ -393,7 +393,7 @@ zen-inbox watch` gives plain boxes everywhere.
 - **Move:** `h j k l`, arrows, `w b e W B E`, `0 ^ $`, `H L` (as `^ $`), `gg G`,
   `f F t T ; ,`, `%`, with counts. `j` and `k` go by line, not by wrapped row.
 - **Change:** `d c y > <` with a motion or `iw aw iW aW ip ap`, quotes and
-  brackets; `dd cc yy D C Y x X s S r J ~ p P`, `i a I A o O`, `u`, `ctrl+r`, `.`.
+  brackets, `<>` too; `dd cc yy D C Y x X s S r J ~ p P`, `i a I A o O`, `u`, `ctrl+r`, `.`.
 - **Visual:** `v V`, `o` for the other end, `J K` move the lines, `space p` puts
   without taking the replaced text.
 - **Registers.** `y`, `d` and `p` share one register between all boxes. `"+`,

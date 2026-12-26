@@ -5,7 +5,7 @@ use std::ops::Range;
 use crate::motions::{enclosing, outer, seek};
 use crate::text::{BLANK, Doc};
 
-pub const KEYS: &str = "wWp\"'`()b[]{}B";
+pub const KEYS: &str = "wWp\"'`()b[]{}B<>";
 
 /// What an object covers; whole lines when `lines`.
 #[derive(Debug, PartialEq)]
@@ -182,6 +182,7 @@ pub fn object(d: &Doc, i: usize, around: bool, key: char, n: usize) -> Option<Ob
         '"' | '\'' | '`' => quote(d, i, around, key),
         '(' | ')' | 'b' => bracket(d, i, around, ["(", ")"], n),
         '[' | ']' => bracket(d, i, around, ["[", "]"], n),
+        '<' | '>' => bracket(d, i, around, ["<", ">"], n),
         _ => bracket(d, i, around, ["{", "}"], n),
     }
 }
