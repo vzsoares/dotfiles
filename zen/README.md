@@ -386,8 +386,9 @@ neither.
 
 The vim code is the `nanduti-vim` crate of
 [nanduti](https://github.com/vzsoares/nanduti), pinned by commit in
-`Cargo.toml`; to move to a newer one, change its `rev` there, run
-`cargo update -p nanduti-vim` in `zen/` and commit both files.
+`Cargo.toml`; to move to a newer one, read its changes there
+(`git log -p <old>..<new> -- crates/nanduti-vim`, zen runs none of its tests),
+change `rev`, run `cargo update -p nanduti-vim` in `zen/` and commit both files.
 
 - **Modes.** A box opens in insert mode with the cursor at the end; its last row
   says `-- INSERT --`, `-- NORMAL --`, `-- VISUAL --` or `-- VISUAL LINE --` and
@@ -396,7 +397,7 @@ The vim code is the `nanduti-vim` crate of
   panel, both asking first where they do in a plain box.
 - **In every mode** `ctrl+d` sends and `ctrl+v` pastes. Insert mode keeps the
   plain box's keys: arrows, enter, `ctrl+a e w u k`.
-- **Move:** `h j k l`, arrows, `w b e W B E`, `0 ^ _ $`, `H L` (as `^ $`), `gg G`,
+- **Move:** `h j k l`, arrows, `w b e W B E`, `0 ^ _ $` (`_` is `^`, but whole lines after an operator), `H L` (as `^ $`), `gg G`,
   `f F t T ; ,`, `%`, with counts. `j` and `k` go by line, not by wrapped row.
 - **Change:** `d c y > <` with a motion or `iw aw iW aW ip ap`, quotes and
   brackets, `<>` too; `dd cc yy D C Y x X s S r J ~ p P`, `i a I A o O`, `u`, `ctrl+r`, `.`.
