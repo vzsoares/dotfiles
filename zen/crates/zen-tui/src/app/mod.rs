@@ -37,7 +37,7 @@ use crate::guard::Access;
 use crate::line::L;
 use crate::md::Md;
 use crate::quota::{self, Quota};
-use crate::textbox::{Edit, TextBox};
+use crate::textbox::{Edit, SharedRegisters, TextBox};
 use crate::view::{self, Now};
 use agents::Agents;
 use chief::ChiefMsg;
@@ -135,6 +135,8 @@ pub struct Ctx {
     pub housekeeping: bool,
     /// Whether to ask the board for projects.
     pub board: bool,
+    /// Whether the multi-line boxes take vim keys.
+    pub vim: bool,
     /// Shows one owner's pictures; the error is one line.
     pub viewer: Viewer,
     /// Open for the panel's life: sqlite then never deletes the WAL file the
@@ -158,6 +160,7 @@ impl Ctx {
             clip: Box::new(clipboard::read),
             housekeeping: false,
             board: false,
+            vim: false,
             viewer: Box::new(pictures::zen_view),
             reader: Mutex::default(),
         }
@@ -540,6 +543,8 @@ pub(crate) struct App {
     md: Md,
     home: PathBuf,
     paste: paste::Paste,
+    /// The vim registers, None with plain boxes.
+    registers: Option<SharedRegisters>,
     /// Old files still to be removed at start.
     housekeeping: bool,
 
@@ -731,6 +736,7 @@ impl App {
             md: Md::default(),
             home: ctx.home.clone(),
             paste: paste::Paste::default(),
+            registers: ctx.vim.then(SharedRegisters::default),
             housekeeping: ctx.housekeeping,
             talk_from: Screen::Session,
             talk_cursor: 0,
@@ -1411,6 +1417,7 @@ impl App {
         self.quit_once_done();
         if self.scr != scr {
             self.paste_moved();
+            self.open_box();
             self.scroll = match (scr, self.scr) {
                 // A thread places itself as it opens.
                 (_, Screen::Thread) => self.scroll,
@@ -1579,6 +1586,27 @@ impl App {
         }
     }
 
+    /// [`Self::text_box`], to read.
+    fn shown_box(&self) -> Option<&TextBox> {
+        match self.scr {
+            Screen::Free => Some(&self.ta),
+            Screen::Reply => Some(&self.reply.now),
+            Screen::ReviewNote => Some(&self.review_note.now),
+            Screen::TalkNote | Screen::Refile | Screen::Model => Some(&self.ti),
+            Screen::Chief => Some(&self.chief_box.now),
+            _ => None,
+        }
+    }
+
+    /// Vim for the multi-line boxes; the model and refile fields stay plain.
+    fn open_box(&mut self) {
+        let plain = matches!(self.scr, Screen::Model | Screen::Refile);
+        let regs = self.registers.clone().filter(|_| !plain);
+        if let Some(b) = self.text_box() {
+            b.open(regs.as_ref());
+        }
+    }
+
     fn on_key(&mut self, k: KeyEvent) {
         self.glance = pass::Glance::default();
         let name = key_name(&k);
@@ -1592,6 +1620,10 @@ impl App {
         if name == "ctrl+c" {
             if self.quitting {
                 self.quit = true;
+            } else if self.busy.is_empty() && self.text_box().is_some_and(TextBox::escape) {
+                self.quit_asked = false;
+                self.copied.clear();
+                self.box_key(&name);
             } else if !self.ask_quit("ctrl+c") {
                 self.leave();
             }
@@ -1624,8 +1656,9 @@ impl App {
             match b.key(k, w) {
                 Edit::Submit => self.submit(),
                 Edit::Cancel => self.cancel(),
-                Edit::Clipboard => self.read_clipboard(),
-                Edit::Typed => {}
+                Edit::Clipboard => self.read_clipboard(zen_vim::Paste::Terminal),
+                Edit::Put(at) => self.read_clipboard(at),
+                Edit::Typed => self.after_box_key(),
             }
             return;
         }

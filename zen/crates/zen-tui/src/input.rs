@@ -6,14 +6,19 @@
 //! `[Attached: <path> (size)]` lines. [`fit`] turns a body over the send budget
 //! into a file and a pointer line.
 
+use std::cell::Cell;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, TimeZone};
 use zen_core::paths;
 use zen_inbox::attach;
+use zen_vim::Register;
 
 /// A paste longer than this, in bytes or lines, becomes a chip.
 pub const CHIP_BYTES: usize = 800;
@@ -40,13 +45,33 @@ pub fn chat_budget(limit: usize, header_len: usize) -> usize {
     limit.saturating_sub(SEND_MARGIN + header_len)
 }
 
-/// One pasted file; `kept` once its message left, so the receiver can read it.
+/// A pasted file's copy, `kept` once its message left, so the receiver can
+/// read it. Boxes and registers share it.
 #[derive(Debug)]
+struct FileCopy {
+    path: PathBuf,
+    kept: Cell<bool>,
+}
+
+/// Lets go of a copy: the last holder removes one no message names, and its
+/// folder once empty.
+fn release(copy: Rc<FileCopy>) {
+    if let Some(c) = Rc::into_inner(copy)
+        && !c.kept.get()
+    {
+        let _ = fs::remove_file(&c.path);
+        if let Some(dir) = c.path.parent() {
+            let _ = fs::remove_dir(dir);
+        }
+    }
+}
+
+/// One pasted file.
+#[derive(Clone, Debug)]
 struct FileChip {
     label: String,
-    path: PathBuf,
+    copy: Rc<FileCopy>,
     bytes: u64,
-    kept: bool,
     /// Put back from a saved message, which still names the copy.
     saved: bool,
 }
@@ -62,11 +87,78 @@ pub struct Input {
     files: Vec<FileChip>,
     /// Saved copies removed from the box, to go once it is saved again.
     dropped: Vec<PathBuf>,
+    /// Whether a removed chip's copy stays until the message is sent or left,
+    /// so an undo can bring it back.
+    lazy: bool,
+    /// Names this message: its labels mean nothing in another.
+    id: u64,
+}
+
+/// A register's text and what its chips stand for.
+#[derive(Clone, Debug)]
+struct Held {
+    reg: Register,
+    from: u64,
+    pastes: Vec<(String, String)>,
+    files: Vec<FileChip>,
+}
+
+impl Held {
+    fn release(self) {
+        for f in self.files {
+            release(f.copy);
+        }
+    }
+}
+
+/// The vim registers every box of the panel shares.
+#[derive(Debug, Default)]
+pub struct Registers {
+    own: Option<Held>,
+    /// What a box last put on the system clipboard, as the text that went out.
+    clip: Option<(String, Held)>,
+}
+
+/// Which of the [`Registers`] to put.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Which {
+    Own,
+    Clip,
+}
+
+impl Registers {
+    /// Whether `text`, read off the clipboard, is what a box put there with
+    /// files in it: the register then carries the files themselves.
+    pub fn is_clip(&self, text: &str) -> bool {
+        let trim = |t: &str| {
+            t.replace("\r\n", "\n")
+                .replace('\r', "\n")
+                .trim_end()
+                .to_owned()
+        };
+        self.clip
+            .as_ref()
+            .is_some_and(|(out, held)| !held.files.is_empty() && trim(out) == trim(text))
+    }
+
+    fn held(&mut self, which: Which) -> Option<&mut Held> {
+        match which {
+            Which::Own => self.own.as_mut(),
+            Which::Clip => self.clip.as_mut().map(|(_, h)| h),
+        }
+    }
+}
+
+fn next_id() -> u64 {
+    static N: AtomicU64 = AtomicU64::new(0);
+    N.fetch_add(1, Ordering::Relaxed)
 }
 
 impl Input {
     pub fn new(root: PathBuf) -> Self {
         Self {
+            lazy: false,
+            id: next_id(),
             root,
             next: 0,
             pastes: Vec::new(),
@@ -83,6 +175,11 @@ impl Input {
         if text.len() <= CHIP_BYTES && lines <= CHIP_LINES {
             return text.to_owned();
         }
+        self.chip(text)
+    }
+
+    fn chip(&mut self, text: &str) -> String {
+        let lines = line_count(text);
         self.next += 1;
         let noun = if lines == 1 { "line" } else { "lines" };
         let label = format!("[Pasted text #{} +{lines} {noun}]", self.next);
@@ -102,7 +199,23 @@ impl Input {
     where
         Tz::Offset: std::fmt::Display,
     {
+        let labels = self.attach_all(paths, text, now)?;
+        Ok(labels.iter().map(|l| format!("{l} ")).collect())
+    }
+
+    /// [`Input::attach`], returning each file's label.
+    fn attach_all<Tz: TimeZone>(
+        &mut self,
+        paths: &[String],
+        text: &str,
+        now: &DateTime<Tz>,
+    ) -> Result<Vec<String>, String>
+    where
+        Tz::Offset: std::fmt::Display,
+    {
         let mut have = match &self.draft {
+            // The folder still holds the copies of removed chips.
+            Some(_) if self.lazy => self.in_text(text),
             Some(d) => attach::used(d).map_err(|e| e.to_string())?,
             None => attach::Usage::default(),
         };
@@ -128,20 +241,127 @@ impl Input {
             }
         };
         self.draft = Some(dir);
-        let mut out = String::new();
+        let mut out = Vec::new();
         for s in stored {
             let label = self.new_label(&s.name, s.bytes);
-            out += &label;
-            out.push(' ');
+            out.push(label.clone());
             self.files.push(FileChip {
                 label,
-                path: s.path,
+                copy: Rc::new(FileCopy {
+                    path: s.path,
+                    kept: Cell::new(false),
+                }),
                 bytes: s.bytes,
-                kept: false,
                 saved: false,
             });
         }
         Ok(out)
+    }
+
+    fn in_text(&self, text: &str) -> attach::Usage {
+        let mut have = attach::Usage::default();
+        for f in self.files.iter().filter(|f| text.contains(&f.label)) {
+            have.count += 1;
+            have.bytes += f.bytes;
+        }
+        have
+    }
+
+    pub fn set_lazy(&mut self, lazy: bool) {
+        self.lazy = lazy;
+    }
+
+    fn labels(&self) -> impl Iterator<Item = &String> {
+        let pastes = self.pastes.iter().map(|(label, _)| label);
+        pastes.chain(self.files.iter().map(|f| &f.label))
+    }
+
+    /// Where the chips are in `text`, in order.
+    pub fn chips(&self, text: &str) -> Vec<Range<usize>> {
+        let mut out: Vec<Range<usize>> = self
+            .labels()
+            .flat_map(|l| text.match_indices(l.as_str()))
+            .map(|(at, l)| at..at + l.len())
+            .collect();
+        out.sort_by_key(|r| r.start);
+        out
+    }
+
+    fn hold(&self, reg: Register) -> Held {
+        let has = |label: &String| reg.text.contains(label.as_str());
+        Held {
+            from: self.id,
+            pastes: self.pastes.iter().filter(|p| has(&p.0)).cloned().collect(),
+            files: self
+                .files
+                .iter()
+                .filter(|f| has(&f.label))
+                .cloned()
+                .collect(),
+            reg,
+        }
+    }
+
+    pub fn store(&self, reg: Register, regs: &mut Registers) {
+        if let Some(old) = regs.own.replace(self.hold(reg)) {
+            old.release();
+        }
+    }
+
+    /// Notes what went to the system clipboard and returns it: `text` with its
+    /// chips expanded.
+    pub fn copy_out(&self, text: &str, regs: &mut Registers) -> String {
+        let out = self.expand(text);
+        let held = self.hold(Register {
+            text: text.to_owned(),
+            lines: false,
+        });
+        if let Some((_, old)) = regs.clip.replace((out.clone(), held)) {
+            old.release();
+        }
+        out
+    }
+
+    /// The register as this message can hold it: chips of another message
+    /// become chips of this one, their files copied. `text` is the box.
+    pub fn load<Tz: TimeZone>(
+        &mut self,
+        regs: &mut Registers,
+        which: Which,
+        text: &str,
+        now: &DateTime<Tz>,
+    ) -> Result<Option<Register>, String>
+    where
+        Tz::Offset: std::fmt::Display,
+    {
+        let Some(held) = regs.held(which) else {
+            return Ok(None);
+        };
+        let known = |label: &String| self.labels().any(|l| l == label);
+        let ours =
+            held.pastes.iter().all(|p| known(&p.0)) && held.files.iter().all(|f| known(&f.label));
+        if held.from == self.id && ours {
+            return Ok(Some(held.reg.clone()));
+        }
+        let mut names = Vec::new();
+        if !held.files.is_empty() {
+            let paths: Vec<String> = held
+                .files
+                .iter()
+                .map(|f| f.copy.path.display().to_string())
+                .collect();
+            let new = self.attach_all(&paths, text, now)?;
+            names.extend(held.files.iter().map(|f| f.label.clone()).zip(new));
+        }
+        for (label, body) in &held.pastes {
+            names.push((label.clone(), self.chip(body)));
+        }
+        let reg = Register {
+            text: renamed(&held.reg.text, &names),
+            lines: held.reg.lines,
+        };
+        std::mem::replace(held, self.hold(reg.clone())).release();
+        Ok(Some(reg))
     }
 
     /// `text` with each intact chip replaced by what it stands for: a file by
@@ -172,10 +392,12 @@ impl Input {
         for f in &self.files {
             let line = format!(
                 "{MARK}[Attached: {} ({})]{MARK}",
-                f.path.display(),
+                f.copy.path.display(),
                 size_text(f.bytes)
             );
-            marked = marked.replacen(&f.label, &line, 1);
+            // A copied chip attaches at each place it was put.
+            let n = if self.lazy { usize::MAX } else { 1 };
+            marked = marked.replacen(&f.label, &line, n);
         }
         let mut out = Vec::new();
         for line in marked.split('\n') {
@@ -219,9 +441,11 @@ impl Input {
         self.draft.get_or_insert(dir);
         self.files.push(FileChip {
             label: label.clone(),
-            path,
+            copy: Rc::new(FileCopy {
+                path,
+                kept: Cell::new(true),
+            }),
             bytes: meta.len(),
-            kept: true,
             saved: true,
         });
         Some(label)
@@ -240,10 +464,7 @@ impl Input {
 
     /// The length of the chip that ends `text`, so the cursor takes it whole.
     pub fn label_before(&self, text: &str) -> Option<usize> {
-        self.pastes
-            .iter()
-            .map(|(label, _)| label)
-            .chain(self.files.iter().map(|f| &f.label))
+        self.labels()
             .find(|l| text.ends_with(l.as_str()))
             .map(String::len)
     }
@@ -258,11 +479,14 @@ impl Input {
             let len = f.label.len() + usize::from(spaced);
             (spaced || text.ends_with(&f.label)).then_some((at, len))
         })?;
+        if self.lazy {
+            return Some(len);
+        }
         let f = self.files.remove(at);
         if f.saved {
-            self.dropped.push(f.path);
+            self.dropped.push(f.copy.path.clone());
         } else {
-            self.remove_copy(&f);
+            release(f.copy);
         }
         self.drop_empty_draft();
         Some(len)
@@ -271,11 +495,19 @@ impl Input {
     /// The message left or was saved: the copies `text` still names stay for
     /// good, the rest go.
     pub fn keep(&mut self, text: &str) {
+        if self.lazy {
+            // A copy no longer named goes when the box is left.
+            for f in &self.files {
+                let named = text.contains(&f.label);
+                f.copy.kept.set(named || (f.copy.kept.get() && !f.saved));
+            }
+            return;
+        }
         let mut gone = std::mem::take(&mut self.dropped);
         self.files.retain(|f| {
             let removed = f.saved && !text.contains(&f.label);
             if removed {
-                gone.push(f.path.clone());
+                gone.push(f.copy.path.clone());
             }
             !removed
         });
@@ -287,22 +519,26 @@ impl Input {
             }
         }
         self.retain(|f| {
-            f.kept |= text.contains(&f.label);
-            f.kept
+            let kept = f.copy.kept.get() || text.contains(&f.label);
+            f.copy.kept.set(kept);
+            kept
         });
     }
 
     /// The box was left, or emptied: a message none of whose chips are still
     /// in `text` is discarded. One with a chip in it may still be sent.
     pub fn leave(&mut self, text: &str) {
-        if !self.files.iter().any(|f| text.contains(&f.label)) {
-            self.retain(|f| f.kept);
+        if self.lazy {
+            self.retain(|f| f.copy.kept.get() || text.contains(&f.label));
+        } else if !self.files.iter().any(|f| text.contains(&f.label)) {
+            self.retain(|f| f.copy.kept.get());
         }
     }
 
     /// Starts a new message; numbering restarts.
     pub fn clear(&mut self) {
-        self.retain(|f| f.kept);
+        self.retain(|f| f.copy.kept.get());
+        self.id = next_id();
         self.next = 0;
         self.pastes.clear();
         self.files.clear();
@@ -310,29 +546,16 @@ impl Input {
         self.draft = None;
     }
 
-    fn retain(&mut self, mut stays: impl FnMut(&mut FileChip) -> bool) {
+    fn retain(&mut self, stays: impl Fn(&FileChip) -> bool) {
         let mut at = 0;
         while at < self.files.len() {
-            if stays(&mut self.files[at]) {
+            if stays(&self.files[at]) {
                 at += 1;
             } else {
-                let f = self.files.remove(at);
-                self.remove_copy(&f);
+                release(self.files.remove(at).copy);
             }
         }
         self.drop_empty_draft();
-    }
-
-    /// Only a copy this message made in its own folder, and never a sent one.
-    fn remove_copy(&self, f: &FileChip) {
-        if !f.kept
-            && self
-                .draft
-                .as_deref()
-                .is_some_and(|d| f.path.parent() == Some(d))
-        {
-            let _ = fs::remove_file(&f.path);
-        }
     }
 
     fn drop_empty_draft(&mut self) {
@@ -343,6 +566,23 @@ impl Input {
             let _ = fs::remove_dir(d);
         }
     }
+}
+
+/// `text` with each old name replaced by its new one, in one pass: a new name
+/// may be another's old one.
+fn renamed(text: &str, names: &[(String, String)]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((at, old, new)) = names
+        .iter()
+        .filter_map(|(old, new)| rest.find(old.as_str()).map(|at| (at, old, new)))
+        .min_by_key(|(at, ..)| *at)
+    {
+        out += &rest[..at];
+        out += new;
+        rest = &rest[at + old.len()..];
+    }
+    out + rest
 }
 
 /// The path and size of a line that is one `[Attached: <path> (<size>)]`.

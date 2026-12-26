@@ -1,18 +1,20 @@
 //! The one free-text box: multi-line, soft wrapped, enter adds a line. A big
 //! paste and pasted files go in as chips (see [`Input`]).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::path::PathBuf;
+use std::rc::Rc;
 
-use chrono::{DateTime, TimeZone};
+use chrono::{DateTime, Local, TimeZone};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use unicode_segmentation::UnicodeSegmentation;
+use zen_vim::{Act, Buffer, Doc, Key, Mode, Paste, Register, Vim};
 
-use crate::input::Input;
-use crate::line::{FAINT, L, PLAIN, cells, head};
+use crate::input::{Input, Registers, Which};
+use crate::line::{FAINT, L, PLAIN, SELECTED, cells, clip, head};
 
 /// The widest the text wraps; narrower panes wrap at their width.
 const COLS: usize = 92;
@@ -26,6 +28,98 @@ pub struct TextBox {
     top: Cell<usize>,
     pub placeholder: &'static str,
     input: Input,
+    vim: Option<Editor>,
+}
+
+pub type SharedRegisters = Rc<RefCell<Registers>>;
+
+/// The vim side of an open box.
+struct Editor {
+    vim: Vim,
+    regs: SharedRegisters,
+    /// Text a key put on the system clipboard, and why a register was refused.
+    copied: Option<String>,
+    refused: Option<String>,
+}
+
+/// The box as zen-vim edits it.
+struct Port<'a> {
+    text: &'a mut String,
+    at: &'a mut usize,
+    input: &'a mut Input,
+    regs: &'a SharedRegisters,
+    copied: &'a mut Option<String>,
+    refused: &'a mut Option<String>,
+}
+
+impl Buffer for Port<'_> {
+    fn text(&self) -> &str {
+        self.text
+    }
+
+    fn cursor(&self) -> usize {
+        *self.at
+    }
+
+    fn set_cursor(&mut self, at: usize) {
+        *self.at = at;
+    }
+
+    fn replace(&mut self, range: Range<usize>, with: &str) {
+        self.text.replace_range(range, with);
+    }
+
+    fn atoms(&self) -> Vec<Range<usize>> {
+        self.input.chips(self.text)
+    }
+
+    fn store(&mut self, reg: Register) {
+        self.input.store(reg, &mut self.regs.borrow_mut());
+    }
+
+    fn load(&mut self) -> Option<Register> {
+        self.register(Which::Own)
+    }
+
+    fn copy(&mut self, text: &str) {
+        *self.copied = Some(self.input.copy_out(text, &mut self.regs.borrow_mut()));
+    }
+}
+
+impl Port<'_> {
+    fn register(&mut self, which: Which) -> Option<Register> {
+        let regs = &mut self.regs.borrow_mut();
+        match self.input.load(regs, which, self.text, &Local::now()) {
+            Ok(reg) => reg,
+            Err(why) => {
+                *self.refused = Some(why);
+                None
+            }
+        }
+    }
+}
+
+fn vim_key(k: &KeyEvent) -> Key {
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = k.modifiers.contains(KeyModifiers::ALT);
+    match k.code {
+        KeyCode::Esc => Key::Esc,
+        KeyCode::Char(c) if ctrl => Key::Ctrl(c),
+        KeyCode::Char(c) if alt => Key::Alt(c),
+        KeyCode::Char(c) => Key::Char(c),
+        KeyCode::Left if ctrl || alt => Key::WordLeft,
+        KeyCode::Right if ctrl || alt => Key::WordRight,
+        KeyCode::Left => Key::Left,
+        KeyCode::Right => Key::Right,
+        KeyCode::Up => Key::Up,
+        KeyCode::Down => Key::Down,
+        KeyCode::Home => Key::Home,
+        KeyCode::End => Key::End,
+        KeyCode::Enter => Key::Enter,
+        KeyCode::Backspace => Key::Backspace,
+        KeyCode::Delete => Key::Delete,
+        _ => Key::Other,
+    }
 }
 
 /// What a key asked of the box's screen.
@@ -35,6 +129,8 @@ pub enum Edit {
     Cancel,
     /// ctrl+v: the terminal sends no paste for an image.
     Clipboard,
+    /// `"+p`: read the clipboard and put it there.
+    Put(Paste),
     Typed,
 }
 
@@ -47,12 +143,77 @@ impl TextBox {
             top: Cell::new(0),
             placeholder,
             input: Input::new(root),
+            vim: None,
         }
+    }
+
+    /// The box came on screen: with registers its keys are vim's, in insert
+    /// mode at the end of the text; without, a plain box's.
+    pub fn open(&mut self, regs: Option<&SharedRegisters>) {
+        self.input.set_lazy(regs.is_some());
+        self.vim = regs.map(|regs| Editor {
+            vim: Vim::new(),
+            regs: Rc::clone(regs),
+            copied: None,
+            refused: None,
+        });
+        if self.vim.is_some() {
+            self.at = self.text.len();
+        }
+    }
+
+    /// The vim mode, None in a plain box.
+    pub fn mode(&self) -> Option<Mode> {
+        self.vim.as_ref().map(|e| e.vim.mode())
+    }
+
+    /// Leaves insert or visual mode, or an unfinished command, as ctrl+c does;
+    /// false when there was none.
+    pub fn escape(&mut self) -> bool {
+        let Some(e) = &self.vim else { return false };
+        if e.vim.mode() == Mode::Normal && e.vim.pending().is_empty() {
+            return false;
+        }
+        self.with_vim(|vim, port| vim.key(port, Key::Esc));
+        true
+    }
+
+    /// What the last key put on the system clipboard.
+    pub fn take_copied(&mut self) -> Option<String> {
+        self.vim.as_mut()?.copied.take()
+    }
+
+    /// Why the last put or paste put nothing.
+    pub fn take_refused(&mut self) -> Option<String> {
+        self.vim.as_mut()?.refused.take()
+    }
+
+    fn with_vim<T>(&mut self, f: impl FnOnce(&mut Vim, &mut Port) -> T) -> Option<T> {
+        let e = self.vim.as_mut()?;
+        let mut port = Port {
+            text: &mut self.text,
+            at: &mut self.at,
+            input: &mut self.input,
+            regs: &e.regs,
+            copied: &mut e.copied,
+            refused: &mut e.refused,
+        };
+        Some(f(&mut e.vim, &mut port))
+    }
+
+    fn doc(&self) -> Doc<'_> {
+        Doc::new(&self.text, self.input.chips(&self.text))
     }
 
     /// The text as typed, chips included.
     #[cfg(test)]
     pub fn shown(&self) -> &str {
+        &self.text
+    }
+
+    /// The text as edited, chips as their labels.
+    #[cfg(test)]
+    pub fn raw(&self) -> &str {
         &self.text
     }
 
@@ -70,6 +231,10 @@ impl TextBox {
         self.text = self.input.restore(text);
         self.at = self.text.len();
         self.top.set(0);
+        // Another text: nothing before it can be undone.
+        if let Some(e) = &mut self.vim {
+            e.vim = Vim::new();
+        }
     }
 
     pub fn reset(&mut self) {
@@ -81,15 +246,40 @@ impl TextBox {
         self.at += s.len();
     }
 
+    /// Puts `s` at the cursor, or where `how` says in normal and visual mode.
+    fn put(&mut self, s: &str, how: Paste) {
+        if self.with_vim(|vim, port| vim.paste(port, s, how)).is_none() {
+            self.insert(s);
+        }
+    }
+
     /// Inserts a pasted text.
-    pub fn paste(&mut self, text: &str) {
+    pub fn paste(&mut self, text: &str, how: Paste) {
         // Most terminals send a pasted newline as CR.
-        let s = if text.contains('\n') {
+        let mut s = if text.contains('\n') {
             self.input.paste(text)
         } else {
             self.input.paste(&text.replace('\r', "\n"))
         };
-        self.insert(&s);
+        if self.vim.is_some() {
+            s = s.replace("\r\n", "\n");
+        }
+        self.put(&s, how);
+    }
+
+    /// Puts back what a box of this panel copied to the clipboard, its files
+    /// with it; false when `text` is not that.
+    pub fn paste_copied(&mut self, text: &str, how: Paste) -> bool {
+        let ours = |e: &Editor| e.regs.borrow().is_clip(text);
+        if !self.vim.as_ref().is_some_and(ours) {
+            return false;
+        }
+        self.with_vim(|vim, port| {
+            if let Some(reg) = port.register(Which::Clip) {
+                vim.paste(port, &reg.text, how);
+            }
+        });
+        true
     }
 
     /// Inserts a chip for each file; a refusal inserts nothing.
@@ -97,12 +287,13 @@ impl TextBox {
         &mut self,
         paths: &[String],
         now: &DateTime<Tz>,
+        how: Paste,
     ) -> Result<(), String>
     where
         Tz::Offset: std::fmt::Display,
     {
         let chips = self.input.attach(paths, &self.text, now)?;
-        self.insert(&chips);
+        self.put(&chips, how);
         Ok(())
     }
 
@@ -125,6 +316,13 @@ impl TextBox {
     }
 
     fn before(&self) -> usize {
+        if self.vim.is_some() {
+            return if self.at > 0 {
+                self.doc().prev(self.at)
+            } else {
+                0
+            };
+        }
         let text = &self.text[..self.at];
         let n = self
             .input
@@ -134,6 +332,9 @@ impl TextBox {
     }
 
     fn after(&self) -> usize {
+        if self.vim.is_some() && self.at < self.text.len() {
+            return self.doc().next(self.at);
+        }
         let next = self.text[self.at..].graphemes(true).next();
         self.at + next.map_or(0, str::len)
     }
@@ -143,16 +344,30 @@ impl TextBox {
         if let Some(n) = self.input.label_before(text) {
             return text.len() - n;
         }
-        text.rfind(char::is_whitespace).map_or(0, |i| {
+        let at = text.rfind(char::is_whitespace).map_or(0, |i| {
             i + text[i..].chars().next().map_or(0, char::len_utf8)
-        })
+        });
+        // The blank may be inside a chip that touches the word.
+        if self.vim.is_some() {
+            self.doc().snap_end(at)
+        } else {
+            at
+        }
     }
 
     fn word_after(&self) -> usize {
         let rest = &self.text[self.at..];
         let skip = rest.len() - rest.trim_start().len();
         let word = rest[skip..].find(char::is_whitespace);
-        self.at + word.map_or(rest.len(), |n| skip + n)
+        let at = self.at + word.map_or(rest.len(), |n| skip + n);
+        if self.vim.is_none() {
+            return at;
+        }
+        let doc = self.doc();
+        match doc.snap(at) {
+            start if start > self.at + skip => start,
+            _ => doc.snap_end(at),
+        }
     }
 
     fn line_start(&self) -> usize {
@@ -171,8 +386,29 @@ impl TextBox {
     }
 
     /// Routes a key: ctrl+d submits, esc cancels, anything else edits; `w` is
-    /// the pane's width, for moving by row.
+    /// the pane's width, for moving by row. With vim, esc cancels only from
+    /// normal mode, and insert mode edits as a plain box does.
     pub fn key(&mut self, k: KeyEvent, w: usize) -> Edit {
+        let inserting = self.mode() == Some(Mode::Insert);
+        match self.with_vim(|vim, port| vim.key(port, vim_key(&k))) {
+            None => self.plain_key(k, w),
+            Some(Act::Done) => Edit::Typed,
+            Some(Act::Leave) => Edit::Cancel,
+            Some(Act::Clipboard(how)) => Edit::Put(how),
+            Some(Act::Host) if inserting => {
+                let edit = self.plain_key(k, w);
+                self.at = self.doc().snap_end(self.at);
+                edit
+            }
+            Some(Act::Host) => match vim_key(&k) {
+                Key::Ctrl('d') => Edit::Submit,
+                Key::Ctrl('v') => Edit::Clipboard,
+                _ => Edit::Typed,
+            },
+        }
+    }
+
+    fn plain_key(&mut self, k: KeyEvent, w: usize) -> Edit {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
         match (k.code, ctrl, alt) {
@@ -224,7 +460,7 @@ impl TextBox {
             (KeyCode::Char(c), false, false) => self.insert(c.encode_utf8(&mut [0; 4])),
             _ => {}
         }
-        if self.is_blank() {
+        if self.vim.is_none() && self.is_blank() {
             self.input.leave(&self.text);
         }
         Edit::Typed
@@ -245,6 +481,16 @@ impl TextBox {
         self.at = r.start + kept;
         if soft && self.at == r.end {
             self.at = self.before().max(r.start);
+        }
+        if self.vim.is_some() {
+            let doc = self.doc();
+            let start = doc.snap(self.at);
+            // Down onto the rest of a wrapped chip goes past it.
+            self.at = if down && start < r.start {
+                doc.snap_end(self.at)
+            } else {
+                start
+            };
         }
     }
 
@@ -294,7 +540,24 @@ impl TextBox {
     }
 
     /// The box in `h` rows, scrolled so the cursor's row shows.
+    /// With vim the last row, unless it is the only one, names the mode.
     pub fn view(&self, w: usize, h: usize) -> Vec<L> {
+        let Some(e) = self.vim.as_ref().filter(|_| h > 1) else {
+            return self.text_rows(w, h);
+        };
+        let mode = match e.vim.mode() {
+            Mode::Insert => "-- INSERT --",
+            Mode::Normal => "-- NORMAL --",
+            Mode::Visual => "-- VISUAL --",
+            Mode::VisualLine => "-- VISUAL LINE --",
+        };
+        let row = format!("{mode} {}", e.vim.pending());
+        let mut out = self.text_rows(w, h - 1);
+        out.push(Line::styled(clip(row.trim_end(), w), FAINT));
+        out
+    }
+
+    fn text_rows(&self, w: usize, h: usize) -> Vec<L> {
         let h = h.max(1);
         let rows = self.rows(w);
         let y = self.cursor_row(&rows);
@@ -315,6 +578,16 @@ impl TextBox {
             ])];
             out.resize_with(h, || Line::from(prompt()));
             return out;
+        }
+        if self.mode().is_some_and(|m| m != Mode::Insert) {
+            let marks = self.marks();
+            let row = |i| {
+                rows.get(i)
+                    .map_or_else(Vec::new, |r| self.marked_row(r, &marks, room))
+            };
+            return (top..top + h)
+                .map(|i| [vec![prompt()], row(i)].concat().into())
+                .collect();
         }
         (top..top + h)
             .map(|i| {
@@ -338,6 +611,66 @@ impl TextBox {
                 ])
             })
             .collect()
+    }
+
+    /// The cell under a normal or visual mode cursor, and the selection.
+    fn marks(&self) -> [Range<usize>; 2] {
+        let doc = self.doc();
+        let end = if doc.at_end(self.at) {
+            self.at
+        } else {
+            doc.next(self.at)
+        };
+        let vim = self.vim.as_ref();
+        let picked = vim.and_then(|e| e.vim.selection(&doc, self.at));
+        [self.at..end, picked.unwrap_or(0..0)]
+    }
+
+    /// The row `r` of the text with the cursor and the selection painted.
+    fn marked_row(
+        &self,
+        r: &Range<usize>,
+        [cursor, picked]: &[Range<usize>; 2],
+        room: usize,
+    ) -> Vec<Span<'static>> {
+        let reversed = PLAIN.add_modifier(Modifier::REVERSED);
+        let mut cuts = [
+            r.start,
+            r.end,
+            cursor.start,
+            cursor.end,
+            picked.start,
+            picked.end,
+        ]
+        .map(|i| i.clamp(r.start, r.end));
+        cuts.sort_unstable();
+        let ends = r.end == self.text.len() || self.text[r.end..].starts_with('\n');
+        let has_cursor = r.contains(&cursor.start) || (ends && cursor.start == r.end);
+        let mut left = room;
+        let mut out = Vec::new();
+        for c in cuts.windows(2).filter(|c| c[0] < c[1]) {
+            let on = cursor.contains(&c[0]);
+            // Blanks past the edge must leave the cursor a cell.
+            let spare = usize::from(has_cursor && c[1] <= cursor.start);
+            let mut part = head(&self.text[c[0]..c[1]], left.saturating_sub(spare));
+            if on && part.is_empty() {
+                part = self.text[c[0]..c[1]].graphemes(true).next().unwrap_or(" ");
+            }
+            left = left.saturating_sub(cells(part));
+            let style = match on {
+                true => reversed,
+                false if picked.contains(&c[0]) => SELECTED,
+                false => PLAIN,
+            };
+            out.push(Span::styled(part.to_owned(), style));
+        }
+        // A line's end shows as a cell where the cursor or a selected break is.
+        if ends && cursor.is_empty() && cursor.start == r.end {
+            out.push(Span::styled(" ", reversed));
+        } else if ends && left > 0 && !picked.is_empty() && picked.contains(&r.end) {
+            out.push(Span::styled(" ", SELECTED));
+        }
+        out
     }
 }
 
@@ -452,12 +785,12 @@ mod tests {
     fn one_backspace_takes_a_chip_whole() {
         let mut t = tb("see ");
         let big = "x\ny\rz\n1\n2";
-        t.paste(big);
+        t.paste(big, Paste::Terminal);
         assert_eq!(t.shown(), "see [Pasted text #1 +5 lines]");
         assert_eq!(t.value(), format!("see {big}"));
         press(&mut t, 80, KeyCode::Backspace, KeyModifiers::NONE);
         assert_eq!(t.shown(), "see ");
-        t.paste("a\rb");
+        t.paste("a\rb", Paste::Terminal);
         assert_eq!(t.value(), "see a\nb");
     }
 }

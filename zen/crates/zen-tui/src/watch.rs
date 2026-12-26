@@ -251,6 +251,7 @@ pub fn run(mut ctx: Ctx) -> Result<(), String> {
     let access = guard::access(&*ctx.client);
     ctx.board = true;
     ctx.housekeeping = true;
+    ctx.vim = std::env::var_os("ZEN_VIM").is_none_or(|v| v != "0");
     // Fails before the screen changes, and leaves the WAL file in place.
     ctx.read(|ib: &Inbox| ib.notes(false).map(drop))
         .map_err(|e| e.msg)?;

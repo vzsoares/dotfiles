@@ -8,10 +8,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::Local;
 use zen_inbox::send::SEND_MARGIN;
+use zen_vim::Paste as Where;
 
 use super::{App, Msg, Screen};
 use crate::clipboard::{Cancel, Data, Error};
 use crate::input::{clean_line, pasted_paths};
+use crate::textbox::TextBox;
 
 const READING: &str = "reading clipboard…";
 const EMPTY: &str = "nothing to paste: the clipboard has no image, file or text";
@@ -22,6 +24,8 @@ pub(super) struct Paste {
     /// The read in flight: its number and the way to end it.
     read: Option<(u64, Cancel)>,
     seq: u64,
+    /// Where the read in flight goes.
+    at: Where,
     note: String,
     /// Esc was refused as over the limit: the next one leaves.
     leave: bool,
@@ -57,40 +61,60 @@ impl App {
             return;
         }
         self.paste.note.clear();
+        self.paste.leave = false;
         // What a terminal sends for a clipboard with no text on it.
         if text.is_empty() {
-            self.read_clipboard();
+            self.read_clipboard(Where::Terminal);
         } else {
-            self.put_text(text);
+            self.put_text(text, Where::Terminal);
         }
     }
 
     /// Existing files become chips, anything else goes in as it is.
-    fn put_text(&mut self, text: &str) {
+    fn put_text(&mut self, text: &str, at: Where) {
+        if self.text_box().is_some_and(|b| b.paste_copied(text, at)) {
+            self.note_refused();
+            return;
+        }
         let paths = pasted_paths(text, &self.home).filter(|_| self.scr != Screen::Model);
         match paths {
-            Some(paths) => self.put_files(&paths),
+            Some(paths) => self.put_files(&paths, at),
             None => {
                 if let Some(b) = self.text_box() {
-                    b.paste(text);
+                    b.paste(text, at);
                 }
             }
         }
     }
 
-    fn put_files(&mut self, paths: &[String]) {
+    fn put_files(&mut self, paths: &[String], at: Where) {
         // Draft folders and screenshot names carry local time.
         let now = self.now().with_timezone(&Local);
         let done = match self.scr {
             Screen::Model => return,
             Screen::Refile => Err("a task takes text, not files".into()),
             _ => match self.text_box() {
-                Some(b) => b.attach(paths, &now),
+                Some(b) => b.attach(paths, &now, at),
                 None => return,
             },
         };
         if let Err(e) = done {
             self.note_paste(&format!("not pasted: {e}"));
+        }
+    }
+
+    fn note_refused(&mut self) {
+        if let Some(why) = self.text_box().and_then(TextBox::take_refused) {
+            self.note_paste(&format!("not pasted: {why}"));
+        }
+    }
+
+    /// What a vim key did beyond the box: a copy, or a put with no room.
+    pub(super) fn after_box_key(&mut self) {
+        self.note_refused();
+        if let Some(text) = self.text_box().and_then(TextBox::take_copied) {
+            (self.copy)(&text);
+            self.copied = "copied".into();
         }
     }
 
@@ -107,10 +131,11 @@ impl App {
     }
 
     /// Reads the clipboard off the UI thread, one read at a time.
-    pub(super) fn read_clipboard(&mut self) {
+    pub(super) fn read_clipboard(&mut self, at: Where) {
         if self.paste.read.is_some() {
             return;
         }
+        self.paste.at = at;
         self.paste.seq += 1;
         let (token, cancel) = (self.paste.seq, Cancel::default());
         self.paste.read = Some((token, cancel.clone()));
@@ -139,6 +164,8 @@ impl App {
     }
 
     fn take_clip(&mut self, data: Result<Data, Error>) {
+        self.paste.leave = false;
+        let at = self.paste.at;
         let ssh = |line| with_ssh(line, |v| std::env::var_os(v).is_some_and(|v| !v.is_empty()));
         match data {
             Err(Error::Timeout) => {
@@ -150,18 +177,18 @@ impl App {
             Ok(Data {
                 image: Some(png), ..
             }) => {
-                let at = self.now().with_timezone(&Local).format("%H%M%S");
-                let name = format!("screenshot-{at}.png");
+                let time = self.now().with_timezone(&Local).format("%H%M%S");
+                let name = format!("screenshot-{time}.png");
                 let named = png.with_file_name(name);
                 let png = if std::fs::rename(&png, &named).is_ok() {
                     named
                 } else {
                     png
                 };
-                self.put_files(&[png.display().to_string()]);
+                self.put_files(&[png.display().to_string()], at);
             }
-            Ok(d) if !d.files.is_empty() => self.put_files(&d.files),
-            Ok(d) if !d.text.is_empty() => self.put_text(&d.text),
+            Ok(d) if !d.files.is_empty() => self.put_files(&d.files, at),
+            Ok(d) if !d.text.is_empty() => self.put_text(&d.text, at),
             Ok(_) => self.note_paste(&ssh(EMPTY.into())),
         }
     }

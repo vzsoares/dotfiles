@@ -20,6 +20,7 @@ serde = { version = "1", features = ["derive"] }
 zen-flowdb = { path = "crates/zen-flowdb" }
 zen-inbox = { path = "crates/zen-inbox" }
 zen-tui = { path = "crates/zen-tui" }
+zen-vim = { path = "crates/zen-vim" }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rustix = { version = "1", features = ["process", "system", "termios"] }
 

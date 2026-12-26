@@ -5,11 +5,13 @@ use ratatui::text::{Line, Span};
 use zen_inbox::ask::force_warnings;
 use zen_inbox::store::Decision;
 use zen_inbox::text::blank;
+use zen_vim::Mode;
 
 use super::Screen;
 use crate::line::{
     BOLD, CURSOR, FAINT, L, PLAIN, cells, clip, clip_line, line, lines, wrap, wrap_rest,
 };
+use crate::textbox::TextBox;
 use crate::view::{self, Brief, Painter};
 
 /// One screen: `top` stays pinned, `body` scrolls, and the menu and key
@@ -76,7 +78,11 @@ impl super::App {
             } else {
                 &[]
             };
-            return footer_lines(s, self.w, scroll, extra, hidden);
+            let keys = match self.shown_box().and_then(TextBox::mode) {
+                Some(mode) if is_box(s) => vim_keys(footer_keys(s), mode),
+                _ => footer_keys(s).to_vec(),
+            };
+            return footer_lines(s, keys, self.w, scroll, extra, hidden);
         }
         let mut keys = self.list_keys();
         if scroll {
@@ -639,8 +645,25 @@ fn pack_keys(keys: &[Key], width: usize) -> Vec<Vec<Key>> {
     rows
 }
 
-fn footer_lines(s: Screen, width: usize, scroll: bool, extra: &[Key], hidden: &[&str]) -> Vec<L> {
-    let mut keys = footer_keys(s).to_vec();
+/// A box's keys in `mode`: esc leaves the box only from normal mode.
+fn vim_keys(keys: &[Key], mode: Mode) -> Vec<Key> {
+    let swap = |k: &Key| match (k.0, mode) {
+        ("esc", Mode::Insert | Mode::Visual | Mode::VisualLine) => vec![("esc", "normal")],
+        ("enter", Mode::Normal) => vec![("i", "insert")],
+        ("enter", Mode::Visual | Mode::VisualLine) => vec![("y", "copy"), ("d", "cut")],
+        _ => vec![*k],
+    };
+    keys.iter().flat_map(swap).collect()
+}
+
+fn footer_lines(
+    s: Screen,
+    mut keys: Vec<Key>,
+    width: usize,
+    scroll: bool,
+    extra: &[Key],
+    hidden: &[&str],
+) -> Vec<L> {
     keys.retain(|(k, _)| !hidden.contains(k));
     keys.extend(extra);
     if scroll {
@@ -815,7 +838,7 @@ mod tests {
     fn footers_drop_whole_keys_and_fit() {
         for w in 24..120 {
             for s in [Screen::Walk, Screen::Thread, Screen::Delivery, Screen::Note] {
-                let f = footer_lines(s, w, true, &[], &[]);
+                let f = footer_lines(s, footer_keys(s).to_vec(), w, true, &[], &[]);
                 assert!(f.iter().all(|l| l.width() <= w), "{s:?} at {w}");
                 assert!(w < 44 || f.len() <= 3, "{s:?} at {w}: {}", f.len());
             }

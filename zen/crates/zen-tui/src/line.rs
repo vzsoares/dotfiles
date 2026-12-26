@@ -15,6 +15,7 @@ pub const MIN_WIDTH: usize = 10;
 pub const PLAIN: Style = Style::new();
 pub const CURSOR: Style = fg(5).add_modifier(Modifier::BOLD);
 pub const BANNER: Style = fg(3);
+pub const SELECTED: Style = fg(0).bg(Color::Indexed(4));
 pub const FAINT: Style = Style::new().add_modifier(Modifier::DIM);
 pub const BOLD: Style = Style::new().add_modifier(Modifier::BOLD);
 pub const OK: Style = fg(2).add_modifier(Modifier::BOLD);

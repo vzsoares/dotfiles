@@ -14,6 +14,7 @@ they replace.
 | `zen-core` | the Python tools' option grammar, paths, the `zen.json` + `~/.config/zen/config.json` merge (jq `*` rules), the vault path from `~/.claude/second-brain.json`, secrets from `~/.zshrc.local`, output helpers |
 | `zen-inbox` | the decision inbox: its store, deliveries and command line, and the `Client` trait for what it runs outside itself |
 | `zen-flowdb` | `zen-flow.db` access: path (`$ZEN_FLOW_DB`, else the vault), a WAL connection with `busy_timeout` that never creates the file, schema checks, and the inbox schema as one SQL file per version (`src/inbox/`), which zen-inbox runs and tests seed from; the telemetry DDL is shipped for tests only, since the Go writer still owns it |
+| `zen-vim` | vim editing over a text, a cursor and spans that are edited whole (paste chips): keys in, edits out, no terminal and no zen crate |
 | `zen-tui` | the cockpit, `zen inbox watch` (see below), with the text boxes' paste chips, the clipboard read (osascript, wl-paste or xclip) and the cleanup at start |
 | `zen` | the binary: `zen-config`, `zen-hash`, `zen-bell`, `zen-await`, `zen-report`, `zen-rotate`, `zen-resume-watch`, `zen wrapup`, `doc`, `env`, `ytdl`, `pgp`, `cava` and `cockpit` (opt-in, see "The rest"), the agent-called CLIs `zen board`, `gate`, `lock`, `chief`, `role`, `am-prune` and `sweep` (built and parity-tested, not switched, see below), and `zen telemetry` (built and parity-tested; its `LINKS` entry and the Claude Code hook still point at the Go `zen-telemetry`), and `zen inbox` (every subcommand, watch included; `zen-inbox` links to it) |
 
@@ -210,7 +211,7 @@ terminals. Model and effort need no guard.
   reply with its note, a review note with its session, and each is shown only
   there. Esc on a review note keeps it, the cursor rests on `Send with note` and
   the review says it was not sent. A talk note takes a second esc to be left
-  out. A box whose question closed or note was deleted stays and says so. q and
+  out. With vim keys these are escs from normal mode. A box whose question closed or note was deleted stays and says so. q and
   ctrl+c ask once while something typed is unsent; q and esc on the list also
   ask once while confirmed picks are not sent.
 - **Review all and help.** `o` there opens only the marked question's pictures.
@@ -376,6 +377,35 @@ adds later and `zen-inbox attachments <id> [--json]` lists them in attach order.
   a failing one shows its last stderr line.
 - In Review all `o` opens only the marked question's pictures. A thread header keeps `o` for opening the thread; in a text box `o` types an o; the Agents screen has no `o`.
 
+#### Vim keys in the text boxes
+
+The message to chief, the free-text answer, the note reply, the review note and
+the talk note take vim keys. The refile and model fields do not. `ZEN_VIM=0
+zen-inbox watch` gives plain boxes everywhere.
+
+- **Modes.** A box opens in insert mode with the cursor at the end; its last row
+  says `-- INSERT --`, `-- NORMAL --`, `-- VISUAL --` or `-- VISUAL LINE --` and
+  the keys typed so far. Esc and `ctrl+c` go from insert, visual or an unfinished
+  command to normal mode. In normal mode esc leaves the box and `ctrl+c` quits the
+  panel, both asking first where they do in a plain box.
+- **In every mode** `ctrl+d` sends and `ctrl+v` pastes. Insert mode keeps the
+  plain box's keys: arrows, enter, `ctrl+a e w u k`.
+- **Move:** `h j k l`, arrows, `w b e W B E`, `0 ^ $`, `H L` (as `^ $`), `gg G`,
+  `f F t T ; ,`, `%`, with counts. `j` and `k` go by line, not by wrapped row.
+- **Change:** `d c y > <` with a motion or `iw aw iW aW ip ap`, quotes and
+  brackets; `dd cc yy D C Y x X s S r J ~ p P`, `i a I A o O`, `u`, `ctrl+r`, `.`.
+- **Visual:** `v V`, `o` for the other end, `J K` move the lines, `space p` puts
+  without taking the replaced text.
+- **Registers.** `y`, `d` and `p` share one register between all boxes. `"+`,
+  `space y` and `space Y` use the system clipboard, `"_` and `space d` keep nothing.
+- **Chips are one character** to every key. A chip put in another box takes its
+  file or text along; on the system clipboard it is its full text. A removed
+  file's copy stays until the message is sent or left, so `u` brings it back.
+- A terminal paste in normal mode goes after the cursor, stays in normal mode and
+  is one `u`.
+- Not there: `/`, named registers, marks, macros, block visual, `ctrl+u`/`ctrl+d`
+  scrolling.
+
 #### Pasting files and screenshots into a text box
 
 Every text box of the panel (message to chief, free-text answer, note reply, the talk and review
@@ -396,8 +426,8 @@ notes, and refile for text only) takes files from the clipboard or the terminal.
   is dropped and its temp copy removed; it never lands in another message.
 - **Where the copy goes:** `~/.cache/zen/attach/draft/<yyyymmdd-hhmmss>-<n>/` (0700, files 0600), one
   folder per message, made at its first paste. Caps count the folder: 10 MiB a file, 12 files and 25 MiB
-  a message. One backspace right after a chip removes it and its copy; editing the label makes it plain
-  text and its copy goes. Clearing or leaving a message for good removes its folder. A send keeps the
+  a message. One backspace right after a chip removes it and its copy (with vim keys the copy goes when the
+  message is sent or left); in a plain box editing the label makes it plain text and its copy goes. Clearing or leaving a message for good removes its folder. A send keeps the
   folder, because the receiver reads the file by path; a failed send keeps text, chips and files in the
   box. A draft saved with esc (free-text answer) keeps its copy too. Folders older than 14 days are
   pruned when the panel starts. Pasted files are never written to a note body, the board or a commit.

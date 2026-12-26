@@ -8,6 +8,7 @@ use zen_inbox::notes::Note;
 use zen_inbox::pass::chat_message;
 use zen_inbox::store::{Decision, KIND_AGENT_RUNS, KIND_MANUAL, ProdAction, age};
 use zen_inbox::text::{plain, rstrip};
+use zen_vim::Mode;
 
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
@@ -18,6 +19,7 @@ use crate::line::{
     BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, OK, PLAIN, cells, clip, head as cut, line,
     lines, prefixed, raw, wrap, wrap_rest,
 };
+use crate::textbox::TextBox;
 use crate::view::{self, Brief, chat_status, heading, plural};
 
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -269,7 +271,7 @@ impl App {
                         Some(d) if !d.replaced_by.is_empty() => replaced_line(&[self.swap(d)]),
                         _ => "closed elsewhere".into(),
                     };
-                    let why = format!("{how}: this text cannot be saved; esc drops it");
+                    let why = format!("{how}: this text cannot be saved; {}", self.drop_key());
                     f = self.lost_box(&head, &why);
                 }
                 if self.ta.is_blank() || self.leaving() || self.free_gone() {
@@ -304,8 +306,8 @@ impl App {
             Screen::Reply => {
                 let to = format!("reply to {}  {}", self.note.session_name, self.note.title);
                 if self.note_gone() {
-                    let why = "note deleted elsewhere: this reply cannot be sent; esc drops it";
-                    self.lost_box(&to, why)
+                    let why = "note deleted elsewhere: this reply cannot be sent";
+                    self.lost_box(&to, &format!("{why}; {}", self.drop_key()))
                 } else {
                     self.titled_box(&to)
                 }
@@ -429,6 +431,14 @@ impl App {
         self.view_box(top)
     }
 
+    /// How a lost text goes: esc leaves a vim box only from normal mode.
+    fn drop_key(&self) -> &'static str {
+        match self.shown_box().and_then(TextBox::mode) {
+            None | Some(Mode::Normal) => "esc drops it",
+            Some(_) => "esc twice drops it",
+        }
+    }
+
     /// A box whose text has nowhere to go, saying why on every frame.
     fn lost_box(&self, title: &str, why: &str) -> Frame {
         let mut top = vec![raw(clip(title, self.w))];
@@ -439,13 +449,7 @@ impl App {
     /// The screen's text box in the rows `top` and the footer leave.
     fn view_box(&self, mut top: Vec<L>) -> Frame {
         top.extend(self.toast(self.paste_line(), BANNER));
-        let b = match self.scr {
-            Screen::Free => &self.ta,
-            Screen::Reply => &self.reply.now,
-            Screen::ReviewNote => &self.review_note.now,
-            Screen::Chief => &self.chief_box.now,
-            _ => &self.ti,
-        };
+        let b = self.shown_box().unwrap_or(&self.ti);
         let foot = self.foot_rows(self.scr);
         let room = self.rows().saturating_sub(top.len() + foot);
         // The keys keep some air when the pane has it.

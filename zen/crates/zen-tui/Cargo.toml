@@ -10,6 +10,7 @@ zen-am.workspace = true
 zen-core.workspace = true
 zen-flowdb.workspace = true
 zen-inbox.workspace = true
+zen-vim.workspace = true
 chrono.workspace = true
 serde_json.workspace = true
 rustix.workspace = true

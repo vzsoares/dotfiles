@@ -9,7 +9,7 @@ use super::*;
 use crate::clipboard::{Cancel, Data, Error as Clip};
 
 /// A file of `size` bytes outside the panel's home.
-fn file(d: &Drv, name: &str, size: usize) -> String {
+pub(super) fn file(d: &Drv, name: &str, size: usize) -> String {
     let src = d.dir.join("src");
     assert!(fs::create_dir_all(&src).is_ok());
     let p = src.join(name);
@@ -24,7 +24,7 @@ fn draft_dirs(d: &Drv) -> Vec<PathBuf> {
 }
 
 /// The names of every draft copy.
-fn copies(d: &Drv) -> Vec<String> {
+pub(super) fn copies(d: &Drv) -> Vec<String> {
     let mut out: Vec<String> = draft_dirs(d)
         .iter()
         .flat_map(|dir| fs::read_dir(dir).into_iter().flatten().flatten())
@@ -34,12 +34,12 @@ fn copies(d: &Drv) -> Vec<String> {
     out
 }
 
-fn paste(d: &mut Drv, text: &str) {
+pub(super) fn paste(d: &mut Drv, text: &str) {
     d.event(Event::Paste(text.to_owned()));
 }
 
 /// The line an attached copy of `name` sends.
-fn attached(d: &Drv, name: &str, size: &str) -> String {
+pub(super) fn attached(d: &Drv, name: &str, size: &str) -> String {
     let dir = draft_dirs(d)
         .into_iter()
         .find(|dir| dir.join(name).is_file())
@@ -48,7 +48,7 @@ fn attached(d: &Drv, name: &str, size: &str) -> String {
 }
 
 /// The clipboard holds `data`; an image is written where the read asks.
-fn holds(d: &mut Drv, data: std::result::Result<Data, Clip>, image: usize) {
+pub(super) fn holds(d: &mut Drv, data: std::result::Result<Data, Clip>, image: usize) {
     let data = std::sync::Mutex::new(Some(data));
     d.ctx.clip = Box::new(move |dir: &Path, _: &Cancel| {
         let png = dir.join("clip.png");
