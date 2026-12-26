@@ -199,6 +199,15 @@ def test_unavailable_codex_model(launch_env):
     assert spawn(launch_env, "normal").returncode == 0
 
 
+def test_refused_tier_effort_names_the_offered_levels(launch_env):
+    Path(launch_env["CODEX_HOME"], "models_cache.json").write_text('{"models":[]}')
+    codex_cache(launch_env, ("gpt-6.2-sol", ["high", "low"]))
+    result = spawn(launch_env, "normal", "--provider", "codex")
+    assert result.returncode == 2
+    assert "does not offer effort medium; it offers low, high;" in result.stderr
+    assert "refresh the catalog" in result.stderr
+
+
 @pytest.mark.parametrize("command", ["spawn", "resolve"])
 def test_unavailable_claude_without_cli(launch_env, tmp_path, command):
     (tmp_path / "bin" / "claude").unlink()

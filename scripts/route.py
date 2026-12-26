@@ -240,10 +240,15 @@ def route_args(
                 level,
             ),
         )
-        if effort and offered:
+        if offered:
+            hint = (
+                ""
+                if effort
+                else "; refresh the catalog or request an approved routing change"
+            )
             raise RouteError(
-                f"{name}: {route['model']} does not offer effort {effort}; "
-                f"it offers {', '.join(offered)}"
+                f"{name}: {route['model']} does not offer effort {route['effort']}; "
+                f"it offers {', '.join(offered)}{hint}"
             )
         raise RouteError(
             f"{name}: {route['model']} / {route['effort']} unavailable "
