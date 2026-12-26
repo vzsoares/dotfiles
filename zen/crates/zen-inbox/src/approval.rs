@@ -12,7 +12,7 @@ use super::ask::prod_question;
 use super::store::{
     ANSWER_NOTE, Decision, Inbox, ProdAction, Result, err, now, parse_stamp, stamp,
 };
-use super::text::{blank, repr, shows};
+use super::text::{blank, repr, shows, stray_mark};
 
 pub const RELEASE: &str = "release";
 pub const PUSH: &str = "push";
@@ -66,10 +66,16 @@ fn hidden(p: &ProdAction) -> Option<String> {
     [("--repo", &p.repo), ("--cmd", &p.cmd)]
         .into_iter()
         .find_map(|(flag, s)| {
-            let (i, c) = s.chars().enumerate().find(|(_, c)| !shows(*c))?;
+            let unseen = s.chars().enumerate().find(|(_, c)| !shows(*c));
+            let ((i, c), what) = match (unseen, stray_mark(s)) {
+                (Some(u), mark) if mark.is_none_or(|m| u.0 <= m.0) => {
+                    (u, "is invisible, looks like a space or is not plain text")
+                }
+                (_, Some(m)) => (m, "is an accent mark with no letter before it"),
+                _ => return None,
+            };
             Some(format!(
-                "{flag} has U+{:04X} as character {}, which is invisible, looks like a space \
-                 or is not plain text",
+                "{flag} has U+{:04X} as character {}, which {what}",
                 u32::from(c),
                 i + 1
             ))
@@ -547,6 +553,13 @@ mod tests {
                 "{cmd:?} {got:?}"
             );
         }
+        assert_eq!(
+            e(run("ls /\u{301}x")).map(|x| x.1).as_deref(),
+            Some(
+                "--cmd has U+0301 as character 5, which is an accent mark with no letter before \
+                 it; the confirm screen must show exactly what runs, so retype it"
+            )
+        );
         let mut repo = run("ls");
         repo.repo = "co\u{3164}re".into();
         assert!(e(repo).is_some_and(|x| x.1.starts_with("--repo has U+3164 as character 3, ")));

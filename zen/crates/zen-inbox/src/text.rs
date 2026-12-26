@@ -157,23 +157,49 @@ pub fn is_print(c: char) -> bool {
 }
 
 /// Code points that pass [`is_print`] and draw as nothing or as a space: the
-/// default-ignorable marks and fillers, and the blank glyphs.
+/// default-ignorable marks and fillers, the letters the panel draws with no cell
+/// of their own (Hangul vowels and finals, some Indic ones), and the blank glyphs.
 pub fn is_blank_looking(c: char) -> bool {
     matches!(
         u32::from(c),
         0x034f
-            | 0x115f..=0x1160
+            | 0x0d4e
+            | 0x115f..=0x11ff
             | 0x17b4..=0x17b5
             | 0x180b..=0x180f
             | 0x2800
             | 0x3164
             | 0xfe00..=0xfe0f
+            | 0xa8fa
+            | 0xd7b0..=0xd7c6
+            | 0xd7cb..=0xd7fb
+            | 0xfffc
             | 0xffa0
+            | 0x111c2..=0x111c3
+            | 0x1193f
+            | 0x11941
+            | 0x11a84..=0x11a89
+            | 0x11d46
+            | 0x11f02
             | 0x13441..=0x13442
             | 0x16fe4
             | 0x1d159
             | 0xe0100..=0xe01ef
     )
+}
+
+/// The first mark with no letter or number under it, which a wrapped line can
+/// drop: its 0-based position.
+pub fn stray_mark(s: &str) -> Option<(usize, char)> {
+    static MARK: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"^\p{M}$").expect("valid regex"));
+    let mut based = false;
+    s.chars().enumerate().find(|(_, c)| {
+        let mark = MARK.is_match(c.encode_utf8(&mut [0; 4]));
+        let stray = mark && !based;
+        based = mark || c.is_alphanumeric();
+        stray
+    })
 }
 
 /// Whether a reader sees `c` for what it is.
@@ -248,10 +274,22 @@ mod tests {
         for c in blank.chars() {
             assert!(!shows(c), "{c:?}");
         }
-        for c in " 'a\"é\u{301}ç~\u{2801}\u{3163}😀".chars() {
+        for c in "\u{d4e}\u{1161}\u{11a8}\u{11ff}\u{a8fa}\u{d7b0}\u{d7fb}\u{fffc}\u{11a84}".chars()
+        {
+            assert!(!shows(c), "{c:?}");
+        }
+        for c in " 'a\"é\u{301}ç~\u{2801}\u{3163}\u{1100}한😀".chars() {
             assert!(shows(c), "{c:?}");
         }
         assert_eq!(repr("a\u{3164}b\u{fe0f}"), "'a\\u3164b\\ufe0f'");
+    }
+
+    #[test]
+    fn a_mark_needs_a_letter() {
+        assert_eq!(stray_mark("cafe\u{301} a\u{301}\u{302} 1\u{20e3} की"), None);
+        assert_eq!(stray_mark("\u{301}x"), Some((0, '\u{301}')));
+        assert_eq!(stray_mark("ls \u{301}-l"), Some((3, '\u{301}')));
+        assert_eq!(stray_mark("a/\u{9be}"), Some((2, '\u{9be}')));
     }
 
     #[test]

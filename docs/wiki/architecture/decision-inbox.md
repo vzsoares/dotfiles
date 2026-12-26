@@ -294,9 +294,12 @@ checkout folder name) and the command string, no branch or sha. `--cmd` and `--r
 must be one line of text that shows as it is, so the panel shows exactly what runs: no
 control, format or line-separator character, no space but ASCII space, and none that
 draws as nothing or as a space (`is_blank_looking` in `text.rs`: U+2800, the Hangul
-fillers such as U+3164, variation selectors, and the other default-ignorable or blank
-code points; so an emoji spelled with U+FE0F is refused too). The refusal is exit 2 and
-names the flag, the code point and its position. Accented text passes. An ask filed
+fillers such as U+3164, variation selectors, the other default-ignorable or blank code
+points, and letters the panel draws with no cell (Hangul vowels and finals U+1161–11FF
+and U+D7B0–D7FB, a few Indic ones); so an emoji spelled with U+FE0F and Korean typed in decomposed
+form are refused too), and no combining mark without a letter or number under it. The
+refusal is exit 2 and names the flag, the code point and its position. Accented text
+passes. `zen-tui/tests/drawn.rs` checks that all that passes is drawn. An ask filed
 before a character was refused cannot take Approve (Hold works), its approval cannot be
 used, and `approval open` leaves it out. The question is `run in <repo>: <cmd>?` and the
 y/N confirm prints the whole command, wrapped. `approval use|check <id> --action run
