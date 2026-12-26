@@ -51,3 +51,6 @@ zen/tests/parity/golden/macos/telemetry-sink-task-*.json test-deleted
 scripts/test_night.py skip-focus
 # #1417: the skip is only for a machine without the shell or jq; both cases run on macOS
 scripts/test_human_part.py skip-focus
+# #1425: zen-vim moved to the nanduti-vim crate (rev in zen/Cargo.toml); every test of this file is in its tests/vim.rs
+zen/crates/zen-vim/tests/vim.rs test-deleted
+zen/crates/zen-vim/tests/vim.rs tests-removed
