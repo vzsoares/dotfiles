@@ -224,11 +224,7 @@ return {
 			-- checker detects language less accurately than an Ngram server, so
 			-- pin pt-BR/en-US via <leader>tl when the feedback matters.
 			-- motherTongue = pt-BR makes it flag false friends in English text.
-			-- Plain .txt is left out: notes and logs only produce noise.
 			vim.lsp.config("ltex_plus", {
-				filetypes = vim.tbl_filter(function(ft)
-					return ft ~= "text"
-				end, vim.lsp.config.ltex_plus.filetypes),
 				settings = {
 					ltex = {
 						language = "auto",
