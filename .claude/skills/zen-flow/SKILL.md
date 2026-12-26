@@ -189,7 +189,9 @@ Triage, block, reopen and title/body edits stay on MCP.
   Then `proposals ask` files one inbox ask each (one group at a time, expiring after
   7 days), `proposals apply` acts on the answers, and `proposals settle <p>
   make|fold|drop` handles one answered in words or interrupted. Only the user's pick
-  makes a task.
+  makes a task. A group of finds from the would-be list
+  (`~/.cache/zen/chief/proposed-tasks.md`) is one ask chief files by hand, in the form
+  of [would-be-ask.md](would-be-ask.md).
 - **counts** — `zen-board counts`: per project, open, opened and closed today; waiting
   proposals and tasks made with `--asked`. `check` prints it too.
 - **relate** — `zen-board relate <id> <id>...` links tasks in Related Tasks. On MCP,
@@ -637,6 +639,7 @@ markdown in a ~92x29 pane (titles and list rows stay one plain line):
 - An ask: a one-sentence question, then short options that each carry their
   consequence (`-o "Keep glamour: no new code"`).
 - A Human Only step or check: its words and ask forms are in `human-part.md`.
+- An ask that offers would-be finds as one new task: `would-be-ask.md`.
 
 The user never reviews diffs. A worker is done only on `WORKER_DONE <id>`; then the
 orchestrator:

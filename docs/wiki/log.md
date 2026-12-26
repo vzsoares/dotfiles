@@ -288,3 +288,7 @@ Pages updated: architecture/night-shift.md, index.md
 ## [2026-12-24] feat | an ask can wait for a step (#1408)
 `zen-inbox ask --after <id>` hides an ask until that step has run (schema v21, status `blocked`), and `zen-inbox ran <id>` reports an approved `--agent-runs` step. If the step never runs, the asker gets one message.
 Pages updated: architecture/decision-inbox.md
+
+## [2026-12-26] feature | a form for the would-be ask (#1274)
+`.claude/skills/zen-flow/would-be-ask.md` is the form of the ask that offers a group of would-be finds as one new task: bugs apart from new things, each line with what is seen, what right looks like, how sure and what size. The chief preset points at it; presets take effect after import.
+Pages updated: none
