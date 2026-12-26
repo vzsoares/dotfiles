@@ -16,6 +16,7 @@ use crate::line::text_of;
 
 mod after;
 mod closing;
+mod editor;
 mod faults;
 mod gaps;
 mod late;

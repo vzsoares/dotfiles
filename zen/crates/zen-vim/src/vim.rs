@@ -853,6 +853,28 @@ impl Vim {
         buf.set_cursor(at);
     }
 
+    /// Makes `text` the whole buffer as one undo step, the cursor at its end;
+    /// visual mode ends.
+    pub fn replace_all(&mut self, buf: &mut dyn Buffer, text: &str) {
+        self.keys.clear();
+        if self.mode == Mode::Insert {
+            self.end_typing(buf);
+            self.commit(buf);
+            self.repeat = (1, false);
+        } else {
+            self.mode = Mode::Normal;
+        }
+        self.want = None;
+        self.begin(buf, buf.cursor());
+        buf.replace(0..buf.text().len(), text);
+        let end = match self.mode {
+            Mode::Insert => text.len(),
+            _ => doc(buf).rest(text.len()),
+        };
+        buf.set_cursor(end);
+        self.commit(buf);
+    }
+
     // ----------------------------------------------------------- paste --
 
     /// Puts pasted text in, as one undo unit; the mode stays, but a selection

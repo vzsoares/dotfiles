@@ -1754,6 +1754,7 @@ dependencies = [
  "ratatui",
  "rustix",
  "serde_json",
+ "signal-hook",
  "unicode-segmentation",
  "unicode-width",
  "zen-am",

@@ -220,6 +220,20 @@ impl App {
         } else {
             super::layout::help_lines(s, self.w)
         };
+        let boxes = matches!(
+            s,
+            Screen::List
+                | Screen::Thread
+                | Screen::Session
+                | Screen::Walk
+                | Screen::Review
+                | Screen::All
+                | Screen::Note
+                | Screen::Agents
+        );
+        if boxes && self.registers.is_some() {
+            out.extend(crate::line::wrap(super::layout::BOX_HELP, self.w, ""));
+        }
         if !self.has_pictures(s) {
             return out;
         }

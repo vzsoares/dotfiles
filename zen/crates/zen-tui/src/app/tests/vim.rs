@@ -1,4 +1,4 @@
-//! Vim keys in the panel's five multi-line boxes.
+//! Vim keys in the panel's five multi-line boxes; see `editor` for the rest.
 
 use super::paste::{attached, copies, file, holds, paste};
 use super::*;
@@ -291,19 +291,6 @@ fn a_box_too_long_to_save_still_warns_before_it_drops() {
     assert_eq!(d.app.scr, Screen::Free);
     d.key("esc");
     assert_eq!(d.app.scr, Screen::Walk);
-}
-
-#[test]
-fn the_model_and_refile_boxes_stay_plain() {
-    if !pinned("vim::the_model_and_refile_boxes_stay_plain") {
-        return;
-    }
-    let mut d = vim("plain");
-    d.focus_on("Swept");
-    d.key("T");
-    assert_eq!((d.app.scr, mode(&d)), (Screen::Refile, None));
-    d.key("esc");
-    assert_ne!(d.app.scr, Screen::Refile);
 }
 
 /// The free answer holding `text` and a file, saved, with keys to do it.

@@ -4,6 +4,7 @@
 mod agents;
 mod chief;
 mod delivery;
+mod edit;
 mod kept;
 mod layout;
 mod list;
@@ -135,8 +136,11 @@ pub struct Ctx {
     pub housekeeping: bool,
     /// Whether to ask the board for projects.
     pub board: bool,
-    /// Whether the multi-line boxes take vim keys.
+    /// Whether the text boxes take vim keys and ctrl+g.
     pub vim: bool,
+    /// What ctrl+g runs, and whether it tries a tmux popup first.
+    pub editor: String,
+    pub popup: bool,
     /// Shows one owner's pictures; the error is one line.
     pub viewer: Viewer,
     /// Open for the panel's life: sqlite then never deletes the WAL file the
@@ -161,6 +165,8 @@ impl Ctx {
             housekeeping: false,
             board: false,
             vim: false,
+            editor: "nvim".into(),
+            popup: false,
             viewer: Box::new(pictures::zen_view),
             reader: Mutex::default(),
         }
@@ -543,6 +549,7 @@ pub(crate) struct App {
     md: Md,
     home: PathBuf,
     paste: paste::Paste,
+    editing: edit::Editing,
     /// The vim registers, None with plain boxes.
     registers: Option<SharedRegisters>,
     /// Old files still to be removed at start.
@@ -736,6 +743,7 @@ impl App {
             md: Md::default(),
             home: ctx.home.clone(),
             paste: paste::Paste::default(),
+            editing: edit::Editing::default(),
             registers: ctx.vim.then(SharedRegisters::default),
             housekeeping: ctx.housekeeping,
             talk_from: Screen::Session,
@@ -1552,6 +1560,10 @@ impl App {
     }
 
     fn on_term(&mut self, e: Event) {
+        // The terminal is the editor's until it returns.
+        if self.editing != edit::Editing::Idle && !matches!(e, Event::Resize(..)) {
+            return;
+        }
         match e {
             Event::Resize(w, h) => {
                 (self.w, self.h) = (w.into(), h.into());
@@ -1598,12 +1610,12 @@ impl App {
         }
     }
 
-    /// Vim for the multi-line boxes; the model and refile fields stay plain.
+    /// The model and refile fields are one line.
     fn open_box(&mut self) {
-        let plain = matches!(self.scr, Screen::Model | Screen::Refile);
-        let regs = self.registers.clone().filter(|_| !plain);
+        let line = matches!(self.scr, Screen::Model | Screen::Refile);
+        let regs = self.registers.clone();
         if let Some(b) = self.text_box() {
-            b.open(regs.as_ref());
+            b.open(regs.as_ref(), line);
         }
     }
 
@@ -1649,6 +1661,11 @@ impl App {
             return;
         }
         let w = self.w;
+        if name == "ctrl+g" && self.registers.is_some() && self.text_box().is_some() {
+            self.box_key(&name);
+            self.ask_editor();
+            return;
+        }
         if self.text_box().is_some() && self.hold(|| Event::Key(k)) {
             return;
         }
@@ -1789,6 +1806,9 @@ impl App {
 
     /// esc in a text box.
     fn cancel(&mut self) {
+        if matches!(self.scr, Screen::Refile | Screen::Model) && self.holds_change() {
+            return;
+        }
         match self.scr {
             Screen::Free => self.esc_free(),
             Screen::Reply => self.close_reply(),

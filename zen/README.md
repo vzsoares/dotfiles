@@ -379,9 +379,10 @@ adds later and `zen-inbox attachments <id> [--json]` lists them in attach order.
 
 #### Vim keys in the text boxes
 
-The message to chief, the free-text answer, the note reply, the review note and
-the talk note take vim keys. The refile and model fields do not. `ZEN_VIM=0
-zen-inbox watch` gives plain boxes everywhere.
+The message to chief, the free-text answer, the note reply, the review note, the
+talk note and the refile and model fields take vim keys, and ctrl+g opens any of
+them in your editor. `ZEN_VIM=0 zen-inbox watch` gives the plain boxes, with
+neither.
 
 - **Modes.** A box opens in insert mode with the cursor at the end; its last row
   says `-- INSERT --`, `-- NORMAL --`, `-- VISUAL --` or `-- VISUAL LINE --` and
@@ -405,6 +406,16 @@ zen-inbox watch` gives plain boxes everywhere.
   is one `u`.
 - Not there: `/`, named registers, marks, macros, block visual, `ctrl+u`/`ctrl+d`
   scrolling.
+- **One-line fields** (refile, model): enter saves in every mode; a line break
+  from a paste, `o` or the editor becomes a space; no files. Esc on a changed
+  value in normal mode warns, and a second esc drops the change.
+- **`ctrl+g`** opens the box's text in `$VISUAL`, else `$EDITOR`, else nvim: in a
+  tmux popup, or with the panel suspended where none can open. The file is `.md`,
+  mode 0600, under `~/.cache/zen/cockpit/`, and removed after. Pasted texts are
+  in it in full; a file stays its chip label. vi, vim and nvim are told not to
+  wrap, nor to keep swap or undo files. Saving brings the text back as one `u`
+  step and never sends it; an editor that exits non-zero (`:cq`) or is killed
+  leaves the box as it was. The panel reads no key meanwhile.
 
 #### Pasting files and screenshots into a text box
 

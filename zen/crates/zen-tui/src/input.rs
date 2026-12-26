@@ -399,6 +399,39 @@ impl Input {
         }
     }
 
+    /// `text` as an editor gets it: pasted texts in full, file chips as their
+    /// labels.
+    pub fn expand_pastes(&self, text: &str) -> String {
+        renamed(text, &self.pastes)
+    }
+
+    /// `edited` with the pasted texts that `text` held as chips, and that came
+    /// back whole, as those chips again.
+    pub fn collapse(&self, edited: &str, text: &str) -> String {
+        let mut held: Vec<&(String, String)> = self
+            .pastes
+            .iter()
+            .flat_map(|p| text.matches(p.0.as_str()).map(move |_| p))
+            .collect();
+        // A short paste may be part of a longer one.
+        held.sort_by_key(|p| std::cmp::Reverse(p.1.len()));
+        let mut out = edited.to_owned();
+        let mark = |n: usize| format!("{MARK}{n}{MARK}");
+        for (n, (_, body)) in held.iter().enumerate() {
+            out = out.replacen(body.as_str(), &mark(n), 1);
+        }
+        out = out.replace("\r\n", "\n");
+        for (n, (label, _)) in held.iter().enumerate() {
+            out = out.replace(&mark(n), label);
+        }
+        out
+    }
+
+    /// Whether the register names files.
+    pub fn holds_files(regs: &mut Registers, which: Which) -> bool {
+        regs.held(which).is_some_and(|h| !h.files.is_empty())
+    }
+
     fn attached_lines(&self, text: &str) -> String {
         let mut marked = text.to_owned();
         for f in &self.files {

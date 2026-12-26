@@ -410,11 +410,22 @@ fn banner(title: &str, body: &str) {
     ]);
 }
 
-/// `client` must be a terminal client: display-popup on a control-mode one
-/// exits 0 and draws nothing.
 fn popup_argv(sid: &str, socket: &str, client: &str) -> Vec<String> {
     let attach = format!("env -u TMUX {}", attach_command(sid));
-    [
+    popup_around(&[attach], socket, client)
+}
+
+/// The tmux call that runs `command` in a popup on the user's terminal and
+/// waits for it.
+pub fn popup_command(command: &[String]) -> Result<Vec<String>, String> {
+    let (socket, client) = popup_target()?;
+    Ok(popup_around(command, &socket, &client))
+}
+
+/// `client` must be a terminal client: display-popup on a control-mode one
+/// exits 0 and draws nothing.
+fn popup_around(command: &[String], socket: &str, client: &str) -> Vec<String> {
+    let mut argv: Vec<String> = [
         "tmux",
         "-S",
         socket,
@@ -426,10 +437,11 @@ fn popup_argv(sid: &str, socket: &str, client: &str) -> Vec<String> {
         "90%",
         "-h",
         "90%",
-        &attach,
     ]
     .map(str::to_owned)
-    .to_vec()
+    .to_vec();
+    argv.extend_from_slice(command);
+    argv
 }
 
 /// The tmux server a plain `tmux` in a terminal uses.

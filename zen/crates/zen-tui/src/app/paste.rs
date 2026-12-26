@@ -133,7 +133,7 @@ impl App {
         self.paste.limit = Some(limit);
     }
 
-    fn note_paste(&mut self, text: &str) {
+    pub(super) fn note_paste(&mut self, text: &str) {
         self.paste.note = clean_line(text);
     }
 
@@ -296,6 +296,24 @@ impl App {
         // No note: what was pasted for it goes now.
         self.ti.reset();
         self.resolve(String::new());
+    }
+
+    pub(super) fn reading(&self) -> bool {
+        self.paste.read.is_some()
+    }
+
+    /// Esc on a changed one-line vim field takes a second press.
+    pub(super) fn holds_change(&mut self) -> bool {
+        let was = match self.scr {
+            Screen::Refile => self.refile_note.task.clone(),
+            _ => zen_am::field(&self.agents.target, "model").to_owned(),
+        };
+        let changed = self.ti.mode().is_some() && self.ti.value() != was;
+        if changed && !std::mem::replace(&mut self.paste.leave, true) {
+            self.note_paste("esc again drops the change");
+            return true;
+        }
+        false
     }
 
     /// The screen changed: no read lands on another one, and a box whose chips

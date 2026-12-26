@@ -79,7 +79,7 @@ impl super::App {
                 &[]
             };
             let keys = match self.shown_box().and_then(TextBox::mode) {
-                Some(mode) if is_box(s) => vim_keys(footer_keys(s), mode),
+                Some(mode) if is_box(s) => vim_keys(s, mode),
                 _ => footer_keys(s).to_vec(),
             };
             return footer_lines(s, keys, self.w, scroll, extra, hidden);
@@ -646,14 +646,28 @@ fn pack_keys(keys: &[Key], width: usize) -> Vec<Vec<Key>> {
 }
 
 /// A box's keys in `mode`: esc leaves the box only from normal mode.
-fn vim_keys(keys: &[Key], mode: Mode) -> Vec<Key> {
+fn vim_keys(s: Screen, mode: Mode) -> Vec<Key> {
+    const EDITOR: Key = ("ctrl+g", "editor");
+    // In a one-line field enter saves in every mode.
+    if matches!(s, Screen::Refile | Screen::Model) {
+        let mut keys = vec![("enter", "save")];
+        if mode == Mode::Normal {
+            keys.extend([("i", "insert"), ("esc", "cancel")]);
+        } else {
+            keys.push(("esc", "normal"));
+        }
+        keys.push(EDITOR);
+        return keys;
+    }
     let swap = |k: &Key| match (k.0, mode) {
         ("esc", Mode::Insert | Mode::Visual | Mode::VisualLine) => vec![("esc", "normal")],
         ("enter", Mode::Normal) => vec![("i", "insert")],
         ("enter", Mode::Visual | Mode::VisualLine) => vec![("y", "copy"), ("d", "cut")],
         _ => vec![*k],
     };
-    keys.iter().flat_map(swap).collect()
+    let mut out: Vec<Key> = footer_keys(s).iter().flat_map(swap).collect();
+    out.push(EDITOR);
+    out
 }
 
 fn footer_lines(
@@ -693,6 +707,9 @@ fn fit_keys(mut keys: Vec<(Key, u8)>, width: usize) -> Vec<Key> {
         keys.remove(drop);
     }
 }
+
+/// What the help of a screen that opens a text box adds with vim keys.
+pub(super) const BOX_HELP: &str = "Text boxes take vim keys: esc to normal mode, esc again to leave, ctrl+d sends, ctrl+g opens the text in your editor. In the refile and model fields enter saves, and dropping a change takes one more esc.";
 
 fn help_text(s: Screen) -> &'static str {
     match s {

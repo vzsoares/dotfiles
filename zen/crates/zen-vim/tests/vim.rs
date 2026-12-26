@@ -492,6 +492,27 @@ fn a_paste_is_one_undo() {
 }
 
 #[test]
+fn a_replaced_buffer_is_one_undo() {
+    let mut b = Bench::new("|ab [#1]");
+    b.keys("A cd");
+    b.vim.replace_all(&mut b.buf, "new\ntext");
+    assert_eq!(
+        (b.marked(), b.vim.mode()),
+        ("new\ntext|".into(), Mode::Insert)
+    );
+    b.keys("<esc>u");
+    assert_eq!(b.buf.text, "ab [#1] cd");
+    b.keys("u");
+    assert_eq!(b.buf.text, "ab [#1]");
+
+    b.keys("ve");
+    b.vim.replace_all(&mut b.buf, "");
+    assert_eq!((b.marked(), b.vim.mode()), ("|".into(), Mode::Normal));
+    b.keys("u");
+    assert_eq!(b.buf.text, "ab [#1]");
+}
+
+#[test]
 fn an_atom_is_one_cell() {
     table(&[
         ("a |[#1] b", "x", "a | b"),

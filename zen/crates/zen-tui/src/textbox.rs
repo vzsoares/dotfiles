@@ -29,6 +29,9 @@ pub struct TextBox {
     pub placeholder: &'static str,
     input: Input,
     vim: Option<Editor>,
+    /// A one-line field: enter submits, a line break is a space and no file
+    /// goes in. Only with vim; a plain box is one as it always was.
+    line: bool,
 }
 
 pub type SharedRegisters = Rc<RefCell<Registers>>;
@@ -50,6 +53,12 @@ struct Port<'a> {
     regs: &'a SharedRegisters,
     copied: &'a mut Option<String>,
     refused: &'a mut Option<String>,
+    line: bool,
+}
+
+/// What a one-line field holds for `s`, byte for byte as long.
+fn one_line(s: &str) -> String {
+    s.replace(['\n', '\r'], " ")
 }
 
 impl Buffer for Port<'_> {
@@ -66,7 +75,11 @@ impl Buffer for Port<'_> {
     }
 
     fn replace(&mut self, range: Range<usize>, with: &str) {
-        self.text.replace_range(range, with);
+        if self.line {
+            self.text.replace_range(range, &one_line(with));
+        } else {
+            self.text.replace_range(range, with);
+        }
     }
 
     fn atoms(&self) -> Vec<Range<usize>> {
@@ -89,8 +102,16 @@ impl Buffer for Port<'_> {
 impl Port<'_> {
     fn register(&mut self, which: Which) -> Option<Register> {
         let regs = &mut self.regs.borrow_mut();
+        if self.line && Input::holds_files(regs, which) {
+            *self.refused = Some("this field takes text, not files".into());
+            return None;
+        }
         match self.input.load(regs, which, self.text, &Local::now()) {
-            Ok(reg) => reg,
+            // Whole lines have nowhere to go in one.
+            Ok(reg) => reg.map(|r| Register {
+                lines: r.lines && !self.line,
+                ..r
+            }),
             Err(why) => {
                 *self.refused = Some(why);
                 None
@@ -144,12 +165,15 @@ impl TextBox {
             placeholder,
             input: Input::new(root),
             vim: None,
+            line: false,
         }
     }
 
     /// The box came on screen: with registers its keys are vim's, in insert
-    /// mode at the end of the text; without, a plain box's.
-    pub fn open(&mut self, regs: Option<&SharedRegisters>) {
+    /// mode at the end of the text; without, a plain box's. `line` makes a
+    /// vim box a one-line field.
+    pub fn open(&mut self, regs: Option<&SharedRegisters>, line: bool) {
+        self.line = line && regs.is_some();
         self.input.set_lazy(regs.is_some());
         self.vim = regs.map(|regs| Editor {
             vim: Vim::new(),
@@ -159,6 +183,9 @@ impl TextBox {
         });
         self.adopt();
         if self.vim.is_some() {
+            if self.line {
+                self.text = one_line(&self.text);
+            }
             self.at = self.text.len();
         }
     }
@@ -204,6 +231,7 @@ impl TextBox {
             regs: &e.regs,
             copied: &mut e.copied,
             refused: &mut e.refused,
+            line: self.line,
         };
         Some(f(&mut e.vim, &mut port))
     }
@@ -245,6 +273,31 @@ impl TextBox {
         self.adopt();
     }
 
+    /// The text for an external editor: pasted texts in full.
+    pub fn for_editor(&self) -> String {
+        self.input.expand_pastes(&self.text)
+    }
+
+    /// Puts what the editor saved in place of the text, as one undo step.
+    /// False when the box holds that already.
+    pub fn edited(&mut self, saved: &str) -> bool {
+        let mut new = self.input.collapse(saved, &self.text);
+        if self.line {
+            new = one_line(new.trim_end_matches(['\n', '\r']));
+        }
+        if new == self.text {
+            return false;
+        }
+        if self
+            .with_vim(|vim, port| vim.replace_all(port, &new))
+            .is_none()
+        {
+            self.at = new.len();
+            self.text = new;
+        }
+        true
+    }
+
     pub fn reset(&mut self) {
         self.set("");
     }
@@ -271,6 +324,9 @@ impl TextBox {
         };
         if self.vim.is_some() {
             s = s.replace("\r\n", "\n");
+        }
+        if self.line {
+            s = one_line(s.trim_end_matches(['\n', '\r']));
         }
         self.put(&s, how);
     }
@@ -398,6 +454,12 @@ impl TextBox {
     /// normal mode, and insert mode edits as a plain box does.
     pub fn key(&mut self, k: KeyEvent, w: usize) -> Edit {
         let inserting = self.mode() == Some(Mode::Insert);
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        if self.line
+            && (k.code == KeyCode::Enter || ctrl && matches!(k.code, KeyCode::Char('m' | 'j')))
+        {
+            return Edit::Submit;
+        }
         match self.with_vim(|vim, port| vim.key(port, vim_key(&k))) {
             None => self.plain_key(k, w),
             Some(Act::Done) => Edit::Typed,

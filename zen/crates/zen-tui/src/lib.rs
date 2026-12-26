@@ -4,6 +4,7 @@
 mod app;
 mod cleanup;
 pub mod clipboard;
+mod editor;
 pub mod guard;
 pub mod input;
 mod line;

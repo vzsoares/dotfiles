@@ -4,14 +4,17 @@
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event};
+use crossterm::cursor::Show;
+use crossterm::event::{
+    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind, KeyModifiers,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -20,10 +23,14 @@ use notify::{RecursiveMode, Watcher};
 use ratatui::Terminal;
 use ratatui::backend::{Backend, CrosstermBackend};
 use ratatui::style::Style;
+use rustix::termios::{self, OptionalActions};
 use serde_json::Value;
+use signal_hook::consts::{SIGINT, SIGQUIT};
+use signal_hook::flag;
 use zen_inbox::store::Inbox;
 
 use crate::app::{App, Ctx, Msg};
+use crate::editor::{self, Edited};
 use crate::guard;
 use crate::line::L;
 
@@ -40,6 +47,10 @@ const STREAM_RETRY: Duration = Duration::from_secs(30);
 /// Mouse clicks and the wheel, not motion: each report wakes the panel.
 const MOUSE_ON: &str = "\x1b[?1000h\x1b[?1006h";
 const MOUSE_OFF: &str = "\x1b[?1006l\x1b[?1000l";
+/// Modes an editor that was killed may leave on: motion and focus reports,
+/// paste brackets, application keys, a scroll region, colours, key protocols.
+const EDITOR_LEFT: &str =
+    "\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?2004l\x1b[?1l\x1b>\x1b[r\x1b[0m\x1b[<u\x1b[>4;0m";
 
 /// Puts the terminal back however the panel ends.
 struct Screen;
@@ -48,10 +59,14 @@ impl Screen {
     fn enter() -> io::Result<Self> {
         enable_raw_mode()?;
         let s = Screen;
+        Screen::modes()?;
+        Ok(s)
+    }
+
+    fn modes() -> io::Result<()> {
         execute!(io::stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
         print!("{MOUSE_ON}");
-        io::stdout().flush()?;
-        Ok(s)
+        io::stdout().flush()
     }
 
     fn leave() {
@@ -65,6 +80,42 @@ impl Drop for Screen {
     fn drop(&mut self) {
         Screen::leave();
     }
+}
+
+/// SIGINT and SIGQUIT end the panel as ever, except while this is false: an
+/// editor shares the terminal, and its ctrl+c must not take the panel along.
+fn signals() -> Arc<AtomicBool> {
+    static ENDS: OnceLock<Arc<AtomicBool>> = OnceLock::new();
+    Arc::clone(ENDS.get_or_init(|| {
+        let ends = Arc::new(AtomicBool::new(true));
+        for signal in [SIGINT, SIGQUIT] {
+            let _ = flag::register_conditional_default(signal, Arc::clone(&ends));
+        }
+        ends
+    }))
+}
+
+/// Runs `cmd` with the terminal as the shell left it, then takes it back
+/// however the command ended.
+fn suspended(cmd: &mut Command) -> io::Result<ExitStatus> {
+    let ends = signals();
+    ends.store(false, Ordering::SeqCst);
+    Screen::leave();
+    let _ = execute!(io::stdout(), Show);
+    // An editor that dies in raw mode leaves it on, and raw mode would then
+    // save that as the mode to go back to.
+    let cooked = termios::tcgetattr(io::stdin()).ok();
+    let status = cmd.status();
+    print!("{EDITOR_LEFT}");
+    if let Some(mode) = &cooked {
+        let _ = termios::tcsetattr(io::stdin(), OptionalActions::Now, mode);
+    }
+    let _ = enable_raw_mode();
+    let _ = Screen::modes();
+    print!("\x1b[2J");
+    let _ = io::stdout().flush();
+    ends.store(true, Ordering::SeqCst);
+    status
 }
 
 /// agent-manager's event stream; its child goes with the panel.
@@ -227,16 +278,28 @@ fn start(app: &mut App, ctx: &Arc<Ctx>, tx: &Sender<Msg>) {
     }
 }
 
-fn read_keys(tx: Sender<Msg>) {
-    thread::spawn(move || {
-        while let Ok(e) = event::read() {
-            if tx.send(Msg::Term(e)).is_err() {
-                return;
-            }
+/// The key that may start an editor.
+fn editor_key(e: &Event) -> bool {
+    matches!(e, Event::Key(k) if k.kind != KeyEventKind::Release
+        && k.code == KeyCode::Char('g')
+        && k.modifiers.contains(KeyModifiers::CONTROL))
+}
+
+/// Sends what `read` gets. After an [`editor_key`] it reads nothing until the
+/// loop answers on `go`, so an editor gets every byte typed for it.
+fn forward(mut read: impl FnMut() -> io::Result<Event>, tx: &Sender<Msg>, go: &Receiver<()>) {
+    while let Ok(e) = read() {
+        let wait = editor_key(&e);
+        if tx.send(Msg::Term(e)).is_err() || (wait && go.recv().is_err()) {
+            return;
         }
-        // The terminal is gone.
-        let _ = tx.send(Msg::Hangup);
-    });
+    }
+    // The terminal is gone.
+    let _ = tx.send(Msg::Hangup);
+}
+
+fn read_keys(tx: Sender<Msg>, go: Receiver<()>) {
+    thread::spawn(move || forward(event::read, &tx, &go));
 }
 
 /// A dark terminal unless `$COLORFGBG` names a light background; tmux, where
@@ -252,6 +315,8 @@ pub fn run(mut ctx: Ctx) -> Result<(), String> {
     ctx.board = true;
     ctx.housekeeping = true;
     ctx.vim = std::env::var_os("ZEN_VIM").is_none_or(|v| v != "0");
+    ctx.editor = editor::command();
+    ctx.popup = true;
     // Fails before the screen changes, and leaves the WAL file in place.
     ctx.read(|ib: &Inbox| ib.notes(false).map(drop))
         .map_err(|e| e.msg)?;
@@ -275,8 +340,32 @@ pub fn run(mut ctx: Ctx) -> Result<(), String> {
     let mut term = Terminal::new(CrosstermBackend::new(io::stdout())).map_err(io)?;
     let size = term.size().map_err(io)?;
     app.start(size.width.into(), size.height.into());
-    read_keys(tx.clone());
-    pump(&mut app, &mut term, &ctx, &tx, &rx).map_err(io)
+    let (go, parked) = mpsc::channel();
+    read_keys(tx.clone(), parked);
+    signals();
+    let cx = Arc::clone(&ctx);
+    let mut run_editor = move |text: &str| {
+        let mut redraw = false;
+        let out = editor::edit(text, &cx.cache, &cx.editor, cx.popup, &mut |cmd| {
+            redraw = true;
+            suspended(cmd)
+        });
+        // Typed at the panel meanwhile, or ahead of the editor: not for it.
+        while event::poll(Duration::ZERO).unwrap_or(false) && event::read().is_ok() {}
+        (out, redraw)
+    };
+    let keys = Keys {
+        go: &go,
+        editor: &mut run_editor,
+    };
+    pump(&mut app, &mut term, &ctx, &tx, &rx, keys).map_err(io)
+}
+
+/// What the loop needs for ctrl+g: the key reader's go-ahead, and the editor,
+/// which says whether the screen must be drawn afresh.
+struct Keys<'a> {
+    go: &'a Sender<()>,
+    editor: &'a mut dyn FnMut(&str) -> (Edited, bool),
 }
 
 fn pump<B: Backend>(
@@ -285,6 +374,7 @@ fn pump<B: Backend>(
     ctx: &Arc<Ctx>,
     tx: &Sender<Msg>,
     rx: &Receiver<Msg>,
+    keys: Keys,
 ) -> Result<(), B::Error> {
     let colour = std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     let (mut db, mut sessions) = (Hold::default(), Hold::default());
@@ -328,8 +418,27 @@ fn pump<B: Backend>(
                     changed = true;
                 }
                 m => {
+                    let edits = matches!(&m, Msg::Term(e) if editor_key(e));
                     app.update(m);
                     changed = true;
+                    if !edits {
+                        continue;
+                    }
+                    // Nothing else is handled until the editor returns, so the
+                    // box it was opened from is still the one on screen.
+                    if let Some(text) = app.take_edit() {
+                        let (out, redraw) = (keys.editor)(&text);
+                        app.edited(out);
+                        if redraw {
+                            // Both buffers empty: every cell is written again.
+                            term.swap_buffers();
+                            last.clear();
+                        }
+                        let s = term.size()?;
+                        app.update(Msg::Term(Event::Resize(s.width, s.height)));
+                    }
+                    // The reader may be gone.
+                    let _ = keys.go.send(());
                 }
             }
         }
@@ -372,6 +481,31 @@ mod tests {
         assert_eq!(kind(r#"{"event":"sessions"}"#), "read");
         assert_eq!(kind(r#"{"event":"message","id":4,"session":"a"}"#), "");
         assert_eq!(kind("usage: agent-manager"), "");
+    }
+
+    #[test]
+    fn the_reader_reads_nothing_after_ctrl_g_until_told_to_go() {
+        let key = |c, m| Event::Key(event::KeyEvent::new(KeyCode::Char(c), m));
+        let mut typed = vec![
+            key('a', KeyModifiers::NONE),
+            key('g', KeyModifiers::CONTROL),
+            key('x', KeyModifiers::NONE),
+        ]
+        .into_iter();
+        let (tx, rx) = mpsc::channel();
+        let (go, parked) = mpsc::channel();
+        let reader = thread::spawn(move || {
+            let read = move || typed.next().ok_or_else(|| io::Error::other("gone"));
+            forward(read, &tx, &parked);
+        });
+        let next = || rx.recv_timeout(Duration::from_secs(5));
+        assert!(matches!(next(), Ok(Msg::Term(e)) if !editor_key(&e)));
+        assert!(matches!(next(), Ok(Msg::Term(e)) if editor_key(&e)));
+        assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+        assert!(go.send(()).is_ok());
+        assert!(matches!(next(), Ok(Msg::Term(_))));
+        assert!(matches!(next(), Ok(Msg::Hangup)));
+        assert!(reader.join().is_ok());
     }
 
     #[test]
@@ -531,7 +665,12 @@ mod tests {
             app.quiet_scans();
             app.start(92, 29);
             let mut term = Terminal::new(tty)?;
-            pump(&mut app, &mut term, &ctx, &tx, &rx)
+            let (go, _parked) = mpsc::channel();
+            let keys = Keys {
+                go: &go,
+                editor: &mut |_| (Edited::Same, false),
+            };
+            pump(&mut app, &mut term, &ctx, &tx, &rx, keys)
         });
         let wait = |what: &str, rows: usize| {
             let until = Instant::now() + Duration::from_secs(20);
