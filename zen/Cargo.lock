@@ -694,6 +694,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanduti-vim"
+version = "0.1.0"
+source = "git+https://github.com/vzsoares/nanduti?rev=64a72a68f2b7c23c383724e6f764d3b4d34e1eb7#64a72a68f2b7c23c383724e6f764d3b4d34e1eb7"
+dependencies = [
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
 name = "notify"
 version = "8.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1749,6 +1758,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "crossterm",
+ "nanduti-vim",
  "notify",
  "pulldown-cmark",
  "ratatui",
@@ -1761,15 +1771,6 @@ dependencies = [
  "zen-core",
  "zen-flowdb",
  "zen-inbox",
- "zen-vim",
-]
-
-[[package]]
-name = "zen-vim"
-version = "0.1.0"
-dependencies = [
- "unicode-segmentation",
- "unicode-width",
 ]
 
 [[package]]

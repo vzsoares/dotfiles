@@ -20,7 +20,7 @@ serde = { version = "1", features = ["derive"] }
 zen-flowdb = { path = "crates/zen-flowdb" }
 zen-inbox = { path = "crates/zen-inbox" }
 zen-tui = { path = "crates/zen-tui" }
-zen-vim = { path = "crates/zen-vim" }
+nanduti-vim = { git = "https://github.com/vzsoares/nanduti", rev = "64a72a68f2b7c23c383724e6f764d3b4d34e1eb7" }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rustix = { version = "1", features = ["process", "system", "termios"] }
 

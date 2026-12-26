@@ -1677,7 +1677,7 @@ impl App {
             match b.key(k, w) {
                 Edit::Submit => self.submit(),
                 Edit::Cancel => self.cancel(),
-                Edit::Clipboard => self.read_clipboard(zen_vim::Paste::Terminal),
+                Edit::Clipboard => self.read_clipboard(nanduti_vim::Paste::Terminal),
                 Edit::Put(at) => self.read_clipboard(at),
                 Edit::Typed => self.after_box_key(),
             }

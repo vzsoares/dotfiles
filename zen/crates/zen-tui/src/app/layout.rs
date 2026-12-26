@@ -1,11 +1,11 @@
 //! Fits a screen to the pane: what scrolls, what stays pinned, the menus, the
 //! key footers and the ? help.
 
+use nanduti_vim::Mode;
 use ratatui::text::{Line, Span};
 use zen_inbox::ask::force_warnings;
 use zen_inbox::store::Decision;
 use zen_inbox::text::blank;
-use zen_vim::Mode;
 
 use super::Screen;
 use crate::line::{

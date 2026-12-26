@@ -16,9 +16,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, TimeZone};
+use nanduti_vim::Register;
 use zen_core::paths;
 use zen_inbox::attach;
-use zen_vim::Register;
 
 /// A paste longer than this, in bytes or lines, becomes a chip.
 pub const CHIP_BYTES: usize = 800;

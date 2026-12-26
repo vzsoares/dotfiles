@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::Local;
 use crossterm::event::Event;
+use nanduti_vim::{Mode, Paste as Where};
 use zen_inbox::send::SEND_MARGIN;
-use zen_vim::{Mode, Paste as Where};
 
 use super::{App, Msg, Screen};
 use crate::clipboard::{Cancel, Data, Error};

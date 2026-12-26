@@ -4,7 +4,7 @@ use super::paste::{attached, copies, file, holds, paste};
 use super::*;
 use crate::clipboard::Data;
 use crate::textbox::{SharedRegisters, TextBox};
-use zen_vim::Mode;
+use nanduti_vim::Mode;
 
 /// A box: its name, the row it opens on, the keys that open it, its screen.
 type Box5 = (&'static str, &'static str, &'static [&'static str], Screen);

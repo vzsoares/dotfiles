@@ -1,5 +1,6 @@
 //! Draws the panel: the header row, then the screen's frame cut to the pane.
 
+use nanduti_vim::Mode;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use zen_am::field;
@@ -8,7 +9,6 @@ use zen_inbox::notes::Note;
 use zen_inbox::pass::chat_message;
 use zen_inbox::store::{Decision, KIND_AGENT_RUNS, KIND_MANUAL, ProdAction, age};
 use zen_inbox::text::{plain, rstrip};
-use zen_vim::Mode;
 
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};

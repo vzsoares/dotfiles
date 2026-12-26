@@ -8,10 +8,10 @@ use std::rc::Rc;
 
 use chrono::{DateTime, Local, TimeZone};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use nanduti_vim::{Act, Buffer, Doc, Key, Mode, Paste, Register, Vim};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use unicode_segmentation::UnicodeSegmentation;
-use zen_vim::{Act, Buffer, Doc, Key, Mode, Paste, Register, Vim};
 
 use crate::input::{Input, Registers, Which};
 use crate::line::{FAINT, L, PLAIN, SELECTED, cells, clip, head};
@@ -45,7 +45,7 @@ struct Editor {
     refused: Option<String>,
 }
 
-/// The box as zen-vim edits it.
+/// The box as nanduti-vim edits it.
 struct Port<'a> {
     text: &'a mut String,
     at: &'a mut usize,

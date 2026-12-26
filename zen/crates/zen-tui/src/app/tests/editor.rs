@@ -4,7 +4,7 @@ use super::paste::{copies, file, paste};
 use super::*;
 use crate::editor;
 use crate::textbox::{SharedRegisters, TextBox};
-use zen_vim::Mode;
+use nanduti_vim::Mode;
 
 type Box7 = (&'static str, &'static str, &'static [&'static str], Screen);
 
