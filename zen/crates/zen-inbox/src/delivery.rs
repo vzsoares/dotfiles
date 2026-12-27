@@ -532,7 +532,6 @@ pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
                 [m.id.to_string()],
             )?
             .pop()
-            && !(e.resolution.starts_with(TAKING) && tries_of(&e.resolution) >= MAX_TRIES)
         {
             let _ = send_again(ib, e.id, true, false);
         }
@@ -899,7 +898,6 @@ const TAKEN: &str = "taken ";
 /// The take-back failed in a way that says nothing of its outcome.
 const TAKING: &str = "taking ";
 const NOT_SENT: &str = "its copy was not sent";
-const NOT_FORWARDED: &str = "; not forwarded: ";
 const MAX_TRIES: u32 = 3;
 /// A claim older than this was cut off: its send takes 30 s at most per call.
 const CLAIM_SECS: i64 = 300;
@@ -1188,12 +1186,32 @@ fn kept_text(k: &Kept, e: &Entry) -> String {
     }
 }
 
-/// Takes the original back before a send that holds `claim`: whether it was
-/// still queued. An error means nothing may be sent.
-fn free_original(ib: &Inbox, e: &Entry, claim: &str, by_hand: bool) -> Result<bool> {
+/// The original's state behind a send that may go ahead.
+#[derive(Clone, Copy, PartialEq)]
+enum Freed {
+    Taken,
+    /// The take-back may still land: this entry then holds the only text.
+    Unsure,
+    /// Gone, or left queued.
+    No,
+}
+
+/// A lost message is sent on even when its original stays queued: a copy too
+/// many is the smaller fault. None while nanduti types the original in.
+fn send_anyway(k: &Kept) -> Option<Freed> {
+    match k {
+        Kept::Typing => None,
+        Kept::TimedOut | Kept::Other(_) => Some(Freed::Unsure),
+        Kept::TooOld | Kept::Inside => Some(Freed::No),
+    }
+}
+
+/// Takes the original back before a send that holds `claim`. With `must` the
+/// send needs it gone. An error means nothing may be sent.
+fn free_original(ib: &Inbox, e: &Entry, claim: &str, must: bool) -> Result<Freed> {
     let kept = match take_back(ib, e) {
-        Ok(Original::Gone) => return Ok(false),
-        Ok(Original::TakenBack) => return Ok(true),
+        Ok(Original::Gone) => return Ok(Freed::No),
+        Ok(Original::TakenBack) => return Ok(Freed::Taken),
         Ok(Original::Settled(why)) => return err(1, format!("{why}: nothing sent")),
         Ok(Original::Kept(k)) => k,
         Err(x) => {
@@ -1201,39 +1219,35 @@ fn free_original(ib: &Inbox, e: &Entry, claim: &str, by_hand: bool) -> Result<bo
             return Err(x);
         }
     };
-    let why = kept_text(&kept, e);
-    let (left, reason) = match kept {
-        Kept::TimedOut | Kept::Other(_) if by_hand => (
-            format!("{TAKING}{}", tries_of(&e.resolution)),
-            e.reason.clone(),
-        ),
-        Kept::TimedOut | Kept::Other(_) => (
-            format!("{TAKING}{}", tries_of(&e.resolution) + 1),
-            not_forwarded(e, &why),
-        ),
-        Kept::TooOld if !by_hand => (WAITING.into(), not_forwarded(e, &why)),
-        _ => (e.resolution.clone(), e.reason.clone()),
+    let anyway = send_anyway(&kept);
+    if let Some(freed) = anyway.filter(|_| !must) {
+        return Ok(freed);
+    }
+    let left = if anyway == Some(Freed::Unsure) {
+        format!("{TAKING}{}", tries_of(&e.resolution))
+    } else {
+        e.resolution.clone()
     };
-    mark(ib, e, claim, &left, &reason)?;
-    err(3, format!("{why}: nothing sent"))
+    mark(ib, e, claim, &left, &e.reason)?;
+    err(3, format!("{}: nothing sent", kept_text(&kept, e)))
 }
 
 /// The entry's reason without what the last automatic try added.
 fn scan_reason(e: &Entry) -> &str {
     let base = e.reason.split("; forwarding ").next().unwrap_or_default();
-    let base = base.split(NOT_FORWARDED).next().unwrap_or_default();
     base.trim_end_matches(NOBODY)
-}
-
-fn not_forwarded(e: &Entry, why: &str) -> String {
-    format!("{}{NOT_FORWARDED}{why}", scan_reason(e))
 }
 
 /// Gives up `claim` after a send that failed. A message taken back stays open
 /// as lost: this entry then holds its only copy.
-fn unsent(ib: &Inbox, e: &Entry, claim: &str, taken: bool) -> Result<()> {
-    if !taken {
-        mark(ib, e, claim, &e.resolution, &e.reason)?;
+fn unsent(ib: &Inbox, e: &Entry, claim: &str, freed: Freed) -> Result<()> {
+    let left = match freed {
+        Freed::Taken => None,
+        Freed::Unsure => Some(format!("{TAKING}{}", tries_of(&e.resolution))),
+        Freed::No => Some(e.resolution.clone()),
+    };
+    if let Some(left) = left {
+        mark(ib, e, claim, &left, &e.reason)?;
         return Ok(());
     }
     let reason = if e.reason.ends_with(NOT_SENT) {
@@ -1289,7 +1303,10 @@ fn already_sent(ib: &Inbox, e: &Entry) -> Result<Option<String>> {
         return Ok(None);
     }
     let cut = claim_of(&e.resolution);
-    let marked = cut.is_some() || [FAILED, TAKEN].iter().any(|m| e.resolution.starts_with(m));
+    let marked = cut.is_some()
+        || [FAILED, TAKEN, TAKING]
+            .iter()
+            .any(|m| e.resolution.starts_with(m));
     let read = State::open().and_then(|st| {
         let rows = st.rows(None).map_err(|x| x.to_string())?;
         Ok((rows, st.sessions().map_err(|x| x.to_string())?))
@@ -1433,25 +1450,18 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
         let Some(claim) = claim(ib, &e, tries)? else {
             continue;
         };
-        let (taken, kept) = match take_back(ib, &e)? {
-            Original::Gone => (false, None),
-            Original::TakenBack => (true, None),
+        let freed = match take_back(ib, &e)? {
+            Original::Gone => Freed::No,
+            Original::TakenBack => Freed::Taken,
             Original::Settled(_) => continue,
-            Original::Kept(k) => (false, Some(k)),
-        };
-        if let Some(k) = kept {
-            let why = kept_text(&k, &e);
-            let (left, reason) = match k {
-                // The panel, or the next scan, can do what this process cannot.
-                Kept::Inside | Kept::Typing => (e.resolution.clone(), e.reason.clone()),
-                Kept::TooOld => (WAITING.into(), not_forwarded(&e, &why)),
-                Kept::TimedOut | Kept::Other(_) => {
-                    (format!("{TAKING}{}", tries + 1), not_forwarded(&e, &why))
+            Original::Kept(k) => match send_anyway(&k) {
+                Some(freed) => freed,
+                None => {
+                    mark(ib, &e, &claim, &e.resolution, &e.reason)?;
+                    continue;
                 }
-            };
-            mark(ib, &e, &claim, &left, &reason)?;
-            continue;
-        }
+            },
+        };
         let (how, from, head) = if hop == 0 {
             (
                 "forwarded automatically, recipient closed",
@@ -1480,11 +1490,16 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
             } else {
                 String::new()
             };
+            let left = match freed {
+                Freed::Taken => TAKEN,
+                Freed::Unsure => TAKING,
+                Freed::No => FAILED,
+            };
             mark(
                 ib,
                 &e,
                 &claim,
-                &format!("{}{}", if taken { TAKEN } else { FAILED }, tries + 1),
+                &format!("{left}{}", tries + 1),
                 &format!("{base}; forwarding to {name} failed: {error}{gave_up}"),
             )?;
         }
@@ -1616,10 +1631,10 @@ pub fn forward(ib: &Inbox, id: i64, expect: &str) -> Result<String> {
         return err(3, format!("forward to {name}: {hold}"));
     }
     let claim = claim_by_hand(ib, &e)?;
-    let taken = free_original(ib, &e, &claim, true)?;
+    let freed = free_original(ib, &e, &claim, false)?;
     let (ok, mid, error) = send_paced(ib, &target, &text)?;
     if !ok {
-        unsent(ib, &e, &claim, taken)?;
+        unsent(ib, &e, &claim, freed)?;
         return err(3, format!("forward to {name}: {error}"));
     }
     let as_message = if mid.is_empty() {
@@ -1721,7 +1736,8 @@ fn send_again(ib: &Inbox, id: i64, to_chief: bool, by_hand: bool) -> Result<(Ent
         );
     }
     let claim = claim_by_hand(ib, &e)?;
-    let taken = free_original(ib, &e, &claim, by_hand)?;
+    let freed = free_original(ib, &e, &claim, e.kind == "held")?;
+    let taken = freed == Freed::Taken;
     let attempt = ib.attempt(
         &target,
         &Outgoing {
@@ -1734,12 +1750,12 @@ fn send_again(ib: &Inbox, id: i64, to_chief: bool, by_hand: bool) -> Result<(Ent
     let (ok, mid, error, _) = match attempt {
         Ok(a) => a,
         Err(x) => {
-            unsent(ib, &e, &claim, taken)?;
+            unsent(ib, &e, &claim, freed)?;
             return Err(x);
         }
     };
     if !ok {
-        unsent(ib, &e, &claim, taken)?;
+        unsent(ib, &e, &claim, freed)?;
         let kept = if taken {
             format!(
                 "; message {} was taken back from {}, so send it again from here",

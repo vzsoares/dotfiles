@@ -951,26 +951,61 @@ fn a_scan_does_not_close_what_another_process_is_sending() {
 }
 
 #[test]
-fn a_routine_fallback_that_cannot_take_back_says_why_and_stops_at_three() {
+fn a_lost_message_goes_out_even_when_its_original_cannot_be_taken_back() {
     world(
-        "a_routine_fallback_that_cannot_take_back_says_why_and_stops_at_three",
+        "a_lost_message_goes_out_even_when_its_original_cannot_be_taken_back",
         |w| {
+            w.session("b1", "boss", false, "");
             w.session("p1", "peer", false, "");
             w.session("c1", "chief", false, "");
+            w.session("w1", "spec-w1", true, "b1");
             w.session("r1", "morning-1226", true, "");
-            w.message(1, "r1", "p1", "an agent's");
             w.live(EVERYONE);
-            fs::write(w.path("cancel"), "disk is full").expect("refusal");
-            for _ in 0..5 {
+            let inside = "agent-manager: message 1 was not sent by this session";
+            for (n, refusal) in [OLD, inside, "connection reset"].iter().enumerate() {
+                fs::write(w.path("cancel"), refusal).expect("refusal");
+                let id = 10 * (i64::try_from(n).expect("small") + 1);
+                w.message(id, "w1", "p1", &format!("lost {n}"));
+                w.message(id + 1, "r1", "p1", &format!("routine {n}"));
+                w.scan();
                 w.scan();
             }
-            assert_eq!(w.cancels(), "1\n1\n1\n");
-            let e = w.single();
-            assert!(e.is_open() && w.sends().is_empty());
-            assert_eq!(e.reason.matches("disk is full").count(), 1, "{e:?}");
-            fs::remove_file(w.path("cancel")).expect("mend");
-            delivery::resend(&w.inbox(), e.id, true).expect("by hand");
-            assert_eq!(w.targets()[0], "c1");
+            let sends = w.sends();
+            let mut targets = w.targets();
+            targets.sort();
+            assert_eq!(targets, ["b1", "b1", "b1", "c1", "c1", "c1"], "{sends:?}");
+            assert!(w.entries().iter().all(|e| !e.is_open()));
+        },
+    );
+}
+
+#[test]
+fn a_lost_message_being_typed_in_or_whose_copy_failed_is_kept() {
+    world(
+        "a_lost_message_being_typed_in_or_whose_copy_failed_is_kept",
+        |w| {
+            w.lost();
+            fs::write(
+                w.path("cancel"),
+                "agent-manager: message 1 is already being typed in, so it cannot be cancelled",
+            )
+            .expect("typing");
+            w.scan();
+            assert!(w.sends().is_empty() && w.single().is_open());
+            // The take-back lands after its call failed, and the copy did not leave.
+            fs::write(w.path("cancel"), "connection reset").expect("unclear");
+            fs::write(w.path("fail"), "").expect("fail");
+            w.scan();
+            w.state()
+                .execute(
+                    "UPDATE session_inbox SET delivered_at = 5, cancelled_at = 5, taken_back = 1",
+                    [],
+                )
+                .expect("late");
+            fs::remove_file(w.path("fail")).expect("mend");
+            w.scan();
+            assert_eq!(w.targets(), ["b1", "b1"]);
+            assert!(!w.single().is_open());
         },
     );
 }
@@ -981,15 +1016,6 @@ fn a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it() {
         "a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it",
         |w| {
             w.lost();
-            fs::write(w.path("cancel"), OLD).expect("old nanduti");
-            w.scan();
-            w.scan();
-            assert!(w.sends().is_empty());
-            let e = w.single();
-            assert!(e.is_open());
-            assert_eq!(e.reason.matches("not forwarded").count(), 1, "{e:?}");
-            assert!(e.reason.contains("nanduti is too old"), "{e:?}");
-            fs::remove_file(w.path("cancel")).expect("new nanduti");
             w.scan();
             assert_eq!(w.targets(), ["b1"]);
             let left: i64 = w

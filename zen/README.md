@@ -547,8 +547,9 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   session), nothing is sent and it says so. If the copy then fails to
   leave, the entry stays open as `lost`, since it holds the only text. The automatic forward,
   `f` and a resend to a live namesake take the original back the same way, so a restored
-  session does not get it again; with a nanduti too old for that the automatic forward waits,
-  and after three take-backs that fail for another reason it stops and leaves `R`.
+  session does not get it again. A lost message goes out even when its original cannot be
+  taken back (a nanduti too old for that, a panel over SSH): a copy too many is the smaller
+  fault. Only one already delivered, or being typed in, is not sent again.
 - `r` sends nothing while the message is queued for a session, since a copy would arrive
   twice, and says what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
   running, dead or archived, never `finished` alone. An archived recipient counts
