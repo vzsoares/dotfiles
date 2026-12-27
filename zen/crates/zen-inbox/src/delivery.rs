@@ -892,9 +892,14 @@ fn receiver(
     })
 }
 
-/// How many automatic forwards made message `mid`, and the sender's name then.
-fn hops(ib: &Inbox, mid: i64) -> Result<(u8, String)> {
-    let tail = format!(" as message {mid}");
+/// How many automatic forwards made `m`, and the sender's name then. The id
+/// alone is not enough: a recreated state.db numbers from 1 again.
+fn hops(ib: &Inbox, m: &Message) -> Result<(u8, String)> {
+    let copy = ["(forwarded automatically", "(forwarded again"];
+    if !copy.iter().any(|head| m.body.starts_with(head)) {
+        return Ok((0, String::new()));
+    }
+    let tail = format!(" as message {}", m.id);
     let found = entries(ib, "state='resolved' AND resolution LIKE 'forwarded%'", [])?
         .into_iter()
         .find(|e| e.resolution.ends_with(&tail));
@@ -956,7 +961,7 @@ fn falls_back(ib: &Inbox, m: &Message, state: &HashMap<String, Session>) -> Resu
     let chiefs = state
         .get(&m.sender_id)
         .is_some_and(|s| s.name == am::CHIEF_NAME);
-    Ok(!chiefs && hops(ib, m.id)?.0 == 0 && users_words(ib, m, state)?.is_none())
+    Ok(!chiefs && hops(ib, m)?.0 == 0 && users_words(ib, m, state)?.is_none())
 }
 
 /// Closes an entry whose message was withdrawn or delivered since `rows` were
@@ -1145,7 +1150,7 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
         {
             continue;
         }
-        let (hop, first_sender) = hops(ib, m.id)?;
+        let (hop, first_sender) = hops(ib, m)?;
         // A copy is an agent's message whoever's process sent it.
         if hop >= 2 || (hop == 0 && users_words(ib, m, state)?.is_some()) {
             continue;
@@ -1324,7 +1329,7 @@ fn whose(
         };
         return Ok((word, (String::new(), e.sender.clone())));
     };
-    let (hop, first_sender) = hops(ib, m.id)?;
+    let (hop, first_sender) = hops(ib, m)?;
     if hop > 0 {
         return Ok(("", (String::new(), first_sender)));
     }

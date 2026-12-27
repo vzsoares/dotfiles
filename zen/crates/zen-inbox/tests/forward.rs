@@ -699,3 +699,20 @@ fn a_message_delivered_while_another_goes_out_is_not_forwarded() {
         },
     );
 }
+
+#[test]
+fn a_reused_message_id_does_not_make_the_users_words_a_copy() {
+    world(
+        "a_reused_message_id_does_not_make_the_users_words_a_copy",
+        |w| {
+            w.lost();
+            w.scan();
+            // state.db recreated: the copy's number now names the user's text.
+            w.message(101, "w1", "", "keep port B");
+            w.scan();
+            assert_eq!(w.sends().len(), 1, "{:?}", w.sends());
+            let user = w.entries().into_iter().find(|e| e.source_id == "101");
+            assert!(user.expect("entry").is_open());
+        },
+    );
+}
