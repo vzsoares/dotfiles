@@ -874,8 +874,8 @@ STATE = [
 def S(sid, name, tool="claude", status="idle", archived=0, agent="", cwd=""):
     return ins("sessions", id=sid, name=name, tool=tool, cwd=cwd, status=status, archived=archived,
                agent_session_id=agent, retired_agent_session_id="", released_agent_session_id="")
-def M(id, sid, body, sent=1794308400, delivered=0, dropped=0):
-    return ins("session_inbox", id=id, session_id=sid, sender_id="w1", sender_name="worker",
+def M(id, sid, body, sent=1794308400, delivered=0, dropped=0, by="w1"):
+    return ins("session_inbox", id=id, session_id=sid, sender_id=by, sender_name="worker",
                body=body, sent_at=sent, delivered_at=delivered, dropped_at=dropped)
 TRANSCRIPT = {"home/projects/-w-s1/a-s1.jsonl": json.dumps({"type":"user","timestamp":T1,
               "message":{"content":[{"type":"text","text":"[agent-manager] Message from worker: synthetic arrived"}]}})}
@@ -884,7 +884,7 @@ STATE += [S("s1","spec-s1",agent="a-s1",cwd="/w/s1"), S("s2","spec-s2",status="w
           M(21,"s1","synthetic arrived",dropped=1), M(22,"s1","synthetic vanished",dropped=1),
           M(23,"s2","synthetic waiting"), M(24,"gone","synthetic lost"), M(25,"s3","synthetic codex",dropped=1),
           M(26,"s1","delivered",delivered=1), M(27,"s1","pending",sent=1794311980),
-          M(28,"r1","routine result")]
+          M(28,"r1","routine result",by="s2")]
 for name, args in [("list",["list"]),("list-all",["list","--all"]),("list-json",["list","--json"]),
                    ("list-all-json",["list","--all","--json"]),("dismiss",["dismiss","1"]),("dismiss-json",["dismiss","1","--json"]),
                    ("dismiss-closed",["dismiss","2"]),("dismiss-missing",["dismiss","99"]),("dismiss-bad-id",["dismiss","x"]),

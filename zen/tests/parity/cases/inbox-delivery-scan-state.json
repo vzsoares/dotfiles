@@ -28,7 +28,7 @@
     "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (25, 's3', 'w1', 'worker', 'synthetic codex', 1794308400, 0, 1);",
     "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (26, 's1', 'w1', 'worker', 'delivered', 1794308400, 1, 0);",
     "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (27, 's1', 'w1', 'worker', 'pending', 1794311980, 0, 0);",
-    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (28, 'r1', 'w1', 'worker', 'routine result', 1794308400, 0, 0);"
+    "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at, dropped_at) VALUES (28, 'r1', 's2', 'worker', 'routine result', 1794308400, 0, 0);"
   ],
   "files": {
     "home/projects/-w-s1/a-s1.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-11-10T11:30:00+00:00\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"[agent-manager] Message from worker: synthetic arrived\"}]}}"

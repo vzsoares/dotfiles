@@ -557,16 +557,20 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
     `a`). A copy lost again goes to chief once (`forwarded again, ...`), then stays.
     With nobody live it waits for the next scan. A failed send stays open with the reason
     and is tried 3 times. An entry never tried and first seen over 24 h ago closes unsent.
-    A dated routine session keeps its own fallback to chief.
+    A dated routine session (`<name>-MMDD`) keeps its own fallback to chief for an agent's
+    message; the user's words, and what chief itself wrote, are not sent by it.
+    A message agent-manager has already dropped from its log cannot be told apart, so it
+    stays for the user, however old.
   - **The user's words** are never forwarded by themselves. Agent's means: the sender is a
     session in state.db that is no terminal, the message id is no answer, note reply or
-    chat zen-inbox recorded, and the text has no `[zen-inbox]` or cockpit header.
+    chat zen-inbox recorded, and the text has no `[zen-inbox]` or cockpit header (a return
+    notice: none anywhere in it).
     Anything else, a sender nobody knows included, is the user's. The panel says `<name>
     is closed, so your answer can't reach it`, names the receiver, and offers `f` forward
     and `x` dismiss; `r` only says so.
   - **One copy**: every send first claims the open entry (in `resolution`); a claim cut
-    off by a restart is checked against agent-manager's queue before anything is sent, and
-    after 6 h, when that can no longer be checked, the entry stays for the user.
+    off by a restart, and every send, is first checked against agent-manager's queue for a
+    copy already there (a timed-out send may have left one); a cut-off claim after 6 h, when that can no longer be checked, the entry stays for the user.
 - `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
   `false drop`, `lost`, `held: <why>`, `unverified: <why>`, `unknown`, exit 1),
   `dismiss <entry>`, `resend <entry>` (recipient if live, else its one live

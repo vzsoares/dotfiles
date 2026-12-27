@@ -487,6 +487,7 @@ pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
             && sessions
                 .get(&m.session_id)
                 .is_some_and(|s| s.archived && routine(s))
+            && falls_back(ib, m, &sessions)?
             && let Some(e) = entries(
                 ib,
                 "source='am_inbox' AND source_id=? AND state='open'",
@@ -935,13 +936,53 @@ fn users_words(
         }
     }
     // A return notice quotes what came back, which may be the user's.
-    if m.notice && m.body.contains("[zen-inbox] ") {
+    let quoted = [
+        "[zen-inbox] ",
+        "(resent from the cockpit",
+        "(forwarded from the cockpit",
+    ];
+    if m.notice && quoted.iter().any(|q| m.body.contains(q)) {
         return Ok(Some("message"));
     }
     let agent = state
         .get(&m.sender_id)
         .is_some_and(|s| s.tool != "terminal");
     Ok((!agent).then_some("message"))
+}
+
+/// Whether a routine session's lost message takes its fallback to chief: an
+/// agent's own, not from chief and not already a copy.
+fn falls_back(ib: &Inbox, m: &Message, state: &HashMap<String, Session>) -> Result<bool> {
+    let chiefs = state
+        .get(&m.sender_id)
+        .is_some_and(|s| s.name == am::CHIEF_NAME);
+    Ok(!chiefs && hops(ib, m.id)?.0 == 0 && users_words(ib, m, state)?.is_none())
+}
+
+/// Closes an entry whose message was withdrawn or delivered since `rows` were
+/// read, and says which.
+fn settled(ib: &Inbox, e: &Entry) -> Result<Option<String>> {
+    let Ok(mid) = e.source_id.parse::<i64>() else {
+        return Ok(None);
+    };
+    if !["am_inbox", "status_poll"].contains(&e.source.as_str()) {
+        return Ok(None);
+    }
+    let row = State::open()
+        .ok()
+        .and_then(|st| st.rows(Some(mid)).ok()?.pop());
+    let Some(m) = row else {
+        return Ok(None);
+    };
+    if let Some(w) = m.withdrawn {
+        close_withdrawn(ib, w, &e.source, &e.source_id)?;
+        return Ok(Some(format!("{}{}", withdrawal(w).0, e.sender)));
+    }
+    if m.delivered && !m.dropped {
+        resolve(ib, "delivered_late", &e.source, &e.source_id)?;
+        return Ok(Some(format!("message {mid} was delivered meanwhile")));
+    }
+    Ok(None)
 }
 
 /// Writes `mark` and `reason` on an open entry still marked `was`; false when
@@ -983,46 +1024,51 @@ fn claim(ib: &Inbox, e: &Entry, tries: u32) -> Result<Option<String>> {
 /// The copy of message `source_id` that an earlier, unfinished send left in
 /// agent-manager's queue: (message id, recipient id). Only its first header
 /// counts: a copy of a copy quotes the older one.
-fn copy_of(rows: &[Message], source_id: &str) -> Option<(i64, String)> {
+fn copy_of<'a>(rows: &'a [Message], source_id: &str) -> Option<&'a Message> {
     let original: i64 = source_id.parse().ok()?;
-    rows.iter()
-        .filter(|m| m.id > original)
-        .find(|m| {
-            let Some((head, rest)) = m.body.split_once("message ") else {
-                return false;
-            };
-            let Some(after) = rest.strip_prefix(source_id) else {
-                return false;
-            };
-            (head.starts_with("(forwarded ") && after.starts_with(':'))
-                || (head.starts_with("(resent ")
-                    && (after.starts_with(" of ") || after.starts_with(", meant for ")))
-        })
-        .map(|m| (m.id, m.session_id.clone()))
+    rows.iter().filter(|m| m.id > original).find(|m| {
+        let Some((head, rest)) = m.body.split_once("message ") else {
+            return false;
+        };
+        let Some(after) = rest.strip_prefix(source_id) else {
+            return false;
+        };
+        (head.starts_with("(forwarded ") && after.starts_with(':'))
+            || (head.starts_with("(resent ")
+                && (after.starts_with(" of ") || after.starts_with(", meant for ")))
+    })
 }
 
-/// Closes an entry whose copy is already queued; true when it did. A claim
-/// cut off long ago cannot be checked, so it is never sent again by itself.
-fn already_sent(ib: &Inbox, e: &Entry, unmarked: bool) -> Result<Option<String>> {
+/// Closes an entry whose copy is already queued, and says so: a send that
+/// timed out or was cut off may have left. A claim cut off long ago cannot be
+/// checked, so it is never sent again by itself.
+fn already_sent(ib: &Inbox, e: &Entry) -> Result<Option<String>> {
     // Other sources' ids are not message numbers.
     if !["am_inbox", "status_poll"].contains(&e.source.as_str()) {
         return Ok(None);
     }
     let cut = claim_of(&e.resolution);
     let marked = cut.is_some() || e.resolution.starts_with(FAILED);
-    if !marked && !unmarked {
-        return Ok(None);
-    }
-    let rows = State::open().and_then(|st| st.rows(None).map_err(|x| x.to_string()));
-    let Ok(rows) = rows else {
+    let read = State::open().and_then(|st| {
+        let rows = st.rows(None).map_err(|x| x.to_string())?;
+        Ok((rows, st.sessions().map_err(|x| x.to_string())?))
+    });
+    let Ok((rows, sessions)) = read else {
         return Ok(marked.then(|| "could not check whether it already left".into()));
     };
-    if let Some((mid, to)) = copy_of(&rows, &e.source_id) {
-        close(
-            ib,
-            e.id,
-            &format!("forwarded: already sent to {to} as message {mid}"),
-        )?;
+    if let Some(copy) = copy_of(&rows, &e.source_id) {
+        let to = sessions
+            .get(&copy.session_id)
+            .map_or(copy.session_id.as_str(), |s| s.name.as_str());
+        let head = if copy.body.starts_with("(forwarded automatically") {
+            AUTO_FIRST
+        } else if copy.body.starts_with("(forwarded again") {
+            AUTO_SECOND
+        } else {
+            "forwarded, already sent"
+        };
+        let mid = copy.id;
+        close(ib, e.id, &format!("{head}: to {to} as message {mid}"))?;
         return Ok(Some(format!(
             "entry {} already left as message {mid}",
             e.id
@@ -1038,7 +1084,7 @@ fn already_sent(ib: &Inbox, e: &Entry, unmarked: bool) -> Result<Option<String>>
 
 /// A manual send's claim: an error when another one is running.
 fn claim_by_hand(ib: &Inbox, e: &Entry) -> Result<String> {
-    if let Some(why) = already_sent(ib, e, true)? {
+    if let Some(why) = already_sent(ib, e)? {
         return err(1, format!("{why}: nothing sent"));
     }
     match claim(ib, e, 0)? {
@@ -1092,7 +1138,9 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
         if e.body.is_empty()
             || m.delivered && !m.dropped
             || m.withdrawn.is_some()
-            || s.is_some_and(|s| !s.archived || routine(s))
+            || s.is_some_and(|s| {
+                !s.archived || routine(s) && falls_back(ib, m, state).unwrap_or(true)
+            })
             || e.resolution == STUCK
         {
             continue;
@@ -1137,7 +1185,10 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
             }
             continue;
         };
-        if !ib.send_hold(&target)?.is_empty() || already_sent(ib, &e, false)?.is_some() {
+        if !ib.send_hold(&target)?.is_empty()
+            || settled(ib, &e)?.is_some()
+            || already_sent(ib, &e)?.is_some()
+        {
             continue;
         }
         let Some(claim) = claim(ib, &e, tries)? else {
@@ -1157,14 +1208,7 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
             )
         };
         let text = forwarded(&e, how, &from);
-        ib.immediate(|ib| {
-            ib.exec(
-                "INSERT INTO send_log (target, at) VALUES (?1, ?2)",
-                params![target, stamp()],
-            )?;
-            Ok(())
-        })?;
-        let (ok, mid, error) = ib.am.send(&target, &text);
+        let (ok, mid, error) = send_paced(ib, &target, &text)?;
         if ok {
             let as_message = if mid.is_empty() {
                 String::new()
@@ -1189,6 +1233,19 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
     }
     Ok(())
 }
+/// One send counted against the target's pace. Not `Inbox::attempt`: a refusal
+/// stays on the entry itself, with no line of its own.
+fn send_paced(ib: &Inbox, target: &str, text: &str) -> Result<(bool, String, String)> {
+    ib.immediate(|ib| {
+        ib.exec(
+            "INSERT INTO send_log (target, at) VALUES (?1, ?2)",
+            params![target, stamp()],
+        )?;
+        Ok(())
+    })?;
+    Ok(ib.am.send(target, text))
+}
+
 const NOBODY: &str = "; nobody live to forward it to";
 
 /// An open entry whose recipient is closed, as the panel tells it.
@@ -1265,13 +1322,13 @@ fn whose(
         } else {
             "message"
         };
-        return Ok((word, (String::new(), String::new())));
+        return Ok((word, (String::new(), e.sender.clone())));
     };
-    let words = if hops(ib, m.id)?.0 > 0 {
-        ""
-    } else {
-        users_words(ib, m, state)?.unwrap_or("")
-    };
+    let (hop, first_sender) = hops(ib, m.id)?;
+    if hop > 0 {
+        return Ok(("", (String::new(), first_sender)));
+    }
+    let words = users_words(ib, m, state)?.unwrap_or("");
     Ok((words, (m.sender_id.clone(), m.sender_name.clone())))
 }
 
@@ -1288,53 +1345,24 @@ pub fn forward(ib: &Inbox, id: i64, expect: &str) -> Result<String> {
     let Some((target, name)) = info.to.filter(|(t, _)| t == expect) else {
         return err(1, "who would receive it changed: press f again");
     };
-    // Withdrawn or delivered since the last scan.
-    if let Ok(mid) = e.source_id.parse::<i64>()
-        && let Some(m) = State::open()
-            .ok()
-            .and_then(|st| st.rows(Some(mid)).ok()?.pop())
-    {
-        if let Some(w) = m.withdrawn {
-            close_withdrawn(ib, w, &e.source, &e.source_id)?;
-            return err(1, format!("{}{}: nothing sent", withdrawal(w).0, e.sender));
-        }
-        if m.delivered && !m.dropped {
-            resolve(ib, "delivered_late", &e.source, &e.source_id)?;
-            return err(
-                1,
-                format!("message {mid} was delivered meanwhile: nothing sent"),
-            );
-        }
+    if let Some(why) = settled(ib, &e)? {
+        return err(1, format!("{why}: nothing sent"));
     }
     let text = forwarded(
         &e,
         "forwarded from the cockpit, recipient closed",
         &e.sender,
     );
+    let hold = ib.send_hold(&target)?;
+    if !hold.is_empty() {
+        return err(3, format!("forward to {name}: {hold}"));
+    }
     let claim = claim_by_hand(ib, &e)?;
-    let attempt = ib.attempt(
-        &target,
-        &Outgoing {
-            name: &name,
-            body: &text,
-            key: format!("forward:{id}"),
-        },
-        || ib.am.send(&target, &text),
-    );
-    let sent = attempt.and_then(|(ok, mid, error, _)| {
-        if ok {
-            Ok(mid)
-        } else {
-            err(3, format!("forward to {name}: {error}"))
-        }
-    });
-    let mid = match sent {
-        Ok(mid) => mid,
-        Err(x) => {
-            mark(ib, &e, &claim, &e.resolution, &e.reason)?;
-            return Err(x);
-        }
-    };
+    let (ok, mid, error) = send_paced(ib, &target, &text)?;
+    if !ok {
+        mark(ib, &e, &claim, &e.resolution, &e.reason)?;
+        return err(3, format!("forward to {name}: {error}"));
+    }
     let as_message = if mid.is_empty() {
         String::new()
     } else {

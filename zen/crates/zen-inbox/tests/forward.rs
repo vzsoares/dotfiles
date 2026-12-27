@@ -12,6 +12,7 @@ use zen_inbox::delivery::{self, Entry};
 use zen_inbox::store::Inbox;
 
 /// `send` logs `<target> <text>` as one line and answers with a message id.
+/// `queue_then_fail` queues the copy and then reports a timeout.
 const AM: &str = r#"#!/bin/sh
 case "$1" in
 sessions) cat "$STUB/sessions.json" ;;
@@ -20,6 +21,15 @@ send)
   printf '%s %s\n' "$2" "$3" | tr '\n' ' ' >>"$STUB/sends"
   echo >>"$STUB/sends"
   if [ -f "$STUB/fail" ]; then echo "pane is wedged" >&2; exit 1; fi
+  if [ -f "$STUB/queue_then_fail" ]; then
+    rm "$STUB/queue_then_fail"
+    body=$(printf '%s' "$3" | sed "s/'/''/g")
+    sqlite3 "$STUB/state.db" "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at, delivered_at) VALUES (900, '$2', '', 'zen-inbox', '$body', 1, 1)"
+    echo "timed out" >&2; exit 1
+  fi
+  if [ -f "$STUB/withdraw" ]; then
+    sqlite3 "$STUB/state.db" "UPDATE session_inbox SET delivered_at = 1 WHERE id = 2"
+  fi
   n=$(wc -l <"$STUB/sends" | tr -d ' ')
   echo "{\"message_id\": $((100 + n))}" ;;
 esac
@@ -480,7 +490,7 @@ fn a_restart_in_the_middle_sends_no_second_copy() {
         assert!(w.sends().is_empty());
         assert_eq!(
             w.single().resolution,
-            "forwarded: already sent to b1 as message 55"
+            "forwarded, recipient closed: to boss as message 55"
         );
     });
 }
@@ -541,6 +551,151 @@ fn an_old_open_entry_closes_with_a_word_and_the_users_stays() {
                 of("1").resolution,
                 "closed: recipient gone, over a day old, not forwarded"
             );
+        },
+    );
+}
+
+#[test]
+fn a_routine_sessions_fallback_leaves_the_users_words_and_chiefs_own() {
+    world(
+        "a_routine_sessions_fallback_leaves_the_users_words_and_chiefs_own",
+        |w| {
+            w.session("p1", "peer", false, "");
+            w.session("c1", "chief", false, "");
+            w.session("o1", "orchestrator", false, "");
+            w.session("r1", "morning-1226", true, "");
+            w.message(1, "r1", "p1", "an agent's");
+            w.message(2, "r1", "", "[zen-inbox] Answers to your decisions:\n7.1 b");
+            w.message(3, "r1", "c1", "from chief");
+            w.live(EVERYONE);
+            w.scan();
+            w.scan();
+            let sends = w.sends();
+            assert_eq!(w.targets(), ["c1", "o1"], "{sends:?}");
+            assert!(sends[0].contains("an agent's"), "{sends:?}");
+            assert!(sends[1].contains("from chief"), "{sends:?}");
+            let user = w.entries().into_iter().find(|e| e.source_id == "2");
+            assert!(user.expect("entry").is_open());
+        },
+    );
+}
+
+#[test]
+fn a_send_that_timed_out_after_queueing_is_not_sent_again() {
+    world(
+        "a_send_that_timed_out_after_queueing_is_not_sent_again",
+        |w| {
+            w.lost();
+            w.live(NOBODY_LIVE);
+            w.scan();
+            w.live(EVERYONE);
+            fs::write(w.path("queue_then_fail"), "").expect("flag");
+            let id = w.single().id;
+            assert!(delivery::forward(&w.inbox(), id, "b1").is_err());
+            // No refusal line beside the entry.
+            assert_eq!(w.entries().len(), 1);
+            w.scan();
+            assert_eq!(w.sends().len(), 1, "{:?}", w.sends());
+            assert_eq!(
+                w.single().resolution,
+                "forwarded, already sent: to boss as message 900"
+            );
+        },
+    );
+}
+
+#[test]
+fn a_return_notice_quoting_a_cockpit_resend_stays() {
+    world("a_return_notice_quoting_a_cockpit_resend_stays", |w| {
+        w.lost();
+        w.state()
+            .execute_batch(
+                "ALTER TABLE session_inbox ADD COLUMN cancelled_at INTEGER DEFAULT 0; \
+                 ALTER TABLE session_inbox ADD COLUMN auto INTEGER DEFAULT 0; \
+                 ALTER TABLE session_inbox ADD COLUMN fingerprint TEXT DEFAULT ''; \
+                 UPDATE session_inbox SET auto = 1, fingerprint = 'bounce c 1', \
+                 body = 'Returned: (resent from the cockpit: peer''s message 9 of 10:00) use port B'",
+            )
+            .expect("notice");
+        w.scan();
+        assert!(w.sends().is_empty(), "{:?}", w.sends());
+        assert!(w.single().is_open());
+    });
+}
+
+#[test]
+fn forward_never_offers_the_first_sender_of_a_copy_or_of_a_pruned_message() {
+    world(
+        "forward_never_offers_the_first_sender_of_a_copy_or_of_a_pruned_message",
+        |w| {
+            w.session("o1", "orchestrator", false, "");
+            w.session("b1", "boss", false, "");
+            w.session("w1", "spec-w1", true, "b1");
+            w.message(1, "w1", "o1", "do it");
+            w.state()
+                .execute("UPDATE session_inbox SET sender_name = 'orchestrator'", [])
+                .expect("name");
+            w.live(EVERYONE);
+            w.scan();
+            w.state()
+                .execute("UPDATE sessions SET archived = 1 WHERE id = 'b1'", [])
+                .expect("archive");
+            w.live(&[("o1", "orchestrator")]);
+            let copy = w.sends()[0].clone();
+            w.message(101, "b1", "", copy.strip_prefix("b1 ").expect("to boss"));
+            w.scan();
+            let es: Vec<_> = w.entries().into_iter().filter(Entry::is_open).collect();
+            let shut = delivery::shut(&w.inbox(), &es).expect("shut");
+            assert_eq!(shut.get(&es[0].id).expect("shut").to, None);
+            // The row is gone: the entry's own sender is left out by name.
+            w.state()
+                .execute("DELETE FROM session_inbox", [])
+                .expect("prune");
+            w.sql("UPDATE delivery_log SET sender = 'orchestrator' WHERE source_id = '101'");
+            let shut = delivery::shut(&w.inbox(), &es[..]).expect("shut");
+            assert_eq!(shut.get(&es[0].id).expect("shut").words, "message");
+        },
+    );
+}
+
+#[test]
+fn a_copy_found_after_a_restart_still_counts_as_one_forward() {
+    world(
+        "a_copy_found_after_a_restart_still_counts_as_one_forward",
+        |w| {
+            w.lost();
+            w.scan();
+            let copy = w.sends()[0].clone();
+            w.message(101, "b1", "", copy.strip_prefix("b1 ").expect("to boss"));
+            w.sql(
+                "UPDATE delivery_log SET state = 'open', resolution = 'failed 1', closed_at = ''",
+            );
+            w.scan();
+            let first = w.entries().into_iter().find(|e| e.source_id == "1");
+            assert_eq!(
+                first.expect("entry").resolution,
+                "forwarded, recipient closed: to boss as message 101"
+            );
+            w.state()
+                .execute("UPDATE sessions SET archived = 1 WHERE id = 'b1'", [])
+                .expect("archive");
+            w.live(&[("c1", "chief")]);
+            w.scan();
+            assert_eq!(w.targets(), ["b1", "c1"]);
+        },
+    );
+}
+
+#[test]
+fn a_message_delivered_while_another_goes_out_is_not_forwarded() {
+    world(
+        "a_message_delivered_while_another_goes_out_is_not_forwarded",
+        |w| {
+            w.lost();
+            w.message(2, "w1", "p1", "second");
+            fs::write(w.path("withdraw"), "").expect("flag");
+            w.scan();
+            assert_eq!(w.sends().len(), 1, "{:?}", w.sends());
         },
     );
 }
