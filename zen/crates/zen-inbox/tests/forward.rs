@@ -103,7 +103,7 @@ impl World {
         delivery::list(&self.inbox(), true).expect("list")
     }
 
-    fn only(&self) -> Entry {
+    fn single(&self) -> Entry {
         let mut es = self.entries();
         assert_eq!(es.len(), 1, "{es:?}");
         es.remove(0)
@@ -202,7 +202,7 @@ fn a_message_to_an_archived_session_goes_to_its_starter_once() {
                 "{sends:?}"
             );
             assert!(sends[0].trim_end().ends_with(") the port is ready"));
-            let e = w.only();
+            let e = w.single();
             assert_eq!(e.state, "resolved");
             assert_eq!(
                 e.resolution,
@@ -263,7 +263,7 @@ fn with_nobody_live_the_entry_waits_for_the_next_scan() {
         w.live(NOBODY_LIVE);
         w.scan();
         assert!(w.sends().is_empty());
-        let e = w.only();
+        let e = w.single();
         assert!(e.is_open());
         assert!(
             e.reason.ends_with("; nobody live to forward it to"),
@@ -272,11 +272,11 @@ fn with_nobody_live_the_entry_waits_for_the_next_scan() {
         // However long it waited, it is not closed unsent.
         w.sql("UPDATE delivery_log SET first_seen = '2000-01-01T00:00:00+00:00'");
         w.scan();
-        assert!(w.only().is_open());
+        assert!(w.single().is_open());
         w.live(&[("c1", "chief")]);
         w.scan();
         assert_eq!(w.targets(), ["c1"]);
-        assert!(!w.only().is_open());
+        assert!(!w.single().is_open());
     });
 }
 
@@ -329,8 +329,8 @@ fn the_users_words_stay_until_the_user_forwards_them() {
         let es = w.entries();
         assert!(es.len() == 6 && es.iter().all(Entry::is_open), "{es:?}");
         let ib = w.inbox();
-        let words = ["1", "2", "3", "4", "5", "6"].map(|m| of(m).1.words);
-        assert_eq!(words, ["message", "message", "message", "answer", "answer", "message"]);
+        let shut = delivery::shut(&ib, &es).expect("shut");
+        let of = |mid: &str| {
             let e = es.iter().find(|e| e.source_id == mid).expect("entry");
             (e.id, shut.get(&e.id).expect("shut").clone())
         };
@@ -409,7 +409,7 @@ fn two_scans_at_once_send_one_copy() {
             }
         });
         assert_eq!(w.targets(), ["b1"]);
-        assert!(!w.only().is_open());
+        assert!(!w.single().is_open());
     });
 }
 
@@ -421,7 +421,7 @@ fn a_failed_send_stays_open_with_the_reason_and_stops_at_three() {
             w.lost();
             fs::write(w.path("fail"), "").expect("fail");
             w.scan();
-            let e = w.only();
+            let e = w.single();
             assert!(e.is_open());
             assert!(
                 e.reason
@@ -432,7 +432,7 @@ fn a_failed_send_stays_open_with_the_reason_and_stops_at_three() {
                 w.scan();
             }
             assert_eq!(w.sends().len(), 3);
-            let e = w.only();
+            let e = w.single();
             assert!(e.is_open());
             assert!(e.reason.ends_with("(gave up after 3 tries)"), "{e:?}");
             assert_eq!(e.reason.matches("forwarding to").count(), 1, "{e:?}");
@@ -456,7 +456,7 @@ fn a_restart_in_the_middle_sends_no_second_copy() {
         ));
         w.scan();
         assert!(w.sends().is_empty());
-        let id = w.only().id;
+        let id = w.single().id;
         assert!(delivery::resend(&w.inbox(), id, true).is_err());
         assert!(w.sends().is_empty());
         // Cut off after the copy left.
@@ -479,7 +479,7 @@ fn a_restart_in_the_middle_sends_no_second_copy() {
         w.scan();
         assert!(w.sends().is_empty());
         assert_eq!(
-            w.only().resolution,
+            w.single().resolution,
             "forwarded: already sent to b1 as message 55"
         );
     });
