@@ -81,7 +81,7 @@ impl App {
     pub(super) fn sync_delivery(&mut self, moved: bool) {
         match self.scr {
             Screen::Delivery => {}
-            Screen::DeliveryEntry => return,
+            Screen::DeliveryEntry | Screen::ToChiefConfirm => return,
             _ => {
                 self.dl_sel = None;
                 return;
@@ -103,6 +103,56 @@ impl App {
         self.dl_sel = chosen;
         if let Some(at) = chosen.and_then(|(id, _)| find(self, id)) {
             self.cursor = at;
+        }
+    }
+
+    /// How many messages wait lost, as words; "" for none.
+    pub(super) fn lost_words(&self) -> String {
+        match self
+            .open_delivery()
+            .iter()
+            .filter(|e| e.kind == "lost")
+            .count()
+        {
+            0 => String::new(),
+            n => plural(n, "lost message"),
+        }
+    }
+
+    /// What y does on the confirm R opens, then the message itself.
+    pub(super) fn to_chief_text(&self) -> (String, String) {
+        let Some((e, _)) = &self.dl_ask else {
+            return Default::default();
+        };
+        let to = e.recipient();
+        let what = if e.kind == "held" {
+            format!(
+                "Takes message {} from {} back from {to}, sends it to chief and tells {}. If nanduti \
+                 already started typing it, nothing is sent.",
+                e.source_id, e.sender, e.sender
+            )
+        } else {
+            format!(
+                "Sends chief a copy of the message from {} to {to}. If it is still queued for {to}, it \
+                 is taken back first.",
+                e.sender
+            )
+        };
+        (
+            format!("{what} Press y to send; any other key goes back."),
+            e.body.clone(),
+        )
+    }
+
+    pub(super) fn key_to_chief(&mut self, k: &str) {
+        let Some((e, from)) = self.dl_ask.take() else {
+            self.scr = Screen::Delivery;
+            return;
+        };
+        self.scr = from;
+        self.scroll = 0;
+        if k == "y" {
+            self.act(&e, Act::ToChief);
         }
     }
 
@@ -250,7 +300,14 @@ impl App {
                     self.say(why, false);
                     return;
                 }
-                self.act(&e, if k == "R" { Act::ToChief } else { Act::Resend });
+                if k == "R" {
+                    self.dl_ask = Some((e, self.scr));
+                    self.scr = Screen::ToChiefConfirm;
+                    self.scroll = 0;
+                    self.hush();
+                } else {
+                    self.act(&e, Act::Resend);
+                }
             }
             "f" => {
                 let Some(e) = self.cursor_entry().filter(Entry::is_open) else {

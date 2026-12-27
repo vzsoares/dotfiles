@@ -92,6 +92,9 @@ pub(crate) struct World {
     chief_status: String,
     limit: usize,
     busy: usize,
+    /// `take_back` fails with this.
+    keeps_queued: Option<zen_inbox::am::Kept>,
+    taken_back: Vec<i64>,
     /// `configure` fails with this, or with `keeps` reports success unapplied.
     refuses: String,
     keeps: bool,
@@ -138,6 +141,14 @@ impl Client for Fake {
     }
     fn message_status(&self, _: &str) -> (String, String) {
         Default::default()
+    }
+    fn take_back(&self, mid: i64) -> std::result::Result<(), zen_inbox::am::Kept> {
+        let mut w = self.w();
+        if let Some(k) = &w.keeps_queued {
+            return Err(k.clone());
+        }
+        w.taken_back.push(mid);
+        Ok(())
     }
     fn followup(&self, _: &str) -> String {
         String::new()

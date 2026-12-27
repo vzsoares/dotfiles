@@ -12,6 +12,8 @@ use zen_inbox::delivery::{self, Entry};
 use zen_inbox::store::Inbox;
 
 /// `send` logs `<target> <text>` as one line and answers with a message id.
+/// `cancel-message` withdraws as a caller outside every session does; `cancel`
+/// holds the refusal it prints instead.
 /// `queue_then_fail` queues the copy and then reports a timeout.
 const AM: &str = r#"#!/bin/sh
 case "$1" in
@@ -32,6 +34,12 @@ send)
   fi
   n=$(wc -l <"$STUB/sends" | tr -d ' ')
   echo "{\"message_id\": $((100 + n))}" ;;
+cancel-message)
+  echo "$2" >>"$STUB/cancels"
+  [ -f "$STUB/cancel_hits" ] && sqlite3 "$STUB/state.db" "$(cat "$STUB/cancel_hits")"
+  if [ -f "$STUB/cancel" ]; then cat "$STUB/cancel" >&2; exit 1; fi
+  sqlite3 "$STUB/state.db" "UPDATE session_inbox SET cancelled_at = strftime('%s', 'now'), delivered_at = strftime('%s', 'now'), taken_back = 1 WHERE id = $2 AND delivered_at = 0"
+  echo "{\"message_id\": $2}" ;;
 esac
 "#;
 
@@ -127,6 +135,25 @@ impl World {
             .collect()
     }
 
+    fn cancels(&self) -> String {
+        fs::read_to_string(self.path("cancels")).unwrap_or_default()
+    }
+
+    /// `peer` wrote to `w1`, which runs and is busy.
+    fn held(&self) -> Entry {
+        self.session("p1", "peer", false, "");
+        self.session("w1", "spec-w1", false, "");
+        self.state()
+            .execute("UPDATE sessions SET status = 'working'", [])
+            .expect("busy");
+        self.message(1, "w1", "p1", "use port B");
+        self.live(&[("p1", "peer"), ("w1", "spec-w1"), ("c1", "chief")]);
+        self.scan();
+        let e = self.single();
+        assert_eq!((e.kind.as_str(), e.is_open()), ("held", true));
+        e
+    }
+
     fn targets(&self) -> Vec<String> {
         self.sends()
             .iter()
@@ -168,7 +195,8 @@ fn world(test: &str, body: impl FnOnce(World)) {
                  spawned_by TEXT DEFAULT ''); \
                  CREATE TABLE session_inbox (id INTEGER PRIMARY KEY, session_id TEXT, sender_id TEXT, \
                  sender_name TEXT, body TEXT, sent_at INTEGER, delivered_at INTEGER DEFAULT 0, \
-                 dropped_at INTEGER DEFAULT 0);",
+                 dropped_at INTEGER DEFAULT 0, cancelled_at INTEGER DEFAULT 0, \
+                 taken_back INTEGER DEFAULT 0);",
             )
         })
         .expect("schema");
@@ -323,8 +351,7 @@ fn the_users_words_stay_until_the_user_forwards_them() {
         );
         w.state()
             .execute_batch(
-                "ALTER TABLE session_inbox ADD COLUMN cancelled_at INTEGER DEFAULT 0; \
-                 ALTER TABLE session_inbox ADD COLUMN auto INTEGER DEFAULT 0; \
+                "ALTER TABLE session_inbox ADD COLUMN auto INTEGER DEFAULT 0; \
                  ALTER TABLE session_inbox ADD COLUMN fingerprint TEXT DEFAULT ''; \
                  UPDATE session_inbox SET auto = 1, fingerprint = 'bounce c 1' WHERE id = 6",
             )
@@ -610,8 +637,7 @@ fn a_return_notice_quoting_a_cockpit_resend_stays() {
         w.lost();
         w.state()
             .execute_batch(
-                "ALTER TABLE session_inbox ADD COLUMN cancelled_at INTEGER DEFAULT 0; \
-                 ALTER TABLE session_inbox ADD COLUMN auto INTEGER DEFAULT 0; \
+                "ALTER TABLE session_inbox ADD COLUMN auto INTEGER DEFAULT 0; \
                  ALTER TABLE session_inbox ADD COLUMN fingerprint TEXT DEFAULT ''; \
                  UPDATE session_inbox SET auto = 1, fingerprint = 'bounce c 1', \
                  body = 'Returned: (resent from the cockpit: peer''s message 9 of 10:00) use port B'",
@@ -667,9 +693,7 @@ fn a_copy_found_after_a_restart_still_counts_as_one_forward() {
             w.scan();
             let copy = w.sends()[0].clone();
             w.message(101, "b1", "", copy.strip_prefix("b1 ").expect("to boss"));
-            w.sql(
-                "UPDATE delivery_log SET state = 'open', resolution = 'failed 1', closed_at = ''",
-            );
+            w.sql("UPDATE delivery_log SET state = 'open', resolution = 'taken 1', closed_at = ''");
             w.scan();
             let first = w.entries().into_iter().find(|e| e.source_id == "1");
             assert_eq!(
@@ -713,6 +737,185 @@ fn a_reused_message_id_does_not_make_the_users_words_a_copy() {
             assert_eq!(w.sends().len(), 1, "{:?}", w.sends());
             let user = w.entries().into_iter().find(|e| e.source_id == "101");
             assert!(user.expect("entry").is_open());
+        },
+    );
+}
+
+const OLD: &str =
+    "agent-manager: not inside an Agent Manager session or terminal (this process ...)";
+
+#[test]
+fn a_queued_message_is_taken_back_then_sent_to_chief_and_its_sender_told() {
+    world(
+        "a_queued_message_is_taken_back_then_sent_to_chief_and_its_sender_told",
+        |w| {
+            let e = w.held();
+            let ib = w.inbox();
+            let refused = delivery::resend(&ib, e.id, false).expect_err("still queued");
+            assert!(refused.msg.contains("R in the panel takes it back"));
+            assert_eq!((w.cancels().as_str(), w.sends().len()), ("", 0));
+            let (_, text) = delivery::resend(&ib, e.id, true).expect("take back");
+            assert_eq!(
+                text,
+                "took message 1 back from spec-w1 and sent it to chief as message 101; told peer"
+            );
+            assert_eq!(w.cancels(), "1\n");
+            let sends = w.sends();
+            assert_eq!(w.targets(), ["c1", "p1"]);
+            assert!(sends[0].trim_end().ends_with("use port B"), "{sends:?}");
+            assert!(
+                sends[1].contains(
+                    "The user took back your message 1 to spec-w1 before it was typed in \
+                     and sent it to chief as message 101"
+                ),
+                "{sends:?}"
+            );
+            w.scan();
+            let e = w.single();
+            assert!(!e.is_open());
+            assert_eq!(
+                e.resolution,
+                "taken back from spec-w1, sent to chief as message 101"
+            );
+            assert!(delivery::resend(&ib, e.id, true).is_err());
+            assert_eq!(w.sends().len(), 2);
+        },
+    );
+}
+
+#[test]
+fn a_message_that_cannot_be_taken_back_is_not_copied() {
+    world("a_message_that_cannot_be_taken_back_is_not_copied", |w| {
+        let e = w.held();
+        let ib = w.inbox();
+        for (says, shown) in [
+            (
+                "agent-manager: message 1 is already being typed in, so it cannot be cancelled",
+                "already started typing message 1 into spec-w1",
+            ),
+            (OLD, "the running nanduti is too old to take message 1 back"),
+            (
+                "agent-manager: message 1 was not sent by this session, or has aged out of the log",
+                "runs inside a nanduti session",
+            ),
+        ] {
+            fs::write(w.path("cancel"), says).expect("refusal");
+            let refused = delivery::resend(&ib, e.id, true).expect_err("kept");
+            assert!(refused.msg.contains(shown), "{}", refused.msg);
+            assert!(refused.msg.ends_with("nothing sent"), "{}", refused.msg);
+            assert!(w.single().is_open());
+        }
+        // The desk cockpit is a session to an older nanduti.
+        w.state()
+            .execute("ALTER TABLE session_inbox DROP COLUMN taken_back", [])
+            .expect("older schema");
+        let refused = delivery::resend(&ib, e.id, true).expect_err("kept");
+        assert!(refused.msg.contains("too old"), "{}", refused.msg);
+        // Typed in while the take-back ran.
+        fs::write(
+            w.path("cancel_hits"),
+            "UPDATE session_inbox SET delivered_at = 5 WHERE id = 1",
+        )
+        .expect("race");
+        let refused = delivery::resend(&ib, e.id, true).expect_err("delivered");
+        assert_eq!(
+            refused.msg,
+            "message 1 was delivered meanwhile: nothing sent"
+        );
+        assert!(w.sends().is_empty(), "{:?}", w.sends());
+        assert_eq!(w.single().resolution, "delivered_late");
+    });
+}
+
+#[test]
+fn a_message_queued_for_chief_is_not_moved_to_chief() {
+    world("a_message_queued_for_chief_is_not_moved_to_chief", |w| {
+        w.session("c1", "chief", false, "");
+        w.session("p1", "peer", false, "");
+        w.message(1, "c1", "p1", "for chief");
+        w.live(EVERYONE);
+        w.scan();
+        let refused = delivery::resend(&w.inbox(), w.single().id, true).expect_err("for chief");
+        assert_eq!(
+            refused.msg,
+            "message 1 already waits for chief: nothing sent"
+        );
+        assert_eq!((w.cancels().as_str(), w.sends().len()), ("", 0));
+    });
+}
+
+#[test]
+fn a_message_taken_back_whose_copy_failed_stays_and_can_be_sent() {
+    world(
+        "a_message_taken_back_whose_copy_failed_stays_and_can_be_sent",
+        |w| {
+            let e = w.held();
+            let ib = w.inbox();
+            fs::write(w.path("fail"), "").expect("fail");
+            assert!(delivery::resend(&ib, e.id, true).is_err());
+            w.scan();
+            let lost = w.single();
+            assert!(lost.is_open());
+            assert_eq!(lost.kind, "lost");
+            assert_eq!(
+                lost.reason,
+                "taken back from spec-w1; its copy was not sent"
+            );
+            fs::remove_file(w.path("fail")).expect("mend");
+            // To the recipient too: the original can no longer arrive.
+            delivery::resend(&ib, e.id, false).expect("resend");
+            assert_eq!(w.targets(), ["c1", "w1"]);
+            assert_eq!(w.cancels(), "1\n");
+            assert!(!w.single().is_open());
+        },
+    );
+}
+
+#[test]
+fn a_take_back_that_failed_after_it_worked_still_sends_one_copy() {
+    world(
+        "a_take_back_that_failed_after_it_worked_still_sends_one_copy",
+        |w| {
+            let e = w.held();
+            fs::write(w.path("cancel"), "connection reset").expect("refusal");
+            fs::write(
+                w.path("cancel_hits"),
+                "UPDATE session_inbox SET delivered_at = 5, cancelled_at = 5, taken_back = 1 WHERE id = 1",
+            )
+            .expect("race");
+            delivery::resend(&w.inbox(), e.id, true).expect("take back");
+            assert_eq!(w.targets(), ["c1", "p1"]);
+        },
+    );
+}
+
+#[test]
+fn a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it() {
+    world(
+        "a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it",
+        |w| {
+            w.lost();
+            fs::write(w.path("cancel"), OLD).expect("old nanduti");
+            w.scan();
+            w.scan();
+            assert!(w.sends().is_empty());
+            let e = w.single();
+            assert!(e.is_open());
+            assert_eq!(e.reason.matches("not forwarded").count(), 1, "{e:?}");
+            assert!(e.reason.contains("nanduti is too old"), "{e:?}");
+            fs::remove_file(w.path("cancel")).expect("new nanduti");
+            w.scan();
+            assert_eq!(w.targets(), ["b1"]);
+            let left: i64 = w
+                .state()
+                .query_row(
+                    "SELECT COUNT(*) FROM session_inbox WHERE delivered_at = 0",
+                    [],
+                    |r| r.get(0),
+                )
+                .expect("count");
+            assert_eq!(left, 0);
+            assert!(!w.single().is_open());
         },
     );
 }

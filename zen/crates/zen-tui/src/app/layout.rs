@@ -411,6 +411,7 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("?", "help"),
         ],
         Screen::YoloConfirm => &[("y", "enable"), ("n/esc", "back")],
+        Screen::ToChiefConfirm => &[("y", "send"), ("n/esc", "back")],
         Screen::Model => &[("ctrl+d", "save"), ("esc", "cancel")],
         Screen::Effort => &[
             ("↑↓", "move"),
@@ -770,10 +771,10 @@ fn help_text(s: Screen) -> &'static str {
             "enter marks this note read and goes back; m toggles read or unread; opening it does not mark it. f writes a reply to the sender (as many as you like) and marks it read. T moves it to another task. J/K scroll the text. y then a number copies that code block."
         }
         Screen::Delivery => {
-            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead, after a y, and takes a queued one back first; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
         }
         Screen::DeliveryEntry => {
-            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead; a message still queued is not sent again. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
+            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead, after a y: a message still queued is taken back first and its sender is told. r leaves a queued one alone. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
         }
         // ? is a character in the text boxes and "no" on the confirm screens.
         _ => "",

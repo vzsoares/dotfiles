@@ -563,7 +563,10 @@ impl App {
 
     fn inbox_label(&self) -> String {
         match self.inbox_count() {
-            (0, 0) => "Inbox · all clear".into(),
+            (0, 0) => match self.lost_words() {
+                lost if lost.is_empty() => "Inbox · all clear".into(),
+                lost => format!("Inbox · {lost}"),
+            },
             (d, n) => format!("Inbox · {} · {}", plural(d, "decision"), plural(n, "note")),
         }
     }

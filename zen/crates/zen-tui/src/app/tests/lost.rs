@@ -108,6 +108,9 @@ fn a_closed_recipients_message_names_who_gets_it_and_leaves_once() {
         state(&path);
         let mut d = Drv::new(&format!("shut-{w}"), "", w, h, &user());
         d.pass(120);
+        d.shows("cockpit · 1 lost message");
+        d.shows("Inbox · 1 lost message");
+        d.hides("all clear");
         d.focus_on("Delivery");
         d.keys(&["enter"]);
         d.shows("spec-1437 is closed");

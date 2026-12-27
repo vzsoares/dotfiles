@@ -68,6 +68,7 @@ pub(crate) enum Screen {
     Agents,
     Yolo,
     YoloConfirm,
+    ToChiefConfirm,
     Model,
     Effort,
     SwitchTools,
@@ -623,6 +624,8 @@ pub(crate) struct App {
     /// The message the Delivery cursor is on, and whether it was open when
     /// chosen: rows leave by themselves, so a row number is not enough.
     dl_sel: Option<(i64, bool)>,
+    /// The entry R asked about, and the screen it was pressed on.
+    dl_ask: Option<(Entry, Screen)>,
     dl_why: String,
     dl_scanning: bool,
     dl_at: Option<Now>,
@@ -797,6 +800,7 @@ impl App {
             nagged: HashSet::new(),
             thread: ThreadView::default(),
             dl_all: false,
+            dl_ask: None,
             dl_entry: 0,
             dl_sel: None,
             dl_why: String::new(),
@@ -1693,6 +1697,7 @@ impl App {
         match self.scr {
             Screen::Confirm => return self.key_confirm(&name),
             Screen::YoloConfirm => return self.key_yolo_confirm(&name),
+            Screen::ToChiefConfirm => return self.key_to_chief(&name),
             _ => {}
         }
         self.copied.clear();

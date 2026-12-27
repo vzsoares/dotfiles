@@ -193,7 +193,10 @@ impl App {
             parts.push(format!("{} held", self.snap.held.len()));
         }
         if parts.len() == 1 && self.inbox_count() == (0, 0) {
-            parts.push("all clear".into());
+            parts.push(match self.lost_words() {
+                lost if lost.is_empty() => "all clear".into(),
+                lost => lost,
+            });
         }
         (clip(&parts.join(" · "), self.w), BOLD)
     }
@@ -246,6 +249,17 @@ impl App {
                 Frame {
                     top: vec![raw(format!("Enable YOLO for {}?", self.target_name()))],
                     body: self.wrapped(&text),
+                    ..Frame::default()
+                }
+            }
+            Screen::ToChiefConfirm => {
+                let (what, body) = self.to_chief_text();
+                let mut text = self.wrapped(&what);
+                text.push(L::default());
+                text.extend(lines(wrap_rest(&body, self.w, "", ""), FAINT));
+                Frame {
+                    top: vec![heading("Send this message to chief?")],
+                    body: text,
                     ..Frame::default()
                 }
             }

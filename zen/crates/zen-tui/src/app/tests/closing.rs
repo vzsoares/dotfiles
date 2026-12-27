@@ -1,6 +1,7 @@
 //! Entries that close by themselves while the user is on them.
 
 use super::*;
+use zen_inbox::am::Kept;
 
 /// Messages 1 and 2, `orchestrator` to `spec-s1`, queued ten minutes before
 /// [`NOW`]; message 1 is the bottom row.
@@ -203,17 +204,39 @@ fn a_closed_row_or_entry_offers_no_dead_key() {
 }
 
 #[test]
-fn r_on_a_message_still_queued_sends_nothing_and_says_why() {
-    let Some(state) = child("r_on_a_message_still_queued_sends_nothing_and_says_why") else {
+fn r_leaves_a_queued_message_alone_and_capital_r_takes_it_back() {
+    let Some(state) = child("r_leaves_a_queued_message_alone_and_capital_r_takes_it_back") else {
         return;
     };
     let mut d = on_message_one("queued");
-    for key in ["r", "R"] {
-        d.key(key);
-        d.shows("message 1 is still queued for spec-s1");
-        d.shows("it arrives when spec-s1 is free; only orchestrator can withdraw it");
+    d.key("r");
+    d.shows("message 1 is still queued for spec-s1");
+    d.shows("R in the panel takes it back and sends it to chief");
+    sent_nothing(&d);
+    // Nothing happens before y.
+    for back in ["n", "esc", "R"] {
+        d.key("R");
+        d.shows("Send this message to chief?");
+        d.shows("Takes message 1 from orchestrator back from spec-s1");
+        d.shows("y send");
+        d.fits("confirm");
+        d.key(back);
+        d.hides("Send this message to chief?");
+        d.shows("Delivery · 2 open");
+        sent_nothing(&d);
+        assert!(d.fake.w().taken_back.is_empty(), "{back}");
+    }
+    for (kept, says) in [
+        (Kept::Typing, "nanduti already started typing message 1"),
+        (Kept::TooOld, "the running nanduti is too old"),
+    ] {
+        d.fake.w().keeps_queued = Some(kept);
+        d.keys(&["R", "y"]);
+        d.shows(says);
+        d.shows("nothing sent");
         sent_nothing(&d);
     }
+    d.fake.w().keeps_queued = None;
     // Typed in since: the key says so and the entry closes.
     let made = zen_flowdb::rusqlite::Connection::open(&state).and_then(|c| {
         c.execute_batch("UPDATE session_inbox SET delivered_at = 1796126400 WHERE id = 1")
@@ -223,4 +246,17 @@ fn r_on_a_message_still_queued_sends_nothing_and_says_why() {
     d.shows("message 1 was delivered to spec-s1 meanwhile: nothing sent");
     sent_nothing(&d);
     d.shows("delivered late");
+}
+
+#[test]
+fn a_message_taken_back_goes_to_chief_and_leaves_the_screen() {
+    if child("a_message_taken_back_goes_to_chief_and_leaves_the_screen").is_none() {
+        return;
+    }
+    let mut d = on_message_one("taken");
+    d.keys(&["enter", "R", "y"]);
+    d.shows("took message 1 back from spec-s1 and sent it to chief as message 42");
+    let w = d.fake.w();
+    assert_eq!(w.taken_back, [1]);
+    assert_eq!(w.sends[0].0, "c1", "{:?}", w.sends);
 }

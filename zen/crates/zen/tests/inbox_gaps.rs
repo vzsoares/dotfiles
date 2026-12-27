@@ -23,6 +23,9 @@ send)
   [ -f "$STUB/refuse" ] && { cat "$STUB/refuse"; exit 1; }
   echo '{"message_id":"m-1"}' ;;
 limits) cat "$STUB/limits" 2>/dev/null || exit 1 ;;
+cancel-message)
+  [ -f "$STUB/typing" ] && { echo "message $2 is already being typed in, so it cannot be cancelled" >&2; exit 1; }
+  echo "{}" ;;
 *) exit 1 ;;
 esac
 "#;
@@ -1871,8 +1874,14 @@ fn a_message_still_queued_is_never_sent_a_second_time() {
                a moment, or something on its screen (a typed draft) holds it; look at its screen; \
                nothing sent";
     refused(&s, &id, why);
+    fs::write(s.path("typing"), "").expect("typing");
     let out = s.run_at("s1", NOW, &["delivery", "resend", "--to-chief", &id]);
-    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(out.status.code(), Some(3));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("nanduti already started typing message 1 into spec-s1: nothing sent"),
+        "{err}"
+    );
     // Being typed in counts as queued still.
     state
         .execute_batch("ALTER TABLE session_inbox ADD COLUMN claimed_at INTEGER DEFAULT 0")

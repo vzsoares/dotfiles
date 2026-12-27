@@ -8,6 +8,8 @@
   "calls": [
     "agent-manager [sessions] [--json]",
     "agent-manager [sessions] [--json]",
+    "agent-manager [limits] [--json]",
+    "agent-manager [cancel-message] [28] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [send] [c1] [(resent from the cockpit: worker's message 28, meant for audit-1110 (r1), of 11:00) routine result] [--from] [zen-inbox] [--json]"
   ],
@@ -26,7 +28,7 @@
       "[3,\"held\",\"am_inbox\",\"23\",\"worker\",\"s2\",\"spec-s2\",\"synthetic waiting\",\"a dialog on screen\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]",
       "[4,\"lost\",\"am_inbox\",\"24\",\"worker\",\"gone\",\"\",\"synthetic lost\",\"undelivered; recipient session is gone\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]",
       "[5,\"unverified\",\"am_inbox\",\"25\",\"worker\",\"s3\",\"codex-worker\",\"synthetic codex\",\"dropped; recipient runs codex\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"open\",\"\",\"\"]",
-      "[6,\"lost\",\"am_inbox\",\"28\",\"worker\",\"r1\",\"audit-1110\",\"routine result\",\"undelivered; recipient is archived (routine session: falls back to chief)\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"resolved\",\"resent\",\"2026-11-10T12:00:00+00:00\"]"
+      "[6,\"lost\",\"am_inbox\",\"28\",\"worker\",\"r1\",\"audit-1110\",\"routine result\",\"undelivered; recipient is archived (routine session: falls back to chief)\",\"2026-11-10T11:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"2026-11-10T12:00:00+00:00\",\"resolved\",\"taken back from audit-1110, sent to chief as message m-9\",\"2026-11-10T12:00:00+00:00\"]"
     ],
     "note_grants": [],
     "note_replies": [],

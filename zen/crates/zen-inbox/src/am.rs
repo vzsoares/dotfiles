@@ -265,6 +265,41 @@ pub(crate) fn message_status(mid: &str) -> (String, String) {
     }
 }
 
+/// Why agent-manager did not withdraw a message.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kept {
+    /// The running nanduti lets only the sending session withdraw.
+    TooOld,
+    /// nanduti counts this process as a session, and not the sender.
+    Inside,
+    Typing,
+    /// It may still be withdrawn after this.
+    TimedOut,
+    Other(String),
+}
+
+pub(crate) fn take_back(mid: i64) -> Result<(), Kept> {
+    let mid = mid.to_string();
+    let out = match exec(&["agent-manager", "cancel-message", &mid, "--json"]) {
+        Ran::Done(out) if out.code == 0 => return Ok(()),
+        Ran::Done(out) => out,
+        Ran::TimedOut => return Err(Kept::TimedOut),
+        Ran::Missing => return Err(Kept::Other("agent-manager not found".into())),
+    };
+    let text = strip(&out.stderr);
+    Err(if text.contains("not inside an Agent Manager session") {
+        Kept::TooOld
+    } else if text.contains("was not sent by this session") {
+        Kept::Inside
+    } else if text.contains("already being typed in") {
+        Kept::Typing
+    } else if text.is_empty() {
+        Kept::Other(format!("agent-manager cancel-message exited {}", out.code))
+    } else {
+        Kept::Other(text.to_owned())
+    })
+}
+
 /// Whether a send error may pass on its own.
 pub fn transient(err: &str) -> bool {
     let l = err.to_lowercase();

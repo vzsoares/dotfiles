@@ -43,6 +43,8 @@ pub enum Withdrawn {
     Returned(DateTime<Utc>),
     /// The time is when the old one was cancelled, if it was.
     Replaced(Option<DateTime<Utc>>),
+    /// By a caller outside every session: the user.
+    TakenBack(DateTime<Utc>),
 }
 fn env_path(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
@@ -120,6 +122,16 @@ impl State {
         }
         Ok(Self { conn })
     }
+    /// Whether this nanduti lets the user take back another's message.
+    pub fn takes_back(&self) -> bool {
+        self.conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('session_inbox') WHERE name = 'taken_back')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(false)
+    }
     pub fn rows(&self, id: Option<i64>) -> rusqlite::Result<Vec<Message>> {
         // Older nanduti (and agent-manager) lack these columns.
         let has = |col: &str| -> rusqlite::Result<bool> {
@@ -139,6 +151,11 @@ impl State {
         } else {
             "0"
         };
+        let taken = if has("taken_back")? {
+            "m.taken_back"
+        } else {
+            "0"
+        };
         let (returned, notice) = if cancelled != "0" && has("auto")? && has("fingerprint")? {
             (
                 "m.cancelled_at > 0 AND EXISTS(SELECT 1 FROM session_inbox n WHERE n.session_id = m.sender_id \
@@ -151,7 +168,7 @@ impl State {
         };
         let mut stmt = self.conn.prepare(&format!(
             "SELECT m.id, m.session_id, m.sender_id, m.sender_name, m.body, m.sent_at, m.delivered_at, \
-             m.dropped_at, {cancelled}, {replaced}, {returned}, {notice} \
+             m.dropped_at, {cancelled}, {replaced}, {returned}, {notice}, {taken} \
              FROM session_inbox m WHERE (?1 IS NULL OR m.id = ?1) ORDER BY m.id"
         ))?;
         stmt.query_map([id], |r| {
@@ -165,6 +182,8 @@ impl State {
                 Some(Withdrawn::Replaced(at))
             } else if cancelled > 0 && r.get::<_, bool>(10)? {
                 Some(Withdrawn::Returned(timestamp(cancelled)))
+            } else if cancelled > 0 && r.get::<_, bool>(12)? {
+                Some(Withdrawn::TakenBack(timestamp(cancelled)))
             } else {
                 (cancelled > 0).then(|| Withdrawn::Cancelled(timestamp(cancelled)))
             };

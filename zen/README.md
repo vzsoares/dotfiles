@@ -319,7 +319,7 @@ Notes without a task sit in `No task`; `zen-inbox refile <note> <task|->` or `T`
 a note moves one in or out. `c` on a thread binds the message as `[#task title] …`
 and stores it in the `chats` table (schema v10). Every 15 s a pass sends what waits
 for a session that was down (see Waiting) and tracks the status of the undelivered chats.
-The top Inbox row is always shown (`Inbox · all clear` at zero); `enter` lists the unread notes and open decisions flat; finishing
+The top Inbox row is always shown (`Inbox · all clear` at zero, `Inbox · n lost messages` while a lost one is open); `enter` lists the unread notes and open decisions flat; finishing
 one opens the next. Expanded threads (`threads_open`) whose task has nothing left are dropped from the state file, except from an empty snapshot.
 
 ### Project tag
@@ -539,12 +539,20 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
 - **Withdrawn**: a message nanduti marks cancelled, replaced or returned to its sender
   closes its entry with that resolution and is never resent; `resend` reads it again
   right before sending.
-- **Still queued**: `resend` (`r` and `R`) sends nothing while the message is queued for a
-  session, since only its sender can withdraw it and a copy would arrive twice, and says
-  what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
+- **Still queued**: `R` (`resend --to-chief`, after a `y` in the panel) takes the message
+  back (`agent-manager cancel-message`), only then sends chief the copy, and tells an agent
+  that sent it in one line; the entry closes `taken back from <name>, sent to chief as
+  message <n>`. When nanduti already started typing it, is too old to take it back, or counts
+  the panel as another session (any but the verified desk cockpit and one outside every
+  session), nothing is sent and it says so. If the copy then fails to
+  leave, the entry stays open as `lost`, since it holds the only text. The automatic forward,
+  `f` and a resend to a live namesake take the original back the same way, so a restored
+  session does not get it again; with a nanduti too old for that the automatic forward waits.
+- `r` sends nothing while the message is queued for a session, since a copy would arrive
+  twice, and says what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
   running, dead or archived, never `finished` alone. An archived recipient counts
   (forward or dismiss); a dated routine session does not, nor does a `lost` entry sent to
-  chief or to the one live namesake of an archived recipient. An entry last seen `held` is not sent either with no
+  chief or to the one live namesake of an archived recipient. An entry last seen `held` is not sent by either key with no
   `state.db` or once its message is gone from the log; lost and dropped ones are. Delivered in the meantime, it sends nothing and closes
   the entry.
 - **Closed recipient**: archived or deleted in state.db, not live by id, and no single

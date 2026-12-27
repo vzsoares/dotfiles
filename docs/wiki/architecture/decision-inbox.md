@@ -646,15 +646,20 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   it say why. An opened entry that closes stays on screen.
 - **Cockpit**: a `Delivery · n open` row under Inbox while anything is open (red with a
   `lost`); its screen lists kind, sender → recipient, age, reason and a preview;
-  `enter` shows one, `R` resends (recipient if live, else its one live namesake, under
-  pacing, prefixed `(resent from the cockpit: …)`), `x` dismisses, `a` shows closed
+  `enter` shows one, `r` resends (recipient if live, else its one live namesake, under
+  pacing, prefixed `(resent from the cockpit: …)`), `R` asks for a `y` and sends to chief,
+  `x` dismisses, `a` shows closed
   ones. No bell. The chief status line and chat rows check `dropped` (or a failed
   status poll) against state.db first: `delivered` for a false drop, `lost · R in
   Delivery to resend` for a loss; an uncheckable drop is logged `unverified` with the
   chat text.
-- **Held entries**: `R` sends nothing while the message is still queued (only its sender can
-  withdraw it, so a copy would arrive twice) and says what it waits on; a dated routine
-  session's still goes to chief. Delivered meanwhile, it sends nothing and closes the entry
+- **Held entries (#1431)**: `r` sends nothing while the message is still queued (a copy would
+  arrive twice) and says what it waits on; `R` takes it back first, then sends chief the copy
+  and tells the sender. nanduti decides claim against withdraw in one conditional update, so
+  a message is typed in or taken back, never both, and the copy leaves only after the second.
+  nanduti marks such a row `taken_back`; an open entry with this program's own mark stays
+  open until its copy leaves, any other closes as `taken back by the user, sent by <sender>`.
+  A dated routine session's still goes to chief by itself. Delivered meanwhile, it sends nothing and closes the entry
   as delivered late. With no `state.db`, or the row pruned,
   only an entry last seen `held` is refused.
 - **Agents**: on `dropped`, run `zen-inbox delivery check <message id>` and resend only

@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use serde_json::Value;
 use zen_core::py;
 
-use super::am::{self, Ran, SOCKET, Sessions, attach_command, exec};
+use super::am::{self, Kept, Ran, SOCKET, Sessions, attach_command, exec};
 use super::text::strip;
 
 /// One launch setting a restart changes: kind is yolo ("true" or "false"),
@@ -50,6 +50,8 @@ pub trait Client: Send + Sync {
     /// agent-manager's status of a message to chief: `(status, error)`.
     fn chief_status(&self, mid: &str) -> (String, String);
     fn message_status(&self, mid: &str) -> (String, String);
+    /// Withdraws a message agent-manager has not started to type.
+    fn take_back(&self, mid: i64) -> Result<(), Kept>;
     /// Submits a paste a send left stuck: "", `SUBMITTED` or `STILL_STUCK`.
     fn followup(&self, sid: &str) -> String;
     /// agent-manager's message cap in bytes.
@@ -112,6 +114,10 @@ impl Client for Exec {
 
     fn message_status(&self, mid: &str) -> (String, String) {
         am::message_status(mid)
+    }
+
+    fn take_back(&self, mid: i64) -> Result<(), Kept> {
+        am::take_back(mid)
     }
 
     fn followup(&self, sid: &str) -> String {

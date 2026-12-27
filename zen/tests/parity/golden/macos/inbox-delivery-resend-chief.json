@@ -5,6 +5,7 @@
   "files": {},
   "calls": [
     "agent-manager [sessions] [--json]",
+    "agent-manager [limits] [--json]",
     "agent-manager [sessions] [--json]",
     "agent-manager [send] [c1] [(resent from the cockpit: worker's message 21, meant for spec-s1 (s1), of 11:00) synthetic body",
     "second line] [--from] [zen-inbox] [--json]"
