@@ -239,6 +239,8 @@ pub(crate) struct Snapshot {
     false_week: i64,
     /// Delivery entries closed in the last 24 hours.
     dl_closed: i64,
+    /// Open entries whose recipient is closed.
+    shut: HashMap<i64, zen_inbox::delivery::Shut>,
     /// The latest close or note read, for the empty list.
     last_closed: String,
     /// Whether a delivery pass has something to send or a chat to ask about.
@@ -246,6 +248,11 @@ pub(crate) struct Snapshot {
 }
 
 type Snap = std::result::Result<Box<Snapshot>, String>;
+
+/// The screens a message box opens over the list, the note it replies to too.
+fn hides_list(s: Screen) -> bool {
+    matches!(s, Screen::Chief | Screen::Reply | Screen::Note)
+}
 
 fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
     // One scan of the decisions for every list that needs few of them.
@@ -259,7 +266,10 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         .any(|d| !matches!(d.delivery.as_str(), "none" | "waiting"));
     let waiting = batches(of(|d| d.delivery == "waiting"));
     let waiting_notes = ib.waiting_notes()?;
+    let delivery = zen_inbox::delivery::list(ib, true)?;
     let mut s = Snapshot {
+        // A failed read offers the plain keys; it must not hide the inbox.
+        shut: zen_inbox::delivery::shut(ib, &delivery).unwrap_or_default(),
         open: of(|d| d.status == "open"),
         held: of(|d| d.delivery == "held"),
         undelivered: if kept { ib.undelivered()? } else { Vec::new() },
@@ -272,7 +282,7 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         failed_notes: ib.failed_notes()?,
         waiting_chats: ib.waiting_chats()?,
         titles: ib.task_titles()?,
-        delivery: zen_inbox::delivery::list(ib, true)?,
+        delivery,
         false_week: zen_inbox::delivery::false_drops_week(ib)?,
         dl_closed: zen_inbox::delivery::closed_lately(ib)?,
         pass_due: ib.blocked_due()?
@@ -504,6 +514,9 @@ pub(crate) struct App {
     /// Questions of the round or session on screen that a read found
     /// replaced, until a line says so.
     replaced: Vec<String>,
+    /// The questions listed when a message box or note hid the list, until it
+    /// is back and can say which were replaced.
+    unsaid: Vec<Decision>,
     /// The ids of the send in flight, which reports on them itself.
     flying: HashSet<String>,
     /// A snapshot arrived while busy, so the screen has not followed it.
@@ -713,6 +726,7 @@ impl App {
             lost: Vec::new(),
             lost_swaps: Vec::new(),
             replaced: Vec::new(),
+            unsaid: Vec::new(),
             flying: HashSet::new(),
             skipped_live: false,
             ran_ask: None,
@@ -855,6 +869,7 @@ impl App {
         ids.extend(self.snap.open.iter().map(|d| d.id.clone()));
         ids.extend(self.glance.news().cloned());
         ids.extend(self.picks.keys().cloned());
+        ids.extend(self.unsaid.iter().map(|d| d.id.clone()));
         ids.sort_unstable();
         ids.dedup();
         Watch {
@@ -896,6 +911,27 @@ impl App {
                 line
             };
             self.say(text, false);
+        }
+    }
+
+    /// Once the list is back, says what was replaced while it was hidden,
+    /// after what closing the box said.
+    fn say_unsaid(&mut self) {
+        if self.unsaid.is_empty() || hides_list(self.scr) {
+            return;
+        }
+        let was = std::mem::take(&mut self.unsaid);
+        if !matches!(self.scr, Screen::List | Screen::Thread) {
+            return;
+        }
+        let said = std::mem::take(&mut self.flash.text);
+        let ok = self.flash.ok;
+        self.say_replaced(&was);
+        if self.flash.text.is_empty() {
+            self.flash.text = said;
+            self.flash.ok = ok;
+        } else if !said.is_empty() && !self.flash.text.contains(&said) {
+            self.flash.text = format!("{said}; {}", self.flash.text);
         }
     }
 
@@ -984,6 +1020,8 @@ impl App {
                 self.refocus(&focused);
                 if matches!(self.scr, Screen::List | Screen::Thread) {
                     self.say_replaced(&before.open);
+                } else if hides_list(self.scr) && self.unsaid.is_empty() {
+                    self.unsaid = before.open;
                 }
             }
             Err(e) => self.say(e, false),
@@ -1093,6 +1131,7 @@ impl App {
             self.clamp_cursor();
         }
         self.lose_replaced();
+        self.say_unsaid();
         // Kept until a screen that draws them is up.
         let drawn = matches!(
             self.scr,

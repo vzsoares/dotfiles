@@ -19,6 +19,8 @@ pub struct Session {
     pub status: String,
     pub archived: bool,
     pub agent_ids: Vec<String>,
+    /// The session that started this one, "" when not known.
+    pub spawned_by: String,
 }
 pub struct Message {
     pub id: i64,
@@ -182,7 +184,16 @@ impl State {
         .collect()
     }
     pub fn sessions(&self) -> rusqlite::Result<HashMap<String, Session>> {
-        let mut stmt = self.conn.prepare("SELECT id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, released_agent_session_id FROM sessions")?;
+        let spawned = self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name = 'spawned_by')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )?;
+        let spawned = if spawned { "spawned_by" } else { "''" };
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT id, name, tool, cwd, status, archived, agent_session_id, retired_agent_session_id, \
+             released_agent_session_id, {spawned} FROM sessions"
+        ))?;
         stmt.query_map([], |r| {
             let mut ids = Vec::new();
             for i in 6..9 {
@@ -205,6 +216,7 @@ impl State {
                     status: r.get(4)?,
                     archived: r.get::<_, i64>(5)? != 0,
                     agent_ids: ids,
+                    spawned_by: r.get(9)?,
                 },
             ))
         })?

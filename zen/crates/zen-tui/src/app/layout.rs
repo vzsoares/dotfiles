@@ -78,10 +78,16 @@ impl super::App {
             } else {
                 &[]
             };
-            let keys = match self.shown_box().and_then(TextBox::mode) {
+            let mut keys = match self.shown_box().and_then(TextBox::mode) {
                 Some(mode) if is_box(s) => vim_keys(s, mode),
                 _ => footer_keys(s).to_vec(),
             };
+            // A closed recipient takes f where r would fail.
+            if self.shut_entry(s)
+                && let Some(r) = keys.iter_mut().find(|k| k.0 == "r")
+            {
+                *r = ("f", "forward");
+            }
             return footer_lines(s, keys, self.w, scroll, extra, hidden);
         }
         let mut keys = self.list_keys();
@@ -89,6 +95,14 @@ impl super::App {
             keys.extend(scroll_keys(s).iter().map(|k| (*k, 8)));
         }
         vec![paint_keys(&fit_keys(keys, self.w))]
+    }
+
+    /// Whether a Delivery screen's entry has a closed recipient.
+    pub(super) fn shut_entry(&self, s: Screen) -> bool {
+        matches!(s, Screen::Delivery | Screen::DeliveryEntry)
+            && self
+                .cursor_entry()
+                .is_some_and(|e| self.shut_of(&e).is_some())
     }
 
     /// Whether a Delivery screen has no open entry to act on.
@@ -756,10 +770,10 @@ fn help_text(s: Screen) -> &'static str {
             "enter marks this note read and goes back; m toggles read or unread; opening it does not mark it. f writes a reply to the sender (as many as you like) and marks it read. T moves it to another task. J/K scroll the text. y then a number copies that code block."
         }
         Screen::Delivery => {
-            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead; x dismisses it; a shows the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
         }
         Screen::DeliveryEntry => {
-            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead; a message still queued is not sent again. x dismisses it. J/K scroll."
+            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead; a message still queued is not sent again. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
         }
         // ? is a character in the text boxes and "no" on the confirm screens.
         _ => "",

@@ -1,0 +1,546 @@
+//! Messages lost to a closed recipient: who gets them, and that they leave
+//! once. Each test runs again in a child whose PATH holds a stand-in
+//! agent-manager, on a made-up state.db and inbox db.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::Command;
+
+use rusqlite::{Connection, params};
+use zen_inbox::delivery::{self, Entry};
+use zen_inbox::store::Inbox;
+
+/// `send` logs `<target> <text>` as one line and answers with a message id.
+const AM: &str = r#"#!/bin/sh
+case "$1" in
+sessions) cat "$STUB/sessions.json" ;;
+send)
+  [ -f "$STUB/slow" ] && sleep 1
+  printf '%s %s\n' "$2" "$3" | tr '\n' ' ' >>"$STUB/sends"
+  echo >>"$STUB/sends"
+  if [ -f "$STUB/fail" ]; then echo "pane is wedged" >&2; exit 1; fi
+  n=$(wc -l <"$STUB/sends" | tr -d ' ')
+  echo "{\"message_id\": $((100 + n))}" ;;
+esac
+"#;
+
+const NOBODY_LIVE: &[(&str, &str)] = &[];
+/// Recipient `w1` was started by `boss`; `peer` is the usual sender.
+const EVERYONE: &[(&str, &str)] = &[
+    ("b1", "boss"),
+    ("p1", "peer"),
+    ("o1", "orchestrator"),
+    ("c1", "chief"),
+];
+
+struct World {
+    dir: PathBuf,
+}
+
+impl World {
+    fn path(&self, name: &str) -> PathBuf {
+        self.dir.join(name)
+    }
+
+    fn state(&self) -> Connection {
+        Connection::open(self.path("state.db")).expect("state.db")
+    }
+
+    fn inbox(&self) -> Inbox {
+        Inbox::open(&self.path("zen-flow.db")).expect("inbox db")
+    }
+
+    fn session(&self, id: &str, name: &str, archived: bool, spawned_by: &str) {
+        self.state()
+            .execute(
+                "INSERT INTO sessions (id, name, tool, archived, spawned_by) VALUES (?1, ?2, 'claude', ?3, ?4)",
+                params![id, name, archived, spawned_by],
+            )
+            .expect("session");
+    }
+
+    fn live(&self, sessions: &[(&str, &str)]) {
+        let list: Vec<_> = sessions
+            .iter()
+            .map(|(id, name)| {
+                serde_json::json!({"id": id, "name": name, "status": "idle", "running": true})
+            })
+            .collect();
+        fs::write(
+            self.path("sessions.json"),
+            serde_json::Value::from(list).to_string(),
+        )
+        .expect("sessions");
+    }
+
+    /// An undelivered message `id`, sent ten minutes ago.
+    fn message(&self, id: i64, to: &str, from: &str, body: &str) {
+        let sent = chrono::Utc::now() - chrono::Duration::minutes(10);
+        self.state()
+            .execute(
+                "INSERT INTO session_inbox (id, session_id, sender_id, sender_name, body, sent_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, to, from, "peer", body, sent.timestamp()],
+            )
+            .expect("message");
+    }
+
+    /// The usual case: `peer` wrote to `w1`, which `boss` started and is now archived.
+    fn lost(&self) {
+        self.session("b1", "boss", false, "");
+        self.session("p1", "peer", false, "");
+        self.session("w1", "spec-w1", true, "b1");
+        self.message(1, "w1", "p1", "the port is ready");
+        self.live(EVERYONE);
+    }
+
+    fn scan(&self) {
+        delivery::scan(&self.inbox()).expect("scan");
+    }
+
+    fn entries(&self) -> Vec<Entry> {
+        delivery::list(&self.inbox(), true).expect("list")
+    }
+
+    fn only(&self) -> Entry {
+        let mut es = self.entries();
+        assert_eq!(es.len(), 1, "{es:?}");
+        es.remove(0)
+    }
+
+    fn sends(&self) -> Vec<String> {
+        fs::read_to_string(self.path("sends"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn targets(&self) -> Vec<String> {
+        self.sends()
+            .iter()
+            .filter_map(|l| l.split(' ').next().map(str::to_owned))
+            .collect()
+    }
+
+    fn sql(&self, sql: &str) {
+        self.inbox().conn.execute_batch(sql).expect("inbox sql");
+    }
+}
+
+/// `body` in a child with the stand-in on PATH.
+fn world(test: &str, body: impl FnOnce(World)) {
+    if let Some(dir) = std::env::var_os("STUB") {
+        body(World { dir: dir.into() });
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("zen-forward-{}-{test}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("bin")).expect("stub dir");
+    let quiet = "#!/bin/sh\nexit 0\n";
+    for (name, script) in [
+        ("agent-manager", AM),
+        ("terminal-notifier", quiet),
+        ("osascript", quiet),
+        ("zen-bell", quiet),
+    ] {
+        let path = dir.join("bin").join(name);
+        fs::write(&path, script).expect("stub");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    Connection::open(dir.join("state.db"))
+        .and_then(|c| {
+            c.execute_batch(
+                "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, tool TEXT, cwd TEXT DEFAULT '', \
+                 status TEXT DEFAULT 'idle', archived INTEGER, agent_session_id TEXT DEFAULT '', \
+                 retired_agent_session_id TEXT DEFAULT '', released_agent_session_id TEXT DEFAULT '', \
+                 spawned_by TEXT DEFAULT ''); \
+                 CREATE TABLE session_inbox (id INTEGER PRIMARY KEY, session_id TEXT, sender_id TEXT, \
+                 sender_name TEXT, body TEXT, sent_at INTEGER, delivered_at INTEGER DEFAULT 0, \
+                 dropped_at INTEGER DEFAULT 0);",
+            )
+        })
+        .expect("schema");
+    let out = Command::new(std::env::current_exe().expect("test binary"))
+        .args([test, "--exact", "--nocapture"])
+        .env_clear()
+        .env(
+            "PATH",
+            format!("{}:/usr/bin:/bin", dir.join("bin").display()),
+        )
+        .env("HOME", &dir)
+        .env("STUB", &dir)
+        .env("ZEN_AM_STATE_DB", dir.join("state.db"))
+        .env("ZEN_FLOW_DB", dir.join("zen-flow.db"))
+        .output()
+        .expect("run the case");
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(
+        out.status.success() && text.contains("1 passed"),
+        "{text}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_message_to_an_archived_session_goes_to_its_starter_once() {
+    world(
+        "a_message_to_an_archived_session_goes_to_its_starter_once",
+        |w| {
+            w.lost();
+            w.scan();
+            w.scan();
+            let sends = w.sends();
+            assert_eq!(sends.len(), 1, "{sends:?}");
+            assert!(
+                sends[0].starts_with(
+                    "b1 (forwarded automatically, recipient closed: message 1: from peer (p1), \
+                     meant for spec-w1 (w1), sent at "
+                ),
+                "{sends:?}"
+            );
+            assert!(sends[0].trim_end().ends_with(") the port is ready"));
+            let e = w.only();
+            assert_eq!(e.state, "resolved");
+            assert_eq!(
+                e.resolution,
+                "forwarded, recipient closed: to boss as message 101"
+            );
+        },
+    );
+}
+
+#[test]
+fn a_gone_recipient_or_starter_falls_to_the_orchestrator_then_chief() {
+    world(
+        "a_gone_recipient_or_starter_falls_to_the_orchestrator_then_chief",
+        |w| {
+            w.session("p1", "peer", false, "");
+            // No row at all, then a starter that is no longer live.
+            w.message(1, "gone", "p1", "one");
+            w.session("w2", "spec-w2", true, "dead");
+            w.message(2, "w2", "p1", "two");
+            // The orchestrator wrote it, and started the recipient.
+            w.session("o1", "orchestrator", false, "");
+            w.session("w3", "spec-w3", true, "o1");
+            w.message(3, "w3", "o1", "three");
+            w.live(EVERYONE);
+            w.scan();
+            assert_eq!(w.targets(), ["o1", "o1", "c1"]);
+        },
+    );
+}
+
+#[test]
+fn a_recipient_with_a_live_namesake_or_only_stopped_keeps_resend() {
+    world(
+        "a_recipient_with_a_live_namesake_or_only_stopped_keeps_resend",
+        |w| {
+            w.lost();
+            w.live(&[("b1", "boss"), ("w9", "spec-w1")]);
+            // Stopped: listed as open, not running.
+            w.session("w2", "spec-w2", false, "b1");
+            w.message(2, "w2", "p1", "later");
+            w.scan();
+            assert!(w.sends().is_empty());
+            let lost = w.entries().into_iter().find(|e| e.source_id == "1");
+            let lost = lost.expect("entry");
+            assert!(lost.is_open());
+            let ib = w.inbox();
+            assert!(delivery::shut(&ib, &w.entries()).expect("shut").is_empty());
+            delivery::resend(&ib, lost.id, false).expect("resend");
+            assert_eq!(w.targets(), ["w9"]);
+        },
+    );
+}
+
+#[test]
+fn with_nobody_live_the_entry_waits_for_the_next_scan() {
+    world("with_nobody_live_the_entry_waits_for_the_next_scan", |w| {
+        w.lost();
+        w.live(NOBODY_LIVE);
+        w.scan();
+        assert!(w.sends().is_empty());
+        let e = w.only();
+        assert!(e.is_open());
+        assert!(
+            e.reason.ends_with("; nobody live to forward it to"),
+            "{e:?}"
+        );
+        // However long it waited, it is not closed unsent.
+        w.sql("UPDATE delivery_log SET first_seen = '2000-01-01T00:00:00+00:00'");
+        w.scan();
+        assert!(w.only().is_open());
+        w.live(&[("c1", "chief")]);
+        w.scan();
+        assert_eq!(w.targets(), ["c1"]);
+        assert!(!w.only().is_open());
+    });
+}
+
+#[test]
+fn the_users_words_stay_until_the_user_forwards_them() {
+    world("the_users_words_stay_until_the_user_forwards_them", |w| {
+        w.lost();
+        w.session("t1", "cockpit", false, "");
+        w.state()
+            .execute("UPDATE sessions SET tool = 'terminal' WHERE id = 't1'", [])
+            .expect("terminal");
+        w.state()
+            .execute("DELETE FROM session_inbox", [])
+            .expect("clear");
+        // From the cockpit's terminal, from outside any session, from an
+        // unknown one, and two that zen-inbox sent from an agent's session.
+        w.message(1, "w1", "t1", "typed in the cockpit");
+        w.message(2, "w1", "", "from a shell");
+        w.message(3, "w1", "zz", "from an unknown session");
+        w.message(
+            4,
+            "w1",
+            "p1",
+            "[zen-inbox] Answers to your decisions:\n7.1 a",
+        );
+        w.message(5, "w1", "p1", "an answer zen-inbox recorded");
+        // nanduti returned an answer to the session that sent it, since closed.
+        w.session("x1", "spec-x1", true, "b1");
+        w.message(
+            6,
+            "x1",
+            "p1",
+            "Returned to you:\n[zen-inbox] Answers to your decisions:\n8.1 b",
+        );
+        w.state()
+            .execute_batch(
+                "ALTER TABLE session_inbox ADD COLUMN cancelled_at INTEGER DEFAULT 0; \
+                 ALTER TABLE session_inbox ADD COLUMN auto INTEGER DEFAULT 0; \
+                 ALTER TABLE session_inbox ADD COLUMN fingerprint TEXT DEFAULT ''; \
+                 UPDATE session_inbox SET auto = 1, fingerprint = 'bounce c 1' WHERE id = 6",
+            )
+            .expect("notice");
+        w.sql(
+            "INSERT INTO decisions (id, task, seq, session_id, session_name, question, status, created_at, \
+             updated_at, message_id) VALUES ('7.1', '7', 1, 'w1', 'spec-w1', 'q', 'answered', 't', 't', '5')",
+        );
+        w.scan();
+        w.scan();
+        assert!(w.sends().is_empty(), "{:?}", w.sends());
+        let es = w.entries();
+        assert!(es.len() == 6 && es.iter().all(Entry::is_open), "{es:?}");
+        let ib = w.inbox();
+        let words = ["1", "2", "3", "4", "5", "6"].map(|m| of(m).1.words);
+        assert_eq!(words, ["message", "message", "message", "answer", "answer", "message"]);
+            let e = es.iter().find(|e| e.source_id == mid).expect("entry");
+            (e.id, shut.get(&e.id).expect("shut").clone())
+        };
+        let words = ["1", "2", "3", "4", "5", "6"].map(|m| of(m).1.words);
+        assert_eq!(
+            words,
+            [
+                "message", "message", "message", "answer", "answer", "message"
+            ]
+        );
+        let (id, info) = of("5");
+        assert_eq!(info.to, Some(("b1".into(), "boss".into())));
+        assert!(delivery::forward(&ib, id, "c1").is_err());
+        assert!(w.sends().is_empty());
+        // Two presses, one copy.
+        delivery::forward(&ib, id, "b1").expect("forward");
+        assert!(delivery::forward(&ib, id, "b1").is_err());
+        assert_eq!(w.targets(), ["b1"]);
+        assert!(
+            w.sends()[0].contains("(forwarded from the cockpit, recipient closed: message 5: ")
+        );
+    });
+}
+
+#[test]
+fn a_copy_lost_again_goes_to_chief_once_then_stays() {
+    world("a_copy_lost_again_goes_to_chief_once_then_stays", |w| {
+        w.lost();
+        w.scan();
+        // The starter closes before the copy is typed in; its own scan sent it
+        // from the cockpit's terminal.
+        w.state()
+            .execute("UPDATE sessions SET archived = 1 WHERE id = 'b1'", [])
+            .expect("archive");
+        w.live(&[("o1", "orchestrator"), ("c1", "chief"), ("p1", "peer")]);
+        let copy = w.sends()[0].clone();
+        let copy = copy.strip_prefix("b1 ").expect("to boss");
+        w.message(101, "b1", "", copy);
+        w.scan();
+        w.scan();
+        assert_eq!(w.targets(), ["b1", "c1"]);
+        let second = w.sends()[1].clone();
+        assert!(
+            second.starts_with("c1 (forwarded again, recipient closed: message 101: meant for "),
+            "{second}"
+        );
+        assert!(second.contains("the port is ready"));
+        let closed = w.entries().into_iter().find(|e| e.source_id == "101");
+        assert_eq!(
+            closed.expect("entry").resolution,
+            "forwarded again, recipient closed: to chief as message 102"
+        );
+        // Lost a third time: it stays for the user to see.
+        w.session("c1", "chief", true, "");
+        w.live(&[("o1", "orchestrator")]);
+        w.message(102, "c1", "", second.strip_prefix("c1 ").expect("to chief"));
+        w.scan();
+        w.scan();
+        assert_eq!(w.sends().len(), 2);
+        let open: Vec<_> = w.entries().into_iter().filter(Entry::is_open).collect();
+        assert_eq!(open.len(), 1, "{open:?}");
+        assert_eq!(open[0].source_id, "102");
+    });
+}
+
+#[test]
+fn two_scans_at_once_send_one_copy() {
+    world("two_scans_at_once_send_one_copy", |w| {
+        w.lost();
+        fs::write(w.path("slow"), "").expect("slow");
+        // Both dbs are open before either scans.
+        let dbs = [w.inbox(), w.inbox()];
+        std::thread::scope(|s| {
+            for ib in dbs {
+                s.spawn(move || delivery::scan(&ib).expect("scan"));
+            }
+        });
+        assert_eq!(w.targets(), ["b1"]);
+        assert!(!w.only().is_open());
+    });
+}
+
+#[test]
+fn a_failed_send_stays_open_with_the_reason_and_stops_at_three() {
+    world(
+        "a_failed_send_stays_open_with_the_reason_and_stops_at_three",
+        |w| {
+            w.lost();
+            fs::write(w.path("fail"), "").expect("fail");
+            w.scan();
+            let e = w.only();
+            assert!(e.is_open());
+            assert!(
+                e.reason
+                    .ends_with("; forwarding to boss failed: pane is wedged"),
+                "{e:?}"
+            );
+            for _ in 0..4 {
+                w.scan();
+            }
+            assert_eq!(w.sends().len(), 3);
+            let e = w.only();
+            assert!(e.is_open());
+            assert!(e.reason.ends_with("(gave up after 3 tries)"), "{e:?}");
+            assert_eq!(e.reason.matches("forwarding to").count(), 1, "{e:?}");
+        },
+    );
+}
+
+#[test]
+fn a_restart_in_the_middle_sends_no_second_copy() {
+    world("a_restart_in_the_middle_sends_no_second_copy", |w| {
+        w.lost();
+        w.live(NOBODY_LIVE);
+        w.scan();
+        w.live(EVERYONE);
+        let ago =
+            |mins| zen_inbox::store::stamp_of(chrono::Utc::now() - chrono::Duration::minutes(mins));
+        // Claimed just now: another process is sending it.
+        w.sql(&format!(
+            "UPDATE delivery_log SET resolution = 'sending {} 0'",
+            ago(0)
+        ));
+        w.scan();
+        assert!(w.sends().is_empty());
+        let id = w.only().id;
+        assert!(delivery::resend(&w.inbox(), id, true).is_err());
+        assert!(w.sends().is_empty());
+        // Cut off after the copy left.
+        w.sql(&format!(
+            "UPDATE delivery_log SET resolution = 'sending {} 0'",
+            ago(20)
+        ));
+        w.message(
+            55,
+            "b1",
+            "",
+            "(forwarded automatically, recipient closed: message 1: from peer (p1)) x",
+        );
+        w.state()
+            .execute(
+                "UPDATE session_inbox SET delivered_at = 1 WHERE id = 55",
+                [],
+            )
+            .expect("delivered");
+        w.scan();
+        assert!(w.sends().is_empty());
+        assert_eq!(
+            w.only().resolution,
+            "forwarded: already sent to b1 as message 55"
+        );
+    });
+}
+
+#[test]
+fn a_cut_off_send_with_no_copy_goes_out_once_unless_it_is_too_old_to_check() {
+    world(
+        "a_cut_off_send_with_no_copy_goes_out_once_unless_it_is_too_old_to_check",
+        |w| {
+            w.lost();
+            w.session("w2", "spec-w2", true, "b1");
+            w.message(2, "w2", "p1", "other");
+            w.live(NOBODY_LIVE);
+            w.scan();
+            w.live(EVERYONE);
+            let ago = |hours| {
+                zen_inbox::store::stamp_of(chrono::Utc::now() - chrono::Duration::hours(hours))
+            };
+            w.sql(&format!(
+                "UPDATE delivery_log SET resolution = 'sending {} 0' WHERE source_id = '1'; \
+                 UPDATE delivery_log SET resolution = 'sending {} 0' WHERE source_id = '2'",
+                ago(1),
+                ago(7)
+            ));
+            w.scan();
+            w.scan();
+            assert_eq!(w.sends().len(), 1, "{:?}", w.sends());
+            assert!(w.sends()[0].contains("the port is ready"));
+            let old = w.entries().into_iter().find(|e| e.source_id == "2");
+            let old = old.expect("entry");
+            assert!(old.is_open());
+            assert!(old.reason.ends_with("may have left"), "{old:?}");
+        },
+    );
+}
+
+#[test]
+fn an_old_open_entry_closes_with_a_word_and_the_users_stays() {
+    world(
+        "an_old_open_entry_closes_with_a_word_and_the_users_stays",
+        |w| {
+            w.lost();
+            w.message(2, "w1", "", "from the user");
+            for (mid, body) in [(1, "the port is ready"), (2, "from the user")] {
+                w.sql(&format!(
+                    "INSERT INTO delivery_log (kind, source, source_id, sender, recipient_id, recipient_name, \
+                     body, reason, first_seen, last_seen) VALUES ('lost', 'am_inbox', '{mid}', 'peer', 'w1', \
+                     'spec-w1', '{body}', 'undelivered; recipient is archived', \
+                     '2000-01-01T00:00:00+00:00', '2000-01-01T00:00:00+00:00')"
+                ));
+            }
+            w.scan();
+            assert!(w.sends().is_empty());
+            let es = w.entries();
+            let of = |mid: &str| es.iter().find(|e| e.source_id == mid).expect("entry");
+            assert!(of("2").is_open());
+            assert_eq!(
+                of("1").resolution,
+                "closed: recipient gone, over a day old, not forwarded"
+            );
+        },
+    );
+}

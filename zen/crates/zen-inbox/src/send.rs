@@ -1107,11 +1107,13 @@ impl Inbox {
              body, reason, sent_at, first_seen, last_seen, state, resolution, closed_at) \
              VALUES (?1, ?2, ?3, 'zen-inbox', ?4, ?5, ?6, ?7, ?8, ?8, ?8, 'open', '', '') \
              ON CONFLICT(source, source_id) DO UPDATE SET kind = excluded.kind, \
-             reason = excluded.reason, last_seen = excluded.last_seen, \
+             reason = CASE WHEN delivery_log.resolution != '' AND excluded.state = 'open' \
+             THEN delivery_log.reason ELSE excluded.reason END, last_seen = excluded.last_seen, \
              recipient_name = excluded.recipient_name, \
              body = CASE WHEN excluded.kind = 'false_drop' THEN '' WHEN excluded.body != '' \
              THEN excluded.body ELSE delivery_log.body END, state = excluded.state, \
-             resolution = excluded.resolution, closed_at = excluded.closed_at \
+             resolution = CASE WHEN excluded.state = 'open' THEN delivery_log.resolution \
+             ELSE excluded.resolution END, closed_at = excluded.closed_at \
              WHERE delivery_log.state = 'open'",
             params![
                 KIND_REFUSED,

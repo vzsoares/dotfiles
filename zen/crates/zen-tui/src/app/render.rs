@@ -1141,9 +1141,32 @@ impl App {
         top
     }
 
+    /// What keeps the selected message back and the keys that move it; `why`
+    /// where no field already says it.
+    fn way_out_lines(&self, why: bool) -> Vec<L> {
+        let Some(way) = self.way_out() else {
+            return Vec::new();
+        };
+        let mut text = Vec::new();
+        let entry = self.cursor_entry();
+        if let Some((e, s)) = entry.as_ref().and_then(|e| Some((e, self.shut_of(e)?)))
+            && why
+        {
+            text.extend(wrap_rest(
+                &super::delivery::shut_why(e, s),
+                self.w,
+                "",
+                "  ",
+            ));
+        }
+        text.extend(wrap_rest(&way, self.w, "", "  "));
+        lines(text, BANNER)
+    }
+
     fn view_delivery(&self) -> Frame {
         let es = self.delivery_shown();
-        let top = self.delivery_top(&self.delivery_head());
+        let mut top = self.delivery_top(&self.delivery_head());
+        top.extend(self.way_out_lines(true));
         if es.is_empty() {
             let msg = if self.dl_all {
                 "Nothing logged"
@@ -1164,7 +1187,12 @@ impl App {
                 let at = self.now();
                 // A narrow pane puts the word and the time where they survive.
                 let narrow = !e.is_open() && cells(&e.head(at)) > room;
-                item(if narrow { e.short(at) } else { e.line(at) }, "")
+                let line = match self.shut_of(e) {
+                    _ if narrow => e.short(at),
+                    Some(s) => e.line_saying(at, &super::delivery::shut_why(e, s)),
+                    None => e.line(at),
+                };
+                item(line, "")
             })
             .collect();
         let mut body = menu(&items, self.cursor, items.len(), self.w);
@@ -1192,10 +1220,12 @@ impl App {
     fn view_entry(&self) -> Frame {
         let head = format!("Delivery entry {}", self.dl_entry);
         let entry = self.shown_entry();
+        let mut top = self.delivery_top(&head);
+        top.extend(self.way_out_lines(false));
         Frame {
-            top: self.delivery_top(&head),
+            top,
             body: entry.map_or_else(Vec::new, |e| {
-                super::delivery::entry_lines(e, self.w, self.now())
+                super::delivery::entry_lines(e, self.shut_of(e), self.w, self.now())
             }),
             help: true,
             ..Frame::default()

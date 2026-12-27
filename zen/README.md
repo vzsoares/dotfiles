@@ -542,10 +542,31 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
 - **Still queued**: `resend` (`r` and `R`) sends nothing while the message is queued for a
   session, since only its sender can withdraw it and a copy would arrive twice, and says
   what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
-  running, dead or archived, never `finished` alone. An archived recipient counts;
-  a dated routine session does not. An entry last seen `held` is not sent either with no
+  running, dead or archived, never `finished` alone. An archived recipient counts
+  (forward or dismiss); a dated routine session does not, nor does a `lost` entry sent to
+  chief or to the one live namesake of an archived recipient. An entry last seen `held` is not sent either with no
   `state.db` or once its message is gone from the log; lost and dropped ones are. Delivered in the meantime, it sends nothing and closes
   the entry.
+- **Closed recipient**: archived or deleted in state.db, not live by id, and no single
+  live session has its name. Only stopped, busy or errored is not closed: `r` as above.
+  - An **agent's** `lost` message is forwarded by the next scan to the session that
+    started the recipient (`spawned_by`), else `orchestrator`, else `chief`: never its
+    sender, never the recipient. The text starts `(forwarded automatically, recipient
+    closed: message <id>: from <sender> (<id>), meant for <name> (<id>), sent at HH:MM)`;
+    the entry closes `forwarded, recipient closed: to <name> as message <n>` (screen key
+    `a`). A copy lost again goes to chief once (`forwarded again, ...`), then stays.
+    With nobody live it waits for the next scan. A failed send stays open with the reason
+    and is tried 3 times. An entry never tried and first seen over 24 h ago closes unsent.
+    A dated routine session keeps its own fallback to chief.
+  - **The user's words** are never forwarded by themselves. Agent's means: the sender is a
+    session in state.db that is no terminal, the message id is no answer, note reply or
+    chat zen-inbox recorded, and the text has no `[zen-inbox]` or cockpit header.
+    Anything else, a sender nobody knows included, is the user's. The panel says `<name>
+    is closed, so your answer can't reach it`, names the receiver, and offers `f` forward
+    and `x` dismiss; `r` only says so.
+  - **One copy**: every send first claims the open entry (in `resolution`); a claim cut
+    off by a restart is checked against agent-manager's queue before anything is sent, and
+    after 6 h, when that can no longer be checked, the entry stays for the user.
 - `zen-inbox delivery list [--all]`, `check <message id>` (any sender: `delivered`,
   `false drop`, `lost`, `held: <why>`, `unverified: <why>`, `unknown`, exit 1),
   `dismiss <entry>`, `resend <entry>` (recipient if live, else its one live

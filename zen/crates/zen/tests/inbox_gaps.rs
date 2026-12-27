@@ -1719,6 +1719,12 @@ fn cancellable(s: &Sandbox, messages: &[(i64, &str)]) -> Connection {
     db
 }
 
+/// The sender `w1` is the user's terminal.
+fn by_the_user(db: &Connection) {
+    db.execute_batch("UPDATE sessions SET tool = 'terminal' WHERE id = 'w1'")
+        .expect("terminal");
+}
+
 fn cancel(db: &Connection, id: i64, replaced_by: i64) {
     db.execute(
         "UPDATE session_inbox SET cancelled_at = ?2, delivered_at = ?2, replaced_by = ?3 WHERE id = ?1",
@@ -1824,6 +1830,7 @@ fn a_scan_closes_cancelled_and_replaced_entries_and_opens_none() {
 fn a_returned_message_is_neither_failed_nor_resent() {
     let s = Sandbox::new("returned");
     let state = cancellable(&s, &[(1, "d1")]);
+    by_the_user(&state);
     s.run("s1", &["delivery", "scan"]);
     assert_eq!(s.rows(LOG), ["1 lost open "]);
     bounce(&state, 1, "d1");
@@ -1844,7 +1851,10 @@ fn a_returned_message_is_neither_failed_nor_resent() {
     s.run("s1", &["delivery", "scan"]);
     assert_eq!(
         s.rows(LOG),
-        ["1 lost resolved returned to w", "2 lost open "]
+        [
+            "1 lost resolved returned to w",
+            "2 lost resolved forwarded, recipient closed: to chief as message m-1"
+        ]
     );
 }
 
@@ -1879,6 +1889,7 @@ fn a_queued_message_is_listed_and_refused_by_the_same_cause() {
     let s = Sandbox::new("queuedwhy");
     let state = cancellable(&s, &[(1, "s1")]);
     let closed = "which is closed: it does not arrive until you open spec-s1 again; nothing sent";
+    let archived = "which is closed: a resend cannot reach it; nothing sent; forward it from the panel (f) or dismiss it (x)";
     let rest = "which is at rest: it arrives by itself in a moment, or something on its screen";
     // (status, running, archived, listed, refused with)
     for (status, running, archived, listed, why) in [
@@ -1907,7 +1918,7 @@ fn a_queued_message_is_listed_and_refused_by_the_same_cause() {
             "stopped on an error",
             "which stopped on an error; look at its screen",
         ),
-        ("idle", false, 1, "recipient is archived", closed),
+        ("idle", false, 1, "recipient is archived", archived),
     ] {
         state
             .execute(
@@ -1969,6 +1980,7 @@ fn a_lost_message_is_still_resent_once_it_cannot_be_checked() {
     for gone in ["row", "file"] {
         let s = Sandbox::new(&format!("lost-{gone}"));
         let state = cancellable(&s, &[(1, "s1"), (2, "d1")]);
+        by_the_user(&state);
         // Dropped and in no transcript, and waiting for an archived session.
         state
             .execute_batch("UPDATE session_inbox SET dropped_at = 1 WHERE id = 1")

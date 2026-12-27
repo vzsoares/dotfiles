@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 
 use chrono::Duration;
-use zen_inbox::delivery::{self, Entry, ScanReport, clock};
+use zen_inbox::delivery::{self, Entry, ScanReport, Shut, clock};
 use zen_inbox::store::{age, parse_stamp};
 
 use super::list::{Group, ListRow, Target};
@@ -11,11 +11,13 @@ use super::{App, FULL_SCAN_EVERY, Msg, Screen, Snap, since};
 use crate::line::{BANNER, FAIL, L, PLAIN, clip, lines, wrap_rest};
 use crate::view::{Now, plural};
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Act {
     Dismiss,
     Resend,
     ToChief,
+    /// To the (id, name) the screen named.
+    Forward(String, String),
 }
 
 impl App {
@@ -146,12 +148,27 @@ impl App {
         self.delivery_shown().get(self.cursor).copied().cloned()
     }
 
+    /// What is known of an entry whose recipient is closed.
+    pub(super) fn shut_of(&self, e: &Entry) -> Option<&Shut> {
+        self.snap.shut.get(&e.id).filter(|_| e.is_open())
+    }
+
+    /// The keys that get a closed recipient's message somewhere, naming where.
+    pub(super) fn way_out(&self) -> Option<String> {
+        let e = self.cursor_entry()?;
+        Some(match &self.shut_of(&e)?.to {
+            Some((_, name)) => format!("f forwards it to {name} · x dismisses it"),
+            None => "Nobody live can take it · x dismisses it".into(),
+        })
+    }
+
     fn act(&mut self, e: &Entry, act: Act) {
         let id = e.id;
-        self.busy = match act {
+        self.busy = match &act {
             Act::Dismiss => format!("Dismissing entry {id}…"),
             Act::Resend => format!("Resending to {}…", e.recipient()),
             Act::ToChief => format!("Sending entry {id} to chief…"),
+            Act::Forward(_, name) => format!("Forwarding entry {id} to {name}…"),
         };
         let w = self.watch();
         self.cmd(move |c| {
@@ -159,6 +176,7 @@ impl App {
                 Act::Dismiss => delivery::dismiss(&ib, id).map(|_| format!("dismissed entry {id}")),
                 Act::Resend => delivery::resend(&ib, id, false).map(|(_, text)| text),
                 Act::ToChief => delivery::resend(&ib, id, true).map(|(_, text)| text),
+                Act::Forward(to, _) => delivery::forward(&ib, id, &to),
             });
             let ok = done.is_ok();
             Some(Msg::DeliveryDone {
@@ -223,7 +241,26 @@ impl App {
                     self.say(format!("nothing to resend for entry {}", e.id), false);
                     return;
                 }
+                if k == "r" && self.shut_of(&e).is_some() {
+                    let way = self.way_out().unwrap_or_default();
+                    let why = format!(
+                        "{} is closed: a resend cannot reach it · {way}",
+                        e.recipient()
+                    );
+                    self.say(why, false);
+                    return;
+                }
                 self.act(&e, if k == "R" { Act::ToChief } else { Act::Resend });
+            }
+            "f" => {
+                let Some(e) = self.cursor_entry().filter(Entry::is_open) else {
+                    return;
+                };
+                match self.shut_of(&e).map(|s| s.to.clone()) {
+                    Some(Some((id, name))) => self.act(&e, Act::Forward(id, name)),
+                    Some(None) => self.say("nobody live can take it; x dismisses it", false),
+                    None => self.say("f forwards a message whose recipient is closed", false),
+                }
             }
             "x" => {
                 if let Some(e) = self.cursor_entry().filter(Entry::is_open) {
@@ -248,8 +285,23 @@ impl App {
     }
 }
 
+/// Why a closed recipient's entry is stuck, in plain words.
+pub(super) fn shut_why(e: &Entry, s: &Shut) -> String {
+    let what = if s.words.is_empty() {
+        "this message".into()
+    } else {
+        format!("your {}", s.words)
+    };
+    let mut why = format!("{} is closed, so {what} can't reach it", e.recipient());
+    // What the last automatic try left after the scan's own reason.
+    if let Some(tried) = e.reason.splitn(3, "; ").nth(2) {
+        why += &format!("; {tried}");
+    }
+    why
+}
+
 /// One entry's fields, then its body.
-pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
+pub(super) fn entry_lines(e: &Entry, shut: Option<&Shut>, width: usize, at: Now) -> Vec<L> {
     let mut out: Vec<String> = Vec::new();
     let mut field = |k: &str, v: &str| {
         out.extend(wrap_rest(
@@ -273,7 +325,9 @@ pub(super) fn entry_lines(e: &Entry, width: usize, at: Now) -> Vec<L> {
     if ["am_inbox", "status_poll"].contains(&e.source.as_str()) {
         field("message", &e.source_id);
     }
-    if e.is_open() && !e.reason.is_empty() {
+    if let Some(s) = shut {
+        field("reason", &shut_why(e, s));
+    } else if e.is_open() && !e.reason.is_empty() {
         field("reason", &e.reason);
     }
     out.push(String::new());

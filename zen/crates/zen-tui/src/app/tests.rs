@@ -21,6 +21,7 @@ mod faults;
 mod gaps;
 mod late;
 mod leads;
+mod lost;
 mod pictures;
 mod ported;
 mod round;
@@ -40,6 +41,11 @@ fn pinned(test: &str) -> bool {
 
 /// [`pinned`] under another time zone.
 fn pinned_in(test: &str, zone: &str) -> bool {
+    pinned_with(test, zone, "/nonexistent/state.db")
+}
+
+/// [`pinned`] reading agent-manager's state from `state`, which the child makes.
+fn pinned_with(test: &str, zone: &str, state: &str) -> bool {
     if std::env::var_os("ZEN_INBOX_NOW").is_some() {
         return true;
     }
@@ -49,7 +55,7 @@ fn pinned_in(test: &str, zone: &str) -> bool {
             .env("ZEN_INBOX_NOW", NOW)
             .env("ZEN_FLOW_DB", "/nonexistent/zen-flow.db")
             .env("TZ", zone)
-            .env("ZEN_AM_STATE_DB", "/nonexistent/state.db")
+            .env("ZEN_AM_STATE_DB", state)
             .env_remove("SSH_CONNECTION")
             .output()
     });

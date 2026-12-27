@@ -615,6 +615,11 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   recipients and missing transcripts are `unverified`.
 - **Held** is undelivered for 5+ minutes (a dialog, not running); it closes itself as
   `delivered_late`, or is `lost` when the recipient is archived or deleted.
+- **Lost to a closed recipient**: an agent's message is forwarded by the scan (starter,
+  else orchestrator, else chief); the user's words stay for `f` or `x`. Whose words is
+  told by sender session and zen-inbox's own message ids, in doubt the user's. The claim
+  lives in the open entry's `resolution`, so no schema change; `reason` is kept while it
+  is set. Rules: `zen/README.md`, "Closed recipient".
 - **Refusals**: zen-inbox's own transient refusals open one entry per message in
   a retry chain (`retry:<target>:<first_at>:<msgkey>`; the key is the caller's stable
   message id: `answers:SID:ID`, `chat:cN`, `note:SID:ID`, `reply:nN`, `tochief:SID:ID`,
