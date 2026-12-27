@@ -890,6 +890,92 @@ fn a_take_back_that_failed_after_it_worked_still_sends_one_copy() {
 }
 
 #[test]
+fn a_sender_that_takes_its_own_message_back_does_not_lose_it() {
+    world(
+        "a_sender_that_takes_its_own_message_back_does_not_lose_it",
+        |w| {
+            let e = w.held();
+            let own = "UPDATE session_inbox SET delivered_at = 5, cancelled_at = 5 WHERE id = 1";
+            // Cut off between the withdrawal and the copy.
+            w.state().execute(own, []).expect("withdraw");
+            w.sql(&format!(
+                "UPDATE delivery_log SET resolution = 'sending {} 0'",
+                zen_inbox::store::stamp_of(chrono::Utc::now())
+            ));
+            w.scan();
+            assert!(w.single().is_open());
+            // The call fails after it worked.
+            w.sql("UPDATE delivery_log SET resolution = ''");
+            w.state()
+                .execute(
+                    "UPDATE session_inbox SET delivered_at = 0, cancelled_at = 0",
+                    [],
+                )
+                .expect("queued");
+            fs::write(w.path("cancel"), "connection reset").expect("refusal");
+            fs::write(w.path("cancel_hits"), own).expect("race");
+            delivery::resend(&w.inbox(), e.id, true).expect("take back");
+            assert_eq!(w.targets()[0], "c1");
+            assert!(!w.single().is_open());
+        },
+    );
+}
+
+#[test]
+fn a_scan_does_not_close_what_another_process_is_sending() {
+    world(
+        "a_scan_does_not_close_what_another_process_is_sending",
+        |w| {
+            w.lost();
+            w.message(2, "w1", "p1", "second");
+            // While the scan is at the first, the user sends the second.
+            fs::write(
+                w.path("cancel_hits"),
+                format!(
+                    "ATTACH '{}' AS f; \
+                     UPDATE f.delivery_log SET resolution = 'sending {} 0' WHERE source_id = '2'; \
+                     UPDATE session_inbox SET delivered_at = 5, cancelled_at = 5, taken_back = 1 WHERE id = 2",
+                    w.path("zen-flow.db").display(),
+                    zen_inbox::store::stamp_of(chrono::Utc::now())
+                ),
+            )
+            .expect("race");
+            w.scan();
+            assert_eq!(w.sends().len(), 1, "{:?}", w.sends());
+            let second = w.entries().into_iter().find(|e| e.source_id == "2");
+            let second = second.expect("entry");
+            assert!(second.is_open(), "{second:?}");
+            assert!(second.resolution.starts_with("sending "), "{second:?}");
+        },
+    );
+}
+
+#[test]
+fn a_routine_fallback_that_cannot_take_back_says_why_and_stops_at_three() {
+    world(
+        "a_routine_fallback_that_cannot_take_back_says_why_and_stops_at_three",
+        |w| {
+            w.session("p1", "peer", false, "");
+            w.session("c1", "chief", false, "");
+            w.session("r1", "morning-1226", true, "");
+            w.message(1, "r1", "p1", "an agent's");
+            w.live(EVERYONE);
+            fs::write(w.path("cancel"), "disk is full").expect("refusal");
+            for _ in 0..5 {
+                w.scan();
+            }
+            assert_eq!(w.cancels(), "1\n1\n1\n");
+            let e = w.single();
+            assert!(e.is_open() && w.sends().is_empty());
+            assert_eq!(e.reason.matches("disk is full").count(), 1, "{e:?}");
+            fs::remove_file(w.path("cancel")).expect("mend");
+            delivery::resend(&w.inbox(), e.id, true).expect("by hand");
+            assert_eq!(w.targets()[0], "c1");
+        },
+    );
+}
+
+#[test]
 fn a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it() {
     world(
         "a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it",

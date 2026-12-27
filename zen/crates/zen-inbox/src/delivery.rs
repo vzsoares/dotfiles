@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Local, Utc};
-use rusqlite::{Params, params};
+use rusqlite::{OptionalExtension, Params, params};
 use serde::Serialize;
 use serde_json::json;
 
@@ -206,16 +206,26 @@ fn withdrawal(w: Withdrawn) -> (&'static str, Option<DateTime<Utc>>) {
     }
 }
 /// Whether an open entry marked `mark` withdrew its message only to send a copy
-/// that has not left: the text must not be lost with it.
+/// that has not left: the text must not be lost with it. A session that sent
+/// the message withdraws it under its own name, so `Cancelled` counts too.
 fn ours(mark: &str, w: Withdrawn) -> bool {
-    match w {
-        Withdrawn::TakenBack(_) => [SENDING, TAKING, TAKEN, STUCK]
+    matches!(w, Withdrawn::TakenBack(_) | Withdrawn::Cancelled(_))
+        && [SENDING, TAKING, TAKEN, STUCK]
             .iter()
-            .any(|m| mark.starts_with(m)),
-        // A session that sent the message withdraws it under its own name.
-        Withdrawn::Cancelled(_) => mark.starts_with(TAKEN),
-        Withdrawn::Returned(_) | Withdrawn::Replaced(_) => false,
-    }
+            .any(|m| mark.starts_with(m))
+}
+/// An entry's mark now. Read after the message's row: a message this program
+/// took back was marked before.
+fn mark_now(ib: &Inbox, e: &Entry) -> Result<String> {
+    Ok(ib
+        .conn
+        .query_row(
+            "SELECT resolution FROM delivery_log WHERE id=?",
+            [e.id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or_default())
 }
 /// Closes a withdrawn message's entry as of the withdrawal.
 fn close_withdrawn(ib: &Inbox, w: Withdrawn, source: &str, source_id: &str) -> Result<()> {
@@ -522,6 +532,7 @@ pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
                 [m.id.to_string()],
             )?
             .pop()
+            && !(e.resolution.starts_with(TAKING) && tries_of(&e.resolution) >= MAX_TRIES)
         {
             let _ = send_again(ib, e.id, true, false);
         }
@@ -806,7 +817,8 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry, to_chief: bool) -> Result<()> {
             ),
         );
     };
-    let Some(w) = m.withdrawn.filter(|w| !ours(&e.resolution, *w)) else {
+    let mark = mark_now(ib, e)?;
+    let Some(w) = m.withdrawn.filter(|w| !ours(&mark, *w)) else {
         if m.withdrawn.is_some() {
             return Ok(());
         }
@@ -1020,8 +1032,8 @@ fn falls_back(ib: &Inbox, m: &Message, state: &HashMap<String, Session>) -> Resu
 }
 
 /// Closes an entry whose message was withdrawn or delivered since `rows` were
-/// read, and says which.
-fn settled(ib: &Inbox, e: &Entry) -> Result<Option<String>> {
+/// read, and says which. `claimed` is the mark this process claimed it over.
+fn settled(ib: &Inbox, e: &Entry, claimed: Option<&str>) -> Result<Option<String>> {
     let Ok(mid) = e.source_id.parse::<i64>() else {
         return Ok(None);
     };
@@ -1035,7 +1047,11 @@ fn settled(ib: &Inbox, e: &Entry) -> Result<Option<String>> {
         return Ok(None);
     };
     if let Some(w) = m.withdrawn {
-        if ours(&e.resolution, w) {
+        let mark = match claimed {
+            Some(mark) => mark.to_owned(),
+            None => mark_now(ib, e)?,
+        };
+        if ours(&mark, w) {
             return Ok(None);
         }
         close_withdrawn(ib, w, &e.source, &e.source_id)?;
@@ -1108,7 +1124,7 @@ fn take_back(ib: &Inbox, e: &Entry) -> Result<Original> {
             Ok((row, st.sessions().map_err(|x| x.to_string())?))
         })
     };
-    if let Some(why) = settled(ib, e)? {
+    if let Some(why) = settled(ib, e, Some(&e.resolution))? {
         return Ok(Original::Settled(why));
     }
     let (m, sessions) = match read() {
@@ -1134,12 +1150,18 @@ fn take_back(ib: &Inbox, e: &Entry) -> Result<Original> {
         return Ok(Original::TakenBack);
     };
     // The call can fail after it worked.
+    let unclear = match &kept {
+        Kept::TimedOut => true,
+        Kept::Other(why) => !why.contains("already cancelled"),
+        _ => false,
+    };
     if let Ok((Some(m), _)) = read()
-        && matches!(m.withdrawn, Some(Withdrawn::TakenBack(_)))
+        && (matches!(m.withdrawn, Some(Withdrawn::TakenBack(_)))
+            || unclear && matches!(m.withdrawn, Some(Withdrawn::Cancelled(_))))
     {
         return Ok(Original::TakenBack);
     }
-    Ok(match settled(ib, e)? {
+    Ok(match settled(ib, e, Some(&e.resolution))? {
         Some(why) => Original::Settled(why),
         // An older nanduti refuses the desk cockpit as it does any session.
         None if kept == Kept::Inside && State::open().is_ok_and(|st| !st.takes_back()) => {
@@ -1181,9 +1203,13 @@ fn free_original(ib: &Inbox, e: &Entry, claim: &str, by_hand: bool) -> Result<bo
     };
     let why = kept_text(&kept, e);
     let (left, reason) = match kept {
-        Kept::TimedOut | Kept::Other(_) => (
+        Kept::TimedOut | Kept::Other(_) if by_hand => (
             format!("{TAKING}{}", tries_of(&e.resolution)),
             e.reason.clone(),
+        ),
+        Kept::TimedOut | Kept::Other(_) => (
+            format!("{TAKING}{}", tries_of(&e.resolution) + 1),
+            not_forwarded(e, &why),
         ),
         Kept::TooOld if !by_hand => (WAITING.into(), not_forwarded(e, &why)),
         _ => (e.resolution.clone(), e.reason.clone()),
@@ -1399,7 +1425,7 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
             continue;
         };
         if !ib.send_hold(&target)?.is_empty()
-            || settled(ib, &e)?.is_some()
+            || settled(ib, &e, None)?.is_some()
             || already_sent(ib, &e)?.is_some()
         {
             continue;
@@ -1577,7 +1603,7 @@ pub fn forward(ib: &Inbox, id: i64, expect: &str) -> Result<String> {
     let Some((target, name)) = info.to.filter(|(t, _)| t == expect) else {
         return err(1, "who would receive it changed: press f again");
     };
-    if let Some(why) = settled(ib, &e)? {
+    if let Some(why) = settled(ib, &e, None)? {
         return err(1, format!("{why}: nothing sent"));
     }
     let text = forwarded(
