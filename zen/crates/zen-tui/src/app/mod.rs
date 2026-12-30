@@ -702,6 +702,10 @@ fn in_words(text: &str, sessions: &Sessions) -> String {
     for s in sessions.iter().flatten() {
         out = by_name(&out, zen_am::field(s, "id"), zen_am::field(s, "name"));
     }
+    // An agent that ended has one word on every screen.
+    out = out
+        .replace("is not running (its agent has exited)", "has stopped")
+        .replace("'s agent has exited", " has stopped");
     // A session no longer listed has no name to give.
     let words: Vec<&str> = out.split(' ').collect();
     let id = |w: &str| {

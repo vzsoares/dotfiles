@@ -2,6 +2,7 @@
 //! is kept, and only B or enter on chief's row starts chief again.
 
 use super::*;
+use zen_inbox::delivery::Entry;
 
 const EXITED: &str = "session c1 is not running (its agent has exited); \
                       revive it with `agent-manager revive c1` first";
@@ -46,7 +47,7 @@ fn messages_for_a_stopped_chief_wait_in_silence_and_leave_once_in_order() {
     }
     let mut d = stopped("exited-order", &["one"]);
     d.shows(KEPT);
-    d.shows("chief is down · 1 queued · B brings chief back");
+    d.shows("chief has stopped · 1 queued · B brings chief back");
     d.keys(&["c", "type:two", "ctrl+d", "c", "type:three", "ctrl+d"]);
     d.app.hush();
     let before = d.view();
@@ -55,8 +56,8 @@ fn messages_for_a_stopped_chief_wait_in_silence_and_leave_once_in_order() {
         d.pass(170);
         assert_eq!(d.app.flash.text, "", "{}", d.view());
     }
-    assert!(before.contains("chief's agent has exited"), "{before}");
-    d.shows("chief's agent has exited");
+    assert!(before.contains("chief has stopped"), "{before}");
+    d.shows("chief has stopped");
     d.hides("agent-manager");
     d.hides("failed");
     assert!(
@@ -150,7 +151,7 @@ fn only_b_or_enter_on_the_waiting_row_brings_chief_back() {
     d.send(Msg::SessionsChanged);
     d.pass(3600);
     assert_eq!(revives(&d), 0);
-    d.shows("chief's agent has exited");
+    d.shows("chief has stopped");
     d.focus_on("waiting chief");
     d.key("enter");
     assert_eq!(revives(&d), 1);
@@ -237,7 +238,7 @@ fn capital_r_on_the_waiting_row_sends_all_that_waits() {
     let mut d = stopped("r-now", &["one", "two"]);
     d.focus_on("waiting chief");
     d.key("R");
-    d.shows("chief's agent has exited · B brings chief back");
+    d.shows("chief has stopped · B brings chief back");
     d.hides("agent-manager");
     d.fake.w().chief_refuses.clear();
     d.focus_on("waiting chief");
@@ -334,7 +335,8 @@ fn a_reason_names_no_program_command_or_id() {
     }
     let mut d = Drv::open("words", "");
     for (says, wants) in [
-        (EXITED, "chief is not running (its agent has exited)"),
+        (EXITED, "chief has stopped"),
+        ("spec-s1's agent has exited", "spec-s1 has stopped"),
         (STOPPED, "spec-s1 is not running"),
         ("agent-manager: no such luck", "no such luck"),
         (
@@ -353,4 +355,30 @@ fn a_reason_names_no_program_command_or_id() {
         d.app.say(says, false);
         assert_eq!(d.app.flash.text, wants);
     }
+}
+
+#[test]
+fn an_opened_entry_tells_its_newest_state_first_and_that_chief_stopped() {
+    if !pinned("stopped::an_opened_entry_tells_its_newest_state_first_and_that_chief_stopped") {
+        return;
+    }
+    let e = Entry {
+        kind: "held".into(),
+        state: "closed".into(),
+        resolution: "sent to chief".into(),
+        closed_at: NOW.into(),
+        ..Entry::default()
+    };
+    let out: Vec<String> = super::super::delivery::entry_lines(&e, "", 80, zen_inbox::store::now())
+        .iter()
+        .map(text_of)
+        .collect();
+    assert!(out[0].starts_with("closed    sent to chief"), "{out:?}");
+    assert!(out[1].starts_with("kind      held"), "{out:?}");
+
+    // One word for it in the flash, the waiting row and the header.
+    let d = stopped("one-word", &["ping"]);
+    d.shows(KEPT);
+    d.shows("waiting chief: 1 message(s) · chief has stopped");
+    d.shows("chief has stopped · 1 queued");
 }

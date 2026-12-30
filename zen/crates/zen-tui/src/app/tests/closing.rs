@@ -314,7 +314,7 @@ fn a_chief_known_to_be_stopped_leaves_the_message_with_its_recipient() {
     d.pass(61);
     d.focus_on("Delivery · 2 open");
     d.keys(&["enter", "R"]);
-    d.shows("chief's agent has exited: nothing sent. B brings chief back");
+    d.shows("chief has stopped: nothing sent. B brings chief back");
     assert!(d.fake.w().taken_back.is_empty());
     sent_nothing(&d);
     d.shows("Delivery · 2 open");
@@ -370,7 +370,7 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
         nanduti_quiet(&state, REQUEUE_1);
         let mut d = kept_for_chief(&format!("kept-{n}"), &state);
         d.shows(TAKEN);
-        d.shows("chief is down · 1 queued · B brings chief back");
+        d.shows("chief has stopped · 1 queued · B brings chief back");
         d.shows("B bring chief back");
         d.shows("waits for chief · orchestrator → spec-s1");
         d.shows("sent when chief is back");
@@ -381,7 +381,7 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
         d.shows("this message already waits for it. B brings chief back");
         d.key("up");
         d.key("R");
-        d.shows("chief's agent has exited: nothing sent. B brings chief back");
+        d.shows("chief has stopped: nothing sent. B brings chief back");
         assert_eq!(d.fake.w().taken_back, [1]);
         d.key("down");
 
@@ -403,7 +403,7 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
         match screen {
             "list" => {
                 d.key("esc");
-                d.shows("waiting chief: 1 message(s) · chief's agent has exited");
+                d.shows("waiting chief: 1 message(s) · chief has stopped");
                 d.hides("1 lost");
             }
             "entry" => {
@@ -422,7 +422,7 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
         assert_eq!(copies(&d), 1, "{:?}", d.fake.w().sends);
         assert!(d.fake.w().revives.iter().all(|id| id == "c1"));
         d.hides("waits for chief");
-        d.hides("chief is down");
+        d.hides("chief has stopped ·");
         let left = d.db(|ib| zen_inbox::delivery::list(ib, true));
         let e = left.iter().find(|e| e.source_id == "1");
         assert!(
@@ -445,7 +445,7 @@ fn a_kept_message_keeps_its_place_among_the_chats() {
     let mut d = kept_for_chief("kept-order", &state);
     d.keys(&["esc", "c", "type:later", "ctrl+d"]);
     d.shows("message kept: chief has stopped. B brings chief back");
-    d.shows("waiting chief: 2 message(s) · chief's agent has exited");
+    d.shows("waiting chief: 2 message(s) · chief has stopped");
     d.fake.w().sends.clear();
     d.fake.w().send_error.clear();
     d.fake.w().chief_refuses.clear();
@@ -507,7 +507,7 @@ fn a_kept_message_that_arrived_is_dismissed_or_is_refused_does_not_go() {
     nanduti_quiet(&state, REQUEUE_1);
     let mut d = kept_for_chief("kept-dismissed", &state);
     d.key("x");
-    d.hides("chief is down");
+    d.hides("chief has stopped ·");
     d.fake.w().sends.clear();
     d.fake.w().send_error.clear();
     d.pass(16);
@@ -520,7 +520,7 @@ fn a_kept_message_that_arrived_is_dismissed_or_is_refused_does_not_go() {
     d.fake.w().send_error = "too long".into();
     d.pass(16);
     d.hides("waits for chief");
-    d.hides("chief is down");
+    d.hides("chief has stopped ·");
     d.shows("lost · orchestrator → spec-s1");
     d.fake.w().sends.clear();
     d.pass(16);
@@ -583,7 +583,7 @@ fn a_kept_message_that_cannot_go_lets_the_chats_past_and_keeps_its_text() {
             nanduti_quiet(&state, WITHDRAW_1);
         }
         d.keys(&["esc", "c", "type:later", "ctrl+d"]);
-        d.shows("waiting chief: 2 message(s) · chief's agent has exited");
+        d.shows("waiting chief: 2 message(s) · chief has stopped");
         match case {
             "unreadable" => assert!(std::fs::write(&state, "no database").is_ok()),
             "missing" => assert!(std::fs::remove_file(&state).is_ok()),
@@ -607,7 +607,7 @@ fn a_kept_message_that_cannot_go_lets_the_chats_past_and_keeps_its_text() {
         for gone in [
             "waits for chief ·",
             "sent when chief is back",
-            "chief's agent has exited",
+            "chief has stopped",
             "B brings chief back",
             "agent-manager",
         ] {
@@ -667,8 +667,8 @@ fn a_kept_message_waits_out_a_second_chief_and_says_so() {
         d.pass(16);
         d.send(Msg::DbChanged);
         d.shows(&format!("waiting chief: 2 message(s) · {says}"));
-        d.hides("chief is down");
-        d.hides("chief's agent has exited");
+        d.hides("chief has stopped ·");
+        d.hides("· chief has stopped");
         d.hides("B brings chief back");
         sent_nothing(&d);
     }
@@ -738,9 +738,11 @@ fn listed(d: &mut Drv, ids: &[&str], key: &str, value: bool) {
 /// The row, the header, B and the opened message all say chief has stopped.
 fn says_stopped(d: &mut Drv, n: usize, stale: &str) {
     d.shows(&format!(
-        "waiting chief: {n} message(s) · chief's agent has exited"
+        "waiting chief: {n} message(s) · chief has stopped"
     ));
-    d.shows(&format!("chief is down · {n} queued · B brings chief back"));
+    d.shows(&format!(
+        "chief has stopped · {n} queued · B brings chief back"
+    ));
     d.shows("B bring chief back");
     d.hides(stale);
     if d.db(|ib| zen_inbox::delivery::list(ib, false))
@@ -754,7 +756,7 @@ fn says_stopped(d: &mut Drv, n: usize, stale: &str) {
         d.app.cursor = at.unwrap_or_default();
         d.key("enter");
         d.shows("kind waits for chief");
-        d.shows("reason sent when chief is back");
+        d.shows("reason chief has stopped · sent when chief is back");
         d.hides(stale);
         d.keys(&["esc", "esc"]);
     }
@@ -781,7 +783,7 @@ fn a_chief_that_stops_after_two_were_named_so_is_said_and_b_works() {
     d.fake.w().unreadable = true;
     d.send(Msg::SessionsChanged);
     d.shows(stale);
-    d.hides("chief's agent has exited");
+    d.hides("chief has stopped");
     d.fake.w().unreadable = false;
     d.send(Msg::SessionsChanged);
     says_stopped(&mut d, 2, stale);
@@ -836,8 +838,8 @@ fn a_chief_that_stops_after_a_send_timed_out_is_said_and_b_works() {
         d.shows("waiting chief: 1 message(s) · retrying (attempt 1");
         for text in [
             "chief has stopped",
-            "chief's agent has exited",
-            "chief is down",
+            "chief has stopped",
+            "chief has stopped",
             "B brings chief back",
             "B bring chief back",
         ] {

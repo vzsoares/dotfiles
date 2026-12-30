@@ -409,7 +409,7 @@ impl App {
     /// Whether something waits for a chief whose agent ended.
     pub(super) fn chief_stopped(&self) -> bool {
         self.chief_row()
-            .is_some_and(|r| !r.behind && (am::is_exited_text(&r.reason) || self.chief_gone()))
+            .is_some_and(|r| !r.behind && (r.exited || self.chief_gone()))
     }
 
     /// Starts chief's ended agent again; only a key press gets here.

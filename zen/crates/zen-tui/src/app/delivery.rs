@@ -176,7 +176,7 @@ impl App {
     pub(super) fn entry_why(&self, e: &Entry) -> String {
         // One kept for chief waits on what the row of them says.
         if let Some(row) = e.for_chief().and_then(|_| self.chief_row()) {
-            return if am::is_exited_text(&row.reason) {
+            return if row.exited {
                 delivery::WHEN_BACK.into()
             } else {
                 row.reason
@@ -346,11 +346,13 @@ pub(super) fn entry_lines(e: &Entry, why: &str, width: usize, at: Now) -> Vec<L>
             &" ".repeat(10),
         ));
     };
-    field("kind", &e.kind_text());
     if e.is_open() {
+        field("kind", &e.kind_text());
         field("state", &e.state);
     } else {
+        // How it ended is newer than its kind.
         field("closed", &e.how_closed(at));
+        field("kind", &e.kind_text());
     }
     field("from", &e.sender);
     field("to", e.recipient());

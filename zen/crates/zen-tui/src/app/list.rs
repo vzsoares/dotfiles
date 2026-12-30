@@ -229,6 +229,8 @@ pub(super) struct WaitRow {
     pub name: String,
     label: String,
     pub reason: String,
+    /// Its agent ended: `reason` says it has stopped.
+    pub exited: bool,
     /// When the oldest item was written.
     pub oldest: String,
     pub n: usize,
@@ -428,6 +430,7 @@ impl App {
                 target: Target::Answers(b.session_id.clone()),
                 label: format!("waiting {name}: {n} answer(s)"),
                 behind: is_deferred(&reason),
+                exited: am::is_exited_text(view::fail_reason(b)),
                 oldest: oldest.cloned().unwrap_or_default(),
                 name,
                 reason,
@@ -443,6 +446,7 @@ impl App {
                 oldest: n.replied_at.clone(),
                 n: 1,
                 behind: is_deferred(&n.delivery_error),
+                exited: am::is_exited_text(&n.delivery_error),
             });
         }
         out.extend(self.chief_row());
@@ -466,10 +470,11 @@ impl App {
             name: am::CHIEF_NAME.into(),
             label: format!("waiting {}: {n} message(s)", am::CHIEF_NAME),
             reason: if stopped {
-                am::exited_text(am::CHIEF_NAME)
+                self.in_words(&am::exited_text(am::CHIEF_NAME))
             } else {
                 self.in_words(why)
             },
+            exited: stopped || am::is_exited_text(why),
             oldest: oldest.to_owned(),
             n,
             behind: held && !stopped,

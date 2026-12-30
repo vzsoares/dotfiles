@@ -228,7 +228,7 @@ impl App {
             let ago = age(oldest, self.now());
             (
                 format!(
-                    "✕ {who} down {ago} · {queued} queued · {}",
+                    "✕ {who} stopped {ago} · {queued} queued · {}",
                     if back { BRING_BACK } else { "r retry" }
                 ),
                 FAIL,
@@ -236,7 +236,7 @@ impl App {
         } else {
             (
                 format!(
-                    "◷ {who} is down · {queued} queued · {}",
+                    "◷ {who} has stopped · {queued} queued · {}",
                     if back { BRING_BACK } else { "sends when back" }
                 ),
                 BANNER,
@@ -1236,7 +1236,11 @@ impl App {
         Frame {
             top,
             body: entry.map_or_else(Vec::new, |e| {
-                super::delivery::entry_lines(e, &self.entry_why(e), self.w, self.now())
+                let mut why = self.entry_why(e);
+                if e.for_chief().is_some() && self.chief_stopped() {
+                    why = format!("{} has stopped · {why}", zen_inbox::am::CHIEF_NAME);
+                }
+                super::delivery::entry_lines(e, &why, self.w, self.now())
             }),
             help: true,
             ..Frame::default()
