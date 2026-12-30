@@ -406,25 +406,38 @@ impl App {
         let gone = !self.fetch_failed && self.chief_gone();
         let mut rows = self.wait_rows();
         rows.retain(|r| {
-            r.name == CHIEF_NAME
+            (r.name == CHIEF_NAME || self.asker_is_chief(r))
                 && !self.renamed(&r.target)
                 && (gone || (!r.behind && (r.exited || self.chief_gone())))
         });
         rows
     }
 
-    /// Whether the session an answer or reply goes to is no longer chief.
+    /// Whether an answer's asker is live under another name: it goes there.
     fn renamed(&self, to: &Target) -> bool {
-        let sid = match to {
-            Target::Answers(sid) => Some(sid.as_str()),
+        let Target::Answers(sid) = to else {
+            return false;
+        };
+        let session = am::find(&self.sessions, sid);
+        am::live(session) && session.is_some_and(|s| zen_am::field(s, "name") != CHIEF_NAME)
+    }
+
+    /// Whether a row written under another name goes to the session that is
+    /// chief now.
+    fn asker_is_chief(&self, r: &WaitRow) -> bool {
+        let (sid, answer) = match &r.target {
+            Target::Answers(sid) => (Some(sid.as_str()), true),
             Target::Reply(id) => {
                 let mut notes = self.snap.waiting_notes.iter();
-                notes.find(|n| n.id == *id).map(|n| n.session_id.as_str())
+                let note = notes.find(|n| n.id == *id);
+                (note.map(|n| n.session_id.as_str()), false)
             }
-            _ => None,
+            _ => (None, false),
         };
         let session = sid.and_then(|sid| am::find(&self.sessions, sid));
-        session.is_some_and(|s| zen_am::field(s, "name") != CHIEF_NAME)
+        // A reply goes by name first, an answer to its asker while that is live.
+        session.is_some_and(|s| zen_am::field(s, "name") == CHIEF_NAME)
+            && (answer && am::live(session) || am::live_named(&self.sessions, &r.name).is_empty())
     }
 
     /// Whether something waits for a chief whose agent ended.

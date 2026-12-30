@@ -538,3 +538,55 @@ fn rename(d: &Drv, id: &str, name: &str) {
         }
     }
 }
+
+#[test]
+fn what_goes_to_the_new_chief_by_name_brings_it_back() {
+    if !pinned("stopped::what_goes_to_the_new_chief_by_name_brings_it_back") {
+        return;
+    }
+    for (kind, running) in [("reply", true), ("answer", false)] {
+        let mut d = waits_as(&format!("by-name-{kind}"), kind);
+        rename(&d, "c1", "old");
+        rename(&d, "s2", "chief");
+        for s in &mut d.fake.w().sessions {
+            if field(s, "id") == "c1" {
+                s.insert("running".into(), json!(running));
+            }
+        }
+        d.send(Msg::SessionsChanged);
+        d.key("B");
+        assert_eq!(d.fake.w().revives, ["s2"], "{kind}: {}", d.view());
+    }
+}
+
+#[test]
+fn an_answer_of_a_session_that_is_chief_now_brings_it_back() {
+    if !pinned("stopped::an_answer_of_a_session_that_is_chief_now_brings_it_back") {
+        return;
+    }
+    let mut d = waits_as("now-chief", "answer");
+    d.sql("UPDATE decisions SET session_name = 'helper', delivery_error = 'helper''s agent has exited'");
+    d.key("B");
+    assert_eq!(d.fake.w().revives, ["c1"], "{}", d.view());
+}
+
+#[test]
+fn a_late_enter_after_send_does_not_bring_chief_back() {
+    if !pinned("stopped::a_late_enter_after_send_does_not_bring_chief_back") {
+        return;
+    }
+    let mut d = waits_as("late-enter", "chat");
+    d.fake.w().send_error.clear();
+    d.sql_all(&format!(
+        "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, \
+         created_at, updated_at, rev) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', 'Go?', 'open', \
+         '{NOW}', '{NOW}', 1); \
+         INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Yes')"
+    ));
+    d.focus_on("#7 ");
+    d.keys(&["enter", "enter", "a", "enter"]);
+    assert_eq!(d.app.scr, Screen::List, "{}", d.view());
+    d.key("enter");
+    let w = d.fake.w();
+    assert!(w.revives.is_empty() && w.chiefs.is_empty());
+}
