@@ -2,6 +2,7 @@
 //! is kept, and only B or enter on chief's row starts chief again.
 
 use super::*;
+use crate::textbox::SharedRegisters;
 use zen_inbox::delivery::Entry;
 
 const EXITED: &str = "session c1 is not running (its agent has exited); \
@@ -597,7 +598,7 @@ fn every_screen_says_what_to_press_to_bring_chief_back() {
         return;
     }
     const ESC: &str = "esc, then B brings chief back";
-    const LIST: &str = "B on the list brings chief back";
+    const LIST: &str = "B on the main list brings chief back";
     for w in [50, 80, 120] {
         for (name, keys, says) in [
             ("list", &[][..], "B brings chief back"),
@@ -623,14 +624,13 @@ fn every_screen_says_what_to_press_to_bring_chief_back() {
             }
             let top = d.view().lines().next().unwrap_or_default().to_owned();
             assert!(top.contains(says), "{name} {w}: {top}");
-            // "leave the box" is too long to share 50 columns.
+            // At 50 columns words give way to the B part.
             let word = if w == 50 {
-                "chief stopped"
+                "stopped"
             } else {
                 "chief has stopped"
             };
-            let short = top.contains(word) || (w == 50 && top.contains("chief has stopped"));
-            assert!(short, "{name} {w}: {top}");
+            assert!(top.contains(word), "{name} {w}: {top}");
             d.hides("sends when back");
             // No chief at all: nothing about B where B is not.
             if name != "list" {
@@ -649,4 +649,181 @@ fn every_screen_says_what_to_press_to_bring_chief_back() {
     d.hides("B brings chief back");
     d.pass(120);
     d.shows("B brings chief back");
+}
+
+/// The next screen; a new one does not compile until it is walked here.
+fn after(s: Screen) -> Option<Screen> {
+    use Screen::*;
+    Some(match s {
+        List => Agents,
+        Agents => Yolo,
+        Yolo => YoloConfirm,
+        YoloConfirm => Model,
+        Model => Effort,
+        Effort => SwitchTools,
+        SwitchTools => SwitchProfiles,
+        SwitchProfiles => Session,
+        Session => Walk,
+        Walk => Free,
+        Free => Full,
+        Full => Review,
+        Review => Jump,
+        Jump => All,
+        All => TalkWho,
+        TalkWho => TalkPick,
+        TalkPick => TalkNote,
+        TalkNote => ReviewNote,
+        ReviewNote => Confirm,
+        Confirm => Note,
+        Note => Reply,
+        Reply => Chief,
+        Chief => Thread,
+        Thread => Refile,
+        Refile => Delivery,
+        Delivery => DeliveryEntry,
+        DeliveryEntry => Locked,
+        Locked => FreeBlank,
+        FreeBlank => ConfirmManual,
+        ConfirmManual => ChiefKept,
+        ChiefKept => ConfirmKept,
+        ConfirmKept => ConfirmManualKept,
+        ConfirmManualKept => return None,
+    })
+}
+
+/// The ways into a screen; `@` puts the cursor on a row.
+fn ways(s: Screen) -> &'static [&'static [&'static str]] {
+    use Screen::*;
+    match s {
+        List => &[&[]],
+        Agents => &[&["S"]],
+        Yolo => &[&["S", "y"]],
+        YoloConfirm => &[&["S", "y", "down", "enter"]],
+        Model => &[&["S", "m"]],
+        Effort => &[&["S", "e"]],
+        SwitchTools => &[&["S", "p"]],
+        SwitchProfiles => &[&["S", "enter"]],
+        Session => &[&["@#570 ", "enter"]],
+        Walk => &[&["@#570 ", "enter", "enter"]],
+        Free => &[&["@#570 ", "enter", "enter", "f", "type:x"]],
+        Full => &[&["@#570 ", "enter", "enter", "v"]],
+        Review => &[&["@#680 ", "enter", "enter", "b", "b"]],
+        Jump => &[
+            &["@#570 ", "enter", "enter", "esc"],
+            &["@#680 ", "enter", "enter", "b", "b", "l"],
+        ],
+        All => &[&["@#570 ", "enter", "r"]],
+        TalkWho => &[&["@#570 ", "enter", "t"]],
+        TalkPick => &[&["@#570 ", "enter", "t", "enter"]],
+        TalkNote => &[&["@#570 ", "enter", "t", "enter", "space", "enter"]],
+        ReviewNote => &[&["@#570 ", "enter", "enter", "b", "a", "s", "n"]],
+        Confirm => &[&["@#680 ", "enter", "enter", "a"]],
+        Note => &[&["@Swept", "enter"]],
+        Reply => &[&["@Swept", "f"], &["@Swept", "enter", "f"]],
+        Chief => &[&["c"], &["@#843 ", "o", "c"]],
+        Thread => &[&["@#843 ", "o"]],
+        Refile => &[
+            &["@Swept", "T"],
+            &["@Swept", "T", "type:9"],
+            // Vim's normal mode, with a change the first esc only warns about.
+            &["vim", "@Swept", "T", "type:9", "esc"],
+        ],
+        Delivery => &[&["@Delivery", "enter"]],
+        DeliveryEntry => &[&["@Delivery", "enter", "enter"]],
+        Locked => &[&["@#680 ", "enter", "enter"]],
+        FreeBlank => &[&["@#570 ", "enter", "enter", "f"]],
+        ConfirmManual => &[&["@#929 ", "enter", "enter", "a"]],
+        ChiefKept => &[&["c", "type:x"]],
+        ConfirmKept => &[&["@#680 ", "enter", "enter", "a", "y", "left", "a"]],
+        ConfirmManualKept => &[&["@#929 ", "enter", "enter", "a", "y", "left", "a"]],
+    }
+}
+
+/// Esc until the screen takes B; how many it took.
+fn esc_to(d: &mut Drv, takes: &[Screen]) -> usize {
+    for n in 0..8 {
+        if takes.contains(&d.app.scr) {
+            return n;
+        }
+        d.wait(1000);
+        d.key("esc");
+    }
+    panic!("no way out:\n{}", d.view());
+}
+
+#[test]
+fn the_top_line_of_every_screen_tells_what_the_keys_do() {
+    if !pinned("stopped::the_top_line_of_every_screen_tells_what_the_keys_do") {
+        return;
+    }
+    use Screen::*;
+    const TAKES: [Screen; 5] = [List, Delivery, DeliveryEntry, Thread, Note];
+    let mut next = Some(List);
+    let mut wrong = Vec::new();
+    while let Some(screen) = next {
+        next = after(screen);
+        for (n, keys) in ways(screen).iter().enumerate() {
+            for vim in [false, true] {
+                let (keys, needs_vim) = match keys.split_first() {
+                    Some((&"vim", rest)) => (rest, true),
+                    _ => (*keys, false),
+                };
+                if needs_vim && !vim {
+                    continue;
+                }
+                let access = if screen == Locked {
+                    Access {
+                        reason: "CLAUDECODE is set".into(),
+                        ..Access::default()
+                    }
+                } else {
+                    user()
+                };
+                let name = format!("top-{screen:?}-{n}-{vim}");
+                let mut d = Drv::new(&name, "rich", 100, 30, &access);
+                d.app.registers = vim.then(SharedRegisters::default);
+                d.fake.w().chief_refuses = EXITED.into();
+                d.keys(&["c", "type:ping", "ctrl+d"]);
+                if vim && d.app.scr == Chief {
+                    d.keys(&["esc", "esc"]);
+                }
+                d.app.hush();
+                for k in keys {
+                    match k.strip_prefix('@') {
+                        Some(row) => d.focus_on(row),
+                        None => d.key(k),
+                    }
+                }
+                let at = d.app.frame().s.unwrap_or(d.app.scr);
+                // Vim boxes open in insert mode, so some footers differ.
+                assert_eq!(at, screen, "{name}:\n{}", d.view());
+                let top = d.view().lines().next().unwrap_or_default().to_owned();
+                let revives = |d: &Drv| d.fake.w().revives.len();
+                let ok = if top.contains("B on the main list brings chief back") {
+                    d.key("B");
+                    let here = revives(&d);
+                    esc_to(&mut d, &[List]);
+                    d.key("B");
+                    here == 0 && revives(&d) == 1
+                } else if top.contains("esc, then B brings chief back") {
+                    d.key("esc");
+                    d.key("B");
+                    TAKES.contains(&d.app.scr) && revives(&d) == 1
+                } else if top.contains("leave the box, then B brings chief back") {
+                    let left = esc_to(&mut d, &TAKES);
+                    d.key("B");
+                    left > 1 && revives(&d) == 1
+                } else if top.contains("B brings chief back") {
+                    d.key("B");
+                    revives(&d) == 1
+                } else {
+                    false
+                };
+                if !ok {
+                    wrong.push(format!("{name}: {top}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

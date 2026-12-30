@@ -253,6 +253,7 @@ impl App {
             format!("cockpit · {what} · {press}"),
             format!("{} · {press}", what.trim_start_matches(['◷', '✕', ' '])),
             format!("{who} stopped · {press}"),
+            format!("stopped · {press}"),
             press,
         ];
         Some((forms, st))
@@ -278,14 +279,16 @@ impl App {
             self.scr,
             Screen::Session | Screen::Agents | Screen::Chief | Screen::Reply | Screen::Refile
         );
-        let typing = self
-            .shown_box()
-            .and_then(TextBox::mode)
-            .is_some_and(|m| m != nanduti_vim::Mode::Normal);
-        Some(match (esc, typing) {
+        // One esc does not leave a vim box that is being typed in, or a
+        // changed refile field.
+        let stays = self.shown_box().and_then(TextBox::mode).is_some_and(|m| {
+            let changed = self.scr == Screen::Refile && self.ti.value() != self.refile_note.task;
+            m != nanduti_vim::Mode::Normal || changed
+        });
+        Some(match (esc, stays) {
             (true, true) => format!("leave the box, then {BRING_BACK}"),
             (true, false) => format!("esc, then {BRING_BACK}"),
-            (false, _) => format!("B on the list brings {} back", am::CHIEF_NAME),
+            (false, _) => format!("B on the main list brings {} back", am::CHIEF_NAME),
         })
     }
 
