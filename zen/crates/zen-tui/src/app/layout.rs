@@ -87,8 +87,14 @@ impl super::App {
             {
                 *r = ("f", "forward");
             }
-            if matches!(s, Screen::Delivery | Screen::DeliveryEntry) && self.chief_stopped() {
-                let at = keys.iter().position(|k| k.0 == "x").unwrap_or(keys.len());
+            let takes_b = matches!(
+                s,
+                Screen::Delivery | Screen::DeliveryEntry | Screen::Thread | Screen::Note
+            );
+            if takes_b && self.chief_stopped() {
+                let before = ["x", "esc"];
+                let at = keys.iter().position(|k| before.contains(&k.0));
+                let at = at.unwrap_or(keys.len());
                 keys.insert(at, ("B", "bring chief back"));
             }
             return footer_lines(s, keys, self.w, scroll, extra, hidden);
@@ -478,7 +484,7 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("esc", "back"),
             ("ctrl+v", "paste"),
         ],
-        Screen::Full => &[("↑↓", "scroll"), ("esc", "back")],
+        Screen::Full => &[("↑↓", "scroll"), ("esc", "back"), ("?", "help")],
         Screen::All => &[
             ("↑↓", "move"),
             ("enter", "walk"),

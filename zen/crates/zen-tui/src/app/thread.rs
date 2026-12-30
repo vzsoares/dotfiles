@@ -152,7 +152,14 @@ impl App {
             }
             spans
         };
-        let entries = view::thread_lines(&self.thread.data, w, self.now(), &self.md, &head);
+        let entries = view::thread_lines(
+            &self.thread.data,
+            w,
+            self.now(),
+            &self.md,
+            &head,
+            self.chief_stopped(),
+        );
         let (mut body, mut starts) = (Vec::new(), Vec::new());
         for (i, ls) in entries.into_iter().enumerate() {
             if i > 0 {
@@ -285,6 +292,7 @@ impl App {
                     self.walk_from_thread(&sid, None);
                 }
             }
+            "B" => self.bring_chief_back(),
             "c" => {
                 self.leave_thread();
                 self.open_chief(self.thread.task.clone(), Screen::Thread);

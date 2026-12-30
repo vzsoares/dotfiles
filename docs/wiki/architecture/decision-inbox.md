@@ -558,7 +558,7 @@ the target is back, instead of failing for a manual retry.
   without a Delivery entry, a flash, a pace slot, a backoff or a give-up. `whether … is
   running is not known` is a transient refusal, retried as before.
 - **`B` brings chief back.** It runs `agent-manager revive` for the one session named
-  chief, only on that key (on the list and in Delivery, or `enter` on `waiting chief`) and only while something waits
+  chief, only on that key (list, Delivery, thread, note, or `enter` on anything waiting for chief) and only while something waits
   for a chief that stopped; a failure is told in plain words. The pass then sends what
   waits. No other session is revived from the panel. `R` on `waiting chief` sends
   all of it now, oldest first.

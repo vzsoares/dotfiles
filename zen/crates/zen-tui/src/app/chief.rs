@@ -11,6 +11,7 @@ use zen_inbox::pass::Outcome;
 use zen_inbox::send::is_deferred;
 use zen_inbox::store::{Inbox, age, parse_stamp};
 
+use super::list::{Group, Target, WaitRow};
 use super::notes::screen_line;
 use super::{App, CHIEF_POLL_EVERY, FLASH, Msg, Screen, Snap, since};
 use crate::input::fit;
@@ -212,14 +213,7 @@ impl App {
             self.chief_box.now.keep();
             self.chief_box.now.reset();
             let flash = if self.chief_stopped() {
-                let place = if self.chief_from == Screen::Thread {
-                    "B on the list"
-                } else {
-                    "B"
-                };
-                format!(
-                    "message kept: chief has stopped. {place} brings chief back, and then it is sent"
-                )
+                "message kept: chief has stopped. B brings chief back, and then it is sent".into()
             } else if is_deferred(&m.error) {
                 format!("queued for chief: {}", m.error)
             } else {
@@ -406,16 +400,52 @@ impl App {
         self.sessions.is_some() && am::live_named(&self.sessions, CHIEF_NAME).is_empty()
     }
 
+    /// What waits that B would start a stopped chief for.
+    fn for_stopped_chief(&self) -> Vec<WaitRow> {
+        // A chief not listed is down, whatever held the send back before.
+        let gone = !self.fetch_failed && self.chief_gone();
+        let mut rows = self.wait_rows();
+        rows.retain(|r| {
+            r.name == CHIEF_NAME
+                && !self.renamed(&r.target)
+                && (gone || (!r.behind && (r.exited || self.chief_gone())))
+        });
+        rows
+    }
+
+    /// Whether the session an answer or reply goes to is no longer chief.
+    fn renamed(&self, to: &Target) -> bool {
+        let sid = match to {
+            Target::Answers(sid) => Some(sid.as_str()),
+            Target::Reply(id) => {
+                let mut notes = self.snap.waiting_notes.iter();
+                notes.find(|n| n.id == *id).map(|n| n.session_id.as_str())
+            }
+            _ => None,
+        };
+        let session = sid.and_then(|sid| am::find(&self.sessions, sid));
+        session.is_some_and(|s| zen_am::field(s, "name") != CHIEF_NAME)
+    }
+
     /// Whether something waits for a chief whose agent ended.
     pub(super) fn chief_stopped(&self) -> bool {
-        self.chief_row()
-            .is_some_and(|r| !r.behind && (r.exited || self.chief_gone()))
+        !self.for_stopped_chief().is_empty()
+    }
+
+    /// Whether the row under the cursor, `to`, waits for a stopped chief.
+    pub(super) fn waits_on_stopped_chief(&self, to: &Target) -> bool {
+        // A failed row shares its target with the waiting one, and needs a retry.
+        let rows = self.list_rows();
+        let waiting = rows
+            .get(self.cursor)
+            .is_some_and(|r| r.group == Group::Waiting);
+        waiting && self.for_stopped_chief().iter().any(|r| r.target == *to)
     }
 
     /// Starts chief's ended agent again; only a key press gets here.
     pub(super) fn bring_chief_back(&mut self) {
         if !self.chief_stopped() {
-            self.say(
+            self.say_of_chief(
                 format!("{BRING_BACK} when chief has stopped and something waits for it"),
                 false,
             );
@@ -428,10 +458,19 @@ impl App {
         });
     }
 
+    /// A thread and a note show their line in the banner.
+    fn say_of_chief(&mut self, text: String, ok: bool) {
+        if matches!(self.scr, Screen::Thread | Screen::Note) {
+            self.say_here(text, ok);
+        } else {
+            self.say(text, ok);
+        }
+    }
+
     pub(super) fn on_chief_back(&mut self, done: Result<String, String>) {
         self.busy.clear();
         let ok = done.is_ok();
-        self.say(done.unwrap_or_else(|why| why), ok);
+        self.say_of_chief(done.unwrap_or_else(|why| why), ok);
         if ok {
             self.run_pass();
         }

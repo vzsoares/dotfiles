@@ -492,7 +492,7 @@ A message for a session that is down is kept and sent when the session is back:
   and none is claimed while another panel sends one.
 - A send nanduti refuses because the session's agent has exited stays `waiting` as
   `<name>'s agent has exited`; the pass asks again each time with no Delivery entry, flash,
-  backoff or give-up. For chief, `B` on the list or in Delivery (or `enter` on `waiting chief`) runs
+  backoff or give-up. For chief, `B` on the list, in Delivery, on a thread or a note (or `enter` on anything waiting for it) runs
   `agent-manager revive` once per press, only while something waits for a chief that
   stopped; nothing else in the panel revives. `R` on `waiting chief` sends all of it now.
 - Retry and pacing (schema v14, `send_log` / `send_retry`): a send agent-manager

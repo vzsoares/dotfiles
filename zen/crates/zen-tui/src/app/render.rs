@@ -225,7 +225,7 @@ impl App {
         let oldest = rows.iter().map(|r| &*r.oldest).min().unwrap_or_default();
         let here = matches!(
             self.scr,
-            Screen::List | Screen::Delivery | Screen::DeliveryEntry
+            Screen::List | Screen::Delivery | Screen::DeliveryEntry | Screen::Thread | Screen::Note
         );
         let back = here && self.chief_stopped();
         Some(if self.waited_long(oldest) {
@@ -1082,7 +1082,7 @@ impl App {
                 self.toast(&self.flash.text, BANNER),
             ]
             .concat(),
-            body: view::note_lines(n, self.w, self.now(), &self.md),
+            body: view::note_lines(n, self.w, self.now(), &self.md, self.chief_stopped()),
             help: true,
             ..Frame::default()
         }

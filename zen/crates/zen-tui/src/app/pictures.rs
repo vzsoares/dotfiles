@@ -197,7 +197,7 @@ impl App {
     }
 
     /// One line: the flash on the list, else the screens' banner.
-    fn say_here(&mut self, text: String, ok: bool) {
+    pub(super) fn say_here(&mut self, text: String, ok: bool) {
         if self.scr == Screen::List {
             self.say(text, ok);
         } else {

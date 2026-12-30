@@ -285,16 +285,16 @@
 [0m │ [0;1mJ K[0m      scroll                                        │…[0m
 [0;1m [0m│ [0;1menter[0m    open the row under the cursor; on a thread,   │[0;1mh[0m
 [0m │          fold or unfold it; on a failed or waiting     │ [0m
-[0;38;5;3mN[0m│          delivery, retry it; on the messages waiting   │ [0m
-[0;1m [0m│          for a stopped chief, bring chief back         │ [0m
+[0;38;5;3mN[0m│          delivery, retry it; on anything waiting for a │ [0m
+[0;1m [0m│          stopped chief, bring chief back               │ [0m
 [0;2m [0m│ [0;1mz → ←[0m    fold a thread                                 │ [0m
-[0m │ [0;1mo[0m        on a thread's row, open its timeline          │ [0m
+[0m │ [0;1mo[0m        on a thread of more than one item, open its   │ [0m
+[0m │          timeline                                      │ [0m
 [0m │ [0;1mpgup ^u[0m  half a page up                                │ [0m
 [0m │ [0;1mpgdn ^d[0m  half a page down                              │ [0m
 [0m │ [0;1mq esc[0m    back, or quit                                 │ [0m
 [0m │                                                        │ [0m
-[0m │ [0;38;5;3mAnswer and write[0m                                       │ [0m
-[0m └─[0;1m esc close · ↑↓ scroll [0m────────────────────[0;2m ↓ 26 more [0m─┘ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m────────────────────[0;2m ↓ 27 more [0m─┘ [0m
 [0m                                                            [0m
 [0m                                                            [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m

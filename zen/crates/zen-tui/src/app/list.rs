@@ -781,7 +781,7 @@ impl App {
                 keys.push((("a", "answer"), 1));
             }
             Some(r @ (Target::Answers(_) | Target::Reply(_) | Target::Chats)) => {
-                let back = *r == Target::Chats && self.chief_stopped();
+                let back = self.waits_on_stopped_chief(r);
                 keys.push((
                     ("enter", if back { "bring chief back" } else { "retry" }),
                     0,
@@ -926,7 +926,7 @@ impl App {
                 Some(Target::Note(id)) => self.open_note(id),
                 Some(Target::Folded) => self.fold_notes(false),
                 Some(Target::Session(sid)) => self.enter_session(&sid),
-                Some(Target::Chats) if self.chief_stopped() => self.bring_chief_back(),
+                Some(r) if self.waits_on_stopped_chief(&r) => self.bring_chief_back(),
                 Some(r) if r.retries() => self.retry_row(&r),
                 _ => {}
             },

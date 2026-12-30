@@ -287,12 +287,12 @@
 [0m │          cursor; on a thread, fold or  │ [0m
 [0;38;5;3mN[0m│          unfold it; on a failed or     │ [0m
 [0;1m [0m│          waiting delivery, retry it;   │[0;1mm[0m
-[0;2m [0m│          on the messages waiting for a │ [0m
+[0;2m [0m│          on anything waiting for a     │ [0m
 [0m │          stopped chief, bring chief    │ [0m
 [0m │          back                          │ [0m
 [0m │ [0;1mz → ←[0m    fold a thread                 │ [0m
-[0m │ [0;1mo[0m        on a thread's row, open its   │ [0m
-[0m │          timeline                      │ [0m
+[0m │ [0;1mo[0m        on a thread of more than one  │ [0m
+[0m │          item, open its timeline       │ [0m
 [0m │ [0;1mpgup ^u[0m  half a page up                │ [0m
 [0m └─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 36 more [0m─┘ [0m
 [0m                                            [0m

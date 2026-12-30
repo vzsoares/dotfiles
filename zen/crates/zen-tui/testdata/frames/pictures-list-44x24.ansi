@@ -62,12 +62,12 @@
 [0m │          cursor; on a thread, fold or  │ [0m
 [0;38;5;3mN[0m│          unfold it; on a failed or     │ [0m
 [0;1m [0m│          waiting delivery, retry it;   │[0;1m2[0m
-[0;1;38;5;5m›[0m│          on the messages waiting for a │ [0m
+[0;1;38;5;5m›[0m│          on anything waiting for a     │ [0m
 [0m │          stopped chief, bring chief    │ [0m
 [0m │          back                          │ [0m
 [0m │ [0;1mz → ←[0m    fold a thread                 │ [0m
-[0m │ [0;1mo[0m        on a thread's row, open its   │ [0m
-[0m │          timeline                      │ [0m
+[0m │ [0;1mo[0m        on a thread of more than one  │ [0m
+[0m │          item, open its timeline       │ [0m
 [0m │ [0;1mpgup ^u[0m  half a page up                │ [0m
 [0m └─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 36 more [0m─┘ [0m
 [0m                                            [0m
@@ -137,14 +137,14 @@
 [0m │             many as you like) and mark │ [0m
 [0m │             it read                    │ [0m
 [0m │ [0;1mT[0m           move it to another task    │ [0m
+[0m │ [0;1mB[0m           bring chief back when it   │ [0m
+[0m │             has stopped and something  │ [0m
+[0m │             waits for it               │ [0m
 [0m │ [0;1m↑↓ j k J K[0m  scroll the text            │ [0m
 [0m │ [0;1my[0m           then a number copies that  │ [0m
 [0m │             code block                 │ [0m
 [0m │ [0;1mpgup ^u[0m     half a page up             │ [0m
-[0m │ [0;1mpgdn ^d[0m     half a page down           │ [0m
-[0m │ [0;1mg G[0m         top and bottom             │ [0m
-[0m │ [0;1mesc q[0m       back                       │ [0m
-[0m └─[0;1m esc close · ↑↓ scroll [0m─────[0;2m ↓ 2 more [0m─┘ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m─────[0;2m ↓ 5 more [0m─┘ [0m
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m read · back[0;2m · [0;1mm[0m mark[0;2m · [0;1mf[0m reply   [0m
 [0;1mT[0m refile[0;2m · [0;1my[0m copy[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m

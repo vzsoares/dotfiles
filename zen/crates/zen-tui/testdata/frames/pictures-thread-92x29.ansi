@@ -113,8 +113,8 @@
 [0m         │ [0;1ma[0m              answer its open asks                                   │          [0m
 [0m  [0;1;38;5;5m## Then[0m│ [0;1mc[0m              write to chief about it                                │          [0m
 [0m  log in.│ [0;1mT[0m              move the marked note to another task                   │          [0m
-[0m         │ [0;1my[0m              then a number copies that code block                   │          [0m
-[0m  [0;2m✉ you →[0m└─[0;1m esc close · ↑↓ scroll [0m────────────────────────────────────[0;2m ↓ 2 more [0m─┘          [0m
+[0m         │ [0;1mB[0m              bring chief back when it has stopped and something     │          [0m
+[0m  [0;2m✉ you →[0m└─[0;1m esc close · ↑↓ scroll [0m────────────────────────────────────[0;2m ↓ 4 more [0m─┘          [0m
 [0m  How far is it?                                                                            [0m
 [0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply[0;2m · [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mc[0m chief[0;2m · [0;1mT[0m refile[0;2m · [0;1mesc[0m back    [0m
 [0;1m?[0m help[0;2m · [0;1mo[0m pictures                                                                         [0m

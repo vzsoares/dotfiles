@@ -49,6 +49,10 @@ const ENDS: (&str, &str) = ("g G", "top and bottom");
 const BACK: (&str, &str) = ("esc", "back");
 const LEAVE: (&str, &str) = ("esc backspace", "back");
 const IDLE: &str = "The restart resumes the same conversation once the session is idle.";
+const BRING: (&str, &str) = (
+    "B",
+    "bring chief back when it has stopped and something waits for it",
+);
 const WITHDRAWN: &str = "A message its sender withdrew or replaced, or that was returned to its \
      sender, closes by itself and is never resent.";
 
@@ -67,11 +71,11 @@ fn base(s: Screen) -> Option<Card> {
                         (
                             "enter",
                             "open the row under the cursor; on a thread, fold or unfold it; on a \
-                             failed or waiting delivery, retry it; on the messages waiting for a \
+                             failed or waiting delivery, retry it; on anything waiting for a \
                              stopped chief, bring chief back",
                         ),
                         ("z → ←", "fold a thread"),
-                        ("o", "on a thread's row, open its timeline"),
+                        ("o", "on a thread of more than one item, open its timeline"),
                         ("q esc", "back, or quit"),
                     ],
                 ),
@@ -141,6 +145,7 @@ fn base(s: Screen) -> Option<Card> {
                         ("a", "answer its open asks"),
                         ("c", "write to chief about it"),
                         ("T", "move the marked note to another task"),
+                        BRING,
                         COPY,
                     ],
                 ),
@@ -221,6 +226,11 @@ fn base(s: Screen) -> Option<Card> {
                 ],
             )],
             &["Answer walks the questions one by one."],
+        ),
+        Screen::Full => card(
+            "The whole of one question.",
+            &[("", &[("↑↓ j k", "scroll"), COPY, ("esc q v", "back")])],
+            &[],
         ),
         Screen::All => card(
             "Every open decision of this session.",
@@ -334,6 +344,7 @@ fn base(s: Screen) -> Option<Card> {
                         "reply to the sender (as many as you like) and mark it read",
                     ),
                     ("T", "move it to another task"),
+                    BRING,
                     ("↑↓ j k J K", "scroll the text"),
                     COPY,
                     ("esc q", "back"),
@@ -709,6 +720,7 @@ mod tests {
             Session,
             All,
             Walk,
+            Full,
             Jump,
             Review,
             Locked,

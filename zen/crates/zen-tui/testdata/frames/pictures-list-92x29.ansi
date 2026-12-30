@@ -70,10 +70,10 @@
 [0m  [0;1;38;5;146mFakepro[0m│ [0;1mg G[0m      top and bottom                                               │          [0m
 [0;1m  [0;1;38;5;204mOtherpr[0m│ [0;1mJ K[0m      scroll                                                       │          [0m
 [0m         │ [0;1menter[0m    open the row under the cursor; on a thread, fold or unfold   │          [0m
-[0;38;5;3mNo task ·[0m│          it; on a failed or waiting delivery, retry it; on the        │          [0m
-[0;1m  [0;1;38;5;75mnote[0;1m Sw[0m│          messages waiting for a stopped chief, bring chief back       │          [0m
+[0;38;5;3mNo task ·[0m│          it; on a failed or waiting delivery, retry it; on anything   │          [0m
+[0;1m  [0;1;38;5;75mnote[0;1m Sw[0m│          waiting for a stopped chief, bring chief back                │          [0m
 [0;1;38;5;5m› [0;1;38;5;75mnote[0;1;38;5;5m Ni[0m│ [0;1mz → ←[0m    fold a thread                                                │          [0m
-[0m         │ [0;1mo[0m        on a thread's row, open its timeline                         │          [0m
+[0m         │ [0;1mo[0m        on a thread of more than one item, open its timeline         │          [0m
 [0m         │ [0;1mpgup ^u[0m  half a page up                                               │          [0m
 [0m         │ [0;1mpgdn ^d[0m  half a page down                                             │          [0m
 [0m         │ [0;1mq esc[0m    back, or quit                                                │          [0m
@@ -160,6 +160,8 @@
 [0m         │ [0;1mf[0m           reply to the sender (as many as you like) and mark it     │          [0m
 [0m         │             read                                                      │          [0m
 [0m         │ [0;1mT[0m           move it to another task                                   │          [0m
+[0m         │ [0;1mB[0m           bring chief back when it has stopped and something waits  │          [0m
+[0m         │             for it                                                    │          [0m
 [0m         │ [0;1m↑↓ j k J K[0m  scroll the text                                           │          [0m
 [0m         │ [0;1my[0m           then a number copies that code block                      │          [0m
 [0m         │ [0;1mpgup ^u[0m     half a page up                                            │          [0m
@@ -168,8 +170,6 @@
 [0m         │ [0;1mesc q[0m       back                                                      │          [0m
 [0m         │                                                                       │          [0m
 [0m         │ [0;1m? q esc[0m     close this help                                           │          [0m
-[0m         │                                                                       │          [0m
-[0m         │                                                                       │          [0m
 [0m         │                                                                       │          [0m
 [0m         │                                                                       │          [0m
 [0m         │                                                                       │          [0m

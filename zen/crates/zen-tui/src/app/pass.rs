@@ -1096,7 +1096,15 @@ impl App {
         }
         let rows = self.list_rows();
         let Some(row) = rows.get(self.list_at).map(|r| r.target.clone()) else {
-            self.cursor = rows.len().saturating_sub(1);
+            // Never on a delivery row: an enter still on its way would act there.
+            use super::list::Group::{Failed, Waiting};
+            let last = rows.last();
+            let delivery = last.is_some_and(|r| matches!(r.group, Failed | Waiting));
+            self.cursor = if delivery {
+                0
+            } else {
+                rows.len().saturating_sub(1)
+            };
             return;
         };
         let wanted = match &row {

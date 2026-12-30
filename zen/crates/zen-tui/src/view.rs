@@ -25,6 +25,7 @@ pub type Now = DateTime<Utc>;
 const REC_MARK: &str = "  ← rec";
 pub const MORE: &str = "… (View full)";
 pub const LOST: &str = "lost";
+const STOPPED: &str = "chief has stopped";
 
 /// One task's context block.
 #[derive(Clone, Debug, Default)]
@@ -397,7 +398,8 @@ pub fn note_head(n: &Note, at: Now) -> String {
 
 /// A note's title, body and replies in order; a latest reply kept for a
 /// sender that is down says so.
-pub fn note_lines(n: &Note, width: usize, at: Now, p: Painter) -> Vec<L> {
+/// `stopped`: chief has, with something waiting for it.
+pub fn note_lines(n: &Note, width: usize, at: Now, p: Painter, stopped: bool) -> Vec<L> {
     let mut out = lines(wrap(&n.title, width, ""), PLAIN);
     if !blank(&n.body) {
         out.push(L::default());
@@ -416,7 +418,11 @@ pub fn note_lines(n: &Note, width: usize, at: Now, p: Painter) -> Vec<L> {
             lead += &format!("{} · ", i + 1);
         }
         if i + 1 == n.replies.len() && n.delivery == "waiting" {
-            lead += &format!("waiting for {} · ", n.session_name);
+            lead += &if stopped && n.session_name == am::CHIEF_NAME {
+                format!("{STOPPED} · ")
+            } else {
+                format!("waiting for {} · ", n.session_name)
+            };
         }
         lead += &format!("{}: ", age(replied_at, at));
         let k = Key::new(n.label(), 0, format!("reply{}", i + 1));
@@ -644,14 +650,21 @@ pub fn chat_status(status: &str) -> &str {
 }
 
 /// One timeline entry: a head line naming the item, then its text.
-fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter, lead: Lead) -> Vec<L> {
+fn thread_entry(
+    it: &ThreadItem,
+    width: usize,
+    at: Now,
+    p: Painter,
+    lead: Lead,
+    stopped: bool,
+) -> Vec<L> {
     let head = |s: String| lines(wrap_rest(&s, width, "", "  "), FAINT);
     match it {
         ThreadItem::Note(n) => {
             let ago = age(&n.created_at, at);
             let mut out = head(format!("note · {} · {ago}", n.session_name));
             let from = out.len();
-            out.extend(note_lines(n, width, at, p));
+            out.extend(note_lines(n, width, at, p, stopped));
             if n.unread() {
                 let title = wrap(&n.title, width, "").len();
                 for l in &mut out[from..from + title] {
@@ -672,7 +685,11 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter, lead: Lead) 
             } else {
                 PLAIN
             };
-            out.extend(lines(wrap_rest(&decision_state(d), width, "", "  "), st));
+            let mut state = decision_state(d);
+            if stopped && d.delivery == "waiting" && d.session_name == am::CHIEF_NAME {
+                state = format!("{STOPPED} · {state}");
+            }
+            out.extend(lines(wrap_rest(&state, width, "", "  "), st));
             if !blank(&d.note) {
                 let note = format!("Note: {}", short_attached(&d.note));
                 out.extend(lines(wrap_rest(&note, width, "", "  "), PLAIN));
@@ -680,14 +697,19 @@ fn thread_entry(it: &ThreadItem, width: usize, at: Now, p: Painter, lead: Lead) 
             out
         }
         ThreadItem::Chat(c) => {
+            let waits = c.status == "waiting";
             let mut h = format!(
                 "✉ you → chief · {} · {}",
                 age(&c.sent_at, at),
-                chat_status(&c.status)
+                if waits && stopped {
+                    STOPPED
+                } else {
+                    chat_status(&c.status)
+                }
             );
-            if c.status == "waiting" {
+            if waits && !stopped {
                 h += " for chief";
-            } else if !c.error.is_empty() {
+            } else if !waits && !c.error.is_empty() {
                 h += &format!(" · {}", c.error);
             }
             let mut out = head(h);
@@ -723,10 +745,17 @@ fn led_head(lead: Vec<Span<'static>>, text: &str, width: usize) -> Vec<L> {
 }
 
 /// Every entry of a thread, oldest first.
-pub fn thread_lines(th: &Thread, width: usize, at: Now, p: Painter, lead: Lead) -> Vec<Vec<L>> {
+pub fn thread_lines(
+    th: &Thread,
+    width: usize,
+    at: Now,
+    p: Painter,
+    lead: Lead,
+    stopped: bool,
+) -> Vec<Vec<L>> {
     th.items
         .iter()
-        .map(|it| thread_entry(it, width, at, p, lead))
+        .map(|it| thread_entry(it, width, at, p, lead, stopped))
         .collect()
 }
 

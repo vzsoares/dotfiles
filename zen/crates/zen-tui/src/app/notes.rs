@@ -123,6 +123,7 @@ impl App {
                 self.hush();
             }
             "T" => self.open_refile(n, Screen::Note),
+            "B" => self.bring_chief_back(),
             "enter" => {
                 let from_thread = self.note_from == Screen::Thread;
                 let next = self.next_after_note(n.id).filter(|_| !from_thread);

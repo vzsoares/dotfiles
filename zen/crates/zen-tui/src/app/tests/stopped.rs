@@ -298,7 +298,7 @@ fn the_words_fit_a_narrow_panel_and_name_the_list_in_a_thread() {
     d.focus_on("#843 ");
     d.keys(&["o", "c", "type:ping", "ctrl+d"]);
     assert_eq!(d.app.scr, Screen::Thread);
-    d.shows("message kept: chief has stopped. B on the list brings chief back");
+    d.shows("message kept: chief has stopped. B brings chief back");
 }
 
 #[test]
@@ -381,4 +381,160 @@ fn an_opened_entry_tells_its_newest_state_first_and_that_chief_stopped() {
     d.shows(KEPT);
     d.shows("waiting chief: 1 message(s) · chief has stopped");
     d.shows("chief has stopped · 1 queued");
+}
+
+/// What waits for chief as `kind`, with chief refusing as exited.
+fn waits_as(name: &str, kind: &str) -> Drv {
+    let mut d = Drv::open(name, "");
+    d.fake.w().chief_refuses = EXITED.into();
+    d.fake.w().send_error = EXITED.into();
+    match kind {
+        "chat" => d.keys(&["c", "type:ping", "ctrl+d"]),
+        "reply" => d.sql_all(&format!(
+            "INSERT INTO notes (id, task, session_id, session_name, title, created_at, reply, replied_at, \
+             delivery, delivery_error) VALUES (1, '9', 'c1', 'chief', 'Report', '{NOW}', 'thanks', '{NOW}', \
+             'waiting', 'chief''s agent has exited'), (2, '9', 'c1', 'chief', 'More', '{NOW}', '', '', 'none', ''); \
+             INSERT INTO note_replies (note_id, text, replied_at) VALUES (1, 'thanks', '{NOW}')"
+        )),
+        _ => d.sql_all(&format!(
+            "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, \
+             answer_kind, answer_option, delivery, delivery_error, answered_at, created_at, updated_at, rev) \
+             VALUES ('9.1', '9', 1, 0, 'c1', 'chief', 'Go?', 'answered', 'pick', 'a', 'waiting', \
+             'chief''s agent has exited', '{NOW}', '{NOW}', '{NOW}', 1); \
+             INSERT INTO decision_options (decision_id, letter, text) VALUES ('9.1', 'a', 'Yes')"
+        )),
+    }
+    d
+}
+
+#[test]
+fn b_and_enter_bring_chief_back_for_each_kind_that_waits() {
+    if !pinned("stopped::b_and_enter_bring_chief_back_for_each_kind_that_waits") {
+        return;
+    }
+    for (kind, row) in [
+        ("chat", "waiting chief"),
+        ("reply", "waiting reply to chief"),
+        ("answer", "waiting chief: 1 answer"),
+    ] {
+        for key in ["B", "enter"] {
+            let mut d = waits_as(&format!("each-{kind}-{key}"), kind);
+            d.shows("chief has stopped · 1 queued · B brings chief back");
+            d.focus_on(row);
+            d.shows("enter bring chief back");
+            d.key(key);
+            assert_eq!(d.fake.w().revives, ["c1"], "{kind} {key}");
+        }
+        // No chief in the list: said, and nothing started. An answer then fails
+        // instead of waiting.
+        if kind == "answer" {
+            continue;
+        }
+        let mut d = waits_as(&format!("none-{kind}"), kind);
+        d.fake.w().sessions.retain(|s| field(s, "id") != "c1");
+        d.send(Msg::SessionsChanged);
+        d.focus_on(row);
+        d.key("B");
+        d.shows("there is no chief to bring back");
+        assert!(d.fake.w().revives.is_empty(), "{kind}");
+    }
+}
+
+#[test]
+fn an_opened_thread_and_note_say_chief_has_stopped_and_take_b() {
+    if !pinned("stopped::an_opened_thread_and_note_say_chief_has_stopped_and_take_b") {
+        return;
+    }
+    let mut d = waits_as("opened-reply", "reply");
+    d.focus_on("#9 ");
+    d.key("o");
+    assert_eq!(d.app.scr, Screen::Thread, "{}", d.view());
+    d.shows("chief has stopped · 1 queued · B brings chief back");
+    d.shows("↩ chief has stopped · ");
+    d.hides("waiting for chief");
+    d.shows("B bring chief back");
+    d.keys(&["tab", "enter"]);
+    while d.app.scr == Screen::Note && !d.text().contains("thanks") {
+        d.keys(&["esc", "shift+tab", "enter"]);
+    }
+    assert_eq!(d.app.scr, Screen::Note, "{}", d.view());
+    d.shows("chief has stopped · 1 queued · B brings chief back");
+    d.shows("↩ chief has stopped · ");
+    d.shows("B bring chief back");
+    d.key("B");
+    assert_eq!(d.fake.w().revives, ["c1"]);
+    d.shows("chief is starting again");
+
+    for (name, kind, says) in [
+        ("opened-chat", "chat", "chief has stopped"),
+        ("opened-answer", "answer", "chief has stopped · → a: Yes"),
+    ] {
+        let mut d = waits_as(name, kind);
+        d.sql(&format!(
+            "INSERT INTO notes (id, task, session_id, session_name, title, created_at) VALUES \
+             (7, '9', 's1', 'spec-s1', 'One', '{NOW}'), (8, '9', 's1', 'spec-s1', 'Two', '{NOW}')"
+        ));
+        d.sql("UPDATE chats SET task = '9'");
+        d.app.scr = Screen::List;
+        d.focus_on("#9 ");
+        d.key("o");
+        d.shows(says);
+        d.hides("waiting for chief");
+        d.key("B");
+        assert_eq!(d.fake.w().revives, ["c1"], "{kind}");
+    }
+    // Nothing waits: B still answers.
+    let mut d = Drv::open("opened-idle", "rich");
+    d.focus_on("#843 ");
+    d.keys(&["o", "B"]);
+    d.shows("B brings chief back when chief has stopped and something waits for it");
+    assert!(d.fake.w().revives.is_empty());
+}
+
+#[test]
+fn only_the_waiting_row_of_a_live_chiefs_name_brings_chief_back() {
+    if !pinned("stopped::only_the_waiting_row_of_a_live_chiefs_name_brings_chief_back") {
+        return;
+    }
+    // A failed answer beside the waiting one: enter on it retries it.
+    let mut d = waits_as("failed-beside", "answer");
+    d.sql(&format!(
+        "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, status, \
+         answer_kind, answer_option, delivery, delivery_error, answered_at, created_at, updated_at, rev) \
+         VALUES ('9.2', '9', 2, 0, 'c1', 'chief', 'And?', 'answered', 'pick', 'a', 'failed', \
+         'no such luck', '{NOW}', '{NOW}', '{NOW}', 1)"
+    ));
+    d.focus_on("retry chief");
+    d.shows("enter retry");
+    d.key("enter");
+    assert!(d.fake.w().revives.is_empty(), "{}", d.view());
+
+    // The asker is no longer chief: nothing of it starts the one that is.
+    let mut d = waits_as("renamed-asker", "answer");
+    rename(&d, "c1", "old");
+    rename(&d, "s2", "chief");
+    d.send(Msg::SessionsChanged);
+    d.key("B");
+    d.shows("when chief has stopped and something waits for it");
+    assert!(d.fake.w().revives.is_empty());
+
+    // Held back by the pace when chief's window closed: B still works.
+    let mut d = waits_as("behind-then-gone", "reply");
+    d.sql("UPDATE notes SET delivery_error = 'retrying (attempt 2)' WHERE id = 1");
+    for s in &mut d.fake.w().sessions {
+        if field(s, "id") == "c1" {
+            s.insert("running".into(), json!(false));
+        }
+    }
+    d.send(Msg::SessionsChanged);
+    d.key("B");
+    assert_eq!(d.fake.w().revives, ["c1"], "{}", d.view());
+}
+
+fn rename(d: &Drv, id: &str, name: &str) {
+    for s in &mut d.fake.w().sessions {
+        if field(s, "id") == id {
+            s.insert("name".into(), json!(name));
+        }
+    }
 }

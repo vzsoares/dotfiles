@@ -215,8 +215,7 @@ fn a_thread_keeps_its_cursor_marks_only_its_notes_and_shows_a_waiting_chat() {
     d.send(Msg::SessionsChanged);
     d.keys(&["c", "type:status?", "ctrl+d", "G"]);
     assert_eq!(d.app.scr, Screen::Thread);
-    d.shows("waiting for chief");
-    d.shows("status?");
+    d.shows("· chief has stopped status?");
     d.key("m");
     for id in [1, 2, 3, 5] {
         assert_ne!(d.db(|ib| ib.note(id)).read_at, "", "n{id}");
