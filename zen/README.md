@@ -556,9 +556,11 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   `waiting chief`, and the pass sends it once, in order with the chats, when chief is back.
   It keeps waiting only on what passes by itself (chief stopped, pacing, a send under way, the
   sessions not listed, more than one chief). Any other refusal ends the wait: the panel says
-  why, the entry stays open with its text, and the next pass sends the chats behind it.
-  Such an entry is not counted as `lost`, and `delivery check` says `held: kept for chief…`, so
-  its sender does not send it again.
+  why, the entry stays open with its text and that reason, and the next pass sends the chats
+  behind it. Its waiting row says chief has stopped (and offers `B`) whenever the listed
+  sessions have no live chief, whatever the last try stored.
+  Such an entry is not counted as `lost`, and `delivery check` says `held: kept for chief…;
+  check again later`, so its sender does not send it again.
   While something already waits for such a chief, the panel's `R` takes nothing back and sends
   nothing. If the copy fails to leave for another reason,
   the entry stays open as `lost`, since it holds the only text. The automatic forward,

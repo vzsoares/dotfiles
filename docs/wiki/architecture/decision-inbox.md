@@ -676,8 +676,10 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   oldest first among the chats. It is not a chat, since the words are an agent's and not the
   user's. A refusal that does not pass by itself ends the wait (the panel says why, the text
   stays in the entry), because the chats behind it would never leave. Scans, the forward of
-  lost messages and the `lost` counts leave such an entry alone. nanduti decides claim against withdraw in one conditional update, so
-  a message is typed in or taken back, never both.
+  lost messages and the `lost` counts leave such an entry alone. The stored reason is as old as
+  the last try, so the `waiting chief` row puts a chief seen stopped before it. nanduti decides
+  claim against withdraw in one conditional update, so a message is typed in or taken back,
+  never both.
   nanduti marks such a row `taken_back`; an open entry with this program's own mark stays
   open until its copy leaves, any other closes as `taken back by the user, sent by <sender>`.
   A dated routine session's still goes to chief by itself. Delivered meanwhile, it sends nothing and closes the entry

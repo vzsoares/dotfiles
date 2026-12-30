@@ -174,6 +174,14 @@ impl App {
 
     /// Why an entry is open, in the user's words.
     pub(super) fn entry_why(&self, e: &Entry) -> String {
+        // One kept for chief waits on what the row of them says.
+        if let Some(row) = e.for_chief().and_then(|_| self.chief_row()) {
+            return if am::is_exited_text(&row.reason) {
+                delivery::WHEN_BACK.into()
+            } else {
+                row.reason
+            };
+        }
         self.in_words(
             &self
                 .shut_of(e)
@@ -318,8 +326,10 @@ pub(super) fn shut_why(e: &Entry, s: &Shut) -> String {
         format!("your {}", s.words)
     };
     let mut why = format!("{} is closed, so {what} can't reach it", e.recipient());
-    // What the last automatic try left after the scan's own reason.
-    if let Some(tried) = e.reason.splitn(3, "; ").nth(2) {
+    // What the last try left after the scan's own reason.
+    let to_chief = e.reason.find(delivery::NOT_TO_CHIEF);
+    let tried = to_chief.map(|at| &e.reason[at..]);
+    if let Some(tried) = tried.or_else(|| e.reason.splitn(3, "; ").nth(2)) {
         why += &format!("; {tried}");
     }
     why

@@ -401,13 +401,15 @@ impl App {
         });
     }
 
+    /// Whether the last list of sessions has no live chief.
+    pub(super) fn chief_gone(&self) -> bool {
+        self.sessions.is_some() && am::live_named(&self.sessions, CHIEF_NAME).is_empty()
+    }
+
     /// Whether something waits for a chief whose agent ended.
     pub(super) fn chief_stopped(&self) -> bool {
-        let gone =
-            || self.sessions.is_some() && am::live_named(&self.sessions, CHIEF_NAME).is_empty();
-        self.wait_rows()
-            .iter()
-            .any(|r| r.name == CHIEF_NAME && !r.behind && (am::is_exited_text(&r.reason) || gone()))
+        self.chief_row()
+            .is_some_and(|r| !r.behind && (am::is_exited_text(&r.reason) || self.chief_gone()))
     }
 
     /// Starts chief's ended agent again; only a key press gets here.

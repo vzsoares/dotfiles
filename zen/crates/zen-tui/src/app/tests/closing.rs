@@ -398,7 +398,7 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
         let asked = d.db(|ib| zen_inbox::delivery::check(ib, "1"));
         assert_eq!(
             asked.map(|c| c.status),
-            Ok("held: kept for chief, and sent when chief is back".into())
+            Ok("held: kept for chief, and sent when chief is back; check again later".into())
         );
         match screen {
             "list" => {
@@ -624,6 +624,14 @@ fn a_kept_message_that_cannot_go_lets_the_chats_past_and_keeps_its_text() {
             "{e:?}"
         );
 
+        // Opened later it says why, whatever was scanned since.
+        d.pass(61);
+        d.app.hush();
+        d.key("enter");
+        d.shows("it did not go to chief: ");
+        d.shows(why);
+        d.key("esc");
+
         // R says the same reason, and sends once that is mended.
         d.key("R");
         d.shows(why);
@@ -715,4 +723,177 @@ fn a_chat_that_leaves_does_not_close_a_kept_one() {
         sends.len() == 1 && sends[0].1.ends_with("words 90"),
         "{sends:?}"
     );
+}
+
+/// Sets a field of a listed session, and has the panel read the list again.
+fn listed(d: &mut Drv, ids: &[&str], key: &str, value: bool) {
+    for s in &mut d.fake.w().sessions {
+        if ids.contains(&field(s, "id")) {
+            s.insert(key.into(), json!(value));
+        }
+    }
+    d.send(Msg::SessionsChanged);
+}
+
+/// The row, the header, B and the opened message all say chief has stopped.
+fn says_stopped(d: &mut Drv, n: usize, stale: &str) {
+    d.shows(&format!(
+        "waiting chief: {n} message(s) · chief's agent has exited"
+    ));
+    d.shows(&format!("chief is down · {n} queued · B brings chief back"));
+    d.shows("B bring chief back");
+    d.hides(stale);
+    if d.db(|ib| zen_inbox::delivery::list(ib, false))
+        .iter()
+        .any(|e| e.for_chief().is_some())
+    {
+        d.focus_on("Delivery · ");
+        d.key("enter");
+        let shown = d.app.delivery_shown();
+        let at = shown.iter().position(|e| e.for_chief().is_some());
+        d.app.cursor = at.unwrap_or_default();
+        d.key("enter");
+        d.shows("kind waits for chief");
+        d.shows("reason sent when chief is back");
+        d.hides(stale);
+        d.keys(&["esc", "esc"]);
+    }
+}
+
+#[test]
+fn a_chief_that_stops_after_two_were_named_so_is_said_and_b_works() {
+    let Some(state) = child("a_chief_that_stops_after_two_were_named_so_is_said_and_b_works")
+    else {
+        return;
+    };
+    let mut d = kept_for_chief("two-then-none", &state);
+    d.keys(&["esc", "c", "type:later", "ctrl+d"]);
+    d.fake.w().sends.clear();
+    rename(&d, "s2", "chief");
+    d.pass(16);
+    d.send(Msg::DbChanged);
+    let stale = "2 sessions are named chief: close all but one";
+    d.shows(stale);
+    listed(&mut d, &["s2", "c1"], "running", false);
+    d.pass(16);
+    says_stopped(&mut d, 2, stale);
+    // The last list read still stands, but proves nothing now.
+    d.fake.w().unreadable = true;
+    d.send(Msg::SessionsChanged);
+    d.shows(stale);
+    d.hides("chief's agent has exited");
+    d.fake.w().unreadable = false;
+    d.send(Msg::SessionsChanged);
+    says_stopped(&mut d, 2, stale);
+
+    // Which of two stopped ones to start is the user's to say.
+    d.key("B");
+    d.shows("2 sessions are named chief");
+    assert!(d.fake.w().revives.is_empty());
+    listed(&mut d, &["s2"], "archived", true);
+    d.app.hush();
+    says_stopped(&mut d, 2, stale);
+    d.pass(3600);
+    let notices = d.fake.w().notices.clone();
+    let down = |n: &&(String, String)| n.0.contains("chief still down");
+    assert_eq!(notices.iter().filter(down).count(), 1, "{notices:?}");
+    d.key("B");
+    assert_eq!(d.fake.w().revives, ["c1"]);
+    sent_nothing(&d);
+    listed(&mut d, &["c1"], "running", true);
+    for _ in 0..3 {
+        d.pass(16);
+    }
+    assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 1));
+    d.hides("Waiting ·");
+}
+
+const SLOW: &str = "agent-manager send timed out after 30s";
+
+#[test]
+fn a_chief_that_stops_after_a_send_timed_out_is_said_and_b_works() {
+    let Some(state) = child("a_chief_that_stops_after_a_send_timed_out_is_said_and_b_works") else {
+        return;
+    };
+    for chat in [true, false] {
+        nanduti_quiet(&state, REQUEUE_1);
+        let mut d = if chat {
+            let mut d = Drv::open("slow-chat", "");
+            d.fake.w().chief_refuses = SLOW.into();
+            d.keys(&["c", "type:later", "ctrl+d"]);
+            d.shows("queued for chief: retrying");
+            d
+        } else {
+            let mut d = kept_for_chief("slow-kept", &state);
+            d.fake.w().send_error = SLOW.into();
+            d.key("esc");
+            d.focus_on("waiting chief");
+            d.key("R");
+            d.shows("kept it for chief: retrying (attempt 1");
+            d
+        };
+        // Chief runs: nothing says that it has stopped.
+        d.shows("waiting chief: 1 message(s) · retrying (attempt 1");
+        for text in [
+            "chief has stopped",
+            "chief's agent has exited",
+            "chief is down",
+            "B brings chief back",
+            "B bring chief back",
+        ] {
+            d.hides(text);
+        }
+        listed(&mut d, &["c1"], "running", false);
+        d.pass(16);
+        d.app.hush();
+        says_stopped(&mut d, 1, "retrying");
+        d.fake.w().sends.clear();
+        d.key("B");
+        assert_eq!(d.fake.w().revives, ["c1"]);
+        listed(&mut d, &["c1"], "running", true);
+        // The pinned clock never reaches the next attempt.
+        d.fake.w().chief_refuses.clear();
+        d.sql("DELETE FROM send_retry");
+        d.pass(16);
+        let chiefs = d.fake.w().chiefs.len();
+        assert_eq!((copies(&d), chiefs), if chat { (0, 1) } else { (1, 0) });
+        d.hides("Waiting ·");
+    }
+}
+
+#[test]
+fn a_refusal_leaves_a_message_that_another_panel_took_meanwhile() {
+    let Some(state) = child("a_refusal_leaves_a_message_that_another_panel_took_meanwhile") else {
+        return;
+    };
+    let mut d = kept_for_chief("taken-meanwhile", &state);
+    d.keys(&["esc", "c", "type:later", "ctrl+d"]);
+    d.fake.w().sends.clear();
+    d.fake.w().send_error.clear();
+    d.fake.w().chief_refuses.clear();
+    let kept = message_one(&d).resolution;
+    let claim = kept.replace("taken 0 held", &format!("sending {NOW} 0"));
+    assert_ne!(kept, claim);
+    let set = |mark: &str| {
+        format!(
+            "UPDATE delivery_log SET resolution = '{}' WHERE source_id = '1'",
+            mark.replace('\'', "''")
+        )
+    };
+    let db = d.dir.join("zen-flow.db");
+    d.app.hush();
+    d.fake.w().limit = 10;
+    d.fake.w().meanwhile = Some((db, set(&claim)));
+    for _ in 0..2 {
+        d.pass(16);
+        assert!(d.fake.w().meanwhile.is_none());
+        assert_eq!(message_one(&d).resolution, claim);
+        assert_eq!(d.app.flash.text, "");
+        sent_nothing(&d);
+    }
+    d.fake.w().limit = 8000;
+    d.sql(&set(&kept));
+    d.pass(16);
+    d.pass(16);
+    assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 1));
 }

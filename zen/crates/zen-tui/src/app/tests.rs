@@ -92,6 +92,8 @@ pub(crate) struct World {
     unreadable: bool,
     chief_status: String,
     limit: usize,
+    /// SQL another panel runs on this db while the limit is asked for.
+    meanwhile: Option<(PathBuf, String)>,
     busy: usize,
     /// `take_back` fails with this.
     keeps_queued: Option<zen_inbox::am::Kept>,
@@ -168,7 +170,13 @@ impl Client for Fake {
         String::new()
     }
     fn send_limit(&self) -> usize {
-        self.w().limit
+        let mut w = self.w();
+        if let Some((db, sql)) = w.meanwhile.take() {
+            let ran =
+                zen_flowdb::rusqlite::Connection::open(db).and_then(|c| c.execute_batch(&sql));
+            assert!(ran.is_ok(), "{ran:?}");
+        }
+        w.limit
     }
     fn can_popup(&self, _: &str) -> std::result::Result<(), String> {
         if self.w().no_popup {

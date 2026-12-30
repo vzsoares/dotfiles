@@ -85,7 +85,7 @@ impl Entry {
     /// Its reason as a screen tells it.
     pub fn why(&self) -> &str {
         match self.for_chief() {
-            Some((_, why)) if am::is_exited_text(why) => "sent when chief is back",
+            Some((_, why)) if am::is_exited_text(why) => WHEN_BACK,
             Some((_, why)) => why,
             None => &self.reason,
         }
@@ -653,7 +653,7 @@ pub fn check(ib: &Inbox, mid: &str) -> Result<std::result::Result<Check, String>
     }
     // "lost" would have its sender send it again.
     if c.entry.as_ref().is_some_and(|e| e.for_chief().is_some()) {
-        c.status = "held: kept for chief, and sent when chief is back".into();
+        c.status = format!("held: kept for chief, and {WHEN_BACK}; check again later");
     }
     if c.status != "unknown" {
         c.why.clear();
@@ -959,6 +959,12 @@ const NOT_SENT: &str = "its copy was not sent";
 const FOR_CHIEF: &str = " for chief ";
 /// SQL for an entry without that.
 pub(crate) const NOT_KEPT: &str = "instr(resolution, ' for chief ') = 0";
+/// A message chief did not get for a reason that stays: keeps the scans off its
+/// `reason`, which says so after [`NOT_TO_CHIEF`].
+const REFUSED: &str = "refused";
+pub const NOT_TO_CHIEF: &str = "it did not go to chief: ";
+/// What a message kept for a stopped chief waits on, in its own line.
+pub const WHEN_BACK: &str = "sent when chief is back";
 /// Ends the words of a send that was kept because chief has stopped.
 pub const CHIEF_STOPPED: &str = "chief has stopped";
 /// After their number, what a kept message waits on.
@@ -1356,6 +1362,12 @@ fn scan_reason(e: &Entry) -> &str {
     base.trim_end_matches(NOBODY)
 }
 
+/// The entry's reason without why chief did not get it.
+fn first_reason(e: &Entry) -> &str {
+    let base = e.reason.split(NOT_TO_CHIEF).next().unwrap_or_default();
+    base.trim_end_matches("; ")
+}
+
 /// Gives up `claim` after a send that failed, leaving `tail` as what the
 /// message waits on. A message taken back stays open as lost: this entry then
 /// holds its only copy.
@@ -1369,8 +1381,8 @@ fn unsent(ib: &Inbox, e: &Entry, claim: &str, freed: Freed, tail: &str) -> Resul
         mark(ib, e, claim, &left, &e.reason)?;
         return Ok(());
     }
-    let reason = if e.reason.ends_with(NOT_SENT) {
-        e.reason.clone()
+    let reason = if first_reason(e).ends_with(NOT_SENT) {
+        first_reason(e).to_owned()
     } else if e.kind == "held" {
         format!("taken back from {}; {NOT_SENT}", e.recipient())
     } else {
@@ -1468,8 +1480,22 @@ pub(crate) fn send_kept(ib: &Inbox, id: i64) -> Result<(bool, bool, String)> {
     match done {
         Ok((_, text)) => Ok((!e.is_open(), false, text)),
         Err(x) if !e.is_open() => Ok((false, false, x.msg)),
+        // Another panel took it meanwhile.
+        Err(x) if being_sent(&e) => Ok((false, false, x.msg)),
         Err(x) => {
-            mark(ib, &e, &e.resolution, bare(&e.resolution), &e.reason)?;
+            if e.for_chief().is_some() {
+                let left = match bare(&e.resolution) {
+                    "" => REFUSED,
+                    left => left,
+                };
+                // Of a queued one the scan's words would go out of date.
+                let base = match first_reason(&e) {
+                    base if base.is_empty() || e.kind == "held" => String::new(),
+                    base => format!("{base}; "),
+                };
+                let reason = format!("{base}{NOT_TO_CHIEF}{}", x.msg);
+                mark(ib, &e, &e.resolution, left, &reason)?;
+            }
             Ok((
                 false,
                 true,
@@ -1627,7 +1653,7 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
         if tries >= MAX_TRIES {
             continue;
         }
-        if e.resolution.is_empty()
+        if ["", REFUSED].contains(&e.resolution.as_str())
             && parse_stamp(&e.first_seen).is_some_and(|t| now() - t > Duration::hours(24))
         {
             close(ib, e.id, TOO_OLD)?;
@@ -2033,16 +2059,21 @@ fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, St
             freed,
             &format!("{FOR_CHIEF}{since} {error}"),
         )?;
+        let why = if error == exited {
+            CHIEF_STOPPED
+        } else {
+            &error
+        };
         let text = if taken {
             format!(
-                "took message {} back from {} and kept it for chief: {CHIEF_STOPPED}",
+                "took message {} back from {} and kept it for chief: {why}",
                 e.source_id,
                 e.recipient()
             )
-        } else if let Some(why) = twice {
-            format!("{why}, so it may arrive twice; it is kept for chief: {CHIEF_STOPPED}")
+        } else if let Some(twice) = twice {
+            format!("{twice}, so it may arrive twice; it is kept for chief: {why}")
         } else {
-            format!("the message is kept for chief: {CHIEF_STOPPED}")
+            format!("the message is kept for chief: {why}")
         };
         return Ok((entry(ib, id)?, text));
     }

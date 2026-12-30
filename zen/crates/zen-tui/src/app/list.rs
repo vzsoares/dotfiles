@@ -445,25 +445,35 @@ impl App {
                 behind: is_deferred(&n.delivery_error),
             });
         }
-        let kept = self.snap.delivery.iter().filter_map(Entry::for_chief);
-        let mut for_chief: Vec<(&str, &str)> = kept.collect();
-        let chats = self.snap.waiting_chats.iter();
-        for_chief.extend(chats.map(|c| (&*c.sent_at, &*c.error)));
-        if let Some((oldest, why)) = for_chief.iter().min_by_key(|w| w.0) {
-            let n = for_chief.len();
-            out.push(WaitRow {
-                target: Target::Chats,
-                name: am::CHIEF_NAME.into(),
-                label: format!("waiting {}: {n} message(s)", am::CHIEF_NAME),
-                reason: self.in_words(why),
-                oldest: (*oldest).to_owned(),
-                n,
-                behind: why.starts_with(QUEUED_BEHIND)
-                    || why.ends_with(TOO_MANY_CHIEFS)
-                    || is_deferred(why),
-            });
-        }
+        out.extend(self.chief_row());
         out
+    }
+
+    /// What waits for chief as one row. A stored reason is as old as the last
+    /// try, so a chief seen stopped goes before it.
+    pub(super) fn chief_row(&self) -> Option<WaitRow> {
+        let kept = self.snap.delivery.iter().filter_map(Entry::for_chief);
+        let mut waits: Vec<(&str, &str)> = kept.collect();
+        let chats = self.snap.waiting_chats.iter();
+        waits.extend(chats.map(|c| (&*c.sent_at, &*c.error)));
+        let (oldest, why) = *waits.iter().min_by_key(|w| w.0)?;
+        let n = waits.len();
+        let stopped = !self.fetch_failed && self.chief_gone();
+        let held =
+            why.starts_with(QUEUED_BEHIND) || why.ends_with(TOO_MANY_CHIEFS) || is_deferred(why);
+        Some(WaitRow {
+            target: Target::Chats,
+            name: am::CHIEF_NAME.into(),
+            label: format!("waiting {}: {n} message(s)", am::CHIEF_NAME),
+            reason: if stopped {
+                am::exited_text(am::CHIEF_NAME)
+            } else {
+                self.in_words(why)
+            },
+            oldest: oldest.to_owned(),
+            n,
+            behind: held && !stopped,
+        })
     }
 
     /// The rows in order: failed deliveries, waiting ones, threads, then the

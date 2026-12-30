@@ -581,8 +581,21 @@ fn an_old_open_entry_closes_with_a_word_and_the_users_stays() {
                      '2000-01-01T00:00:00+00:00', '2000-01-01T00:00:00+00:00')"
                 ));
             }
+            // One that chief refused is as old.
+            w.message(3, "w1", "p1", "chief said no");
+            w.sql(
+                "INSERT INTO delivery_log (kind, source, source_id, sender, recipient_id, \
+                 recipient_name, body, reason, first_seen, last_seen, resolution) VALUES ('lost', \
+                 'am_inbox', '3', 'peer', 'w1', 'spec-w1', 'chief said no', 'x', \
+                 '2000-01-01T00:00:00+00:00', '2000-01-01T00:00:00+00:00', 'refused')",
+            );
             w.scan();
             assert!(w.sends().is_empty());
+            assert!(
+                w.entries()
+                    .iter()
+                    .any(|e| e.source_id == "3" && !e.is_open())
+            );
             let es = w.entries();
             let of = |mid: &str| es.iter().find(|e| e.source_id == mid).expect("entry");
             assert!(of("2").is_open());
