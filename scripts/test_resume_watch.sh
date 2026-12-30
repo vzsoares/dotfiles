@@ -128,6 +128,7 @@ if [ "$(calls)" = "revive c1" ]; then ok "dead chief is revived"; else bad "dead
 if [ "$(cat "$STUB_DIR/tmux")" = "-L agentmgr has-session -t =am_c1" ]; then ok "tmux is asked for the exact session"; else bad "tmux is asked for the exact session"; fi
 
 DEAD='[{"id":"c1","name":"chief","tool":"claude","running":false,"status":"dead","archived":false}]'
+echo "$DEAD" >"$TMP/dead.json"
 # Runs one pass over DEAD: expects no revive and a stamped line with $2.
 left_alone() {
 	"${WATCH[@]}" --once >"$TMP/out"
@@ -136,7 +137,7 @@ left_alone() {
 
 reset
 echo "$DEAD" >"$STUB_DIR/sessions.json"
-echo "$DEAD" | sed 's/false,"status":"dead"/true,"status":"working"/' >"$STUB_DIR/next.json"
+sed 's/false,"status":"dead"/true,"status":"working"/' "$TMP/dead.json" >"$STUB_DIR/next.json"
 left_alone "one false reading revives nothing" "the next reading did not say so"
 if [ ! -e "$STUB_DIR/tmux" ]; then ok "a second reading that disagrees is enough"; else bad "a second reading that disagrees is enough"; fi
 
@@ -151,16 +152,16 @@ echo "server exited unexpectedly" >"$STUB_DIR/tmux-error"
 left_alone "an unclear tmux revives nothing" "tmux does not say whether its pane is gone \\(server exited unexpectedly\\)"
 
 reset
-echo "$DEAD" | sed 's/"dead"/"starting"/' >"$STUB_DIR/sessions.json"
+sed 's/"dead"/"starting"/' "$TMP/dead.json" >"$STUB_DIR/sessions.json"
 left_alone "a chief that is starting is not revived" "its status is starting"
 
 reset
-echo "$DEAD" | sed 's/"dead"/"idle","sleeping":true/' >"$STUB_DIR/sessions.json"
+sed 's/"dead"/"idle","sleeping":true/' "$TMP/dead.json" >"$STUB_DIR/sessions.json"
 "${WATCH[@]}" --once >"$TMP/out"
 if [ "$(calls)" = "revive c1" ]; then ok "a sleeping chief is woken"; else bad "a sleeping chief is woken"; fi
 
 reset
-echo "$DEAD" | sed 's/\]$/,{"id":"c2","name":"chief","tool":"codex","running":true,"status":"idle","archived":false}]/' >"$STUB_DIR/sessions.json"
+sed 's/\]$/,{"id":"c2","name":"chief","tool":"codex","running":true,"status":"idle","archived":false}]/' "$TMP/dead.json" >"$STUB_DIR/sessions.json"
 "${WATCH[@]}" --once >"$TMP/out"
 if grep -q c2 "$STUB_DIR/sessions.json" && [ -z "$(calls)" ] && [ ! -s "$TMP/out" ]; then ok "an old chief is not revived beside a running one"; else bad "an old chief is not revived beside a running one"; fi
 
