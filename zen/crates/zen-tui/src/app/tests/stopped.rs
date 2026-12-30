@@ -1,0 +1,299 @@
+//! A session whose agent ended with its window still open: what is sent to it
+//! is kept, and only B or enter on chief's row starts chief again.
+
+use super::*;
+
+const EXITED: &str = "session c1 is not running (its agent has exited); \
+                      revive it with `agent-manager revive c1` first";
+const STOPPED: &str = "session s1 is not running; revive it with `agent-manager revive s1` first";
+const KEPT: &str = "message kept: chief has stopped. B brings chief back, and then it is sent";
+
+/// A panel whose chief is listed as running and refuses as exited, with each
+/// of `chats` sent from the chief box.
+fn stopped(name: &str, chats: &[&str]) -> Drv {
+    let mut d = Drv::open(name, "");
+    d.fake.w().chief_refuses = EXITED.into();
+    for text in chats {
+        d.keys(&["c", &format!("type:{text}"), "ctrl+d"]);
+        assert_eq!(d.app.scr, Screen::List, "{}", d.view());
+    }
+    d
+}
+
+fn chats(d: &Drv) -> Vec<(String, String)> {
+    let all = d.db(|ib| ib.chats(""));
+    all.into_iter().map(|c| (c.text, c.status)).collect()
+}
+
+fn count(d: &Drv, table: &str) -> i64 {
+    d.db(|ib| {
+        let sql = format!("SELECT COUNT(*) FROM {table}");
+        Ok(ib.conn.query_row(&sql, [], |r| r.get(0))?)
+    })
+}
+
+/// Passes until nothing more leaves.
+fn drain(d: &mut Drv) {
+    for _ in 0..8 {
+        d.pass(16);
+    }
+}
+
+#[test]
+fn messages_for_a_stopped_chief_wait_in_silence_and_leave_once_in_order() {
+    if !pinned("stopped::messages_for_a_stopped_chief_wait_in_silence_and_leave_once_in_order") {
+        return;
+    }
+    let mut d = stopped("exited-order", &["one"]);
+    d.shows(KEPT);
+    d.shows("chief is down · 1 queued · B brings chief back");
+    d.keys(&["c", "type:two", "ctrl+d", "c", "type:three", "ctrl+d"]);
+    d.app.hush();
+    let before = d.view();
+    // More passes than the pace allows sends, and past the give-up time.
+    for _ in 0..12 {
+        d.pass(170);
+        assert_eq!(d.app.flash.text, "", "{}", d.view());
+    }
+    assert!(before.contains("chief's agent has exited"), "{before}");
+    d.shows("chief's agent has exited");
+    d.hides("agent-manager");
+    d.hides("failed");
+    assert!(
+        chats(&d).iter().all(|c| c.1 == "waiting"),
+        "{:?}",
+        chats(&d)
+    );
+    for table in ["delivery_log", "send_retry", "send_log"] {
+        assert_eq!(count(&d, table), 0, "{table}");
+    }
+    assert!(d.fake.w().revives.is_empty());
+
+    d.key("B");
+    assert_eq!(d.fake.w().revives, ["c1"]);
+    drain(&mut d);
+    let sent = d.fake.w().chiefs.clone();
+    assert_eq!(sent.len(), 3, "{sent:?}");
+    for (got, text) in sent.iter().zip(["one", "two", "three"]) {
+        assert!(got.ends_with(text), "{sent:?}");
+    }
+    assert_eq!(d.fake.w().revives, ["c1"]);
+    d.hides("Waiting ·");
+}
+
+#[test]
+fn an_answer_and_a_reply_for_a_stopped_asker_wait_and_leave_once() {
+    if !pinned("stopped::an_answer_and_a_reply_for_a_stopped_asker_wait_and_leave_once") {
+        return;
+    }
+    let mut d = Drv::open("exited-asker", "rich");
+    d.sql("DELETE FROM decisions WHERE id = '570.g'");
+    d.sql("UPDATE notes SET session_id = 's1', session_name = 'spec-s1'");
+    d.fake.w().send_error = STOPPED.into();
+    d.focus_on("Swept");
+    d.keys(&["f", "type:well done", "ctrl+d"]);
+    d.hides("agent-manager");
+    d.keys(&["esc", "esc"]);
+    d.app.scr = Screen::List;
+    d.focus_on("#570 ");
+    d.keys(&["enter", "enter", "b", "c", "enter"]);
+    assert_eq!(d.ask("570.1").delivery, "waiting", "{}", d.view());
+    assert_eq!(d.ask("570.1").delivery_error, "spec-s1's agent has exited");
+    d.app.scr = Screen::List;
+    let open = count(&d, "delivery_log WHERE state = 'open'");
+    d.app.hush();
+    for _ in 0..12 {
+        d.pass(170);
+        assert_eq!(d.app.flash.text, "", "{}", d.view());
+    }
+    assert_eq!(count(&d, "delivery_log WHERE state = 'open'"), open);
+    assert_eq!(d.ask("570.1").delivery, "waiting");
+    // Another session than chief is never brought back.
+    d.key("B");
+    assert!(d.fake.w().revives.is_empty());
+
+    d.fake.w().sends.clear();
+    d.fake.w().send_error.clear();
+    drain(&mut d);
+    let sends = d.fake.w().sends.clone();
+    assert_eq!(sends.len(), 2, "{sends:?}");
+    assert!(sends.iter().all(|(to, _)| to == "s1"), "{sends:?}");
+    let with = |text: &str| sends.iter().filter(|(_, m)| m.contains(text)).count();
+    assert_eq!((with("well done"), with("570.1 ")), (1, 1), "{sends:?}");
+    assert_eq!(d.ask("570.1").delivery, "sent");
+    assert_eq!(count(&d, "notes WHERE delivery = 'waiting'"), 0);
+}
+
+#[test]
+fn only_b_or_enter_on_the_waiting_row_brings_chief_back() {
+    if !pinned("stopped::only_b_or_enter_on_the_waiting_row_brings_chief_back") {
+        return;
+    }
+    let revives = |d: &Drv| d.fake.w().revives.len();
+    let mut d = Drv::open("b-idle", "rich");
+    d.hides("bring chief back");
+    d.key("B");
+    d.shows("B brings chief back when chief has stopped and something waits for it");
+    assert_eq!(revives(&d), 0);
+
+    let mut d = stopped("b-keys", &["ping"]);
+    d.fake.w().revive_error = "no".into();
+    d.focus_on("waiting chief");
+    d.shows("enter bring chief back");
+    d.shows("R send now");
+    for key in ["r", "R"] {
+        d.focus_on("waiting chief");
+        d.key(key);
+    }
+    d.send(Msg::SessionsChanged);
+    d.pass(3600);
+    assert_eq!(revives(&d), 0);
+    d.shows("chief's agent has exited");
+    d.focus_on("waiting chief");
+    d.key("enter");
+    assert_eq!(revives(&d), 1);
+    d.focus_on("Inbox");
+    d.shows("B bring chief back");
+    d.key("B");
+    assert_eq!(revives(&d), 2);
+    // In the box a B is a letter.
+    d.keys(&["c", "type:B", "esc"]);
+    assert_eq!(revives(&d), 2);
+}
+
+#[test]
+fn a_chief_that_does_not_come_back_is_told_in_plain_words() {
+    if !pinned("stopped::a_chief_that_does_not_come_back_is_told_in_plain_words") {
+        return;
+    }
+    let mut d = stopped("b-fails", &["ping"]);
+    for (error, says) in [
+        (
+            "agent-manager: another program runs in its pane, so open it and look",
+            "another program is open in its window",
+        ),
+        (
+            "agent-manager: whether session c1 is running is not known (tmux timed out); try again",
+            "press B again in a moment",
+        ),
+        ("timed out", "chief is slow to start"),
+        (
+            "agent-manager: session c1 is archived; restore it before reviving",
+            "it is archived",
+        ),
+        (
+            "agent-manager: working directory no longer exists: /gone",
+            "its folder no longer exists",
+        ),
+        (
+            "run `agent-manager doctor`",
+            "Open chief in Nanduti to see why",
+        ),
+        (
+            "agent-manager: no such luck",
+            "chief was not started: no such luck",
+        ),
+        (
+            "agent-manager: session c1 is still running; revive brings back an agent that exited",
+            "chief is already running",
+        ),
+    ] {
+        d.fake.w().revive_error = error.into();
+        d.key("B");
+        d.shows(says);
+        d.hides("agent-manager");
+        assert_eq!(chats(&d), [("ping".to_owned(), "waiting".to_owned())]);
+    }
+    // One archived chief, or none, or two: nothing is started.
+    let before = d.fake.w().revives.len();
+    let live = d.fake.w().sessions.clone();
+    d.fake.w().sessions.retain(|s| field(s, "id") != "c1");
+    d.send(Msg::SessionsChanged);
+    d.key("B");
+    d.shows("there is no chief to bring back");
+    let mut two = live.clone();
+    let twin = live.iter().find(|s| field(s, "id") == "c1").cloned();
+    two.extend(twin.map(|mut s| {
+        s.insert("id".into(), json!("c2"));
+        s
+    }));
+    d.fake.w().sessions = two;
+    d.send(Msg::SessionsChanged);
+    d.key("B");
+    d.shows("2 sessions are named chief");
+    d.fake.w().unreadable = true;
+    d.key("B");
+    d.shows("the list of agents could not be read");
+    assert_eq!(d.fake.w().revives.len(), before);
+}
+
+#[test]
+fn capital_r_on_the_waiting_row_sends_all_that_waits() {
+    if !pinned("stopped::capital_r_on_the_waiting_row_sends_all_that_waits") {
+        return;
+    }
+    let mut d = stopped("r-now", &["one", "two"]);
+    d.focus_on("waiting chief");
+    d.key("R");
+    d.shows("chief's agent has exited · B brings chief back");
+    d.hides("agent-manager");
+    d.fake.w().chief_refuses.clear();
+    d.focus_on("waiting chief");
+    d.key("R");
+    d.shows("sent 2 messages to chief");
+    let sent = d.fake.w().chiefs.clone();
+    assert!(
+        sent.len() == 2 && sent[0].ends_with("one") && sent[1].ends_with("two"),
+        "{sent:?}"
+    );
+    assert!(d.fake.w().revives.is_empty());
+    drain(&mut d);
+    assert_eq!(d.fake.w().chiefs.len(), 2);
+}
+
+#[test]
+fn a_second_panel_does_not_send_past_a_message_being_sent() {
+    if !pinned("stopped::a_second_panel_does_not_send_past_a_message_being_sent") {
+        return;
+    }
+    let mut d = stopped("two-panels", &["one", "two"]);
+    d.fake.w().chief_refuses.clear();
+    // The other panel took "one" and has not finished.
+    d.sql(&format!(
+        "UPDATE chats SET status = 'sending', claimed_at = '{NOW}' WHERE text = 'one'"
+    ));
+    d.shows("waiting chief: 2 message(s)");
+    d.focus_on("waiting chief");
+    d.key("R");
+    d.shows("another panel is sending them now");
+    d.pass(16);
+    assert!(d.fake.w().chiefs.is_empty());
+    d.sql("UPDATE chats SET status = 'waiting' WHERE text = 'one'");
+    drain(&mut d);
+    let sent = d.fake.w().chiefs.clone();
+    assert!(sent.len() == 2 && sent[0].ends_with("one"), "{sent:?}");
+}
+
+#[test]
+fn the_words_fit_a_narrow_panel_and_name_the_list_in_a_thread() {
+    if !pinned("stopped::the_words_fit_a_narrow_panel_and_name_the_list_in_a_thread") {
+        return;
+    }
+    let mut d = stopped("narrow-b", &[]);
+    d.resize(44, 24);
+    d.keys(&["c", "type:ping", "ctrl+d"]);
+    d.shows(KEPT);
+    d.fits("kept");
+    d.focus_on("waiting chief");
+    d.fits("waiting row");
+    d.key("?");
+    d.fits("help");
+    d.key("?");
+
+    let mut d = Drv::open("thread-b", "rich");
+    d.fake.w().chief_refuses = EXITED.into();
+    d.focus_on("#843 ");
+    d.keys(&["o", "c", "type:ping", "ctrl+d"]);
+    assert_eq!(d.app.scr, Screen::Thread);
+    d.shows("message kept: chief has stopped. B on the list brings chief back");
+}

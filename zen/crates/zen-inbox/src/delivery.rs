@@ -533,7 +533,7 @@ pub fn scan_back(ib: &Inbox, back: Duration) -> Result<ScanReport> {
             )?
             .pop()
         {
-            let _ = send_again(ib, e.id, true, false);
+            let _ = send_again(ib, e.id, Way::Chief, false);
         }
     }
     if why.is_empty() {
@@ -1186,6 +1186,15 @@ fn kept_text(k: &Kept, e: &Entry) -> String {
     }
 }
 
+/// Why a message sent to chief may also reach its first recipient.
+fn twice_text(k: &Kept, e: &Entry) -> String {
+    let (mid, to) = (&e.source_id, e.recipient());
+    match k {
+        Kept::Typing => format!("message {mid} was already being typed into {to}"),
+        _ => format!("message {mid} could not be taken back from {to}"),
+    }
+}
+
 /// The original's state behind a send that may go ahead.
 #[derive(Clone, Copy, PartialEq)]
 enum Freed {
@@ -1209,27 +1218,37 @@ fn send_anyway(k: &Kept) -> Option<Freed> {
 /// Takes the original back before a send that holds `claim`. With `must` the
 /// send needs it gone. An error means nothing may be sent.
 fn free_original(ib: &Inbox, e: &Entry, claim: &str, must: bool) -> Result<Freed> {
-    let kept = match take_back(ib, e) {
-        Ok(Original::Gone) => return Ok(Freed::No),
-        Ok(Original::TakenBack) => return Ok(Freed::Taken),
+    match try_free(ib, e, claim)? {
+        Ok(freed) => Ok(freed),
+        Err(kept) => {
+            let anyway = send_anyway(&kept);
+            if let Some(freed) = anyway.filter(|_| !must) {
+                return Ok(freed);
+            }
+            let left = if anyway == Some(Freed::Unsure) {
+                format!("{TAKING}{}", tries_of(&e.resolution))
+            } else {
+                e.resolution.clone()
+            };
+            mark(ib, e, claim, &left, &e.reason)?;
+            err(3, format!("{}: nothing sent", kept_text(&kept, e)))
+        }
+    }
+}
+
+/// One take-back for a send that holds `claim`: what it freed, or why the
+/// original stays. An error means nothing may be sent.
+fn try_free(ib: &Inbox, e: &Entry, claim: &str) -> Result<std::result::Result<Freed, Kept>> {
+    Ok(match take_back(ib, e) {
+        Ok(Original::Gone) => Ok(Freed::No),
+        Ok(Original::TakenBack) => Ok(Freed::Taken),
         Ok(Original::Settled(why)) => return err(1, format!("{why}: nothing sent")),
-        Ok(Original::Kept(k)) => k,
+        Ok(Original::Kept(k)) => Err(k),
         Err(x) => {
             mark(ib, e, claim, &e.resolution, &e.reason)?;
             return Err(x);
         }
-    };
-    let anyway = send_anyway(&kept);
-    if let Some(freed) = anyway.filter(|_| !must) {
-        return Ok(freed);
-    }
-    let left = if anyway == Some(Freed::Unsure) {
-        format!("{TAKING}{}", tries_of(&e.resolution))
-    } else {
-        e.resolution.clone()
-    };
-    mark(ib, e, claim, &left, &e.reason)?;
-    err(3, format!("{}: nothing sent", kept_text(&kept, e)))
+    })
 }
 
 /// The entry's reason without what the last automatic try added.
@@ -1687,10 +1706,26 @@ fn tell_sender(ib: &Inbox, e: &Entry, chief: &str, as_message: &str) -> Result<S
 /// Sends an open entry's body again, to its recipient or to chief, and closes
 /// it. A message still queued is taken back first, and only for chief.
 pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
-    send_again(ib, id, to_chief, true)
+    let way = if to_chief { Way::Chief } else { Way::Back };
+    send_again(ib, id, way, true)
 }
 
-fn send_again(ib: &Inbox, id: i64, to_chief: bool, by_hand: bool) -> Result<(Entry, String)> {
+/// The panel's R: [`resend`] to chief, sent even when a still queued original
+/// cannot be taken back; the words then say it may arrive twice.
+pub fn send_to_chief(ib: &Inbox, id: i64) -> Result<(Entry, String)> {
+    send_again(ib, id, Way::ChiefAnyway, true)
+}
+
+/// Where a resend goes, and whether a queued original stops it.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    Back,
+    Chief,
+    ChiefAnyway,
+}
+
+fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, String)> {
+    let to_chief = way != Way::Back;
     // Also first: a closed or unreachable entry still says what became of it.
     refuse_unsendable(ib, &entry(ib, id)?, to_chief)?;
     let mut e = open_entry(ib, id)?;
@@ -1736,7 +1771,15 @@ fn send_again(ib: &Inbox, id: i64, to_chief: bool, by_hand: bool) -> Result<(Ent
         );
     }
     let claim = claim_by_hand(ib, &e)?;
-    let freed = free_original(ib, &e, &claim, e.kind == "held")?;
+    let mut twice = None;
+    let freed = if way == Way::ChiefAnyway {
+        try_free(ib, &e, &claim)?.unwrap_or_else(|kept| {
+            twice = Some(twice_text(&kept, &e));
+            send_anyway(&kept).unwrap_or(Freed::No)
+        })
+    } else {
+        free_original(ib, &e, &claim, e.kind == "held")?
+    };
     let taken = freed == Freed::Taken;
     let attempt = ib.attempt(
         &target,
@@ -1781,6 +1824,9 @@ fn send_again(ib: &Inbox, id: i64, to_chief: bool, by_hand: bool) -> Result<(Ent
             e.source_id,
             e.recipient()
         );
+    }
+    if let Some(why) = twice {
+        text = format!("sent to chief{as_message}; it may arrive twice: {why}");
     }
     close(ib, id, &how)?;
     if taken && to_chief && by_hand {

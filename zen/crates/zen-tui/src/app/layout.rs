@@ -411,7 +411,6 @@ fn footer_keys(s: Screen) -> &'static [Key] {
             ("?", "help"),
         ],
         Screen::YoloConfirm => &[("y", "enable"), ("n/esc", "back")],
-        Screen::ToChiefConfirm => &[("y", "send"), ("n/esc", "back")],
         Screen::Model => &[("ctrl+d", "save"), ("esc", "cancel")],
         Screen::Effort => &[
             ("↑↓", "move"),
@@ -729,7 +728,7 @@ pub(super) const BOX_HELP: &str = "Text boxes take vim keys: esc to normal mode,
 fn help_text(s: Screen) -> &'static str {
     match s {
         Screen::List => {
-            "Failed deliveries, one thread per task (prod first) holding its asks and notes, notes without a task, then held answers, most urgent first. S opens every agent session, including roles without an open ask. enter opens the row under the cursor (a thread opens its timeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that thread's), f replies to a note, m marks a note read or unread (a thread: all its notes read), M marks them all read, T moves a note to another task, r retries a failed delivery, c writes to chief (about the thread under the cursor)."
+            "Failed deliveries, one thread per task (prod first) holding its asks and notes, notes without a task, then held answers, most urgent first. S opens every agent session, including roles without an open ask. enter opens the row under the cursor (a thread opens its timeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that thread's), f replies to a note, m marks a note read or unread (a thread: all its notes read), M marks them all read, T moves a note to another task, r retries a failed delivery, c writes to chief (about the thread under the cursor). R on an answer or reply that failed or waits sends it to chief instead; on the messages waiting for chief it sends them now. When chief has stopped and something waits for it, B brings chief back (so does enter on its waiting messages) and what waits is then sent."
         }
         Screen::Thread => {
             "Everything about this task, oldest first: notes with their replies, decisions with their answers, your messages to chief. tab and shift+tab move the › mark; enter opens the marked note or open ask; f replies to the marked note (else the newest), m marks the thread's notes read, a answers its open asks, c writes to chief about it, T moves the marked note to another task. J/K scroll 3 lines; g and G jump to the top and end; y then a number copies that code block."
@@ -771,10 +770,10 @@ fn help_text(s: Screen) -> &'static str {
             "enter marks this note read and goes back; m toggles read or unread; opening it does not mark it. f writes a reply to the sender (as many as you like) and marks it read. T moves it to another task. J/K scroll the text. y then a number copies that code block."
         }
         Screen::Delivery => {
-            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead, after a y, and takes a queued one back first; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead, at once: one still queued is taken back first, and when that fails it is sent anyway and may arrive twice; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
         }
         Screen::DeliveryEntry => {
-            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead, after a y: a message still queued is taken back first and its sender is told. r leaves a queued one alone. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
+            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead, at once: a message still queued is taken back first and its sender is told; when that fails it is sent anyway and may arrive twice. r leaves a queued one alone. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
         }
         // ? is a character in the text boxes and "no" on the confirm screens.
         _ => "",

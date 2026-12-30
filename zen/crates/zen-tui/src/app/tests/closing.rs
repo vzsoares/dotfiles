@@ -204,8 +204,8 @@ fn a_closed_row_or_entry_offers_no_dead_key() {
 }
 
 #[test]
-fn r_leaves_a_queued_message_alone_and_capital_r_takes_it_back() {
-    let Some(state) = child("r_leaves_a_queued_message_alone_and_capital_r_takes_it_back") else {
+fn r_leaves_a_queued_message_alone_and_one_typed_in_closes() {
+    let Some(state) = child("r_leaves_a_queued_message_alone_and_one_typed_in_closes") else {
         return;
     };
     let mut d = on_message_one("queued");
@@ -213,30 +213,6 @@ fn r_leaves_a_queued_message_alone_and_capital_r_takes_it_back() {
     d.shows("message 1 is still queued for spec-s1");
     d.shows("R in the panel takes it back and sends it to chief");
     sent_nothing(&d);
-    // Nothing happens before y.
-    for back in ["n", "esc", "R"] {
-        d.key("R");
-        d.shows("Send this message to chief?");
-        d.shows("Takes message 1 from orchestrator back from spec-s1");
-        d.shows("y send");
-        d.fits("confirm");
-        d.key(back);
-        d.hides("Send this message to chief?");
-        d.shows("Delivery · 2 open");
-        sent_nothing(&d);
-        assert!(d.fake.w().taken_back.is_empty(), "{back}");
-    }
-    for (kept, says) in [
-        (Kept::Typing, "nanduti already started typing message 1"),
-        (Kept::TooOld, "the running nanduti is too old"),
-    ] {
-        d.fake.w().keeps_queued = Some(kept);
-        d.keys(&["R", "y"]);
-        d.shows(says);
-        d.shows("nothing sent");
-        sent_nothing(&d);
-    }
-    d.fake.w().keeps_queued = None;
     // Typed in since: the key says so and the entry closes.
     let made = zen_flowdb::rusqlite::Connection::open(&state).and_then(|c| {
         c.execute_batch("UPDATE session_inbox SET delivered_at = 1796126400 WHERE id = 1")
@@ -254,9 +230,75 @@ fn a_message_taken_back_goes_to_chief_and_leaves_the_screen() {
         return;
     }
     let mut d = on_message_one("taken");
-    d.keys(&["enter", "R", "y"]);
+    d.keys(&["enter", "R"]);
     d.shows("took message 1 back from spec-s1 and sent it to chief as message 42");
     let w = d.fake.w();
     assert_eq!(w.taken_back, [1]);
     assert_eq!(w.sends[0].0, "c1", "{:?}", w.sends);
+}
+
+#[test]
+fn one_press_sends_a_message_that_cannot_be_taken_back_and_says_so() {
+    let Some(state) = child("one_press_sends_a_message_that_cannot_be_taken_back_and_says_so")
+    else {
+        return;
+    };
+    for (n, (kept, why)) in [
+        (Kept::Typing, "was already being typed into spec-s1"),
+        (Kept::TooOld, "could not be taken back from spec-s1"),
+        (Kept::Inside, "could not be taken back from spec-s1"),
+        (Kept::TimedOut, "could not be taken back from spec-s1"),
+        (
+            Kept::Other("odd".into()),
+            "could not be taken back from spec-s1",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for entry in [false, true] {
+            let mut d = on_message_one(&format!("twice-{n}-{entry}"));
+            if entry {
+                d.key("enter");
+            }
+            d.fake.w().keeps_queued = Some(kept.clone());
+            d.key("R");
+            d.shows(&format!(
+                "sent to chief as message 42; it may arrive twice: message 1 {why}"
+            ));
+            let sends = d.fake.w().sends.clone();
+            assert_eq!(sends.len(), 1, "{sends:?}");
+            assert!(sends[0].0 == "c1" && sends[0].1.ends_with("Start the second part now."));
+            // Still queued: neither a scan nor another press sends it again.
+            nanduti(&mut d, &state, "SELECT 1");
+            d.key("R");
+            let to_chief = |s: &(String, String)| s.1.contains("Start the second part now.");
+            assert_eq!(d.fake.w().sends.iter().filter(|s| to_chief(s)).count(), 1);
+        }
+    }
+}
+
+#[test]
+fn a_failed_send_to_chief_leaves_the_entry_open_with_its_text() {
+    if child("a_failed_send_to_chief_leaves_the_entry_open_with_its_text").is_none() {
+        return;
+    }
+    for (n, kept) in [None, Some(Kept::Typing)].into_iter().enumerate() {
+        let mut d = on_message_one(&format!("unsent-{n}"));
+        d.fake.w().keeps_queued = kept;
+        d.fake.w().send_error = "session c1 is not running (its agent has exited); revive it \
+                                 with `agent-manager revive c1` first"
+            .into();
+        d.keys(&["enter", "R"]);
+        d.shows("chief's agent has exited");
+        d.hides("agent-manager");
+        d.shows("Start the second part now.");
+        d.shows("R to chief");
+        d.fake.w().send_error.clear();
+        d.fake.w().sends.clear();
+        d.key("R");
+        d.shows("as message 42");
+        let sends = d.fake.w().sends.clone();
+        assert_eq!(sends.iter().filter(|s| s.0 == "c1").count(), 1, "{sends:?}");
+    }
 }

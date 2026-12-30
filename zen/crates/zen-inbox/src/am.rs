@@ -11,6 +11,8 @@ use zen_core::py;
 use super::text::strip;
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(30);
+/// A revive starts the agent under whatever load the machine has.
+const REVIVE_TIMEOUT: Duration = Duration::from_secs(90);
 pub const SOCKET: &str = "agentmgr";
 const SENDER_REFUSED: &str = "a sender name is for a caller with no session";
 const CHIEF_DOWN_EXIT: i32 = 3;
@@ -30,12 +32,16 @@ pub(crate) enum Ran {
 }
 
 pub(crate) fn exec(argv: &[&str]) -> Ran {
+    exec_for(argv, SEND_TIMEOUT)
+}
+
+fn exec_for(argv: &[&str], timeout: Duration) -> Ran {
     let Some((bin, rest)) = argv.split_first() else {
         return Ran::Missing;
     };
     let mut cmd = Command::new(bin);
     cmd.args(rest).stdin(Stdio::null());
-    match run(&mut cmd, Some(SEND_TIMEOUT)) {
+    match run(&mut cmd, Some(timeout)) {
         Ok(out) => Ran::Done(out),
         Err(RunError::TimedOut) => Ran::TimedOut,
         Err(RunError::NotFound) => Ran::Missing,
@@ -300,6 +306,46 @@ pub(crate) fn take_back(mid: i64) -> Result<(), Kept> {
     })
 }
 
+/// Whether agent-manager refused a send because the session's agent ended.
+pub fn exited(err: &str) -> bool {
+    [
+        "is not running (its agent has exited)",
+        "is not running; revive it with",
+    ]
+    .iter()
+    .any(|s| err.contains(s))
+}
+
+const AGENT_EXITED: &str = "'s agent has exited";
+
+/// What a delivery kept for a session whose agent ended says it waits on.
+pub fn exited_text(name: &str) -> String {
+    format!("{name}{AGENT_EXITED}")
+}
+
+/// Whether `reason` is an [`exited_text`].
+pub fn is_exited_text(reason: &str) -> bool {
+    reason.ends_with(AGENT_EXITED)
+}
+
+/// SQL for a stored reason that is an [`exited_text`].
+pub(crate) fn exited_sql(col: &str) -> String {
+    format!("{col} LIKE '%{}'", AGENT_EXITED.replace('\'', "''"))
+}
+
+/// Relaunches a session's ended agent on its conversation.
+pub(crate) fn revive(sid: &str) -> Result<(), String> {
+    match exec_for(&["agent-manager", "revive", sid], REVIVE_TIMEOUT) {
+        Ran::Done(out) if out.code == 0 => Ok(()),
+        Ran::Done(out) => Err(match (strip(&out.stderr), strip(&out.stdout)) {
+            ("", "") => format!("exit {}", out.code),
+            ("", t) | (t, _) => t.to_owned(),
+        }),
+        Ran::TimedOut => Err("timed out".into()),
+        Ran::Missing => Err("agent-manager not found".into()),
+    }
+}
+
 /// Whether a send error may pass on its own.
 pub fn transient(err: &str) -> bool {
     let l = err.to_lowercase();
@@ -309,6 +355,7 @@ pub fn transient(err: &str) -> bool {
         "agent-manager not found",
         "connection refused",
         "agent-manager is not running",
+        "is running is not known",
     ]
     .iter()
     .any(|s| l.contains(s))

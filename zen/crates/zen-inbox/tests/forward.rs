@@ -43,6 +43,17 @@ cancel-message)
 esac
 "#;
 
+/// Sends through the agent-manager stand-in as the real one does; `exited`
+/// holds the refusal of a chief whose agent ended.
+const CHIEF: &str = r#"#!/bin/sh
+for m; do :; done
+echo x >>"$STUB/tries"
+[ -f "$STUB/slow" ] && case "$m" in *one) sleep 0.8 ;; *) sleep 0.1 ;; esac
+if [ -f "$STUB/exited" ]; then echo "zen-chief: $(cat "$STUB/exited")" >&2; exit 1; fi
+printf '%s\n' "$m" >>"$STUB/chief"
+echo "{\"id\": \"$(wc -l <"$STUB/chief" | tr -d ' ')\"}"
+"#;
+
 const NOBODY_LIVE: &[(&str, &str)] = &[];
 /// Recipient `w1` was started by `boss`; `peer` is the usual sender.
 const EVERYONE: &[(&str, &str)] = &[
@@ -178,6 +189,7 @@ fn world(test: &str, body: impl FnOnce(World)) {
     let quiet = "#!/bin/sh\nexit 0\n";
     for (name, script) in [
         ("agent-manager", AM),
+        ("zen-chief", CHIEF),
         ("terminal-notifier", quiet),
         ("osascript", quiet),
         ("zen-bell", quiet),
@@ -1028,6 +1040,59 @@ fn a_forward_takes_the_original_back_so_a_restore_cannot_deliver_it() {
                 .expect("count");
             assert_eq!(left, 0);
             assert!(!w.single().is_open());
+        },
+    );
+}
+
+#[test]
+fn two_panels_send_what_waited_for_a_stopped_chief_once_and_in_order() {
+    world(
+        "two_panels_send_what_waited_for_a_stopped_chief_once_and_in_order",
+        |w| {
+            w.live(EVERYONE);
+            fs::write(
+                w.path("exited"),
+                "session c1 is not running (its agent has exited); revive it with \
+                 `agent-manager revive c1` first",
+            )
+            .expect("exited");
+            let ib = w.inbox();
+            for text in ["one", "two", "three"] {
+                assert_eq!(ib.send_chat("", text).expect("chat").status, "waiting");
+            }
+            for _ in 0..5 {
+                ib.pass().1.expect("pass");
+            }
+            let waiting = ib.waiting_chats().expect("chats");
+            assert_eq!(waiting.len(), 3);
+            assert_eq!(waiting[0].error, "chief's agent has exited");
+            let count = |sql: &str| {
+                let n: i64 = ib.conn.query_row(sql, [], |r| r.get(0)).expect("count");
+                n
+            };
+            assert_eq!(count("SELECT COUNT(*) FROM delivery_log"), 0);
+            assert_eq!(count("SELECT COUNT(*) FROM send_log"), 0);
+
+            fs::remove_file(w.path("exited")).expect("back");
+            fs::write(w.path("slow"), "").expect("slow");
+            // One panel's timer passes while the other's R sends all.
+            let (a, b) = (w.inbox(), w.inbox());
+            std::thread::scope(|s| {
+                s.spawn(move || a.pass_chats().expect("R"));
+                s.spawn(move || {
+                    for _ in 0..6 {
+                        b.pass().1.expect("pass");
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                    }
+                });
+            });
+            ib.pass_chats().expect("rest");
+            let sent = fs::read_to_string(w.path("chief")).expect("sent");
+            let texts: Vec<_> = sent
+                .lines()
+                .filter_map(|l| l.split(' ').next_back())
+                .collect();
+            assert_eq!(texts, ["one", "two", "three"], "{sent}");
         },
     );
 }

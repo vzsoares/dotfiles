@@ -18,6 +18,7 @@ sessions)
   if [ "$n" -gt 1 ] && [ -f "$STUB/later.json" ]; then cat "$STUB/later.json"
   else cat "$STUB/sessions.json"; fi ;;
 options) cat "$STUB/options.json" ;;
+revive) [ -f "$STUB/revive" ] && { cat "$STUB/revive" >&2; exit 1; }; echo revived ;;
 switch) [ -f "$STUB/slow" ] && exec sleep 40; cat "$STUB/switch.json" ;;
 message-status)
   case "$*" in *--from*)
@@ -421,4 +422,21 @@ fn a_restart_that_hangs_times_out() {
         let got = Exec::default().configure("s1", "c1", &set);
         assert_eq!(got, Err("agent-manager switch timed out".into()));
     });
+}
+
+#[test]
+fn a_revive_names_one_session_and_keeps_the_refusal() {
+    stubbed(
+        "a_revive_names_one_session_and_keeps_the_refusal",
+        &[],
+        || {
+            assert_eq!(Exec::default().revive("s1"), Ok(()));
+            put("revive", "agent-manager: session s1 is archived\n");
+            assert_eq!(
+                Exec::default().revive("s1"),
+                Err("agent-manager: session s1 is archived".into())
+            );
+            assert_eq!(calls("agent-manager"), ["revive|s1|", "revive|s1|"]);
+        },
+    );
 }

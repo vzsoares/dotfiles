@@ -25,6 +25,7 @@ mod lost;
 mod pictures;
 mod ported;
 mod round;
+mod stopped;
 mod unsent;
 mod vim;
 
@@ -95,6 +96,9 @@ pub(crate) struct World {
     /// `take_back` fails with this.
     keeps_queued: Option<zen_inbox::am::Kept>,
     taken_back: Vec<i64>,
+    revives: Vec<String>,
+    /// `revive` fails with this.
+    revive_error: String,
     /// `configure` fails with this, or with `keeps` reports success unapplied.
     refuses: String,
     keeps: bool,
@@ -149,6 +153,16 @@ impl Client for Fake {
         }
         w.taken_back.push(mid);
         Ok(())
+    }
+    fn revive(&self, sid: &str) -> std::result::Result<(), String> {
+        let mut w = self.w();
+        w.revives.push(sid.into());
+        if w.revive_error.is_empty() {
+            w.chief_refuses.clear();
+            w.send_error.clear();
+            return Ok(());
+        }
+        Err(w.revive_error.clone())
     }
     fn followup(&self, _: &str) -> String {
         String::new()
@@ -1836,7 +1850,7 @@ fn a_chat_waits_for_chief_and_goes_out_when_chief_is_back() {
     }
     d.send(Msg::SessionsChanged);
     d.keys(&["c", "type:hello", "ctrl+d"]);
-    d.shows("queued for chief: sent when chief is back");
+    d.shows("message kept: chief has stopped. B brings chief back, and then it is sent");
     d.pass(15);
     assert!(d.fake.w().chiefs.is_empty());
     {

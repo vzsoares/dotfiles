@@ -189,8 +189,8 @@ delivery.
   named `chief` and queues the message with `agent-manager send --from zenha`. The
   status row then shows `✉ chief · message <id> queued`, polled with `zen-chief
   --status` until `delivered` (or `dropped`/`answered`), and clears 6 s later. With no
-  live chief (zen-chief exit 3) the chat is stored `waiting`, the box clears and the
-  flash says it is queued; any other send error (several chiefs, a refusal, a timeout)
+  live chief (zen-chief exit 3), or one whose agent has exited, the chat is stored
+  `waiting`, the box clears and the flash says it is kept (see Waiting); any other send error (several chiefs, a refusal, a timeout)
   stays in the box with the draft. `message-status` is
   scoped to the sender: if agent-manager cannot report a message sent with `--from
   zenha` (not verifiable from inside an agent session, which refuses `--from`), the
@@ -552,6 +552,16 @@ the target is back, instead of failing for a manual retry.
   archived, and `am.Status` is `gone`. An asker that is archived or not listed is
   gone for good and stays `failed`, as do several live namesakes, refusals, timeouts
   and an agent-manager that cannot list sessions.
+- **An exited agent (#1444)** is down too: its window is open and the list says running,
+  but nanduti refuses the send (`is not running (its agent has exited)`, `is not running;
+  revive it with`). The item waits as `<name>'s agent has exited`. Every pass asks again
+  without a Delivery entry, a flash, a pace slot, a backoff or a give-up. `whether … is
+  running is not known` is a transient refusal, retried as before.
+- **`B` brings chief back.** It runs `agent-manager revive` for the one session named
+  chief, only on that key (or `enter` on `waiting chief`) and only while something waits
+  for a chief that stopped; a failure is told in plain words. The pass then sends what
+  waits. No other session is revived from the panel. `R` on `waiting chief` sends
+  all of it now, oldest first.
 - **Answer target** (flush, `retry`, the pass): the stored session id while live, else
   the one live session with the asker's stored name, else waiting or failed as above.
   `Inbox.Self` applies to the resolved target.
@@ -569,13 +579,16 @@ the target is back, instead of failing for a manual retry.
   (`sending`): answers and replies with their existing claims, chats with
   `chats.claimed_at`. A chat claim older than 60 s is taken over. A chat written
   while others wait or are being sent is stored `waiting` behind them, chief live or not.
+  No chat is claimed while another panel sends one, nor a reply while an earlier one to
+  the same session is being sent, so two panels keep the order.
 - **Late marker.** A chat or reply delivered 10 minutes or more after it was written
   carries its age: `[#task title] (written 3h ago, queued while chief was down) text`,
   and `… (#707 title): (written 3h ago)` on a reply's header line. Answers carry none.
 - **Panel.** The `Waiting` group has one row per target and kind: `waiting <name>: n
   answer(s) · <reason> · <age>`, `waiting reply n12 to <name> · …`, `waiting chief: n
   message(s) · …` (age of the oldest); `enter` or `r` retries it now. The header shows
-  `◷ <name> is down · n queued · sends when back` (`<name> +k` for more targets) below
+  `◷ <name> is down · n queued · sends when back` (`B brings chief back` for a chief that
+  stopped; `<name> +k` for more targets) below
   a failed delivery; once the oldest item is 15 minutes old it turns red, `✕ <name>
   down <age> · n queued · r retry`, and one banner per target per outage is posted
   (`zen-inbox · <name> still down`), none from an SSH panel. Queueing never rings. A
@@ -647,7 +660,7 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
 - **Cockpit**: a `Delivery · n open` row under Inbox while anything is open (red with a
   `lost`); its screen lists kind, sender → recipient, age, reason and a preview;
   `enter` shows one, `r` resends (recipient if live, else its one live namesake, under
-  pacing, prefixed `(resent from the cockpit: …)`), `R` asks for a `y` and sends to chief,
+  pacing, prefixed `(resent from the cockpit: …)`), `R` sends to chief at once,
   `x` dismisses, `a` shows closed
   ones. No bell. The chief status line and chat rows check `dropped` (or a failed
   status poll) against state.db first: `delivered` for a false drop, `lost · R in
@@ -655,8 +668,9 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   chat text.
 - **Held entries (#1431)**: `r` sends nothing while the message is still queued (a copy would
   arrive twice) and says what it waits on; `R` takes it back first, then sends chief the copy
-  and tells the sender. nanduti decides claim against withdraw in one conditional update, so
-  a message is typed in or taken back, never both, and the copy leaves only after the second.
+  and tells the sender. When the take-back fails, or nanduti is typing it in, the panel's `R`
+  sends anyway and says it may arrive twice; `resend --to-chief` sends nothing then. nanduti decides claim against withdraw in one conditional update, so
+  a message is typed in or taken back, never both.
   nanduti marks such a row `taken_back`; an open entry with this program's own mark stays
   open until its copy leaves, any other closes as `taken back by the user, sent by <sender>`.
   A dated routine session's still goes to chief by itself. Delivered meanwhile, it sends nothing and closes the entry

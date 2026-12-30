@@ -755,9 +755,15 @@ impl App {
                 keys.push((("a", "answer"), 1));
             }
             Some(r @ (Target::Answers(_) | Target::Reply(_) | Target::Chats)) => {
-                keys.push((("enter", "retry"), 0));
-                if matches!(r, Target::Answers(_)) {
-                    keys.push((("R", "to chief"), 1));
+                let back = *r == Target::Chats && self.chief_stopped();
+                keys.push((
+                    ("enter", if back { "bring chief back" } else { "retry" }),
+                    0,
+                ));
+                match r {
+                    Target::Answers(_) => keys.push((("R", "to chief"), 1)),
+                    Target::Chats => keys.push((("R", "send now"), 1)),
+                    _ => {}
                 }
             }
             Some(Target::Folded) => keys.push((("enter", "expand"), 0)),
@@ -786,6 +792,9 @@ impl App {
         let retries = self.snap.undelivered.len() + self.snap.failed_notes.len();
         if !row.as_ref().is_some_and(Target::retries) && retries + self.wait_rows().len() > 0 {
             keys.push((("r", "retry"), 1));
+        }
+        if row != Some(Target::Chats) && self.chief_stopped() {
+            keys.push((("B", "bring chief back"), 1));
         }
         keys.push((("c", "chief"), 2));
         if unread(&self.snap.notes) > 0 {
@@ -834,6 +843,8 @@ impl App {
                 self.cursor = 0;
                 self.hush();
             }
+            "B" => self.bring_chief_back(),
+            "R" if row == Some(Target::Chats) => self.send_chats_now(),
             "R" => {
                 let sid = match row {
                     Some(Target::Answers(sid)) => Some(sid),
@@ -891,6 +902,7 @@ impl App {
                 Some(Target::Note(id)) => self.open_note(id),
                 Some(Target::Folded) => self.fold_notes(false),
                 Some(Target::Session(sid)) => self.enter_session(&sid),
+                Some(Target::Chats) if self.chief_stopped() => self.bring_chief_back(),
                 Some(r) if r.retries() => self.retry_row(&r),
                 _ => {}
             },

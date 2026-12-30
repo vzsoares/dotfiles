@@ -79,10 +79,10 @@
 [0;2mtimeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that[0m
 [0;2mthread's), f replies to a note, m marks a note read or unread (a thread: all its notes[0m      [0m
 [0;2mread), M marks them all read, T moves a note to another task, r retries a failed delivery, c[0m
-[0;2mwrites to chief (about the thread under the cursor).[0m                                        [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
+[0;2mwrites to chief (about the thread under the cursor). R on an answer or reply that failed or[0m [0m
+[0;2mwaits sends it to chief instead; on the messages waiting for chief it sends them now. When[0m  [0m
+[0;2mchief has stopped and something waits for it, B brings chief back (so does enter on its[0m     [0m
+[0;2mwaiting messages) and what waits is then sent.[0m                                              [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m

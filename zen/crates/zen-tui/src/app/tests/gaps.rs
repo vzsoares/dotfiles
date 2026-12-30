@@ -661,7 +661,7 @@ fn a_withdrawn_message_is_not_resent_from_the_panel() {
     d.key("r");
     d.shows("» withdrawn by orchestrator at 12:00");
     d.shows("1 open");
-    d.keys(&["down", "R", "y"]);
+    d.keys(&["down", "R"]);
     d.shows("» withdrawn by orchestrator at 12:00");
     d.shows("0 open");
     d.key("enter");

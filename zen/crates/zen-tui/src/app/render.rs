@@ -10,6 +10,7 @@ use zen_inbox::pass::chat_message;
 use zen_inbox::store::{Decision, KIND_AGENT_RUNS, KIND_MANUAL, ProdAction, age};
 use zen_inbox::text::{plain, rstrip};
 
+use super::chief::BRING_BACK;
 use super::layout::{Frame, WalkRoom, fit_walk, item, menu, menu_rows, question_menu};
 use super::list::{Group, Kind, Target, batch_name, lead};
 use super::pass::{REVIEW_MENU, SESSION_MENU, items, replaced_line};
@@ -218,15 +219,22 @@ impl App {
         }
         let queued: usize = rows.iter().map(|r| r.n).sum();
         let oldest = rows.iter().map(|r| &*r.oldest).min().unwrap_or_default();
+        let back = self.scr == Screen::List && self.chief_stopped();
         Some(if self.waited_long(oldest) {
             let ago = age(oldest, self.now());
             (
-                format!("✕ {who} down {ago} · {queued} queued · r retry"),
+                format!(
+                    "✕ {who} down {ago} · {queued} queued · {}",
+                    if back { BRING_BACK } else { "r retry" }
+                ),
                 FAIL,
             )
         } else {
             (
-                format!("◷ {who} is down · {queued} queued · sends when back"),
+                format!(
+                    "◷ {who} is down · {queued} queued · {}",
+                    if back { BRING_BACK } else { "sends when back" }
+                ),
                 BANNER,
             )
         })
@@ -249,17 +257,6 @@ impl App {
                 Frame {
                     top: vec![raw(format!("Enable YOLO for {}?", self.target_name()))],
                     body: self.wrapped(&text),
-                    ..Frame::default()
-                }
-            }
-            Screen::ToChiefConfirm => {
-                let (what, body) = self.to_chief_text();
-                let mut text = self.wrapped(&what);
-                text.push(L::default());
-                text.extend(lines(wrap_rest(&body, self.w, "", ""), FAINT));
-                Frame {
-                    top: vec![heading("Send this message to chief?")],
-                    body: text,
                     ..Frame::default()
                 }
             }

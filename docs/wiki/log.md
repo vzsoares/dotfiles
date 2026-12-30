@@ -292,3 +292,7 @@ Pages updated: architecture/decision-inbox.md
 ## [2026-12-26] feature | a form for the would-be ask (#1274)
 `.claude/skills/zen-flow/would-be-ask.md` is the form of the ask that offers a group of would-be finds as one new task: bugs apart from new things, each line with what is seen, what right looks like, how sure and what size. The chief preset points at it; presets take effect after import.
 Pages updated: none
+
+## [2026-12-30] fix | what is sent to a stopped chief waits, and B brings it back (#1444)
+A send nanduti refuses because the agent has exited now waits in silence instead of failing, `B` in the panel revives chief on that key only, and `R` in Delivery sends to chief at once. `zen-resume-watch` revives chief only after two readings agree and tmux has no pane for it.
+Pages updated: architecture/decision-inbox.md

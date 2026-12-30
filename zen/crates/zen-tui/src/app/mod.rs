@@ -26,11 +26,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind};
-use zen_inbox::am::Sessions;
+use zen_inbox::am::{self, Sessions};
 use zen_inbox::client::{Client, Cockpit, Setting};
 use zen_inbox::delivery::Entry;
 use zen_inbox::notes::{Chat, Note};
-use zen_inbox::panel::{Batch, Draft, Thread, batches};
+use zen_inbox::panel::{Batch, Draft, Thread};
 use zen_inbox::store::{self, Decision, Inbox, Result};
 
 use crate::clipboard;
@@ -41,7 +41,7 @@ use crate::quota::{self, Quota};
 use crate::textbox::{Edit, SharedRegisters, TextBox};
 use crate::view::{self, Now};
 use agents::Agents;
-use chief::ChiefMsg;
+use chief::{BRING_BACK, ChiefMsg};
 use kept::Kept;
 use pass::Pass;
 use thread::ThreadView;
@@ -68,7 +68,6 @@ pub(crate) enum Screen {
     Agents,
     Yolo,
     YoloConfirm,
-    ToChiefConfirm,
     Model,
     Effort,
     SwitchTools,
@@ -265,7 +264,7 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
     let kept = live
         .iter()
         .any(|d| !matches!(d.delivery.as_str(), "none" | "waiting"));
-    let waiting = batches(of(|d| d.delivery == "waiting"));
+    let waiting = ib.waiting_answers()?;
     let waiting_notes = ib.waiting_notes()?;
     let delivery = zen_inbox::delivery::list(ib, true)?;
     let mut s = Snapshot {
@@ -353,6 +352,8 @@ pub(crate) enum Msg {
     Wake,
     /// The sessions changed: read them again.
     SessionsChanged,
+    /// What came of bringing chief back.
+    ChiefBack(std::result::Result<String, String>),
     /// One session's new status.
     Status(String, String),
     /// Whether agent-manager's event stream is up.
@@ -624,8 +625,6 @@ pub(crate) struct App {
     /// The message the Delivery cursor is on, and whether it was open when
     /// chosen: rows leave by themselves, so a row number is not enough.
     dl_sel: Option<(i64, bool)>,
-    /// The entry R asked about, and the screen it was pressed on.
-    dl_ask: Option<(Entry, Screen)>,
     dl_why: String,
     dl_scanning: bool,
     dl_at: Option<Now>,
@@ -800,7 +799,6 @@ impl App {
             nagged: HashSet::new(),
             thread: ThreadView::default(),
             dl_all: false,
-            dl_ask: None,
             dl_entry: 0,
             dl_sel: None,
             dl_why: String::new(),
@@ -1553,9 +1551,17 @@ impl App {
                 self.follow();
                 self.one_note(from);
             }
-            Msg::Retried { flash, ok, snap } => {
+            Msg::ChiefBack(done) => self.on_chief_back(done),
+            Msg::Retried {
+                mut flash,
+                ok,
+                snap,
+            } => {
                 self.busy.clear();
                 self.take(snap);
+                if !ok && flash.contains(&am::exited_text(am::CHIEF_NAME)) && self.chief_stopped() {
+                    flash += &format!(" · {BRING_BACK}");
+                }
                 self.show_list(flash);
                 self.flash.ok = ok;
             }
@@ -1697,7 +1703,6 @@ impl App {
         match self.scr {
             Screen::Confirm => return self.key_confirm(&name),
             Screen::YoloConfirm => return self.key_yolo_confirm(&name),
-            Screen::ToChiefConfirm => return self.key_to_chief(&name),
             _ => {}
         }
         self.copied.clear();

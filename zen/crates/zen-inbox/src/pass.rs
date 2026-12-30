@@ -364,9 +364,17 @@ impl Inbox {
     }
 
     /// Takes the oldest claimable chat for a send, with whether chief being
-    /// down kept it waiting.
+    /// down kept it waiting. None while another process sends one: a later
+    /// chat would overtake it.
     fn claim_chat(&self) -> Result<Option<(Chat, bool)>> {
         self.immediate(|ib| {
+            let sending = ib.chats_any(
+                "deleted_at = '' AND status = 'sending' AND claimed_at >= ?1",
+                [stale_cutoff()],
+            )?;
+            if !sending.is_empty() {
+                return Ok(None);
+            }
             let cs = ib.chats_any(
                 &format!("deleted_at = '' AND ({CHAT_CLAIMABLE})"),
                 [stale_cutoff()],
@@ -575,7 +583,13 @@ impl Inbox {
                 text: format!("waiting reply {} for {}: {why}", n.label(), n.session_name),
             }));
         }
-        let ns = self.claim_notes("id = ?1 AND delivery = 'waiting'", [n.id])?;
+        // Not while another process sends an earlier reply to the same session.
+        let ns = self.claim_notes(
+            "id = ?1 AND delivery = 'waiting' AND NOT EXISTS (SELECT 1 FROM notes o \
+             WHERE o.session_id = notes.session_id AND o.deleted_at = '' \
+             AND o.delivery = 'sending' AND max(o.claimed_at, o.replied_at) >= ?2)",
+            params![n.id, stale_cutoff()],
+        )?;
         let Some(claimed) = ns.into_iter().next() else {
             return Ok(None);
         };
@@ -589,6 +603,28 @@ impl Inbox {
             failed: !res.ok && !res.waiting,
             text: res.describe(),
         }))
+    }
+
+    /// Sends the chats waiting for chief, oldest first, until one stays: how
+    /// many left, and why the rest did not.
+    pub fn pass_chats(&self) -> Result<(usize, String)> {
+        let sessions = self.am.sessions();
+        let mut sent = 0;
+        loop {
+            let left = self.waiting_chats()?.len();
+            if left == 0 {
+                return Ok((sent, String::new()));
+            }
+            let mut p = PassRun {
+                sessions: sessions.clone(),
+                sent: HashSet::new(),
+            };
+            match self.pass_chat(&mut p, left)? {
+                None => return Ok((sent, "another panel is sending them now".into())),
+                Some(o) if o.sent => sent += 1,
+                Some(o) => return Ok((sent, o.text)),
+            }
+        }
     }
 
     /// Sends the oldest claimable chat while a live session is named chief.

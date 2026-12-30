@@ -52,6 +52,8 @@ pub trait Client: Send + Sync {
     fn message_status(&self, mid: &str) -> (String, String);
     /// Withdraws a message agent-manager has not started to type.
     fn take_back(&self, mid: i64) -> Result<(), Kept>;
+    /// Relaunches a session whose agent ended.
+    fn revive(&self, sid: &str) -> Result<(), String>;
     /// Submits a paste a send left stuck: "", `SUBMITTED` or `STILL_STUCK`.
     fn followup(&self, sid: &str) -> String;
     /// agent-manager's message cap in bytes.
@@ -118,6 +120,10 @@ impl Client for Exec {
 
     fn take_back(&self, mid: i64) -> Result<(), Kept> {
         am::take_back(mid)
+    }
+
+    fn revive(&self, sid: &str) -> Result<(), String> {
+        am::revive(sid)
     }
 
     fn followup(&self, sid: &str) -> String {

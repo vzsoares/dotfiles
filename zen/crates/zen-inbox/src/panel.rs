@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use zen_flowdb::rusqlite::{self, OptionalExtension, params, params_from_iter};
 
+use super::am;
 use super::notes::{Chat, Note};
 use super::pass::{
     CHAT_CLAIMABLE, NoteDelivery, QUEUED_BEHIND, chat_message, failed_notes, group_by_session,
@@ -92,15 +93,101 @@ impl Inbox {
         Ok(ns)
     }
 
+    // The waiting lists keep an item whose ended agent is being asked again, so
+    // a silent retry moves no row.
+
     /// Every reply kept for a sender that is down, oldest first.
     pub fn waiting_notes(&self) -> Result<Vec<Note>> {
-        let mut ns = self.sel_notes("delivery = 'waiting'", [])?;
+        let mut ns = self.sel_notes(
+            &format!(
+                "delivery = 'waiting' OR (delivery = 'sending' \
+                 AND max(claimed_at, replied_at) >= ?1 AND {})",
+                am::exited_sql("delivery_error")
+            ),
+            [stale_cutoff()],
+        )?;
         ns.sort_by(|a, b| a.replied_at.cmp(&b.replied_at).then(a.id.cmp(&b.id)));
         Ok(ns)
     }
 
     pub fn waiting_chats(&self) -> Result<Vec<Chat>> {
-        self.chats_any("deleted_at = '' AND status = 'waiting'", [])
+        self.chats_any(
+            &format!(
+                "deleted_at = '' AND (status = 'waiting' OR (status = 'sending' AND {}))",
+                am::exited_sql("error")
+            ),
+            [],
+        )
+    }
+
+    /// The answers kept for a session that is down.
+    pub fn waiting_answers(&self) -> Result<Vec<Batch>> {
+        Ok(batches(self.select(
+            &format!(
+                "delivery = 'waiting' OR (delivery = 'sending' AND updated_at >= ?1 AND {})",
+                am::exited_sql("delivery_error")
+            ),
+            [stale_cutoff()],
+        )?))
+    }
+
+    /// Relaunches chief's ended agent; the words for the panel. What waits for
+    /// it is sent by a later pass.
+    pub fn bring_chief_back(&self) -> std::result::Result<String, String> {
+        const LATER: &str = "press B again in a moment";
+        let sessions = self.am.sessions();
+        let Some(all) = &sessions else {
+            return Err(format!(
+                "chief was not started: the list of agents could not be read; {LATER}"
+            ));
+        };
+        let live = am::live_named(&sessions, am::CHIEF_NAME);
+        let stopped = || {
+            let of = |s: &&zen_am::Session| {
+                zen_am::field(s, "name") == am::CHIEF_NAME && am::down(Some(s))
+            };
+            let ids = all.iter().filter(of).map(|s| zen_am::field(s, "id"));
+            ids.map(str::to_owned).collect::<Vec<_>>()
+        };
+        let found = if live.is_empty() { stopped() } else { live };
+        let id = match found.as_slice() {
+            [id] => id,
+            [] => return Err("there is no chief to bring back: open one in Nanduti".into()),
+            many => {
+                return Err(format!(
+                    "{} sessions are named chief: open the right one in Nanduti",
+                    many.len()
+                ));
+            }
+        };
+        let Err(why) = self.am.revive(id) else {
+            return Ok("chief is starting again; what waits for it is sent by itself".into());
+        };
+        let has = |s: &str| why.contains(s);
+        if has("is still running") || has("was relaunched while") {
+            return Ok("chief is already running; what waits for it is sent by itself".into());
+        }
+        Err(if why == "timed out" {
+            "chief is slow to start; what waits for it is sent once it runs".into()
+        } else if has("is running is not known") || has("whether it is running is not known") {
+            format!("chief was not started: this computer is slow to answer; {LATER}")
+        } else if has("another program") {
+            "chief was not started: another program is open in its window. Close it there, then \
+             press B"
+                .into()
+        } else if has("is archived") {
+            "chief was not started: it is archived. Restore it in Nanduti first".into()
+        } else if has("working directory no longer exists") {
+            "chief was not started: its folder no longer exists".into()
+        } else {
+            let line = why.lines().next().unwrap_or_default();
+            let line = line.strip_prefix("agent-manager: ").unwrap_or(line);
+            if line.contains("agent-manager") {
+                "chief was not started. Open chief in Nanduti to see why".into()
+            } else {
+                format!("chief was not started: {line}")
+            }
+        })
     }
 
     /// The chats whose status is not in `done`, oldest first.

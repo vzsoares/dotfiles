@@ -1001,19 +1001,21 @@ impl Inbox {
         Ok(String::new())
     }
 
-    /// One send to `target` under pacing and retry. Deferred: held, or refused
-    /// as transient and to be retried. A transient refusal opens a refused
-    /// entry for the retry chain; the next success to target closes it.
+    /// One send to `target` under pacing and retry. Deferred: held, refused as
+    /// transient and to be retried, or its agent ended. A transient refusal
+    /// opens a refused entry for the retry chain; the next success to target
+    /// closes it. An ended agent leaves no entry, pace or chain: it is asked
+    /// again on every pass until it is back.
     pub fn attempt(
         &self,
         target: &str,
         msg: &Outgoing,
         send: impl FnOnce() -> (bool, String, String),
     ) -> Result<Attempt> {
-        let hold = self.immediate(|ib| {
+        let (hold, paced) = self.immediate(|ib| {
             let hold = ib.send_hold(target)?;
             if !hold.is_empty() {
-                return Ok(hold);
+                return Ok((hold, 0));
             }
             let window = stamp_of(now() - chrono::Duration::seconds(PACE_WINDOW_SECS));
             ib.exec("DELETE FROM send_log WHERE at < ?1", [window])?;
@@ -1021,12 +1023,19 @@ impl Inbox {
                 "INSERT INTO send_log (target, at) VALUES (?1, ?2)",
                 params![target, stamp()],
             )?;
-            Ok(String::new())
+            Ok((String::new(), ib.conn.last_insert_rowid()))
         })?;
         if !hold.is_empty() {
             return Ok((false, String::new(), hold, true));
         }
         let (ok, mid, error) = send();
+        if !ok && am::exited(&error) {
+            self.immediate(|ib| {
+                ib.exec("DELETE FROM send_log WHERE rowid = ?1", [paced])?;
+                ib.exec("DELETE FROM send_retry WHERE target = ?1", [target])
+            })?;
+            return Ok((false, String::new(), am::exited_text(msg.name), true));
+        }
         if ok || !am::transient(&error) {
             self.immediate(|ib| {
                 if ok {

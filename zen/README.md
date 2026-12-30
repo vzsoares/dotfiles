@@ -487,7 +487,13 @@ A message for a session that is down is kept and sent when the session is back:
   and sends at most one message per target: answers, then replies oldest first,
   then the oldest chat. With nothing waiting it runs no command.
 - `chats.claimed_at` (schema v13) is the chat claim; a `sending` chat older than
-  60 s is taken over. A chat written while others wait or are being sent queues behind them.
+  60 s is taken over. A chat written while others wait or are being sent queues behind them,
+  and none is claimed while another panel sends one.
+- A send nanduti refuses because the session's agent has exited stays `waiting` as
+  `<name>'s agent has exited`; the pass asks again each time with no Delivery entry, flash,
+  backoff or give-up. For chief, `B` on the list (or `enter` on `waiting chief`) runs
+  `agent-manager revive` once per press, only while something waits for a chief that
+  stopped; nothing else in the panel revives. `R` on `waiting chief` sends all of it now.
 - Retry and pacing (schema v14, `send_log` / `send_retry`): a send agent-manager
   refuses as transient (the per-minute limit, a timeout, the
   manager not answering) stays `waiting` with `retrying (attempt n, next HH:MM:SS):
@@ -539,17 +545,19 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
 - **Withdrawn**: a message nanduti marks cancelled, replaced or returned to its sender
   closes its entry with that resolution and is never resent; `resend` reads it again
   right before sending.
-- **Still queued**: `R` (`resend --to-chief`, after a `y` in the panel) takes the message
+- **Still queued**: `R` (`resend --to-chief`) takes the message
   back (`agent-manager cancel-message`), only then sends chief the copy, and tells an agent
   that sent it in one line; the entry closes `taken back from <name>, sent to chief as
   message <n>`. When nanduti already started typing it, is too old to take it back, or counts
   the panel as another session (any but the verified desk cockpit and one outside every
-  session), nothing is sent and it says so. If the copy then fails to
+  session), the command sends nothing and says so, while the panel's `R` sends the copy anyway
+  and says it may arrive twice. If the copy then fails to
   leave, the entry stays open as `lost`, since it holds the only text. The automatic forward,
   `f` and a resend to a live namesake take the original back the same way, so a restored
   session does not get it again. A lost message goes out even when its original cannot be
   taken back (a nanduti too old for that, a panel over SSH): a copy too many is the smaller
-  fault. Only one already delivered, or being typed in, is not sent again.
+  fault. Only one already delivered, or (but for the panel's `R`) being typed in, is not sent
+  again.
 - `r` sends nothing while the message is queued for a session, since a copy would arrive
   twice, and says what it waits on (busy, a dialog, at rest, closed: open it again). Closed means not
   running, dead or archived, never `finished` alone. An archived recipient counts

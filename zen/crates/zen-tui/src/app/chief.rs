@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::PoisonError;
 
-use zen_inbox::am::CHIEF_NAME;
+use zen_inbox::am::{self, CHIEF_NAME};
 use zen_inbox::client::{Client, remote};
 use zen_inbox::delivery::{check, log_status_drop};
 use zen_inbox::pass::Outcome;
@@ -15,9 +15,10 @@ use super::notes::screen_line;
 use super::{App, CHIEF_POLL_EVERY, FLASH, Msg, Screen, Snap, since};
 use crate::input::fit;
 use crate::textbox::TextBox;
-use crate::view::{LOST, Now};
+use crate::view::{LOST, Now, plural};
 
 pub(super) const HINT: &str = "message to chief";
+pub(super) const BRING_BACK: &str = "B brings chief back";
 /// Shown when agent-manager cannot report the message.
 const UNKNOWN: &str = "sent";
 /// The statuses that end a message's life.
@@ -210,12 +211,21 @@ impl App {
         if m.waiting {
             self.chief_box.now.keep();
             self.chief_box.now.reset();
-            let why = if is_deferred(&m.error) {
-                m.error
+            let flash = if self.chief_stopped() {
+                let place = if self.chief_from == Screen::Thread {
+                    "B on the list"
+                } else {
+                    "B"
+                };
+                format!(
+                    "message kept: chief has stopped. {place} brings chief back, and then it is sent"
+                )
+            } else if is_deferred(&m.error) {
+                format!("queued for chief: {}", m.error)
             } else {
-                "sent when chief is back".into()
+                "queued for chief: sent when chief is back".into()
             };
-            self.leave_chief(&format!("queued for chief: {why}"), true);
+            self.leave_chief(&flash, true);
             return;
         }
         if m.id.is_empty() {
@@ -375,6 +385,67 @@ impl App {
                 Err(e) => e.msg,
                 Ok(()) if lines.is_empty() => "nothing waiting".into(),
                 Ok(()) => lines.join("; "),
+            };
+            Some(Msg::Retried {
+                flash,
+                ok,
+                snap: c.load(&w),
+            })
+        });
+    }
+
+    /// Whether something waits for a chief whose agent ended.
+    pub(super) fn chief_stopped(&self) -> bool {
+        let gone =
+            || self.sessions.is_some() && am::live_named(&self.sessions, CHIEF_NAME).is_empty();
+        self.wait_rows()
+            .iter()
+            .any(|r| r.name == CHIEF_NAME && !r.behind && (am::is_exited_text(&r.reason) || gone()))
+    }
+
+    /// Starts chief's ended agent again; only a key press gets here.
+    pub(super) fn bring_chief_back(&mut self) {
+        if !self.chief_stopped() {
+            self.say(
+                format!("{BRING_BACK} when chief has stopped and something waits for it"),
+                false,
+            );
+            return;
+        }
+        self.busy = "Bringing chief back…".into();
+        self.cmd(|c| {
+            let done = c.inbox().map_err(|e| e.msg);
+            Some(Msg::ChiefBack(done.and_then(|ib| ib.bring_chief_back())))
+        });
+    }
+
+    pub(super) fn on_chief_back(&mut self, done: Result<String, String>) {
+        self.busy.clear();
+        let ok = done.is_ok();
+        self.say(done.unwrap_or_else(|why| why), ok);
+        if ok {
+            self.run_pass();
+        }
+    }
+
+    /// Sends every message that waits for chief, oldest first.
+    pub(super) fn send_chats_now(&mut self) {
+        self.busy = "Sending what waits for chief…".into();
+        let w = self.watch();
+        self.cmd(move |c| {
+            let done = c.inbox().and_then(|ib| ib.pass_chats());
+            let (flash, ok) = match done {
+                Err(e) => (e.msg, false),
+                Ok((0, why)) if why.is_empty() => ("nothing waits for chief".into(), false),
+                Ok((0, why)) => (screen_line(&why), false),
+                Ok((n, why)) => {
+                    let sent = format!("sent {} to chief", plural(n, "message"));
+                    if why.is_empty() {
+                        (sent, true)
+                    } else {
+                        (format!("{sent}; {}", screen_line(&why)), false)
+                    }
+                }
             };
             Some(Msg::Retried {
                 flash,
