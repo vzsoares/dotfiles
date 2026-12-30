@@ -157,7 +157,12 @@ left_alone "a chief that is starting is not revived" "its status is starting"
 reset
 echo "$DEAD" | sed 's/"dead"/"idle","sleeping":true/' >"$STUB_DIR/sessions.json"
 "${WATCH[@]}" --once >"$TMP/out"
-if [ -z "$(calls)" ] && [ ! -s "$TMP/out" ]; then ok "a sleeping chief is left to its next message"; else bad "a sleeping chief is left to its next message"; fi
+if [ "$(calls)" = "revive c1" ]; then ok "a sleeping chief is woken"; else bad "a sleeping chief is woken"; fi
+
+reset
+echo "$DEAD" | sed 's/\]$/,{"id":"c2","name":"chief","tool":"codex","running":true,"status":"idle","archived":false}]/' >"$STUB_DIR/sessions.json"
+"${WATCH[@]}" --once >"$TMP/out"
+if grep -q c2 "$STUB_DIR/sessions.json" && [ -z "$(calls)" ] && [ ! -s "$TMP/out" ]; then ok "an old chief is not revived beside a running one"; else bad "an old chief is not revived beside a running one"; fi
 
 for gone in "no server running on /tmp/s" "error connecting to /tmp/s (No such file or directory)"; do
 	reset

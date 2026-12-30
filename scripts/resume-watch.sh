@@ -91,13 +91,16 @@ import json, sys
 mode = sys.argv[1]
 data = json.load(sys.stdin)
 rows = data if isinstance(data, list) else data.get("sessions", [])
+# A second chief would stop every message to chief.
+one_runs = any(s.get("name") == "chief" and s.get("running") and not s.get("archived") for s in rows)
 for s in rows:
     if s.get("archived") or s.get("tool") != "claude":
         continue
     if mode == "running" and s.get("running"):
         print(s["id"])
-    if mode == "stopped-chief" and s.get("name") == "chief" and not s.get("running") and not s.get("sleeping"):
-        print(s["id"], s.get("status") or "dead")
+    if mode == "stopped-chief" and s.get("name") == "chief" and not one_runs:
+        # zen-chief does not wake a sleeping one.
+        print(s["id"], "dead" if s.get("sleeping") else s.get("status") or "dead")
 ' "$1"
 }
 

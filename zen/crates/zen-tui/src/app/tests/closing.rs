@@ -291,6 +291,7 @@ fn a_failed_send_to_chief_leaves_the_entry_open_with_its_text() {
             .into();
         d.keys(&["enter", "R"]);
         d.shows("chief's agent has exited");
+        d.shows("To bring chief back, write to it with c on the list, then press B");
         d.hides("agent-manager");
         d.shows("Start the second part now.");
         d.shows("R to chief");
@@ -301,4 +302,30 @@ fn a_failed_send_to_chief_leaves_the_entry_open_with_its_text() {
         let sends = d.fake.w().sends.clone();
         assert_eq!(sends.iter().filter(|s| s.0 == "c1").count(), 1, "{sends:?}");
     }
+}
+
+#[test]
+fn a_chief_known_to_be_stopped_leaves_the_message_with_its_recipient() {
+    if child("a_chief_known_to_be_stopped_leaves_the_message_with_its_recipient").is_none() {
+        return;
+    }
+    let mut d = Drv::open("known-stopped", "");
+    d.fake.w().chief_refuses = "session c1 is not running (its agent has exited); revive it".into();
+    d.keys(&["c", "type:ping", "ctrl+d"]);
+    d.pass(61);
+    d.focus_on("Delivery · 2 open");
+    d.keys(&["enter", "R"]);
+    d.shows("chief's agent has exited: nothing sent. B on the list brings chief back");
+    assert!(d.fake.w().taken_back.is_empty());
+    sent_nothing(&d);
+    d.shows("Delivery · 2 open");
+    d.shows("held · orchestrator → spec-s1");
+    // Chief is back and the waiting message has left: the same key sends.
+    d.keys(&["esc", "B"]);
+    d.pass(16);
+    assert_eq!(d.fake.w().chiefs.len(), 1);
+    d.focus_on("Delivery · 2 open");
+    d.keys(&["enter", "R"]);
+    d.shows("sent it to chief as message 42");
+    assert_eq!(d.fake.w().taken_back.len(), 1);
 }

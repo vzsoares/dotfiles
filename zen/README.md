@@ -551,7 +551,8 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   message <n>`. When nanduti already started typing it, is too old to take it back, or counts
   the panel as another session (any but the verified desk cockpit and one outside every
   session), the command sends nothing and says so, while the panel's `R` sends the copy anyway
-  and says it may arrive twice. If the copy then fails to
+  and says it may arrive twice. While something already waits for a chief whose agent has
+  exited, the panel's `R` takes nothing back and sends nothing. If the copy then fails to
   leave, the entry stays open as `lost`, since it holds the only text. The automatic forward,
   `f` and a resend to a live namesake take the original back the same way, so a restored
   session does not get it again. A lost message goes out even when its original cannot be

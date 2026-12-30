@@ -669,7 +669,8 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
 - **Held entries (#1431)**: `r` sends nothing while the message is still queued (a copy would
   arrive twice) and says what it waits on; `R` takes it back first, then sends chief the copy
   and tells the sender. When the take-back fails, or nanduti is typing it in, the panel's `R`
-  sends anyway and says it may arrive twice; `resend --to-chief` sends nothing then. nanduti decides claim against withdraw in one conditional update, so
+  sends anyway and says it may arrive twice; `resend --to-chief` sends nothing then. While a
+  chat waits for a chief that has exited, the panel's `R` leaves the message where it is. nanduti decides claim against withdraw in one conditional update, so
   a message is typed in or taken back, never both.
   nanduti marks such a row `taken_back`; an open entry with this program's own mark stays
   open until its copy leaves, any other closes as `taken back by the user, sent by <sender>`.

@@ -1770,6 +1770,11 @@ fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, St
             format!("resend to {label}: the copy is over agent-manager's {limit} bytes"),
         );
     }
+    // The message stays with a working recipient while chief is known to be stopped.
+    let exited = am::exited_text(&name);
+    if way == Way::ChiefAnyway && ib.waiting_chats()?.iter().any(|c| c.error == exited) {
+        return err(3, format!("{exited}: nothing sent"));
+    }
     let claim = claim_by_hand(ib, &e)?;
     let mut twice = None;
     let freed = if way == Way::ChiefAnyway {

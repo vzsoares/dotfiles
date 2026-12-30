@@ -200,11 +200,15 @@ fn session_rows(out: &str) -> Option<Vec<Session>> {
     )
 }
 
-fn claude_sessions() -> Vec<Session> {
+fn unarchived_sessions() -> Vec<Session> {
     let (_, out) = agent_manager(&["sessions", "--json"]);
     let mut rows = session_rows(&out).unwrap_or_default();
-    rows.retain(|s| !py::truthy(s.get("archived")) && field(s, "tool") == "claude");
+    rows.retain(|s| !py::truthy(s.get("archived")));
     rows
+}
+
+fn is_claude(s: &Session) -> bool {
+    field(s, "tool") == "claude"
 }
 
 fn id_of(s: &Session) -> String {
@@ -212,20 +216,28 @@ fn id_of(s: &Session) -> String {
 }
 
 fn running_sessions() -> Vec<String> {
-    let rows = claude_sessions();
-    let running = rows.iter().filter(|s| py::truthy(s.get("running")));
+    let rows = unarchived_sessions();
+    let running = rows
+        .iter()
+        .filter(|s| is_claude(s) && py::truthy(s.get("running")));
     running.map(id_of).collect()
 }
 
 /// The ids and statuses of the sessions named chief that are listed with no
-/// pane. A sleeping one is not: a message wakes it.
+/// pane; none while another chief runs, since a second one would stop every
+/// message to chief. A sleeping one counts as dead: zen-chief does not wake it.
 fn stopped_chiefs() -> Vec<(String, String)> {
-    let rows = claude_sessions();
-    rows.iter()
-        .filter(|s| field(s, "name") == "chief")
-        .filter(|s| !py::truthy(s.get("running")) && !py::truthy(s.get("sleeping")))
-        .map(|s| (id_of(s), field(s, "status").to_string()))
-        .collect()
+    let mut chiefs = unarchived_sessions();
+    chiefs.retain(|s| field(s, "name") == "chief");
+    if chiefs.iter().any(|s| py::truthy(s.get("running"))) {
+        return Vec::new();
+    }
+    let status = |s: &Session| {
+        let asleep = py::truthy(s.get("sleeping"));
+        if asleep { "dead" } else { field(s, "status") }.to_owned()
+    };
+    let stopped = chiefs.iter().filter(|s| is_claude(s));
+    stopped.map(|s| (id_of(s), status(s))).collect()
 }
 
 /// Asks tmux itself whether the session has a pane: agent-manager's list comes

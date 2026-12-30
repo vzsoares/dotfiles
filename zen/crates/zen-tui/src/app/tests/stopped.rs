@@ -265,7 +265,7 @@ fn a_second_panel_does_not_send_past_a_message_being_sent() {
     d.shows("waiting chief: 2 message(s)");
     d.focus_on("waiting chief");
     d.key("R");
-    d.shows("another panel is sending them now");
+    d.shows("they are being sent now");
     d.pass(16);
     assert!(d.fake.w().chiefs.is_empty());
     d.sql("UPDATE chats SET status = 'waiting' WHERE text = 'one'");
@@ -296,4 +296,31 @@ fn the_words_fit_a_narrow_panel_and_name_the_list_in_a_thread() {
     d.keys(&["o", "c", "type:ping", "ctrl+d"]);
     assert_eq!(d.app.scr, Screen::Thread);
     d.shows("message kept: chief has stopped. B on the list brings chief back");
+}
+
+#[test]
+fn a_reply_waits_while_an_earlier_one_is_being_sent() {
+    if !pinned("stopped::a_reply_waits_while_an_earlier_one_is_being_sent") {
+        return;
+    }
+    let mut d = Drv::open("reply-order", "");
+    for (id, delivery) in [(1, "sending"), (2, "waiting")] {
+        d.sql(&format!(
+            "INSERT INTO notes (id, session_id, session_name, title, created_at, reply, replied_at, claimed_at, \
+             delivery, delivery_error) VALUES ({id}, 's1', 'spec-s1', 'N{id}', '{NOW}', 'reply {id}', '{NOW}', \
+             '{NOW}', '{delivery}', 'spec-s1''s agent has exited')"
+        ));
+        d.sql(&format!(
+            "INSERT INTO note_replies (note_id, text, replied_at) VALUES ({id}, 'reply {id}', '{NOW}')"
+        ));
+    }
+    drain(&mut d);
+    assert!(d.fake.w().sends.is_empty(), "{:?}", d.fake.w().sends);
+    d.sql("UPDATE notes SET delivery = 'sent' WHERE id = 1");
+    drain(&mut d);
+    let sends = d.fake.w().sends.clone();
+    assert!(
+        sends.len() == 1 && sends[0].1.contains("reply 2"),
+        "{sends:?}"
+    );
 }

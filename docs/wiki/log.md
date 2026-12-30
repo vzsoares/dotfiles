@@ -294,5 +294,5 @@ Pages updated: architecture/decision-inbox.md
 Pages updated: none
 
 ## [2026-12-30] fix | what is sent to a stopped chief waits, and B brings it back (#1444)
-A send nanduti refuses because the agent has exited now waits in silence instead of failing, `B` in the panel revives chief on that key only, and `R` in Delivery sends to chief at once. `zen-resume-watch` revives chief only after two readings agree and tmux has no pane for it.
+A send nanduti refuses because the agent has exited now waits in silence instead of failing, `B` in the panel revives chief on that key only, and `R` in Delivery sends to chief at once. `zen-resume-watch` revives chief only after two readings agree and tmux has no pane for it, never beside a running chief, and wakes a sleeping one.
 Pages updated: architecture/decision-inbox.md

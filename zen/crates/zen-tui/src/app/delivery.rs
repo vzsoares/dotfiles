@@ -3,6 +3,7 @@
 use std::cmp::Reverse;
 
 use chrono::Duration;
+use zen_inbox::am;
 use zen_inbox::delivery::{self, Entry, ScanReport, Shut, clock};
 use zen_inbox::store::{age, parse_stamp};
 
@@ -200,9 +201,17 @@ impl App {
         });
     }
 
-    pub(super) fn on_delivery_done(&mut self, flash: String, ok: bool, snap: Snap) {
+    pub(super) fn on_delivery_done(&mut self, mut flash: String, ok: bool, snap: Snap) {
         self.busy.clear();
         self.take(snap);
+        if !ok && flash.contains(&am::exited_text(am::CHIEF_NAME)) {
+            // B works only while something waits for chief.
+            flash += if self.chief_stopped() {
+                ". B on the list brings chief back"
+            } else {
+                ". To bring chief back, write to it with c on the list, then press B"
+            };
+        }
         // What the user closed leaves; what a refusal closed stays to be read.
         if ok {
             self.dl_sel = None;

@@ -620,7 +620,7 @@ impl Inbox {
                 sent: HashSet::new(),
             };
             match self.pass_chat(&mut p, left)? {
-                None => return Ok((sent, "another panel is sending them now".into())),
+                None => return Ok((sent, "they are being sent now".into())),
                 Some(o) if o.sent => sent += 1,
                 Some(o) => return Ok((sent, o.text)),
             }
