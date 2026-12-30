@@ -605,7 +605,8 @@ impl super::App {
             " esc close "
         };
         let mut boxed = vec![edge("┌", "┐", TITLE, &count("↑", at), w)];
-        let mut rows = body.into_iter().skip(at);
+        let mut body = body;
+        let mut rows = body.split_off(at).into_iter();
         for _ in 0..shown {
             let l = rows.next().unwrap_or_default();
             let pad = inner.saturating_sub(l.width());
@@ -619,7 +620,7 @@ impl super::App {
         if out.len() < y + h {
             out.resize(y + h, L::default());
         }
-        for (row, l) in out.iter_mut().skip(y).zip(boxed) {
+        for (row, l) in out[y..].iter_mut().zip(boxed) {
             *row = overlay(std::mem::take(row), l, x, w);
         }
     }
