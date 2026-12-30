@@ -620,6 +620,34 @@ fn a_routine_sessions_fallback_leaves_the_users_words_and_chiefs_own() {
 }
 
 #[test]
+fn a_scan_leaves_a_routine_sessions_message_kept_for_chief_to_the_pass() {
+    world(
+        "a_scan_leaves_a_routine_sessions_message_kept_for_chief_to_the_pass",
+        |w| {
+            w.session("p1", "peer", false, "");
+            w.session("c1", "chief", false, "");
+            w.session("r1", "morning-1226", true, "");
+            w.message(1, "r1", "p1", "an agent's");
+            w.live(NOBODY_LIVE);
+            w.scan();
+            w.sql(
+                "UPDATE delivery_log SET resolution = \
+                 ' for chief 2026-01-01T00:00:00+00:00 chief''s agent has exited'",
+            );
+            w.live(EVERYONE);
+            w.scan();
+            w.scan();
+            assert!(w.sends().is_empty(), "{:?}", w.sends());
+            assert!(w.single().is_open());
+            let (_, done) = w.inbox().pass();
+            done.expect("pass");
+            assert_eq!(w.targets()[0], "c1");
+            assert!(!w.single().is_open());
+        },
+    );
+}
+
+#[test]
 fn a_send_that_timed_out_after_queueing_is_not_sent_again() {
     world(
         "a_send_that_timed_out_after_queueing_is_not_sent_again",

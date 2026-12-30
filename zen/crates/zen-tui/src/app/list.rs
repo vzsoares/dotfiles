@@ -4,7 +4,7 @@
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use zen_inbox::am;
-use zen_inbox::delivery::Entry;
+use zen_inbox::delivery::{Entry, TOO_MANY_CHIEFS};
 use zen_inbox::notes::Note;
 use zen_inbox::panel::Batch;
 use zen_inbox::pass::QUEUED_BEHIND;
@@ -458,7 +458,9 @@ impl App {
                 reason: self.in_words(why),
                 oldest: (*oldest).to_owned(),
                 n,
-                behind: why.starts_with(QUEUED_BEHIND) || is_deferred(why),
+                behind: why.starts_with(QUEUED_BEHIND)
+                    || why.ends_with(TOO_MANY_CHIEFS)
+                    || is_deferred(why),
             });
         }
         out

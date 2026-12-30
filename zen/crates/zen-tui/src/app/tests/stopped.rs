@@ -344,6 +344,10 @@ fn a_reason_names_no_program_command_or_id() {
         ("session c12 and session c1.", "session c12 and chief."),
         ("session gone1 is gone", "the session is gone"),
         ("message 3 waits", "message 3 waits"),
+        (
+            "agent-manager: unable to open /home/x/.config/agent-manager/state.db: agent-manager",
+            "unable to open /home/x/.config/agent-manager/state.db: Nanduti",
+        ),
     ] {
         assert_eq!(d.app.in_words(says), wants);
         d.app.say(says, false);

@@ -1160,6 +1160,14 @@ impl Inbox {
         self.immediate(|ib| ib.resolve_refusals("", prefix, &[]))
     }
 
+    /// Closes the open refusals of chats as retried, but for those kept for
+    /// chief: their text has not left yet.
+    pub(crate) fn close_chat_refusals(&self) -> Result<()> {
+        self.immediate(|ib| {
+            ib.resolve_refusals(&format!("AND {}", super::delivery::NOT_KEPT), "chat:", &[])
+        })
+    }
+
     /// Closes what Delivery still says about the hidden ask `id`; the caller
     /// holds the transaction.
     pub(crate) fn forget_hidden(&self, id: &str) -> Result<()> {

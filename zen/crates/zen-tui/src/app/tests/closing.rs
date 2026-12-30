@@ -393,6 +393,13 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
         }
         d.shows("Delivery · 2 open");
         d.shows("waits for chief");
+        let scanned = d.db(zen_inbox::delivery::scan);
+        assert_eq!((scanned.open, scanned.lost), (2, 0));
+        let asked = d.db(|ib| zen_inbox::delivery::check(ib, "1"));
+        assert_eq!(
+            asked.map(|c| c.status),
+            Ok("held: kept for chief, and sent when chief is back".into())
+        );
         match screen {
             "list" => {
                 d.key("esc");
@@ -423,6 +430,10 @@ fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
                 && e.resolution == "taken back from spec-s1, sent to chief as message 42"),
             "{e:?}"
         );
+        // As a message that chief got at once reads.
+        assert!(e.is_some_and(|e| e.kind == "held"), "{e:?}");
+        let row = e.map_or_else(String::new, |e| e.short(store::now()));
+        assert!(row.starts_with("sent to chief 12:"), "{row}");
     }
 }
 
@@ -446,7 +457,7 @@ fn a_kept_message_keeps_its_place_among_the_chats() {
         })
     };
     let kept = marks(&d);
-    let claim = kept.replace("taken 0", &format!("sending {NOW} 0"));
+    let claim = kept.replace("taken 0 held", &format!("sending {NOW} 0"));
     assert_ne!(kept, claim);
     let set = |d: &mut Drv, mark: &str| {
         let mark = mark.replace('\'', "''");
@@ -478,7 +489,10 @@ fn a_kept_message_that_arrived_is_dismissed_or_is_refused_does_not_go() {
     d.fake.w().keeps_queued = Some(Kept::Typing);
     d.fake.w().send_error = EXITED.into();
     d.key("R");
-    d.shows("the message is kept for chief: chief has stopped. B brings chief back");
+    d.shows(
+        "message 1 was already being typed into spec-s1, so it may arrive twice; it is kept for \
+         chief: chief has stopped. B brings chief back, and then it is sent",
+    );
     d.fake.w().sends.clear();
     d.fake.w().send_error.clear();
     nanduti_quiet(
@@ -514,4 +528,191 @@ fn a_kept_message_that_arrived_is_dismissed_or_is_refused_does_not_go() {
     d.fake.w().send_error.clear();
     d.key("R");
     assert_eq!(copies(&d), 1);
+}
+
+fn message_one(d: &Drv) -> Entry {
+    let all = d.db(|ib| zen_inbox::delivery::list(ib, true));
+    let one = all.into_iter().find(|e| e.source_id == "1");
+    assert!(one.is_some());
+    one.unwrap_or_default()
+}
+
+/// Renames sessions in what agent-manager lists.
+fn rename(d: &Drv, id: &str, name: &str) {
+    for s in &mut d.fake.w().sessions {
+        if field(s, "id") == id {
+            s.insert("name".into(), json!(name));
+        }
+    }
+}
+
+#[test]
+fn a_kept_message_that_cannot_go_lets_the_chats_past_and_keeps_its_text() {
+    let Some(state) = child("a_kept_message_that_cannot_go_lets_the_chats_past_and_keeps_its_text")
+    else {
+        return;
+    };
+    let whole = std::fs::read(&state);
+    assert!(whole.is_ok());
+    let whole = whole.unwrap_or_default();
+    for (case, typing, why) in [
+        (
+            "unreadable",
+            false,
+            "could not check where message 1 stands",
+        ),
+        ("missing", true, "could not check where message 1 stands"),
+        (
+            "over-the-limit",
+            false,
+            "the copy is too long: over Nanduti's 10 bytes",
+        ),
+        (
+            "for-chief-itself",
+            true,
+            "message 1 already waits for chief",
+        ),
+    ] {
+        assert!(std::fs::write(&state, &whole).is_ok());
+        let mut d = on_message_one(&format!("past-{case}"));
+        d.fake.w().send_error = EXITED.into();
+        d.fake.w().chief_refuses = EXITED.into();
+        d.fake.w().keeps_queued = typing.then_some(Kept::Typing);
+        d.key("R");
+        if !typing {
+            nanduti_quiet(&state, WITHDRAW_1);
+        }
+        d.keys(&["esc", "c", "type:later", "ctrl+d"]);
+        d.shows("waiting chief: 2 message(s) · chief's agent has exited");
+        match case {
+            "unreadable" => assert!(std::fs::write(&state, "no database").is_ok()),
+            "missing" => assert!(std::fs::remove_file(&state).is_ok()),
+            "over-the-limit" => d.fake.w().limit = 10,
+            _ => {
+                rename(&d, "c1", "chief-old");
+                rename(&d, "s1", "chief");
+            }
+        }
+        // Chief is back, and the user looks at the waiting message.
+        d.fake.w().sends.clear();
+        d.fake.w().send_error.clear();
+        d.fake.w().chief_refuses.clear();
+        d.focus_on("Delivery · 2 open");
+        d.keys(&["enter", "down"]);
+        d.pass(16);
+        eprintln!("{case} pass 1: {}", d.app.flash.text);
+        assert_eq!(d.fake.w().chiefs.len(), 0, "{case}");
+        d.shows("a message kept for chief did not go");
+        d.shows(why);
+        for gone in [
+            "waits for chief ·",
+            "sent when chief is back",
+            "chief's agent has exited",
+            "B brings chief back",
+            "agent-manager",
+        ] {
+            d.hides(gone);
+        }
+        d.pass(16);
+        eprintln!("{case} pass 2: {} chat(s) left", d.fake.w().chiefs.len());
+        assert_eq!(d.fake.w().chiefs.len(), 1, "{case}");
+        d.pass(16);
+        assert!(d.fake.w().sends.is_empty(), "{case}");
+        let e = message_one(&d);
+        assert!(
+            e.is_open() && e.body == "Start the second part now.",
+            "{e:?}"
+        );
+
+        // R says the same reason, and sends once that is mended.
+        d.key("R");
+        d.shows(why);
+        assert!(d.fake.w().sends.is_empty(), "{case}");
+        if case == "for-chief-itself" {
+            rename(&d, "s1", "spec-s1");
+            rename(&d, "c1", "chief");
+        }
+        d.fake.w().limit = 8000;
+        assert!(std::fs::write(&state, &whole).is_ok());
+        if !typing {
+            nanduti_quiet(&state, WITHDRAW_1);
+        }
+        d.key("R");
+        assert_eq!(copies(&d), 1, "{case}: {}", d.view());
+        assert_eq!(message_one(&d).kind, "held", "{case}");
+    }
+}
+
+#[test]
+fn a_kept_message_waits_out_a_second_chief_and_says_so() {
+    let Some(state) = child("a_kept_message_waits_out_a_second_chief_and_says_so") else {
+        return;
+    };
+    let mut d = kept_for_chief("two-chiefs", &state);
+    d.keys(&["esc", "c", "type:later", "ctrl+d"]);
+    d.fake.w().sends.clear();
+    d.fake.w().send_error.clear();
+    d.fake.w().chief_refuses.clear();
+    rename(&d, "s2", "chief");
+    let says = "2 sessions are named chief: close all but one";
+    for _ in 0..2 {
+        d.pass(16);
+        d.send(Msg::DbChanged);
+        d.shows(&format!("waiting chief: 2 message(s) · {says}"));
+        d.hides("chief is down");
+        d.hides("chief's agent has exited");
+        d.hides("B brings chief back");
+        sent_nothing(&d);
+    }
+    d.focus_on("Delivery · 2 open");
+    d.key("enter");
+    d.shows("waits for chief · orchestrator → spec-s1 · 1");
+    d.shows(says);
+    d.key("esc");
+    rename(&d, "s2", "spec-s2");
+    d.pass(16);
+    assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 0));
+    d.pass(16);
+    assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 1));
+    d.hides(says);
+    d.hides("Waiting ·");
+}
+
+#[test]
+fn a_chat_that_leaves_does_not_close_a_kept_one() {
+    if child("a_chat_that_leaves_does_not_close_a_kept_one").is_none() {
+        return;
+    }
+    let mut d = Drv::open("kept-chat", "");
+    let refused = |n: u8, mark: &str| {
+        format!(
+            "INSERT INTO delivery_log (kind, source, source_id, sender, recipient_id, \
+             recipient_name, body, reason, sent_at, first_seen, last_seen, state, resolution, \
+             closed_at) VALUES ('refused', 'zen_inbox_send', 'chat:c{n}', 'zen-inbox', 'c1', \
+             'chief', 'words {n}', 'too long', '{NOW}', '{NOW}', '{NOW}', 'open', '{mark}', '');"
+        )
+    };
+    let kept = format!(" for chief {NOW} chief''s agent has exited");
+    d.sql_all(&format!(
+        "{}{}INSERT INTO chats (task, text, sent_at, status, error) \
+         VALUES ('', 'older', '2026-01-01T00:00:00+00:00', 'waiting', 'no live session named chief');",
+        refused(90, &kept),
+        refused(91, "")
+    ));
+    let open = |d: &Drv| -> Vec<String> {
+        let all = d.db(|ib| zen_inbox::delivery::list(ib, false));
+        let ids = all.into_iter().map(|e| e.source_id);
+        ids.filter(|id| id.starts_with("chat:")).collect()
+    };
+    // Seeing them starts a pass.
+    assert_eq!(d.fake.w().chiefs.len(), 1);
+    assert!(d.fake.w().sends.is_empty());
+    assert_eq!(open(&d), ["chat:c90"]);
+    d.pass(16);
+    assert!(open(&d).is_empty());
+    let sends = d.fake.w().sends.clone();
+    assert!(
+        sends.len() == 1 && sends[0].1.ends_with("words 90"),
+        "{sends:?}"
+    );
 }

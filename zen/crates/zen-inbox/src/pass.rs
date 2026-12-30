@@ -442,7 +442,7 @@ impl Inbox {
         }
         // Chief has the message: a failed update must not get it typed again.
         if error.is_empty() {
-            let _ = self.close_refusals("chat:");
+            let _ = self.close_chat_refusals();
             return Ok(c);
         }
         if c.status == "failed" && !error.starts_with(GAVE_UP) {

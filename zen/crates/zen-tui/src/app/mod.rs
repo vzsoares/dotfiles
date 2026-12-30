@@ -685,12 +685,20 @@ fn plain_why(why: &str) -> String {
 /// A stored reason or an error in the user's words: sessions by name, the
 /// program by the name on its window, no command to run.
 fn in_words(text: &str, sessions: &Sessions) -> String {
-    let mut out = text.replace("agent-manager: ", "");
+    // A path keeps its folder's name.
+    let words = text.split(' ').filter(|w| *w != "agent-manager:");
+    let words = words.map(|w| {
+        if w.contains('/') {
+            w.to_owned()
+        } else {
+            w.replace("agent-manager", "Nanduti")
+        }
+    });
+    let mut out = words.collect::<Vec<_>>().join(" ");
     if let Some((head, rest)) = out.split_once("; revive it with `") {
         let after = rest.split_once('`').map_or("", |(_, after)| after);
         out = format!("{head}{}", after.strip_prefix(" first").unwrap_or(after));
     }
-    out = out.replace("agent-manager", "Nanduti");
     for s in sessions.iter().flatten() {
         out = by_name(&out, zen_am::field(s, "id"), zen_am::field(s, "name"));
     }

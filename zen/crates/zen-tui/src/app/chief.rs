@@ -359,10 +359,17 @@ impl App {
         if let Some(snap) = m.snap.filter(|_| self.busy.is_empty()) {
             self.take(snap);
         }
-        if self.scr != Screen::List {
+        let (flash, ok) = pass_flash(&m.outcomes);
+        let failed = m.outcomes.iter().any(|o| o.failed);
+        // A message that waits in Delivery fails under the user's eyes there.
+        let told = match self.scr {
+            Screen::List => true,
+            Screen::Delivery | Screen::DeliveryEntry => failed,
+            _ => false,
+        };
+        if !told {
             return;
         }
-        let (flash, ok) = pass_flash(&m.outcomes);
         if !m.error.is_empty() {
             self.say(m.error, false);
         } else if !flash.is_empty() {
