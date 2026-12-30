@@ -318,6 +318,7 @@ profile inherits its group's, else its spawner's, so every spawn names one.
 | reviewer     | `reviewer`     | `role-reviewer`     | one diff review round per worker; normal; findings only; no worktree |
 | routine      | `routine`      | `role-worker`       | one per zen-report slot, `<job>-<MMDD>`; group `me`    |
 | first use    | `first-use`    | `role-worker`       | one per branch that changes a screen, spawned by its worker; normal; no worktree |
+| tutor        | `tutor`        | `role-tutor`        | learner-facing Codex study session in the vault, normal tier, no worktree |
 
 - **chief** reads the board, gets the user's approval and spawns a spec-writer per task
   (on "execute #N" it spawns one and ends the turn); spec-writers hand `SPEC_READY`
@@ -689,6 +690,14 @@ zen-route spawn normal \
   --group chief \
   --prompt "Start: check the board."
 ```
+
+## Study sessions
+
+When asked for the Nanduti tutor, reuse the named `tutor` session in group
+`me`. Revive it if stopped. If absent, resolve the vault directory from
+`~/.claude/second-brain.json` and launch in that directory with
+`zen-route spawn normal --provider codex --name tutor --group me --saved tutor --env role-tutor --no-worktree`.
+The private vault holds the tutor instructions and lesson checkpoint.
 
 ## Commit → dev release routine (every repo)
 

@@ -54,6 +54,16 @@
     "skills": { "only": ["zen-flow"] },
     "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
   },
+  "tutor": {
+    "saved": "tutor",
+    "chrome": false,
+    "settings": {
+      "outputStyle": "default",
+      "enabledPlugins": { "figma@claude-plugins-official": false }
+    },
+    "skills": { "only": ["zen-flow", "second-brain"] },
+    "tools": { "deny": ["mcp__claude_ai_Notion__notion-create-pages"] }
+  },
   "worker": {
     "saved": "worker-rules",
     "chrome": false,

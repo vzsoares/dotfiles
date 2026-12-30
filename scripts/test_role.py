@@ -616,6 +616,7 @@ DAY_ONE = {
         ["zen-flow", "night-shift"],
     ),
     "spec-writer": ("spec-writer", "opus", "high", None, "default", ["zen-flow"]),
+    "tutor": ("tutor", None, None, None, "default", ["zen-flow", "second-brain"]),
     "worker": (
         "worker-rules",
         "opus",
