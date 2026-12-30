@@ -9,6 +9,8 @@
   },
   "calls": [
     "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "tmux [-L] [agentmgr] [has-session] [-t] [=am_c1]",
     "agent-manager [revive] [c1]",
     "agent-manager [sessions] [--json]",
     "zen-rotate [tick]",

@@ -18,7 +18,14 @@ mkdir "$TMP/bin"
 cat >"$TMP/bin/agent-manager" <<'STUB'
 #!/usr/bin/env bash
 case "$1" in
-sessions) cat "$STUB_DIR/sessions.json" ;;
+sessions)
+	cat "$STUB_DIR/sessions.json"
+	[ ! -e "$STUB_DIR/next.json" ] || mv "$STUB_DIR/next.json" "$STUB_DIR/sessions.json"
+	;;
+revive)
+	echo "$*" >>"$STUB_DIR/calls"
+	[ ! -e "$STUB_DIR/revive-error" ] || { cat "$STUB_DIR/revive-error" >&2; exit 1; }
+	;;
 read) cat "$STUB_DIR/screen-$2" 2>/dev/null ;;
 send)
 	echo "$*" >>"$STUB_DIR/calls"
@@ -45,6 +52,15 @@ if [ "$n" = "${STUB_LATE_AT:-}" ]; then
 	echo "$STUB_LATE_STOP" >"$HOME/.claude/projects/p/c-w2.jsonl"
 fi
 if [ "$n" -lt "${STUB_PROBE_FAILS:-0}" ]; then echo "usage limit reached"; else echo OK; fi
+STUB
+# Has a pane for every session while $STUB_DIR/pane exists; else says what
+# $STUB_DIR/tmux-error holds, by default that there is none.
+cat >"$TMP/bin/tmux" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STUB_DIR/tmux"
+[ ! -e "$STUB_DIR/pane" ] || exit 0
+cat "$STUB_DIR/tmux-error" >&2 2>/dev/null || echo "can't find session: ${5#=}" >&2
+exit 1
 STUB
 # Records the probe count at each tick; STUB_ROTATE_FAIL makes it fail.
 cat >"$TMP/bin/zen-rotate" <<'STUB'
@@ -79,7 +95,7 @@ cat >"$TMP/bin/zen-config" <<'STUB'
 #!/usr/bin/env bash
 echo "${STUB_LIMIT_SWITCH:-false}"
 STUB
-chmod +x "$TMP/bin/agent-manager" "$TMP/bin/claude" "$TMP/bin/zen-rotate" "$TMP/bin/sleep" "$TMP/bin/zen-inbox" "$TMP/bin/zen-config"
+chmod +x "$TMP/bin/agent-manager" "$TMP/bin/claude" "$TMP/bin/zen-rotate" "$TMP/bin/sleep" "$TMP/bin/zen-inbox" "$TMP/bin/zen-config" "$TMP/bin/tmux"
 
 export STUB_DIR="$TMP/state"
 # Transcripts are read from here, never the real ones.
@@ -87,7 +103,8 @@ export HOME="$TMP/home"
 unset ZEN_CLAUDE_PROJECTS
 mkdir -p "$HOME/.claude/projects/p"
 export PATH="$TMP/bin:$PATH"
-export ZEN_RESUME_PROBE_WAIT=0
+export ZEN_RESUME_PROBE_WAIT=0 ZEN_RESUME_RECHECK_WAIT=0
+unset NANDUTI_TMUX_SOCKET
 
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; FAILS=$((FAILS + 1)); }
@@ -108,6 +125,53 @@ reset
 echo '{"sessions":[{"id":"c1","name":"chief","tool":"claude","running":false,"archived":false}]}' >"$STUB_DIR/sessions.json"
 "${WATCH[@]}" --once >/dev/null
 if [ "$(calls)" = "revive c1" ]; then ok "dead chief is revived"; else bad "dead chief is revived"; fi
+if [ "$(cat "$STUB_DIR/tmux")" = "-L agentmgr has-session -t =am_c1" ]; then ok "tmux is asked for the exact session"; else bad "tmux is asked for the exact session"; fi
+
+DEAD='[{"id":"c1","name":"chief","tool":"claude","running":false,"status":"dead","archived":false}]'
+# Runs one pass over DEAD: expects no revive and a stamped line with $2.
+left_alone() {
+	"${WATCH[@]}" --once >"$TMP/out"
+	if [ -z "$(calls)" ] && grep -qE "^[0-9]{2}:[0-9]{2} chief c1 read as not running, but $2: left alone\$" "$TMP/out"; then ok "$1"; else bad "$1"; fi
+}
+
+reset
+echo "$DEAD" >"$STUB_DIR/sessions.json"
+echo "$DEAD" | sed 's/false,"status":"dead"/true,"status":"working"/' >"$STUB_DIR/next.json"
+left_alone "one false reading revives nothing" "the next reading did not say so"
+if [ ! -e "$STUB_DIR/tmux" ]; then ok "a second reading that disagrees is enough"; else bad "a second reading that disagrees is enough"; fi
+
+reset
+echo "$DEAD" >"$STUB_DIR/sessions.json"
+touch "$STUB_DIR/pane"
+left_alone "a chief whose pane is there is not revived" "tmux still has its pane"
+
+reset
+echo "$DEAD" >"$STUB_DIR/sessions.json"
+echo "server exited unexpectedly" >"$STUB_DIR/tmux-error"
+left_alone "an unclear tmux revives nothing" "tmux does not say whether its pane is gone \\(server exited unexpectedly\\)"
+
+reset
+echo "$DEAD" | sed 's/"dead"/"starting"/' >"$STUB_DIR/sessions.json"
+left_alone "a chief that is starting is not revived" "its status is starting"
+
+reset
+echo "$DEAD" | sed 's/"dead"/"idle","sleeping":true/' >"$STUB_DIR/sessions.json"
+"${WATCH[@]}" --once >"$TMP/out"
+if [ -z "$(calls)" ] && [ ! -s "$TMP/out" ]; then ok "a sleeping chief is left to its next message"; else bad "a sleeping chief is left to its next message"; fi
+
+for gone in "no server running on /tmp/s" "error connecting to /tmp/s (No such file or directory)"; do
+	reset
+	echo "$DEAD" >"$STUB_DIR/sessions.json"
+	echo "$gone" >"$STUB_DIR/tmux-error"
+	"${WATCH[@]}" --once >/dev/null
+	if [ "$(calls)" = "revive c1" ]; then ok "chief is revived with no tmux server: $gone"; else bad "chief is revived with no tmux server: $gone"; fi
+done
+
+reset
+echo "$DEAD" >"$STUB_DIR/sessions.json"
+printf 'session c1 was left as it is:\nanother program runs there\n' >"$STUB_DIR/revive-error"
+"${WATCH[@]}" --once >"$TMP/out"
+if grep -qE '^[0-9]{2}:[0-9]{2} chief c1 read as dead twice, and revive failed: session c1 was left as it is: another program runs there; trying again in 5 min$' "$TMP/out"; then ok "a failed revive says why"; else bad "a failed revive says why"; fi
 
 reset
 echo '[{"id":"c1","name":"chief","tool":"claude","running":false,"archived":true},
@@ -366,6 +430,12 @@ STUB_ROTATE_FAIL=1 STUB_PASSES=2 "${WATCH[@]}" >"$TMP/out"
 rc=$?
 if [ "$rc" = 0 ] && [ "$(grep -c 'zen-rotate tick failed (exit 1): zen-rotate: boom$' "$TMP/out")" = 2 ] \
 	&& [ "$(calls)" = "revive c1" ]; then ok "a failing tick prints one line per pass and the loop goes on"; else bad "a failing tick prints one line per pass and the loop goes on"; fi
+
+reset
+echo "$DEAD" >"$STUB_DIR/sessions.json"
+touch "$STUB_DIR/pane"
+STUB_PASSES=3 "${WATCH[@]}" >"$TMP/out"
+if [ -z "$(calls)" ] && [ "$(grep -c 'left alone' "$TMP/out")" = 1 ]; then ok "a chief left alone is named once, not each minute"; else bad "a chief left alone is named once, not each minute"; fi
 
 reset
 echo "$IDLE" >"$STUB_DIR/sessions.json"

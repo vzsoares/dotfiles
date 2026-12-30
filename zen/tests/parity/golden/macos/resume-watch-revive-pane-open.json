@@ -1,0 +1,20 @@
+{
+  "exit": 0,
+  "stdout": "HH:MM chief c1 read as not running, but tmux still has its pane: left alone\n",
+  "stderr": "",
+  "files": {
+    "home/rw/seen": "",
+    "home/rw/waiting": "",
+    "home/rw/pending": ""
+  },
+  "calls": [
+    "agent-manager [sessions] [--json]",
+    "agent-manager [sessions] [--json]",
+    "tmux [-L] [agentmgr] [has-session] [-t] [=am_c1]",
+    "agent-manager [sessions] [--json]",
+    "zen-rotate [tick]",
+    "zen-inbox [delivery] [scan]"
+  ],
+  "http": [],
+  "db": null
+}

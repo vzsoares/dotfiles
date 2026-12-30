@@ -21,7 +21,8 @@
       {
         "match": "revive",
         "stdout": "",
-        "exit": 1
+        "exit": 1,
+        "stderr": "session c1 is still running; revive brings back an agent that exited\n"
       },
       {
         "match": "send",
@@ -33,11 +34,19 @@
         "stdout": "[{\"id\": \"c1\", \"name\": \"chief\", \"running\": false, \"tool\": \"claude\", \"archived\": false}]",
         "exit": 0
       }
+    ],
+    "tmux": [
+      {
+        "match": "has-session",
+        "stderr": "can't find session: am_c1\n",
+        "exit": 1
+      }
     ]
   },
   "env": {
     "ZEN_RESUME_STATE": "$TMP/home/rw",
-    "ZEN_RESUME_PROBE_WAIT": "0"
+    "ZEN_RESUME_PROBE_WAIT": "0",
+    "ZEN_RESUME_RECHECK_WAIT": "0"
   },
   "compare": {
     "stamps": true

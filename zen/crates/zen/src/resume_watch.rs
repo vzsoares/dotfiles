@@ -23,8 +23,10 @@ mod switch;
 const USAGE: &str = "usage: zen-resume-watch [--once]
        zen-resume-watch switch <session>
 
-  every minute   a session named chief that is not archived and not running
-                 gets `agent-manager revive` (at most once per 5 min);
+  every minute   a session named chief that is not archived gets
+                 `agent-manager revive` (at most once per 5 min) when two
+                 readings some seconds apart say it is dead and tmux says it
+                 has no pane;
                  `zen-rotate tick` runs (not while a confirmed usage limit
                  is waited out)
   every 5 min    running claude sessions whose screen tail shows a usage limit
@@ -46,11 +48,16 @@ const USAGE: &str = "usage: zen-resume-watch [--once]
 Env: ZEN_RESUME_PROBE_WAIT  seconds between probes (default 600)
      ZEN_RESUME_STATE       dir for the seen/pending files, kept on exit
                             (default: a temp dir removed on exit)
+     ZEN_RESUME_RECHECK_WAIT  seconds between the two readings before a
+                            revive (default 10)
 ";
 
 const MAX_RETRIES: i64 = 3;
 /// A stop whose reset is further back than this is not resumed.
 const STALE: TimeDelta = TimeDelta::hours(12);
+/// Between two revives of chief, and between two equal lines on why not.
+const REVIVE_EVERY: Duration = Duration::from_secs(300);
+const TMUX_TIMEOUT: Duration = Duration::from_secs(30);
 const CONTINUE_MSG: &str = "The Claude usage limit has reset. Continue exactly where you left off.";
 
 static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
@@ -128,10 +135,18 @@ impl Store {
 }
 
 struct Watch {
-    started: Instant,
-    last_revive: i64,
+    last_revive: Option<Instant>,
+    /// The last line on why chief was not revived.
+    left_alone: Option<(String, Instant)>,
+    recheck_wait: Duration,
     probe_wait: String,
     store: Store,
+}
+
+/// The seconds `var` holds; `default` when it is unset or no number.
+fn seconds(var: &str, default: f64) -> Duration {
+    let set = std::env::var(var).ok().and_then(|v| v.parse::<f64>().ok());
+    Duration::from_secs_f64(set.unwrap_or(default).clamp(0.0, 86400.0))
 }
 
 fn stamp() -> String {
@@ -165,12 +180,6 @@ fn cksum(data: &[u8]) -> u32 {
     !crc
 }
 
-#[derive(PartialEq, Eq, Clone, Copy)]
-enum Mode {
-    Running,
-    DeadChief,
-}
-
 /// The session list, or `{"sessions": [...]}`; None for anything else.
 fn session_rows(out: &str) -> Option<Vec<Session>> {
     let rows = match serde_json::from_str::<Value>(out).ok()? {
@@ -191,17 +200,62 @@ fn session_rows(out: &str) -> Option<Vec<Session>> {
     )
 }
 
-fn sessions_where(mode: Mode) -> Vec<String> {
+fn claude_sessions() -> Vec<Session> {
     let (_, out) = agent_manager(&["sessions", "--json"]);
-    let rows = session_rows(&out).unwrap_or_default();
+    let mut rows = session_rows(&out).unwrap_or_default();
+    rows.retain(|s| !py::truthy(s.get("archived")) && field(s, "tool") == "claude");
+    rows
+}
+
+fn id_of(s: &Session) -> String {
+    s.get("id").map(py::str_of).unwrap_or_default()
+}
+
+fn running_sessions() -> Vec<String> {
+    let rows = claude_sessions();
+    let running = rows.iter().filter(|s| py::truthy(s.get("running")));
+    running.map(id_of).collect()
+}
+
+/// The ids and statuses of the sessions named chief that are listed with no
+/// pane. A sleeping one is not: a message wakes it.
+fn stopped_chiefs() -> Vec<(String, String)> {
+    let rows = claude_sessions();
     rows.iter()
-        .filter(|s| !py::truthy(s.get("archived")) && field(s, "tool") == "claude")
-        .filter(|s| match mode {
-            Mode::Running => py::truthy(s.get("running")),
-            Mode::DeadChief => field(s, "name") == "chief" && !py::truthy(s.get("running")),
-        })
-        .map(|s| s.get("id").map(py::str_of).unwrap_or_default())
+        .filter(|s| field(s, "name") == "chief")
+        .filter(|s| !py::truthy(s.get("running")) && !py::truthy(s.get("sleeping")))
+        .map(|s| (id_of(s), field(s, "status").to_string()))
         .collect()
+}
+
+/// Asks tmux itself whether the session has a pane: agent-manager's list comes
+/// from a cached one. `Err` when tmux gives no clear answer.
+fn has_pane(id: &str) -> Result<bool, String> {
+    let socket = std::env::var("NANDUTI_TMUX_SOCKET").ok();
+    let socket = socket.filter(|s| !s.is_empty());
+    let mut cmd = Command::new("tmux");
+    cmd.args(["-L", socket.as_deref().unwrap_or("agentmgr")])
+        .args(["has-session", "-t", &format!("=am_{id}")])
+        .stdin(Stdio::null());
+    match zen_am::run(&mut cmd, Some(TMUX_TIMEOUT)) {
+        Ok(out) if out.code == 0 => Ok(true),
+        Ok(out) if tmux_says_gone(&out.stderr) => Ok(false),
+        Ok(out) if out.stderr.trim().is_empty() => Err(format!("exit {}", out.code)),
+        Ok(out) => Err(one_line(&out.stderr)),
+        Err(zen_am::RunError::TimedOut) => Err(format!("no answer in {}s", TMUX_TIMEOUT.as_secs())),
+        Err(zen_am::RunError::NotFound) => Err("tmux not found".into()),
+    }
+}
+
+/// The session, or the whole server, is not there.
+fn tmux_says_gone(stderr: &str) -> bool {
+    stderr.contains("can't find session")
+        || stderr.contains("no server running on ")
+        || (stderr.contains("error connecting to ") && stderr.contains("No such file or directory"))
+}
+
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// stdout and stderr of a command merged, as `cmd 2>&1` gives them.
@@ -404,26 +458,55 @@ fn offer_all(offers: bool, ids: &[String], tails: &[String]) {
 }
 
 impl Watch {
+    /// Revives chief only when nothing speaks for a live one: a revive types
+    /// into the pane it finds.
     fn revive_chief(&mut self) {
-        let Some(id) = sessions_where(Mode::DeadChief).into_iter().next() else {
+        if self.last_revive.is_some_and(|t| t.elapsed() < REVIVE_EVERY) {
+            return;
+        }
+        let Some((id, _)) = stopped_chiefs().into_iter().next() else {
             return;
         };
-        let secs = i64::try_from(self.started.elapsed().as_secs()).unwrap_or(i64::MAX);
-        if secs - self.last_revive < 300 {
-            return;
-        }
-        self.last_revive = secs;
-        let mut cmd = Command::new("agent-manager");
-        cmd.args(["revive", &id])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        if cmd.status().is_ok_and(|s| s.success()) {
-            say(&format!("chief {id} was dead: revived"));
-        } else {
-            say(&format!(
-                "chief {id} is dead and revive failed; retrying in 5 min"
+        thread::sleep(self.recheck_wait);
+        let again = stopped_chiefs().into_iter().find(|(i, _)| *i == id);
+        let why = match again.as_ref().map(|(_, status)| status.as_str()) {
+            None => "the next reading did not say so".to_string(),
+            Some("" | "dead") => match has_pane(&id) {
+                Ok(false) => String::new(),
+                Ok(true) => "tmux still has its pane".into(),
+                Err(e) => format!("tmux does not say whether its pane is gone ({e})"),
+            },
+            Some(status) => format!("its status is {status}"),
+        };
+        if !why.is_empty() {
+            return self.leave_chief(format!(
+                "chief {id} read as not running, but {why}: left alone"
             ));
         }
+        self.last_revive = Some(Instant::now());
+        match run_merged("agent-manager", &["revive", &id]) {
+            Some((0, _)) => say(&format!("chief {id} was dead: revived")),
+            failed => {
+                let why = match failed {
+                    None => "agent-manager not found".into(),
+                    Some((rc, out)) if out.trim().is_empty() => format!("exit {rc}"),
+                    Some((_, out)) => one_line(&out),
+                };
+                say(&format!(
+                    "chief {id} read as dead twice, and revive failed: {why}; trying again in 5 min"
+                ));
+            }
+        }
+    }
+
+    /// Says why chief was not revived, the same line at most once per 5 min.
+    fn leave_chief(&mut self, line: String) {
+        let said = self.left_alone.as_ref();
+        if said.is_some_and(|(l, at)| *l == line && at.elapsed() < REVIVE_EVERY) {
+            return;
+        }
+        say(&line);
+        self.left_alone = Some((line, Instant::now()));
     }
 
     /// A failing or missing zen-rotate never stops the watcher.
@@ -462,7 +545,7 @@ impl Watch {
         if lines.is_empty() {
             return;
         }
-        let running = sessions_where(Mode::Running);
+        let running = running_sessions();
         if running.is_empty() {
             return;
         }
@@ -620,7 +703,7 @@ impl Watch {
         if lines.is_empty() {
             return;
         }
-        let running = sessions_where(Mode::Running);
+        let running = running_sessions();
         if running.is_empty() {
             return;
         }
@@ -654,7 +737,7 @@ impl Watch {
 
     /// Appends each running session newly showing a limit, and its screen tail.
     fn find_limited(&mut self, offers: bool, limited: &mut Vec<String>, tails: &mut Vec<String>) {
-        for id in sessions_where(Mode::Running) {
+        for id in running_sessions() {
             if limited.contains(&id) {
                 continue;
             }
@@ -813,8 +896,9 @@ pub fn run(args: Vec<OsString>) -> i32 {
         }
     }
     let mut w = Watch {
-        started: Instant::now(),
-        last_revive: -300,
+        last_revive: None,
+        left_alone: None,
+        recheck_wait: seconds("ZEN_RESUME_RECHECK_WAIT", 10.0),
         probe_wait: std::env::var("ZEN_RESUME_PROBE_WAIT").unwrap_or_else(|_| "600".into()),
         store: Store {
             dir: state,

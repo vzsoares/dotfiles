@@ -11,8 +11,10 @@ usage() {
 usage: zen-resume-watch [--once]
        zen-resume-watch switch <session>
 
-  every minute   a session named chief that is not archived and not running
-                 gets `agent-manager revive` (at most once per 5 min);
+  every minute   a session named chief that is not archived gets
+                 `agent-manager revive` (at most once per 5 min) when two
+                 readings some seconds apart say it is dead and tmux says it
+                 has no pane;
                  `zen-rotate tick` runs (not while a confirmed usage limit
                  is waited out)
   every 5 min    running claude sessions whose screen tail shows a usage limit
@@ -34,6 +36,8 @@ usage: zen-resume-watch [--once]
 Env: ZEN_RESUME_PROBE_WAIT  seconds between probes (default 600)
      ZEN_RESUME_STATE       dir for the seen/pending files, kept on exit
                             (default: a temp dir removed on exit)
+     ZEN_RESUME_RECHECK_WAIT  seconds between the two readings before a
+                            revive (default 10)
 USAGE
 }
 
@@ -61,6 +65,7 @@ esac
 
 LIMIT_RE='(usage|claude|5-hour|weekly|session) limit (reached|hit)|hit your ([^ ]+ ){0,3}limit|limit will reset at|limit reached.{0,40}reset'
 PROBE_WAIT="${ZEN_RESUME_PROBE_WAIT:-600}"
+RECHECK_WAIT="${ZEN_RESUME_RECHECK_WAIT:-10}"
 if [ -n "${ZEN_RESUME_STATE:-}" ]; then
 	STATE="$ZEN_RESUME_STATE"
 	mkdir -p "$STATE"
@@ -75,6 +80,8 @@ touch "$SEEN" "$PENDING" "$WAITING"
 MAX_RETRIES=3
 trap 'exit 0' INT TERM
 last_revive=-300
+left_alone=""
+left_alone_at=0
 
 stamp() { date '+%H:%M'; }
 
@@ -89,8 +96,8 @@ for s in rows:
         continue
     if mode == "running" and s.get("running"):
         print(s["id"])
-    if mode == "dead-chief" and s.get("name") == "chief" and not s.get("running"):
-        print(s["id"])
+    if mode == "stopped-chief" and s.get("name") == "chief" and not s.get("running") and not s.get("sleeping"):
+        print(s["id"], s.get("status") or "dead")
 ' "$1"
 }
 
@@ -98,16 +105,62 @@ limit_cleared() {
 	claude -p --model haiku 'Reply with the single word OK.' 2>&1 | grep -qxE 'OK\.?'
 }
 
+# Whether tmux itself has the session: 0 yes, 1 no, 2 no clear answer, with
+# what it said in TMUX_SAID.
+has_pane() {
+	TMUX_SAID=$(tmux -L "${NANDUTI_TMUX_SOCKET:-agentmgr}" has-session -t "=am_$1" 2>&1 </dev/null)
+	local rc=$?
+	[ "$rc" -ne 0 ] || return 0
+	case "$TMUX_SAID" in
+	*"can't find session"* | *"no server running on "*) return 1 ;;
+	*"error connecting to "*"No such file or directory"*) return 1 ;;
+	*"command not found"*) TMUX_SAID="tmux not found" ;;
+	"") TMUX_SAID="exit $rc" ;;
+	esac
+	return 2
+}
+
+# Says why chief was not revived, the same line at most once per 5 min.
+leave_chief() {
+	[ "$1" != "$left_alone" ] || [ $((SECONDS - left_alone_at)) -ge 300 ] || return 0
+	left_alone="$1"
+	left_alone_at=$SECONDS
+	echo "$(stamp) $1"
+}
+
+# Revives chief only when nothing speaks for a live one: a revive types into
+# the pane it finds.
 revive_chief() {
-	local id
-	id=$(sessions_where dead-chief | head -1)
-	[ -n "$id" ] || return 0
+	local id status why="" out rc
 	[ $((SECONDS - last_revive)) -ge 300 ] || return 0
+	id=$(sessions_where stopped-chief | head -1)
+	id=${id%% *}
+	[ -n "$id" ] || return 0
+	[ "$RECHECK_WAIT" = 0 ] || sleep "$RECHECK_WAIT"
+	status=$(sessions_where stopped-chief | awk -v id="$id" '$1 == id { print $2; exit }')
+	case "$status" in
+	"") why="the next reading did not say so" ;;
+	dead)
+		has_pane "$id"
+		case $? in
+		0) why="tmux still has its pane" ;;
+		2) why="tmux does not say whether its pane is gone ($TMUX_SAID)" ;;
+		esac
+		;;
+	*) why="its status is $status" ;;
+	esac
+	if [ -n "$why" ]; then
+		leave_chief "chief $id read as not running, but $why: left alone"
+		return 0
+	fi
 	last_revive=$SECONDS
-	if agent-manager revive "$id" >/dev/null 2>&1; then
+	out=$(agent-manager revive "$id" 2>&1)
+	rc=$?
+	if [ "$rc" -eq 0 ]; then
 		echo "$(stamp) chief $id was dead: revived"
 	else
-		echo "$(stamp) chief $id is dead and revive failed; retrying in 5 min"
+		out=$(printf '%s' "$out" | tr -s '[:space:]' ' ')
+		echo "$(stamp) chief $id read as dead twice, and revive failed: ${out:-exit $rc}; trying again in 5 min"
 	fi
 }
 
