@@ -6,6 +6,7 @@ use zen_flowdb::rusqlite::{OptionalExtension, params};
 
 use super::am::{self, Sessions};
 use super::approval;
+use super::delivery::{NOT_KEPT, REFUSED};
 use super::notes::Note;
 use super::pass::reply_message;
 use super::store::{
@@ -1161,10 +1162,11 @@ impl Inbox {
     }
 
     /// Closes the open refusals of chats as retried, but for those kept for
-    /// chief: their text has not left yet.
+    /// chief or refused by it since: their text has not left yet.
     pub(crate) fn close_chat_refusals(&self) -> Result<()> {
         self.immediate(|ib| {
-            ib.resolve_refusals(&format!("AND {}", super::delivery::NOT_KEPT), "chat:", &[])
+            let left = format!("AND {NOT_KEPT} AND resolution != '{REFUSED}'");
+            ib.resolve_refusals(&left, "chat:", &[])
         })
     }
 

@@ -961,7 +961,7 @@ const FOR_CHIEF: &str = " for chief ";
 pub(crate) const NOT_KEPT: &str = "instr(resolution, ' for chief ') = 0";
 /// A message chief did not get for a reason that stays: keeps the scans off its
 /// `reason`, which says so after [`NOT_TO_CHIEF`].
-const REFUSED: &str = "refused";
+pub(crate) const REFUSED: &str = "refused";
 pub const NOT_TO_CHIEF: &str = "it did not go to chief: ";
 /// What a message kept for a stopped chief waits on, in its own line.
 pub const WHEN_BACK: &str = "sent when chief is back";
@@ -2078,12 +2078,7 @@ fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, St
         return Ok((entry(ib, id)?, text));
     }
     if !ok {
-        let tail = if way == Way::Kept {
-            ""
-        } else {
-            chief_tail(&e.resolution)
-        };
-        unsent(ib, &e, &claim, freed, tail)?;
+        unsent(ib, &e, &claim, freed, chief_tail(&e.resolution))?;
         let kept = if taken {
             format!(
                 "; message {} was taken back from {}, so send it again from here",

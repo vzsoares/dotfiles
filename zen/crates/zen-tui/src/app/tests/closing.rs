@@ -897,3 +897,61 @@ fn a_refusal_leaves_a_message_that_another_panel_took_meanwhile() {
     d.pass(16);
     assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 1));
 }
+
+#[test]
+fn a_kept_chat_that_chief_refuses_stays_open_when_the_next_one_lands() {
+    if child("a_kept_chat_that_chief_refuses_stays_open_when_the_next_one_lands").is_none() {
+        return;
+    }
+    // Half an hour of tries, the last of them due.
+    let tried = "INSERT INTO send_retry (target, attempts, first_at, next_at, error) VALUES \
+                 ('c1', 5, '2026-12-01T11:29:00+00:00', '2026-12-01T11:59:59+00:00', 'slow');";
+    for (name, error, before, why) in [
+        ("refused", "too long", "", "resend to chief: too long"),
+        ("gave-up", SLOW, tried, "resend to chief: gave up after 6"),
+    ] {
+        let mut d = Drv::open(&format!("kept-chat-{name}"), "");
+        d.fake.w().send_error = error.into();
+        d.sql_all(&format!(
+            "{before}INSERT INTO delivery_log (kind, source, source_id, sender, recipient_id, \
+             recipient_name, body, reason, sent_at, first_seen, last_seen, state, resolution, \
+             closed_at) VALUES ('refused', 'zen_inbox_send', 'chat:c90', 'zen-inbox', 'c1', \
+             'chief', 'words 90', 'too long', '{NOW}', '{NOW}', '{NOW}', 'open', \
+             ' for chief 2026-01-01T00:00:00+00:00 chief''s agent has exited', '');\
+             INSERT INTO chats (task, text, sent_at, status, error) \
+             VALUES ('', 'later', '{NOW}', 'waiting', 'chief''s agent has exited');"
+        ));
+        let c90 = |d: &Drv| -> Entry {
+            let all = d.db(|ib| zen_inbox::delivery::list(ib, true));
+            let one = all.into_iter().find(|e| e.source_id == "chat:c90");
+            one.unwrap_or_default()
+        };
+        // Seeing them starts the first pass.
+        assert_eq!(d.fake.w().sends.len(), 1, "{name}");
+        assert!(d.fake.w().chiefs.is_empty(), "{name}");
+        d.pass(16);
+        assert_eq!(d.fake.w().chiefs.len(), 1, "{name}");
+        let e = c90(&d);
+        assert!(e.is_open() && e.body == "words 90", "{name}: {e:?}");
+
+        d.fake.w().sends.clear();
+        d.fake.w().send_error.clear();
+        d.focus_on("Delivery · ");
+        d.key("enter");
+        let shown = d.app.delivery_shown();
+        let at = shown.iter().position(|e| e.source_id == "chat:c90");
+        assert!(at.is_some(), "{name}");
+        d.app.cursor = at.unwrap_or_default();
+        d.key("enter");
+        d.shows("it did not go to chief: ");
+        d.shows(why);
+        d.key("R");
+        d.pass(16);
+        let sends = d.fake.w().sends.clone();
+        assert!(
+            sends.len() == 1 && sends[0].1.ends_with("words 90"),
+            "{name}: {sends:?}"
+        );
+        assert!(!c90(&d).is_open(), "{name}");
+    }
+}
