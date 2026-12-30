@@ -261,18 +261,23 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
         [],
     )?;
     let of = |f: fn(&Decision) -> bool| live.iter().filter(|d| f(d)).cloned().collect();
-    let kept = live
+    let unsent = live
         .iter()
         .any(|d| !matches!(d.delivery.as_str(), "none" | "waiting"));
     let waiting = ib.waiting_answers()?;
     let waiting_notes = ib.waiting_notes()?;
     let delivery = zen_inbox::delivery::list(ib, true)?;
+    let kept = delivery.iter().any(|e| e.for_chief().is_some());
     let mut s = Snapshot {
         // A failed read offers the plain keys; it must not hide the inbox.
         shut: zen_inbox::delivery::shut(ib, &delivery).unwrap_or_default(),
         open: of(|d| d.status == "open"),
         held: of(|d| d.delivery == "held"),
-        undelivered: if kept { ib.undelivered()? } else { Vec::new() },
+        undelivered: if unsent {
+            ib.undelivered()?
+        } else {
+            Vec::new()
+        },
         drafts: ib.drafts()?,
         // A failed read leaves rows untagged; it must not hide the inbox.
         projects: ib.projects().unwrap_or_default(),
@@ -289,6 +294,7 @@ fn load(ib: &Inbox, w: &Watch) -> Result<Snapshot> {
             || !waiting.is_empty()
             || !waiting_notes.is_empty()
             || ib.chat_due()?
+            || kept
             || !ib.pending_chats(chief::CHAT_DONE)?.is_empty(),
         waiting,
         waiting_notes,
@@ -673,7 +679,52 @@ fn plain_why(why: &str) -> String {
         }
     }
     parts.dedup();
-    parts.join("; ")
+    in_words(&parts.join("; "), &None)
+}
+
+/// A stored reason or an error in the user's words: sessions by name, the
+/// program by the name on its window, no command to run.
+fn in_words(text: &str, sessions: &Sessions) -> String {
+    let mut out = text.replace("agent-manager: ", "");
+    if let Some((head, rest)) = out.split_once("; revive it with `") {
+        let after = rest.split_once('`').map_or("", |(_, after)| after);
+        out = format!("{head}{}", after.strip_prefix(" first").unwrap_or(after));
+    }
+    out = out.replace("agent-manager", "Nanduti");
+    for s in sessions.iter().flatten() {
+        out = by_name(&out, zen_am::field(s, "id"), zen_am::field(s, "name"));
+    }
+    // A session no longer listed has no name to give.
+    let words: Vec<&str> = out.split(' ').collect();
+    let id = |w: &str| {
+        w.contains(|c: char| c.is_ascii_digit()) && w.chars().all(|c| c.is_ascii_alphanumeric())
+    };
+    let mut left: Vec<&str> = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        if id(w) && i > 0 && words[i - 1] == "session" && words.get(i + 1) == Some(&"is") {
+            left.pop();
+            left.extend(["the", "session"]);
+        } else {
+            left.push(w);
+        }
+    }
+    left.join(" ")
+}
+
+/// `text` with "session `id`" as the session's name.
+fn by_name(text: &str, id: &str, name: &str) -> String {
+    let named = format!("session {id}");
+    if id.is_empty() || name.is_empty() {
+        return text.to_owned();
+    }
+    let mut parts = text.split(&named);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for p in parts {
+        let longer = p.starts_with(|c: char| c.is_ascii_alphanumeric());
+        out += if longer { &named } else { name };
+        out += p;
+    }
+    out
 }
 
 fn since(at: Option<Now>, now: Now) -> i64 {
@@ -849,10 +900,14 @@ impl App {
 
     fn say(&mut self, text: impl Into<String>, ok: bool) {
         self.flash = Flash {
-            text: text.into(),
+            text: self.in_words(&text.into()),
             ok,
             at: self.now(),
         };
+    }
+
+    fn in_words(&self, text: &str) -> String {
+        in_words(text, &self.sessions)
     }
 
     fn hush(&mut self) {

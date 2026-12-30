@@ -4,6 +4,7 @@
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use zen_inbox::am;
+use zen_inbox::delivery::Entry;
 use zen_inbox::notes::Note;
 use zen_inbox::panel::Batch;
 use zen_inbox::pass::QUEUED_BEHIND;
@@ -14,7 +15,7 @@ use zen_inbox::text::plain;
 use super::layout::Key;
 use super::notes::screen_line;
 use super::pictures::{fit_mark, marker};
-use super::{App, Msg, Screen, state};
+use super::{App, Msg, Screen, by_name, state};
 use crate::line::{BANNER, BOLD, CURSOR, FAIL, FAINT, L, MIN_WIDTH, PLAIN, cells, clip};
 use crate::view::{self, Row, ThreadHead, plural};
 
@@ -415,12 +416,13 @@ impl App {
     }
 
     /// The deliveries kept for a session that is down: answers per session,
-    /// then note replies, then the chats to chief as one row.
+    /// then note replies, then what is for chief as one row.
     pub(super) fn wait_rows(&self) -> Vec<WaitRow> {
         let mut out = Vec::new();
         for b in &self.snap.waiting {
             let (name, n) = (batch_name(b).to_owned(), b.decisions.len());
-            let reason = view::fail_reason(b).to_owned();
+            let reason =
+                self.in_words(&by_name(view::fail_reason(b), &b.session_id, batch_name(b)));
             let oldest = b.decisions.iter().map(|d| &d.answered_at).min();
             out.push(WaitRow {
                 target: Target::Answers(b.session_id.clone()),
@@ -437,22 +439,26 @@ impl App {
                 target: Target::Reply(n.id),
                 name: n.session_name.clone(),
                 label: format!("waiting reply to {}", n.session_name),
-                reason: n.delivery_error.clone(),
+                reason: self.in_words(&by_name(&n.delivery_error, &n.session_id, &n.session_name)),
                 oldest: n.replied_at.clone(),
                 n: 1,
                 behind: is_deferred(&n.delivery_error),
             });
         }
-        if let Some(c) = self.snap.waiting_chats.first() {
-            let n = self.snap.waiting_chats.len();
+        let kept = self.snap.delivery.iter().filter_map(Entry::for_chief);
+        let mut for_chief: Vec<(&str, &str)> = kept.collect();
+        let chats = self.snap.waiting_chats.iter();
+        for_chief.extend(chats.map(|c| (&*c.sent_at, &*c.error)));
+        if let Some((oldest, why)) = for_chief.iter().min_by_key(|w| w.0) {
+            let n = for_chief.len();
             out.push(WaitRow {
                 target: Target::Chats,
                 name: am::CHIEF_NAME.into(),
                 label: format!("waiting {}: {n} message(s)", am::CHIEF_NAME),
-                reason: c.error.clone(),
-                oldest: c.sent_at.clone(),
+                reason: self.in_words(why),
+                oldest: (*oldest).to_owned(),
                 n,
-                behind: c.error.starts_with(QUEUED_BEHIND) || is_deferred(&c.error),
+                behind: why.starts_with(QUEUED_BEHIND) || is_deferred(why),
             });
         }
         out
@@ -485,14 +491,17 @@ impl App {
                 "retry {}: {} answer(s) · {}",
                 batch_name(b),
                 b.decisions.len(),
-                view::fail_reason(b)
+                self.in_words(&by_name(view::fail_reason(b), &b.session_id, batch_name(b)))
             );
             failed(Target::Answers(b.session_id.clone()), &label);
         }
         for n in &self.snap.failed_notes {
             let mut label = format!("retry reply to {}", n.session_name);
             if !n.delivery_error.is_empty() {
-                label += &format!(" · {}", n.delivery_error);
+                label += &format!(
+                    " · {}",
+                    self.in_words(&by_name(&n.delivery_error, &n.session_id, &n.session_name))
+                );
             }
             failed(Target::Reply(n.id), &label);
         }

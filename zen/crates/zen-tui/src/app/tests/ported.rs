@@ -52,7 +52,7 @@ fn a_setting_screen_refuses_a_session_it_cannot_change() {
     for (key, value, want) in [
         ("running", Some(json!(false)), "not running"),
         ("agent_session_id", Some(json!("")), "no conversation"),
-        ("yolo", None, "Update agent-manager"),
+        ("yolo", None, "Update Nanduti"),
         (
             "tool",
             Some(json!("other")),

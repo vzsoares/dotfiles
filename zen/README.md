@@ -491,7 +491,7 @@ A message for a session that is down is kept and sent when the session is back:
   and none is claimed while another panel sends one.
 - A send nanduti refuses because the session's agent has exited stays `waiting` as
   `<name>'s agent has exited`; the pass asks again each time with no Delivery entry, flash,
-  backoff or give-up. For chief, `B` on the list (or `enter` on `waiting chief`) runs
+  backoff or give-up. For chief, `B` on the list or in Delivery (or `enter` on `waiting chief`) runs
   `agent-manager revive` once per press, only while something waits for a chief that
   stopped; nothing else in the panel revives. `R` on `waiting chief` sends all of it now.
 - Retry and pacing (schema v14, `send_log` / `send_retry`): a send agent-manager
@@ -551,9 +551,12 @@ recipient's transcript. Schema v15 adds `delivery_log`, one row per problem,
   message <n>`. When nanduti already started typing it, is too old to take it back, or counts
   the panel as another session (any but the verified desk cockpit and one outside every
   session), the command sends nothing and says so, while the panel's `R` sends the copy anyway
-  and says it may arrive twice. While something already waits for a chief whose agent has
-  exited, the panel's `R` takes nothing back and sends nothing. If the copy then fails to
-  leave, the entry stays open as `lost`, since it holds the only text. The automatic forward,
+  and says it may arrive twice. When that send is refused because chief's agent has exited, the
+  entry stays open as `waits for chief` (` for chief <since> <why>` in `resolution`), counts in
+  `waiting chief`, and the pass sends it once, in order with the chats, when chief is back.
+  While something already waits for such a chief, the panel's `R` takes nothing back and sends
+  nothing. If the copy fails to leave for another reason,
+  the entry stays open as `lost`, since it holds the only text. The automatic forward,
   `f` and a resend to a live namesake take the original back the same way, so a restored
   session does not get it again. A lost message goes out even when its original cannot be
   taken back (a nanduti too old for that, a panel over SSH): a copy too many is the smaller

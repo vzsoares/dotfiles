@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use zen_flowdb::rusqlite::{OptionalExtension, params};
 
 use super::am::{self, CHIEF_NAME, Sessions};
+use super::delivery::{self, Turn};
 use super::notes::{Chat, Note};
 use super::send::{
     Delivery, GAVE_UP, Outgoing, SEND_MARGIN, Target, answer_target, cut_utf8, is_deferred,
@@ -19,7 +20,9 @@ pub(crate) fn failed_notes(n: usize) -> String {
     )
 }
 
-pub const QUEUED_BEHIND: &str = "queued behind c";
+pub const QUEUED_BEHIND: &str = "queued behind ";
+/// Why a chat waits its turn.
+pub(crate) const BEHIND_ANOTHER: &str = "queued behind an earlier message to chief";
 pub(crate) const CHAT_CLAIMABLE: &str =
     "(status = 'waiting' OR (status = 'sending' AND claimed_at < ?1))";
 const LATE_AFTER_SECS: i64 = 10 * 60;
@@ -368,11 +371,7 @@ impl Inbox {
     /// chat would overtake it.
     fn claim_chat(&self) -> Result<Option<(Chat, bool)>> {
         self.immediate(|ib| {
-            let sending = ib.chats_any(
-                "deleted_at = '' AND status = 'sending' AND claimed_at >= ?1",
-                [stale_cutoff()],
-            )?;
-            if !sending.is_empty() {
+            if ib.chief_turn()? != Turn::Chat {
                 return Ok(None);
             }
             let cs = ib.chats_any(
@@ -508,7 +507,8 @@ impl Inbox {
             &format!("deleted_at = '' AND ({CHAT_CLAIMABLE})"),
             [stale_cutoff()],
         )?;
-        if answers.is_empty() && notes.is_empty() && chats.is_empty() {
+        let for_chief = chats.len() + delivery::for_chief(self)?.len();
+        if answers.is_empty() && notes.is_empty() && for_chief == 0 {
             return Ok(());
         }
         let mut p = PassRun {
@@ -525,8 +525,8 @@ impl Inbox {
                 out.push(o);
             }
         }
-        if !chats.is_empty()
-            && let Some(o) = self.pass_chat(&mut p, chats.len())?
+        if for_chief > 0
+            && let Some(o) = self.pass_chat(&mut p, for_chief)?
         {
             out.push(o);
         }
@@ -605,13 +605,13 @@ impl Inbox {
         }))
     }
 
-    /// Sends the chats waiting for chief, oldest first, until one stays: how
+    /// Sends what waits for chief, oldest first, until one stays: how
     /// many left, and why the rest did not.
     pub fn pass_chats(&self) -> Result<(usize, String)> {
         let sessions = self.am.sessions();
         let mut sent = 0;
         loop {
-            let left = self.waiting_chats()?.len();
+            let left = self.waiting_chats()?.len() + delivery::for_chief(self)?.len();
             if left == 0 {
                 return Ok((sent, String::new()));
             }
@@ -627,7 +627,7 @@ impl Inbox {
         }
     }
 
-    /// Sends the oldest claimable chat while a live session is named chief.
+    /// Sends the oldest chat or kept entry while a live session is named chief.
     fn pass_chat(&self, p: &mut PassRun, count: usize) -> Result<Option<Outcome>> {
         let t = match am::live_named(&p.sessions, CHIEF_NAME).into_iter().next() {
             Some(id) => Target::to(&id),
@@ -647,6 +647,11 @@ impl Inbox {
         if !why.is_empty() {
             let text = format!("waiting {count} message(s) for {CHIEF_NAME}: {why}");
             return Ok(line(count, false, false, text));
+        }
+        if let Turn::Entry(id) = self.chief_turn()? {
+            p.sent.insert(t.id.clone());
+            let (sent, failed, text) = delivery::send_kept(self, id)?;
+            return Ok(line(1, sent, failed, text));
         }
         let Some((c, waited)) = self.claim_chat()? else {
             return Ok(None);

@@ -13,8 +13,9 @@ use super::{
 use super::{
     am::{self, Kept},
     delivery_state::{Message, Session, State, Withdrawn, state_path, transcript_verdict},
+    pass::CHAT_CLAIMABLE,
     send::Outgoing,
-    store::{Inbox, Result, age, err, now, parse_stamp, stamp, stamp_of},
+    store::{Inbox, Result, age, err, now, parse_stamp, stale_cutoff, stamp, stamp_of},
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -63,7 +64,30 @@ impl Entry {
     }
 
     pub fn kind_text(&self) -> String {
+        if self.for_chief().is_some() {
+            return "waits for chief".into();
+        }
         self.kind.replace("false_drop", "false drop")
+    }
+
+    /// Since when an open entry is kept for a chief that has stopped, and what
+    /// it waits on.
+    pub fn for_chief(&self) -> Option<(&str, &str)> {
+        let tail = chief_tail(&self.resolution).strip_prefix(FOR_CHIEF)?;
+        tail.split_once(' ').filter(|_| self.is_open())
+    }
+
+    /// Whether nothing will move its message by itself.
+    pub fn is_lost(&self) -> bool {
+        self.is_open() && self.kind == "lost" && self.for_chief().is_none()
+    }
+
+    /// Its reason as a screen tells it.
+    pub fn why(&self) -> &str {
+        if self.for_chief().is_some() {
+            return "sent when chief is back";
+        }
+        &self.reason
     }
 
     /// Closed because the message was withdrawn, returned or replaced.
@@ -110,7 +134,7 @@ impl Entry {
     /// A closed one leads with how and when it closed, where a clipped row
     /// still shows it.
     pub fn line(&self, at: DateTime<Utc>) -> String {
-        self.line_saying(at, &self.reason)
+        self.line_saying(at, self.why())
     }
 
     /// [`Entry::line`] with `why` for an open entry's reason.
@@ -811,7 +835,7 @@ fn refuse_unsendable(ib: &Inbox, e: &Entry, to_chief: bool) -> Result<()> {
         return err(
             3,
             format!(
-                "message {mid} can no longer be checked (nanduti has dropped it from its log): \
+                "message {mid} {UNCHECKED} (nanduti has dropped it from its log): \
                  nothing sent; {way_out}"
             ),
         );
@@ -898,6 +922,12 @@ const TAKEN: &str = "taken ";
 /// The take-back failed in a way that says nothing of its outcome.
 const TAKING: &str = "taking ";
 const NOT_SENT: &str = "its copy was not sent";
+/// After any of the marks above, or alone: the message waits for chief since a
+/// stamp, on what the words after it say.
+const FOR_CHIEF: &str = " for chief ";
+/// Ends the words of a send that was kept because chief has stopped.
+pub const CHIEF_STOPPED: &str = "chief has stopped";
+const UNCHECKED: &str = "can no longer be checked";
 const MAX_TRIES: u32 = 3;
 /// A claim older than this was cut off: its send takes 30 s at most per call.
 const CLAIM_SECS: i64 = 300;
@@ -1083,9 +1113,19 @@ fn close(ib: &Inbox, id: i64, resolution: &str) -> Result<()> {
     })
 }
 
+/// The part of a mark that keeps its message for chief; "" without one.
+fn chief_tail(mark: &str) -> &str {
+    mark.find(FOR_CHIEF).map_or("", |i| &mark[i..])
+}
+
+/// A mark without its [`chief_tail`].
+fn bare(mark: &str) -> &str {
+    &mark[..mark.len() - chief_tail(mark).len()]
+}
+
 /// A claim's time and the tries before it.
 fn claim_of(resolution: &str) -> Option<(DateTime<Utc>, u32)> {
-    let (at, tries) = resolution.strip_prefix(SENDING)?.split_once(' ')?;
+    let (at, tries) = bare(resolution).strip_prefix(SENDING)?.split_once(' ')?;
     Some((parse_stamp(at)?, tries.parse().ok()?))
 }
 
@@ -1093,7 +1133,7 @@ fn claim_of(resolution: &str) -> Option<(DateTime<Utc>, u32)> {
 fn tries_of(resolution: &str) -> u32 {
     [FAILED, TAKEN, TAKING]
         .iter()
-        .find_map(|m| resolution.strip_prefix(m)?.parse().ok())
+        .find_map(|m| bare(resolution).strip_prefix(m)?.parse().ok())
         .unwrap_or(0)
 }
 
@@ -1226,7 +1266,8 @@ fn free_original(ib: &Inbox, e: &Entry, claim: &str, must: bool) -> Result<Freed
                 return Ok(freed);
             }
             let left = if anyway == Some(Freed::Unsure) {
-                format!("{TAKING}{}", tries_of(&e.resolution))
+                let tail = chief_tail(&e.resolution);
+                format!("{TAKING}{}{tail}", tries_of(&e.resolution))
             } else {
                 e.resolution.clone()
             };
@@ -1257,13 +1298,14 @@ fn scan_reason(e: &Entry) -> &str {
     base.trim_end_matches(NOBODY)
 }
 
-/// Gives up `claim` after a send that failed. A message taken back stays open
-/// as lost: this entry then holds its only copy.
-fn unsent(ib: &Inbox, e: &Entry, claim: &str, freed: Freed) -> Result<()> {
+/// Gives up `claim` after a send that failed, leaving `tail` as what the
+/// message waits on. A message taken back stays open as lost: this entry then
+/// holds its only copy.
+fn unsent(ib: &Inbox, e: &Entry, claim: &str, freed: Freed, tail: &str) -> Result<()> {
     let left = match freed {
         Freed::Taken => None,
-        Freed::Unsure => Some(format!("{TAKING}{}", tries_of(&e.resolution))),
-        Freed::No => Some(e.resolution.clone()),
+        Freed::Unsure => Some(format!("{TAKING}{}{tail}", tries_of(&e.resolution))),
+        Freed::No => Some(format!("{}{tail}", bare(&e.resolution))),
     };
     if let Some(left) = left {
         mark(ib, e, claim, &left, &e.reason)?;
@@ -1276,7 +1318,7 @@ fn unsent(ib: &Inbox, e: &Entry, claim: &str, freed: Freed) -> Result<()> {
     } else {
         format!("{}; taken back, {NOT_SENT}", scan_reason(e))
     };
-    let left = format!("{TAKEN}{}", tries_of(&e.resolution));
+    let left = format!("{TAKEN}{}{tail}", tries_of(&e.resolution));
     ib.immediate(|ib| {
         ib.exec(
             "UPDATE delivery_log SET kind='lost', resolution=?1, reason=?2 WHERE id=?3 AND state='open' AND resolution=?4",
@@ -1288,11 +1330,93 @@ fn unsent(ib: &Inbox, e: &Entry, claim: &str, freed: Freed) -> Result<()> {
 
 /// Claims an entry for one send; None when another process holds it.
 fn claim(ib: &Inbox, e: &Entry, tries: u32) -> Result<Option<String>> {
-    if claim_of(&e.resolution).is_some_and(|(at, _)| now() - at < Duration::seconds(CLAIM_SECS)) {
+    if being_sent(e) {
         return Ok(None);
     }
-    let claim = format!("{SENDING}{} {tries}", stamp());
+    let claim = format!("{SENDING}{} {tries}{}", stamp(), chief_tail(&e.resolution));
     Ok(mark(ib, e, &e.resolution, &claim, &e.reason)?.then_some(claim))
+}
+
+fn being_sent(e: &Entry) -> bool {
+    claim_of(&e.resolution).is_some_and(|(at, _)| now() - at < Duration::seconds(CLAIM_SECS))
+}
+
+/// Takes `e` for a pass, when it is the oldest message that waits for chief.
+fn claim_kept(ib: &Inbox, e: &Entry) -> Result<String> {
+    if let Some(why) = already_sent(ib, e)? {
+        return err(1, format!("{why}: nothing sent"));
+    }
+    let claim = format!("{SENDING}{} 0{}", stamp(), chief_tail(&e.resolution));
+    let got = ib.immediate(|ib| {
+        Ok(ib.chief_turn()? == Turn::Entry(e.id)
+            && ib.exec(
+                "UPDATE delivery_log SET resolution=?1 WHERE id=?2 AND state='open' AND resolution=?3",
+                params![claim, e.id, e.resolution],
+            )? == 1)
+    })?;
+    if got {
+        return Ok(claim);
+    }
+    err(1, "another message to chief is being sent right now")
+}
+
+/// What the next send to chief takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Turn {
+    Nothing,
+    /// Another process is sending one.
+    Busy,
+    Chat,
+    Entry(i64),
+}
+
+/// The open entries kept for a chief that has stopped, oldest first.
+pub(crate) fn for_chief(ib: &Inbox) -> Result<Vec<Entry>> {
+    let mut es = entries(
+        ib,
+        &format!("state='open' AND resolution LIKE '%{FOR_CHIEF}%' ORDER BY id"),
+        [],
+    )?;
+    es.sort_by(|a, b| a.for_chief().map(|w| w.0).cmp(&b.for_chief().map(|w| w.0)));
+    Ok(es)
+}
+
+impl Inbox {
+    /// Which of the chats and the kept entries goes to chief next, by when the
+    /// user sent it.
+    pub(crate) fn chief_turn(&self) -> Result<Turn> {
+        let sending = "deleted_at = '' AND status = 'sending' AND claimed_at >= ?1";
+        let kept = for_chief(self)?;
+        if kept.iter().any(being_sent) || !self.chats_any(sending, [stale_cutoff()])?.is_empty() {
+            return Ok(Turn::Busy);
+        }
+        let chats = self.chats_any(
+            &format!("deleted_at = '' AND ({CHAT_CLAIMABLE})"),
+            [stale_cutoff()],
+        )?;
+        let since = |e: &Entry| e.for_chief().map(|(at, _)| at.to_owned());
+        Ok(match (chats.first(), kept.first()) {
+            (None, None) => Turn::Nothing,
+            (Some(c), Some(e)) if since(e).is_some_and(|at| at <= c.sent_at) => Turn::Entry(e.id),
+            (None, Some(e)) => Turn::Entry(e.id),
+            (Some(_), _) => Turn::Chat,
+        })
+    }
+}
+
+/// One try at a kept entry: whether it left, whether it stopped waiting without
+/// that, and the words.
+pub(crate) fn send_kept(ib: &Inbox, id: i64) -> Result<(bool, bool, String)> {
+    let done = send_again(ib, id, Way::Kept, true);
+    let e = entry(ib, id)?;
+    Ok(match done {
+        Ok((_, text)) => (!e.is_open(), false, text),
+        Err(x) if e.for_chief().is_some() && x.msg.contains(UNCHECKED) => {
+            mark(ib, &e, &e.resolution, bare(&e.resolution), &e.reason)?;
+            (false, true, x.msg)
+        }
+        Err(x) => (false, e.is_open() && e.for_chief().is_none(), x.msg),
+    })
 }
 
 /// The copy of message `source_id` that an earlier, unfinished send left in
@@ -1422,6 +1546,7 @@ fn forward_lost(ib: &Inbox, rows: &[Message], state: &HashMap<String, Session>) 
                 !s.archived || routine(s) && falls_back(ib, m, state).unwrap_or(true)
             })
             || e.resolution == STUCK
+            || e.for_chief().is_some()
         {
             continue;
         }
@@ -1554,6 +1679,7 @@ pub fn shut(ib: &Inbox, open: &[Entry]) -> Result<HashMap<i64, Shut>> {
     let mut out = HashMap::new();
     let can = |e: &&Entry| {
         e.is_open()
+            && e.for_chief().is_none()
             && !e.body.is_empty()
             && ["lost", "unverified", "refused"].contains(&e.kind.as_str())
             && !(e.recipient_id.is_empty() && e.recipient_name.is_empty())
@@ -1653,7 +1779,7 @@ pub fn forward(ib: &Inbox, id: i64, expect: &str) -> Result<String> {
     let freed = free_original(ib, &e, &claim, false)?;
     let (ok, mid, error) = send_paced(ib, &target, &text)?;
     if !ok {
-        unsent(ib, &e, &claim, freed)?;
+        unsent(ib, &e, &claim, freed, chief_tail(&e.resolution))?;
         return err(3, format!("forward to {name}: {error}"));
     }
     let as_message = if mid.is_empty() {
@@ -1711,7 +1837,8 @@ pub fn resend(ib: &Inbox, id: i64, to_chief: bool) -> Result<(Entry, String)> {
 }
 
 /// The panel's R: [`resend`] to chief, sent even when a still queued original
-/// cannot be taken back; the words then say it may arrive twice.
+/// cannot be taken back; the words then say it may arrive twice. When chief has
+/// stopped the entry stays open and a pass sends it once chief is back.
 pub fn send_to_chief(ib: &Inbox, id: i64) -> Result<(Entry, String)> {
     send_again(ib, id, Way::ChiefAnyway, true)
 }
@@ -1722,6 +1849,8 @@ enum Way {
     Back,
     Chief,
     ChiefAnyway,
+    /// [`Way::ChiefAnyway`] again, by the pass, for an entry that waits.
+    Kept,
 }
 
 fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, String)> {
@@ -1772,12 +1901,23 @@ fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, St
     }
     // The message stays with a working recipient while chief is known to be stopped.
     let exited = am::exited_text(&name);
-    if way == Way::ChiefAnyway && ib.waiting_chats()?.iter().any(|c| c.error == exited) {
-        return err(3, format!("{exited}: nothing sent"));
+    if way == Way::ChiefAnyway {
+        if e.for_chief().is_some_and(|(_, why)| why == exited) {
+            return err(3, format!("{exited}: this message already waits for it"));
+        }
+        let waits = |e: &Entry| e.for_chief().is_some_and(|(_, why)| why == exited);
+        if ib.waiting_chats()?.iter().any(|c| c.error == exited) || for_chief(ib)?.iter().any(waits)
+        {
+            return err(3, format!("{exited}: nothing sent"));
+        }
     }
-    let claim = claim_by_hand(ib, &e)?;
+    let claim = if way == Way::Kept {
+        claim_kept(ib, &e)?
+    } else {
+        claim_by_hand(ib, &e)?
+    };
     let mut twice = None;
-    let freed = if way == Way::ChiefAnyway {
+    let freed = if matches!(way, Way::ChiefAnyway | Way::Kept) {
         try_free(ib, &e, &claim)?.unwrap_or_else(|kept| {
             twice = Some(twice_text(&kept, &e));
             send_anyway(&kept).unwrap_or(Freed::No)
@@ -1795,15 +1935,47 @@ fn send_again(ib: &Inbox, id: i64, way: Way, by_hand: bool) -> Result<(Entry, St
         },
         || ib.am.send(&target, &msg),
     );
-    let (ok, mid, error, _) = match attempt {
+    let (ok, mid, error, deferred) = match attempt {
         Ok(a) => a,
         Err(x) => {
-            unsent(ib, &e, &claim, freed)?;
+            unsent(ib, &e, &claim, freed, chief_tail(&e.resolution))?;
             return Err(x);
         }
     };
+    let keeps = match way {
+        Way::ChiefAnyway => error == exited,
+        Way::Kept => deferred,
+        _ => false,
+    };
+    if !ok && keeps {
+        let since = e
+            .for_chief()
+            .map_or_else(stamp, |(since, _)| since.to_owned());
+        unsent(
+            ib,
+            &e,
+            &claim,
+            freed,
+            &format!("{FOR_CHIEF}{since} {error}"),
+        )?;
+        let text = if taken {
+            format!(
+                "took message {} back from {} and kept it for chief: {CHIEF_STOPPED}",
+                e.source_id,
+                e.recipient()
+            )
+        } else {
+            format!("the message is kept for chief: {CHIEF_STOPPED}")
+        };
+        return Ok((entry(ib, id)?, text));
+    }
     if !ok {
-        unsent(ib, &e, &claim, freed)?;
+        let tail = if way == Way::Kept {
+            ""
+        } else {
+            chief_tail(&e.resolution)
+        };
+        unsent(ib, &e, &claim, freed, tail)?;
         let kept = if taken {
             format!(
                 "; message {} was taken back from {}, so send it again from here",

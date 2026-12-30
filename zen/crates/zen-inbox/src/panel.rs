@@ -7,9 +7,10 @@ use std::collections::HashMap;
 use zen_flowdb::rusqlite::{self, OptionalExtension, params, params_from_iter};
 
 use super::am;
+use super::delivery;
 use super::notes::{Chat, Note};
 use super::pass::{
-    CHAT_CLAIMABLE, NoteDelivery, QUEUED_BEHIND, chat_message, failed_notes, group_by_session,
+    BEHIND_ANOTHER, CHAT_CLAIMABLE, NoteDelivery, chat_message, failed_notes, group_by_session,
 };
 use super::send::{SEND_MARGIN, undelivered_sql};
 use super::store::{Decision, Inbox, Result, compare_id, err, stale_cutoff, stamp};
@@ -456,34 +457,28 @@ impl Inbox {
         self.deliver_chat(c, false)
     }
 
-    /// Stores a chat claimed for its send, or waiting when earlier ones still
-    /// wait or are being sent, so the queue keeps its order.
+    /// Stores a chat claimed for its send, or waiting when earlier messages to
+    /// chief still wait or are being sent, so the queue keeps its order.
     fn add_chat(&self, task: &str, text: &str) -> Result<Chat> {
         self.immediate(|ib| {
-            let behind: Option<i64> = ib
-                .conn
-                .query_row(
-                    "SELECT id FROM chats WHERE deleted_at = '' AND status IN ('waiting', 'sending') \
-                     ORDER BY id DESC LIMIT 1",
-                    [],
-                    |r| r.get(0),
-                )
-                .optional()?;
+            let behind = ib.conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM chats WHERE deleted_at = '' \
+                 AND status IN ('waiting', 'sending'))",
+                [],
+                |r| r.get::<_, bool>(0),
+            )? || !delivery::for_chief(ib)?.is_empty();
             let mut c = Chat {
                 task: task.into(),
                 text: text.into(),
                 sent_at: stamp(),
                 ..Chat::default()
             };
-            match behind {
-                Some(id) => {
-                    c.status = "waiting".into();
-                    c.error = format!("{QUEUED_BEHIND}{id}");
-                }
-                None => {
-                    c.status = "sending".into();
-                    c.claimed_at.clone_from(&c.sent_at);
-                }
+            if behind {
+                c.status = "waiting".into();
+                c.error = BEHIND_ANOTHER.into();
+            } else {
+                c.status = "sending".into();
+                c.claimed_at.clone_from(&c.sent_at);
             }
             ib.exec(
                 "INSERT INTO chats (task, text, sent_at, status, error, claimed_at) \

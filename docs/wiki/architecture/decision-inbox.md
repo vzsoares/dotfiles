@@ -558,7 +558,7 @@ the target is back, instead of failing for a manual retry.
   without a Delivery entry, a flash, a pace slot, a backoff or a give-up. `whether … is
   running is not known` is a transient refusal, retried as before.
 - **`B` brings chief back.** It runs `agent-manager revive` for the one session named
-  chief, only on that key (or `enter` on `waiting chief`) and only while something waits
+  chief, only on that key (on the list and in Delivery, or `enter` on `waiting chief`) and only while something waits
   for a chief that stopped; a failure is told in plain words. The pass then sends what
   waits. No other session is revived from the panel. `R` on `waiting chief` sends
   all of it now, oldest first.
@@ -670,7 +670,11 @@ can be resent, before agent-manager prunes its ~12 h of `session_inbox` rows.
   arrive twice) and says what it waits on; `R` takes it back first, then sends chief the copy
   and tells the sender. When the take-back fails, or nanduti is typing it in, the panel's `R`
   sends anyway and says it may arrive twice; `resend --to-chief` sends nothing then. While a
-  chat waits for a chief that has exited, the panel's `R` leaves the message where it is. nanduti decides claim against withdraw in one conditional update, so
+  message waits for a chief that has exited, the panel's `R` leaves the others where they are.
+  When `R` is what finds chief stopped, its entry stays open as `waits for chief` and is the
+  stored copy: it counts in `waiting chief`, so `B` is offered, and the pass sends it once,
+  oldest first among the chats. It is not a chat, since the words are an agent's and not the
+  user's. nanduti decides claim against withdraw in one conditional update, so
   a message is typed in or taken back, never both.
   nanduti marks such a row `taken_back`; an open entry with this program's own mark stays
   open until its copy leaves, any other closes as `taken back by the user, sent by <sender>`.

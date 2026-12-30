@@ -4,11 +4,11 @@
 [0;1;38;5;5m› Inbox · 1 decision · 1 note[0m               [0m
 [0m                                            [0m
 [0;38;5;1mFailed delivery · 2[0m                         [0m
-[0;38;5;1m  retry spec-old: 1 answer(s) · session gon…[0m
+[0;38;5;1m  retry spec-old: 1 answer(s) · spec-old is…[0m
 [0;38;5;1m  retry reply to report-s8 · send refused[0m   [0m
 [0m                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · session s9…[0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is…[0m
 [0m                                            [0m
 [0;38;5;3mThreads · 1[0m                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [w…[0m
@@ -29,11 +29,11 @@
 [0;1m  Inbox · 1 decision · 1 note[0m               [0m
 [0m                                            [0m
 [0;38;5;1mFailed delivery · 2[0m                         [0m
-[0;1;38;5;5m› retry spec-old: 1 answer(s) · session gon…[0m
+[0;1;38;5;5m› retry spec-old: 1 answer(s) · spec-old is…[0m
 [0;38;5;1m  retry reply to report-s8 · send refused[0m   [0m
 [0m                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · session s9…[0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is…[0m
 [0m                                            [0m
 [0;38;5;3mThreads · 1[0m                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [w…[0m
@@ -54,11 +54,11 @@
 [0;1m  Inbox · 1 decision · 1 note[0m               [0m
 [0m                                            [0m
 [0;38;5;1mFailed delivery · 2[0m                         [0m
-[0;38;5;1m  retry spec-old: 1 answer(s) · session gon…[0m
+[0;38;5;1m  retry spec-old: 1 answer(s) · spec-old is…[0m
 [0;1;38;5;5m› retry reply to report-s8 · send refused[0m   [0m
 [0m                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · session s9…[0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is…[0m
 [0m                                            [0m
 [0;38;5;3mThreads · 1[0m                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [w…[0m
@@ -79,11 +79,11 @@
 [0;1m  Inbox · 1 decision · 1 note[0m               [0m
 [0m                                            [0m
 [0;38;5;1mFailed delivery · 2[0m                         [0m
-[0;38;5;1m  retry spec-old: 1 answer(s) · session gon…[0m
+[0;38;5;1m  retry spec-old: 1 answer(s) · spec-old is…[0m
 [0;38;5;1m  retry reply to report-s8 · send refused[0m   [0m
 [0m                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m     [0m
-[0;1;38;5;5m› waiting spec-s9: 1 answer(s) · session s9…[0m
+[0;1;38;5;5m› waiting spec-s9: 1 answer(s) · spec-s9 is…[0m
 [0m                                            [0m
 [0;38;5;3mThreads · 1[0m                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [w…[0m
@@ -104,11 +104,11 @@
 [0;1m  Inbox · 1 decision · 1 note[0m               [0m
 [0m                                            [0m
 [0;38;5;1mFailed delivery · 2[0m                         [0m
-[0;38;5;1m  retry spec-old: 1 answer(s) · session gon…[0m
+[0;38;5;1m  retry spec-old: 1 answer(s) · spec-old is…[0m
 [0;38;5;1m  retry reply to report-s8 · send refused[0m   [0m
 [0m                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · session s9…[0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is…[0m
 [0m                                            [0m
 [0;38;5;3mThreads · 1[0m                                 [0m
 [0;1;38;5;5m› [0;1;38;5;120mdecision[0;1;38;5;5m spec-s1 · #14 · 1 open · 1h · [w…[0m
@@ -129,11 +129,11 @@
 [0;1m  Inbox · 1 decision · 1 note[0m               [0m
 [0m                                            [0m
 [0;38;5;1mFailed delivery · 2[0m                         [0m
-[0;38;5;1m  retry spec-old: 1 answer(s) · session gon…[0m
+[0;38;5;1m  retry spec-old: 1 answer(s) · spec-old is…[0m
 [0;38;5;1m  retry reply to report-s8 · send refused[0m   [0m
 [0m                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · session s9…[0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is…[0m
 [0m                                            [0m
 [0;38;5;3mThreads · 1[0m                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [w…[0m

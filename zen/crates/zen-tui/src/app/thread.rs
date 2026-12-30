@@ -98,13 +98,18 @@ impl App {
     /// Takes the open thread's timeline from the snapshot; the first time it
     /// opens at the first unread note or open ask, else at the end.
     pub(super) fn refresh_thread(&mut self) {
-        let Some(th) = self.snap.thread.clone() else {
+        let Some(mut th) = self.snap.thread.clone() else {
             return;
         };
         if th.task != self.thread.task {
             return;
         }
         let last = th.items.len().saturating_sub(1);
+        for it in &mut th.items {
+            if let ThreadItem::Chat(c) = it {
+                c.error = self.in_words(&c.error);
+            }
+        }
         self.thread.data = th;
         self.thread.loaded = true;
         if self.scr != Screen::Thread {

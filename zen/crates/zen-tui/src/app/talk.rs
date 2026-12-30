@@ -24,7 +24,7 @@ pub(super) fn popup_failed(name: &str, sid: &str, error: &str, chief_key: bool) 
     } else {
         ""
     };
-    format!("talk popup failed: {error}; open {name} in agent-manager{or}")
+    format!("talk popup failed: {error}; open {name} in Nanduti{or}")
 }
 
 /// How a talk ended.

@@ -7,6 +7,7 @@ use zen_inbox::am;
 use zen_inbox::delivery::{self, Entry, ScanReport, Shut, clock};
 use zen_inbox::store::{age, parse_stamp};
 
+use super::chief::BRING_BACK;
 use super::list::{Group, ListRow, Target};
 use super::{App, FULL_SCAN_EVERY, Msg, Screen, Snap, since};
 use crate::line::{BANNER, FAIL, L, PLAIN, clip, lines, wrap_rest};
@@ -109,12 +110,7 @@ impl App {
 
     /// How many messages wait lost, as words; "" for none.
     pub(super) fn lost_words(&self) -> String {
-        match self
-            .open_delivery()
-            .iter()
-            .filter(|e| e.kind == "lost")
-            .count()
-        {
+        match self.open_delivery().iter().filter(|e| e.is_lost()).count() {
             0 => String::new(),
             n => plural(n, "lost message"),
         }
@@ -128,7 +124,7 @@ impl App {
         if open.is_empty() && closed == 0 {
             return None;
         }
-        let lost = open.iter().filter(|e| e.kind == "lost").count();
+        let lost = open.iter().filter(|e| e.is_lost()).count();
         let mut label = format!("Delivery · {} open", open.len());
         if lost > 0 {
             label += &format!(" · {lost} lost");
@@ -176,6 +172,15 @@ impl App {
         })
     }
 
+    /// Why an entry is open, in the user's words.
+    pub(super) fn entry_why(&self, e: &Entry) -> String {
+        self.in_words(
+            &self
+                .shut_of(e)
+                .map_or_else(|| e.why().into(), |s| shut_why(e, s)),
+        )
+    }
+
     fn act(&mut self, e: &Entry, act: Act) {
         let id = e.id;
         self.busy = match &act {
@@ -204,13 +209,10 @@ impl App {
     pub(super) fn on_delivery_done(&mut self, mut flash: String, ok: bool, snap: Snap) {
         self.busy.clear();
         self.take(snap);
-        if !ok && flash.contains(&am::exited_text(am::CHIEF_NAME)) {
-            // B works only while something waits for chief.
-            flash += if self.chief_stopped() {
-                ". B on the list brings chief back"
-            } else {
-                ". To bring chief back, write to it with c on the list, then press B"
-            };
+        if ok && flash.ends_with(delivery::CHIEF_STOPPED) {
+            flash += &format!(". {BRING_BACK}, and then it is sent");
+        } else if !ok && self.chief_stopped() && flash.contains(&am::exited_text(am::CHIEF_NAME)) {
+            flash += &format!(". {BRING_BACK}");
         }
         // What the user closed leaves; what a refusal closed stays to be read.
         if ok {
@@ -284,6 +286,7 @@ impl App {
                     None => self.say("f forwards a message whose recipient is closed", false),
                 }
             }
+            "B" => self.bring_chief_back(),
             "x" => {
                 if let Some(e) = self.cursor_entry().filter(Entry::is_open) {
                     self.act(&e, Act::Dismiss);
@@ -322,8 +325,8 @@ pub(super) fn shut_why(e: &Entry, s: &Shut) -> String {
     why
 }
 
-/// One entry's fields, then its body.
-pub(super) fn entry_lines(e: &Entry, shut: Option<&Shut>, width: usize, at: Now) -> Vec<L> {
+/// One entry's fields, `why` as its reason, then its body.
+pub(super) fn entry_lines(e: &Entry, why: &str, width: usize, at: Now) -> Vec<L> {
     let mut out: Vec<String> = Vec::new();
     let mut field = |k: &str, v: &str| {
         out.extend(wrap_rest(
@@ -347,10 +350,8 @@ pub(super) fn entry_lines(e: &Entry, shut: Option<&Shut>, width: usize, at: Now)
     if ["am_inbox", "status_poll"].contains(&e.source.as_str()) {
         field("message", &e.source_id);
     }
-    if let Some(s) = shut {
-        field("reason", &shut_why(e, s));
-    } else if e.is_open() && !e.reason.is_empty() {
-        field("reason", &e.reason);
+    if e.is_open() && !why.is_empty() {
+        field("reason", why);
     }
     out.push(String::new());
     if e.body.is_empty() {

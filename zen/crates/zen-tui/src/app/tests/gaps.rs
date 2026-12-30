@@ -344,7 +344,7 @@ fn a_talk_returns_to_review_all_and_a_popup_that_fails_settles_nothing() {
     d.keys(&["down", "t", "enter"]);
     assert_eq!((d.app.scr, d.app.cursor), (Screen::All, 2), "{}", d.view());
     d.shows("no terminal client attached");
-    d.shows("open spec-s2 in agent-manager");
+    d.shows("open spec-s2 in Nanduti");
     assert_eq!(d.fake.w().sends.len(), sent);
 }
 

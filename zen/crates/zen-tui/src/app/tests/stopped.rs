@@ -71,6 +71,8 @@ fn messages_for_a_stopped_chief_wait_in_silence_and_leave_once_in_order() {
 
     d.key("B");
     assert_eq!(d.fake.w().revives, ["c1"]);
+    d.shows("queued behind an earlier message to chief");
+    d.hides("behind c");
     drain(&mut d);
     let sent = d.fake.w().chiefs.clone();
     assert_eq!(sent.len(), 3, "{sent:?}");
@@ -323,4 +325,28 @@ fn a_reply_waits_while_an_earlier_one_is_being_sent() {
         sends.len() == 1 && sends[0].1.contains("reply 2"),
         "{sends:?}"
     );
+}
+
+#[test]
+fn a_reason_names_no_program_command_or_id() {
+    if !pinned("stopped::a_reason_names_no_program_command_or_id") {
+        return;
+    }
+    let mut d = Drv::open("words", "");
+    for (says, wants) in [
+        (EXITED, "chief is not running (its agent has exited)"),
+        (STOPPED, "spec-s1 is not running"),
+        ("agent-manager: no such luck", "no such luck"),
+        (
+            "agent-manager send timed out after 30s",
+            "Nanduti send timed out after 30s",
+        ),
+        ("session c12 and session c1.", "session c12 and chief."),
+        ("session gone1 is gone", "the session is gone"),
+        ("message 3 waits", "message 3 waits"),
+    ] {
+        assert_eq!(d.app.in_words(says), wants);
+        d.app.say(says, false);
+        assert_eq!(d.app.flash.text, wants);
+    }
 }

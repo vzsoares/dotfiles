@@ -88,6 +88,10 @@ impl super::App {
             {
                 *r = ("f", "forward");
             }
+            if matches!(s, Screen::Delivery | Screen::DeliveryEntry) && self.chief_stopped() {
+                let at = keys.iter().position(|k| k.0 == "x").unwrap_or(keys.len());
+                keys.insert(at, ("B", "bring chief back"));
+            }
             return footer_lines(s, keys, self.w, scroll, extra, hidden);
         }
         let mut keys = self.list_keys();
@@ -770,10 +774,10 @@ fn help_text(s: Screen) -> &'static str {
             "enter marks this note read and goes back; m toggles read or unread; opening it does not mark it. f writes a reply to the sender (as many as you like) and marks it read. T moves it to another task. J/K scroll the text. y then a number copies that code block."
         }
         Screen::Delivery => {
-            "agent-manager delivery problems, newest first: lost (dropped and not in the recipient's transcript), held (undelivered 5+ min), refused (a send agent-manager turned away), unverified (no transcript to check). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead, at once: one still queued is taken back first, and when that fails it is sent anyway and may arrive twice; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+            "Messages between you and the agents that did not arrive, newest first: lost (it never reached the agent), held (still waiting after 5 minutes), refused (turned away when it was sent), unverified (nobody can tell whether it arrived), waits for chief (sent when chief is back). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead, at once: one still queued is taken back first, and when that fails it is sent anyway and may arrive twice; when chief has stopped, the message waits for it and B brings chief back; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
         }
         Screen::DeliveryEntry => {
-            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead, at once: a message still queued is taken back first and its sender is told; when that fails it is sent anyway and may arrive twice. r leaves a queued one alone. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
+            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead, at once: a message still queued is taken back first and its sender is told; when that fails it is sent anyway and may arrive twice. When chief has stopped, the message waits for it and B brings chief back. r leaves a queued one alone. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
         }
         // ? is a character in the text boxes and "no" on the confirm screens.
         _ => "",
@@ -790,7 +794,7 @@ pub(super) fn help_tail(s: Screen) -> &'static str {
 /// The help of a Delivery screen with no open entry to act on.
 pub(super) fn closed_help(s: Screen) -> &'static str {
     if s == Screen::Delivery {
-        "agent-manager delivery problems, newest first. enter shows one in full; a shows or hides the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+        "Messages between you and the agents that did not arrive, newest first. enter shows one in full; a shows or hides the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
     } else {
         "This entry is closed: nothing is left to do. J/K scroll."
     }
@@ -799,7 +803,7 @@ pub(super) fn closed_help(s: Screen) -> &'static str {
 /// The help of a Delivery screen whose entry cannot be resent.
 pub(super) fn no_resend_help(s: Screen) -> &'static str {
     if s == Screen::Delivery {
-        "agent-manager delivery problems, newest first. enter shows one in full; x dismisses it; a shows the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
+        "Messages between you and the agents that did not arrive, newest first. enter shows one in full; x dismisses it; a shows the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
     } else {
         "x dismisses this message. J/K scroll."
     }
@@ -817,6 +821,35 @@ mod tests {
     use super::*;
     use crate::line::text_of;
     use crate::md::Md;
+
+    #[test]
+    fn no_help_names_the_command_line_program() {
+        use Screen::*;
+        for s in [
+            List,
+            Agents,
+            Yolo,
+            Model,
+            Effort,
+            SwitchTools,
+            SwitchProfiles,
+            Session,
+            Full,
+            All,
+            Walk,
+            Jump,
+            Review,
+            Locked,
+            Note,
+            Thread,
+            Delivery,
+            DeliveryEntry,
+        ] {
+            for help in [help_text(s), closed_help(s), no_resend_help(s)] {
+                assert!(!help.contains("agent-manager"), "{s:?}: {help}");
+            }
+        }
+    }
 
     #[test]
     fn a_tight_walk_gives_up_the_banners_later_rows_not_its_first() {

@@ -273,7 +273,7 @@ fn a_failed_talk_names_the_box_c_opens_only_where_c_opens_one() {
     d.keys(&["enter", "enter", "t", "enter"]);
     assert_eq!(d.app.scr, Screen::Walk, "{}", d.view());
     d.shows("talk popup failed");
-    d.shows("in agent-manager");
+    d.shows("in Nanduti");
     d.hides("c to ");
 }
 

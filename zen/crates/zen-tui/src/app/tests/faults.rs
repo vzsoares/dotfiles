@@ -360,7 +360,7 @@ fn a_stopped_agent_is_named_by_its_name() {
     let got = crate::app::talk::popup_failed("spec-s1", "s1", "can't find session: am_s1", true);
     assert_eq!(
         got,
-        "talk popup failed: can't find session: spec-s1; open spec-s1 in agent-manager, or c to message chief"
+        "talk popup failed: can't find session: spec-s1; open spec-s1 in Nanduti, or c to message chief"
     );
 }
 

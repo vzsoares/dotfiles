@@ -286,13 +286,12 @@ fn a_failed_send_to_chief_leaves_the_entry_open_with_its_text() {
     for (n, kept) in [None, Some(Kept::Typing)].into_iter().enumerate() {
         let mut d = on_message_one(&format!("unsent-{n}"));
         d.fake.w().keeps_queued = kept;
-        d.fake.w().send_error = "session c1 is not running (its agent has exited); revive it \
-                                 with `agent-manager revive c1` first"
-            .into();
+        d.fake.w().send_error = "agent-manager: session c1 takes no message like this".into();
         d.keys(&["enter", "R"]);
-        d.shows("chief's agent has exited");
-        d.shows("To bring chief back, write to it with c on the list, then press B");
+        d.shows("resend to chief: chief takes no message like this");
         d.hides("agent-manager");
+        d.hides("waits for chief");
+        d.hides("B brings chief back");
         d.shows("Start the second part now.");
         d.shows("R to chief");
         d.fake.w().send_error.clear();
@@ -315,7 +314,7 @@ fn a_chief_known_to_be_stopped_leaves_the_message_with_its_recipient() {
     d.pass(61);
     d.focus_on("Delivery · 2 open");
     d.keys(&["enter", "R"]);
-    d.shows("chief's agent has exited: nothing sent. B on the list brings chief back");
+    d.shows("chief's agent has exited: nothing sent. B brings chief back");
     assert!(d.fake.w().taken_back.is_empty());
     sent_nothing(&d);
     d.shows("Delivery · 2 open");
@@ -328,4 +327,191 @@ fn a_chief_known_to_be_stopped_leaves_the_message_with_its_recipient() {
     d.keys(&["enter", "R"]);
     d.shows("sent it to chief as message 42");
     assert_eq!(d.fake.w().taken_back.len(), 1);
+}
+
+const EXITED: &str = "agent-manager: session c1 is not running (its agent has exited); \
+                      revive it with `agent-manager revive c1` first";
+const TAKEN: &str = "took message 1 back from spec-s1 and kept it for chief: chief has stopped. \
+                     B brings chief back, and then it is sent";
+
+/// R on message 1 while chief has stopped and nothing says so yet.
+fn kept_for_chief(name: &str, state: &Path) -> Drv {
+    let mut d = on_message_one(name);
+    d.fake.w().send_error = EXITED.into();
+    d.fake.w().chief_refuses = EXITED.into();
+    d.key("R");
+    if d.fake.w().keeps_queued.is_none() {
+        nanduti_quiet(state, WITHDRAW_1);
+    }
+    d
+}
+
+fn nanduti_quiet(state: &Path, sql: &str) {
+    let made = zen_flowdb::rusqlite::Connection::open(state).and_then(|c| c.execute_batch(sql));
+    assert!(made.is_ok(), "{made:?}");
+}
+
+const REQUEUE_1: &str = "UPDATE session_inbox SET cancelled_at = 0, delivered_at = 0 WHERE id = 1";
+
+/// How often message 1's text went to chief, counting only sends that left.
+fn copies(d: &Drv) -> usize {
+    let w = d.fake.w();
+    let to_chief = |s: &&(String, String)| s.0 == "c1" && s.1.ends_with("second part now.");
+    w.sends.iter().filter(to_chief).count()
+}
+
+#[test]
+fn a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once() {
+    let Some(state) = child("a_message_taken_back_for_a_stopped_chief_waits_and_leaves_once")
+    else {
+        return;
+    };
+    for (n, screen) in ["list", "delivery", "entry"].into_iter().enumerate() {
+        nanduti_quiet(&state, REQUEUE_1);
+        let mut d = kept_for_chief(&format!("kept-{n}"), &state);
+        d.shows(TAKEN);
+        d.shows("chief is down · 1 queued · B brings chief back");
+        d.shows("B bring chief back");
+        d.shows("waits for chief · orchestrator → spec-s1");
+        d.shows("sent when chief is back");
+        d.hides("lost");
+        d.hides("agent-manager");
+        // Another R, on it or on another message, takes and sends nothing.
+        d.key("R");
+        d.shows("this message already waits for it. B brings chief back");
+        d.key("up");
+        d.key("R");
+        d.shows("chief's agent has exited: nothing sent. B brings chief back");
+        assert_eq!(d.fake.w().taken_back, [1]);
+        d.key("down");
+
+        // It is asked again in silence, with the scans in between.
+        d.app.hush();
+        for _ in 0..12 {
+            d.pass(170);
+            assert_eq!(d.app.flash.text, "", "{}", d.view());
+        }
+        d.shows("Delivery · 2 open");
+        d.shows("waits for chief");
+        match screen {
+            "list" => {
+                d.key("esc");
+                d.shows("waiting chief: 1 message(s) · chief's agent has exited");
+                d.hides("1 lost");
+            }
+            "entry" => {
+                d.key("enter");
+                d.shows("Start the second part now.");
+                d.shows("B bring chief back");
+            }
+            _ => {}
+        }
+        assert!(d.fake.w().revives.is_empty());
+        d.fake.w().sends.clear();
+        d.keys(&["B", "B"]);
+        for _ in 0..8 {
+            d.pass(61);
+        }
+        assert_eq!(copies(&d), 1, "{:?}", d.fake.w().sends);
+        assert!(d.fake.w().revives.iter().all(|id| id == "c1"));
+        d.hides("waits for chief");
+        d.hides("chief is down");
+        let left = d.db(|ib| zen_inbox::delivery::list(ib, true));
+        let e = left.iter().find(|e| e.source_id == "1");
+        assert!(
+            e.is_some_and(|e| !e.is_open()
+                && e.resolution == "taken back from spec-s1, sent to chief as message 42"),
+            "{e:?}"
+        );
+    }
+}
+
+#[test]
+fn a_kept_message_keeps_its_place_among_the_chats() {
+    let Some(state) = child("a_kept_message_keeps_its_place_among_the_chats") else {
+        return;
+    };
+    let mut d = kept_for_chief("kept-order", &state);
+    d.keys(&["esc", "c", "type:later", "ctrl+d"]);
+    d.shows("message kept: chief has stopped. B brings chief back");
+    d.shows("waiting chief: 2 message(s) · chief's agent has exited");
+    d.fake.w().sends.clear();
+    d.fake.w().send_error.clear();
+    d.fake.w().chief_refuses.clear();
+    // Another panel is sending the older one: the chat does not pass it.
+    let marks = |d: &Drv| -> String {
+        d.db(|ib| {
+            let sql = "SELECT resolution FROM delivery_log WHERE source_id = '1'";
+            Ok(ib.conn.query_row(sql, [], |r| r.get(0))?)
+        })
+    };
+    let kept = marks(&d);
+    let claim = kept.replace("taken 0", &format!("sending {NOW} 0"));
+    assert_ne!(kept, claim);
+    let set = |d: &mut Drv, mark: &str| {
+        let mark = mark.replace('\'', "''");
+        d.sql(&format!(
+            "UPDATE delivery_log SET resolution = '{mark}' WHERE source_id = '1'"
+        ));
+    };
+    set(&mut d, &claim);
+    d.pass(16);
+    sent_nothing(&d);
+    set(&mut d, &kept);
+    d.pass(16);
+    assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 0));
+    d.shows("queued behind an earlier message to chief");
+    d.hides("behind c");
+    d.pass(16);
+    assert_eq!((copies(&d), d.fake.w().chiefs.len()), (1, 1));
+    d.hides("Waiting ·");
+}
+
+#[test]
+fn a_kept_message_that_arrived_is_dismissed_or_is_refused_does_not_go() {
+    let Some(state) = child("a_kept_message_that_arrived_is_dismissed_or_is_refused_does_not_go")
+    else {
+        return;
+    };
+    // Being typed in, it was not taken back: once it arrived chief gets none.
+    let mut d = on_message_one("kept-typed");
+    d.fake.w().keeps_queued = Some(Kept::Typing);
+    d.fake.w().send_error = EXITED.into();
+    d.key("R");
+    d.shows("the message is kept for chief: chief has stopped. B brings chief back");
+    d.fake.w().sends.clear();
+    d.fake.w().send_error.clear();
+    nanduti_quiet(
+        &state,
+        "UPDATE session_inbox SET delivered_at = 1796126400 WHERE id = 1",
+    );
+    d.pass(16);
+    d.pass(61);
+    sent_nothing(&d);
+    d.hides("waits for chief");
+
+    nanduti_quiet(&state, REQUEUE_1);
+    let mut d = kept_for_chief("kept-dismissed", &state);
+    d.key("x");
+    d.hides("chief is down");
+    d.fake.w().sends.clear();
+    d.fake.w().send_error.clear();
+    d.pass(16);
+    d.pass(61);
+    sent_nothing(&d);
+
+    // Chief is back and turns it away: it waits no longer and keeps its text.
+    nanduti_quiet(&state, REQUEUE_1);
+    let mut d = kept_for_chief("kept-refused", &state);
+    d.fake.w().send_error = "too long".into();
+    d.pass(16);
+    d.hides("waits for chief");
+    d.hides("chief is down");
+    d.shows("lost · orchestrator → spec-s1");
+    d.fake.w().sends.clear();
+    d.pass(16);
+    sent_nothing(&d);
+    d.fake.w().send_error.clear();
+    d.key("R");
+    assert_eq!(copies(&d), 1);
 }

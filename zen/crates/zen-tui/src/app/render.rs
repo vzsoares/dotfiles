@@ -219,7 +219,11 @@ impl App {
         }
         let queued: usize = rows.iter().map(|r| r.n).sum();
         let oldest = rows.iter().map(|r| &*r.oldest).min().unwrap_or_default();
-        let back = self.scr == Screen::List && self.chief_stopped();
+        let here = matches!(
+            self.scr,
+            Screen::List | Screen::Delivery | Screen::DeliveryEntry
+        );
+        let back = here && self.chief_stopped();
         Some(if self.waited_long(oldest) {
             let ago = age(oldest, self.now());
             (
@@ -1146,7 +1150,10 @@ impl App {
     fn delivery_top(&self, head: &str) -> Vec<L> {
         let mut top = vec![heading(clip(head, self.w))];
         if !self.dl_why.is_empty() {
-            top.extend(lines(wrap_rest(&self.dl_why, self.w, "", "  "), FAIL));
+            top.extend(lines(
+                wrap_rest(&self.in_words(&self.dl_why), self.w, "", "  "),
+                FAIL,
+            ));
         }
         top.extend(self.flash_lines());
         top
@@ -1160,15 +1167,8 @@ impl App {
         };
         let mut text = Vec::new();
         let entry = self.cursor_entry();
-        if let Some((e, s)) = entry.as_ref().and_then(|e| Some((e, self.shut_of(e)?)))
-            && why
-        {
-            text.extend(wrap_rest(
-                &super::delivery::shut_why(e, s),
-                self.w,
-                "",
-                "  ",
-            ));
+        if let Some(e) = entry.filter(|_| why) {
+            text.extend(wrap_rest(&self.entry_why(&e), self.w, "", "  "));
         }
         text.extend(wrap_rest(&way, self.w, "", "  "));
         lines(text, BANNER)
@@ -1198,10 +1198,10 @@ impl App {
                 let at = self.now();
                 // A narrow pane puts the word and the time where they survive.
                 let narrow = !e.is_open() && cells(&e.head(at)) > room;
-                let line = match self.shut_of(e) {
-                    _ if narrow => e.short(at),
-                    Some(s) => e.line_saying(at, &super::delivery::shut_why(e, s)),
-                    None => e.line(at),
+                let line = if narrow {
+                    e.short(at)
+                } else {
+                    e.line_saying(at, &self.entry_why(e))
                 };
                 item(line, "")
             })
@@ -1211,7 +1211,7 @@ impl App {
             let st = match (e.is_open(), e.kind.as_str()) {
                 (false, _) => FAINT,
                 _ if i == self.cursor => continue,
-                (true, "lost") => FAIL,
+                (true, "lost") if e.is_lost() => FAIL,
                 _ => continue,
             };
             *l = std::mem::take(l).patch_style(st);
@@ -1236,7 +1236,7 @@ impl App {
         Frame {
             top,
             body: entry.map_or_else(Vec::new, |e| {
-                super::delivery::entry_lines(e, self.shut_of(e), self.w, self.now())
+                super::delivery::entry_lines(e, &self.entry_why(e), self.w, self.now())
             }),
             help: true,
             ..Frame::default()

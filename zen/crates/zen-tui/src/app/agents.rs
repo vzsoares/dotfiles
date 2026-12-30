@@ -278,9 +278,7 @@ impl App {
             Some(Msg::Choices(match want {
                 Screen::Yolo if !opt.yolo => no("YOLO"),
                 Screen::Yolo => match on {
-                    None => Choices::Error(
-                        "YOLO state unavailable. Update agent-manager and its daemon.".into(),
-                    ),
+                    None => Choices::Error("YOLO state unavailable. Update Nanduti.".into()),
                     Some(on) => {
                         let act = if on { "Disable" } else { "Enable" };
                         let act = format!("{act} YOLO and restart");
