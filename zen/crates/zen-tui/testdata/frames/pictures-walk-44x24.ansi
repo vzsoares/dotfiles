@@ -50,26 +50,26 @@
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
-[0;2m↑ 17 more[0m                                   [0m
-[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m                         [0m
-[0m570.2  Which cache?                         [0m
-[0ma) sqlite  ← rec                            [0m
-[0mb) redis                                    [0m
-[0mc) none                                     [0m
-[0m                                            [0m
-[0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m                             [0m
-[0m570.g gate  Go ahead with the spec?         [0m
-[0;2mAnswer walks the questions one by one;[0m      [0m
-[0;2mReview all shows every open decision on one[0m [0m
-[0;2mscreen; Talk opens the agent in a popup. S[0m  [0m
-[0;2mchanges account profile; p changes provider.[0m
-[0;2my then a number copies that code block.[0m     [0m
-[0;2mo opens the pictures of the newest item that[0m
-[0;2mhas some (570.1).[0m                           [0m
-[0;1;38;5;5m› Answer[0m                                    [0m
-[0m  Review all                                [0m
-[0m  Talk                                      [0m
-[0m  Back                                      [0m
+[0m#570 Zen board                              [0m
+[0m ┌─[0;1m keys [0m─────────────────────────────────┐ [0m
+[0m │ One session and its open decisions.    │ [0m
+[0m │                                        │ [0m
+[0ma│ [0;1m↑↓ j k[0m   move the › mark               │ [0m
+[0m·│ [0;1menter[0m    take the marked choice        │ [0m
+[0m │ [0;1mr[0m        Review all: every open        │ [0m
+[0;1;38;5;146mF[0m│          decision on one screen        │ [0m
+[0m5│ [0;1mt[0m        Talk: open the agent in a     │ [0m
+[0m││          popup                         │ [0m
+[0m││ [0;1mS[0m        change account profile        │ [0m
+[0m││ [0;1mp[0m        change provider               │n[0m
+[0m││ [0;1my[0m        then a number copies that     │ [0m
+[0ma│          code block                    │ [0m
+[0m │ [0;1mJ K[0m      scroll                        │ [0m
+[0;2m↓[0m│ [0;1mpgup ^u[0m  half a page up                │ [0m
+[0;1;38;5;5m›[0m│ [0;1mpgdn ^d[0m  half a page down              │ [0m
+[0m │ [0;1mg G[0m      top and bottom                │ [0m
+[0m │ [0;1mesc[0m      back                          │ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m─────[0;2m ↓ 8 more [0m─┘ [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1mr[0m review[0;2m · [0;1mS[0m account           [0m
 [0;1mp[0m provider[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help[0;2m · [0;1mo[0m pictures [0m
 [0;1m^u/^d J/K[0m scroll[0;2m · [0;1mg/G[0m top/bottom           [0m
@@ -126,28 +126,28 @@
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                     [0m
-[0m#570 Zen board                              [0m
-[0;2m↑ 8 more[0m                                    [0m
-[0;2ma-d picks, f writes free text (never an[0m     [0m
-[0;2mapproval), s skips, t talks to the agent, v[0m [0m
-[0;2mshows everything, y then a number copies[0m    [0m
-[0;2mthat code block. ← or shift+tab goes back a[0m [0m
-[0;2mquestion, → forward, esc or l lists them[0m    [0m
-[0;2mall. Answers are recorded only at Send and[0m  [0m
-[0;2mkept as drafts across restarts, a confirmed[0m [0m
-[0;2mApprove or Done only while this panel runs.[0m [0m
-[0;2m↓ 4 more[0m                                    [0m
-[0m  a                                         [0m
-[0;1;38;5;5m› b  ← rec[0m                                  [0m
-[0m  Free text                                 [0m
-[0m  Skip                                      [0m
-[0m  Talk                                      [0m
-[0m  View full                                 [0m
-[0m  Back                                      [0m
+[0m#┌─[0;1m keys [0m─────────────────────────────────┐ [0m
+[0ma│ One question of this session at a      │ [0m
+[0m·│ time.                                  │ [0m
+[0m │                                        │ [0m
+[0m5│ [0;38;5;3mAnswer[0m                                 │ [0m
+[0m││ [0;1m↑↓ j k[0m       move the › mark           │ [0m
+[0m││ [0;1menter[0m        take the marked choice    │ [0m
+[0m││ [0;1ma-d[0m          pick                      │n[0m
+[0m││ [0;1mf[0m            write free text (never an │ [0m
+[0ma│              approval)                 │ [0m
+[0m │ [0;1ms[0m            skip                      │ [0m
+[0mb│ [0;1my[0m            then a number copies that │ [0m
+[0m │              code block                │ [0m
+[0;1;38;5;5m›[0m│ [0;1mo[0m            open this item's pictures │ [0m
+[0m │              in the browser            │ [0m
+[0m │                                        │ [0m
+[0m │ [0;38;5;3mLook and move[0m                          │ [0m
+[0m │ [0;1mt[0m            talk to the agent         │ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 18 more [0m─┘ [0m
 [0;1m↑↓[0;2m · [0;1menter[0;2m · [0;1ma-d[0m pick[0;2m · [0;1mf[0m free[0;2m · [0;1ms[0m skip     [0m
 [0;1my[0m copy[0;2m · [0;1m←→[0m move[0;2m · [0;1mesc[0m list[0;2m · [0;1m?[0m help        [0m
-[0;1mo[0m pictures[0;2m · [0;1m^u/^d J/K[0m scroll               [0m
-[0;1mg/G[0m top/bottom                              [0m
+[0;1mo[0m pictures                                  [0m
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;120mdecision[0m ▣ 2                     [0m

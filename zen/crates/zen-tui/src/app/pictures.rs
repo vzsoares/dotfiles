@@ -74,7 +74,7 @@ pub(super) struct PicItem {
 #[derive(Debug, Default)]
 pub(super) struct OpenTarget {
     pub item: PicItem,
-    of: usize,
+    pub of: usize,
 }
 
 fn single(item: PicItem) -> OpenTarget {
@@ -90,7 +90,7 @@ fn newest(items: Vec<PicItem>) -> OpenTarget {
 }
 
 /// An item as the user names it; a note's id is internal.
-fn named(owner: &str) -> String {
+pub(super) fn named(owner: &str) -> String {
     match owner.strip_prefix('d') {
         Some(id) => id.to_owned(),
         None => "a note".into(),
@@ -209,47 +209,6 @@ impl App {
     /// the locked footer of a walk.
     pub(super) fn has_pictures(&self, s: Screen) -> bool {
         (s == self.scr || s == Screen::Locked) && self.open_target().is_some_and(|t| t.item.n > 0)
-    }
-
-    /// The screen's ? help, with the `o` line when its item has pictures.
-    pub(super) fn help_for(&self, s: Screen) -> Vec<String> {
-        let mut out = if self.no_dismiss(s) {
-            crate::line::wrap(super::layout::closed_help(s), self.w, "")
-        } else if self.no_resend(s) {
-            crate::line::wrap(super::layout::no_resend_help(s), self.w, "")
-        } else {
-            super::layout::help_lines(s, self.w)
-        };
-        let boxes = matches!(
-            s,
-            Screen::List
-                | Screen::Thread
-                | Screen::Session
-                | Screen::Walk
-                | Screen::Review
-                | Screen::All
-                | Screen::Note
-                | Screen::Agents
-        );
-        if boxes && self.registers.is_some() {
-            out.extend(crate::line::wrap(super::layout::BOX_HELP, self.w, ""));
-        }
-        if !self.has_pictures(s) {
-            return out;
-        }
-        let Some(t) = self.open_target() else {
-            return out;
-        };
-        let text = if t.of > 1 {
-            format!(
-                "o opens the pictures of the newest item that has some ({}).",
-                named(&t.item.owner)
-            )
-        } else {
-            "o opens this item's pictures in the browser.".into()
-        };
-        out.extend(crate::line::wrap(&text, self.w, ""));
-        out
     }
 }
 

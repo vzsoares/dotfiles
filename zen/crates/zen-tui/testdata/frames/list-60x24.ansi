@@ -275,29 +275,29 @@
 [0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
 === ?
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
-[0;2m↑ 7 more[0m                                                    [0m
-[0m  [0;1;38;5;146mFakeproj[0m ● [0;1;38;5;213mgate[0m spec-s1 · #570 … · 3 open · 2h · [working…[0m
-[0;1m  [0;1;38;5;204mOtherproj[0m ● [0;1;38;5;75mnote[0;1m ▸ #843 · Phone… · 1 unread · 2 items · 2h[0m
+[0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                             [0m
+[0;38;5;1m [0m┌─[0;1m keys [0m─────────────────────────────────────────────────┐ [0m
+[0m │ What waits for you, most urgent first.                 │ [0m
+[0;38;5;3mT[0m│                                                        │ [0m
+[0;38;5;1m [0m│ [0;38;5;3mMove and open[0m                                          │ [0m
+[0m │ [0;1m↑↓ j k[0m   move the › mark                               │ [0m
+[0m │ [0;1mg G[0m      top and bottom                                │ [0m
+[0m │ [0;1mJ K[0m      scroll                                        │…[0m
+[0;1m [0m│ [0;1menter[0m    open the row under the cursor (a thread opens │[0;1mh[0m
+[0m │          its timeline); on the messages waiting for a  │ [0m
+[0;38;5;3mN[0m│          stopped chief, bring chief back               │ [0m
+[0;1m [0m│ [0;1mz → ←[0m    fold a thread                                 │ [0m
+[0;2m [0m│ [0;1mo[0m        on a thread's row, open its timeline          │ [0m
+[0m │ [0;1mpgup ^u[0m  half a page up                                │ [0m
+[0m │ [0;1mpgdn ^d[0m  half a page down                              │ [0m
+[0m │ [0;1mq esc[0m    back, or quit                                 │ [0m
+[0m │                                                        │ [0m
+[0m │ [0;38;5;3mAnswer and write[0m                                       │ [0m
+[0m │ [0;1ma[0m        answer a session's asks (on a header offering │ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m────────────────────[0;2m ↓ 25 more [0m─┘ [0m
 [0m                                                            [0m
-[0;38;5;3mNo task · 1 unread[0m                                          [0m
-[0;1m  [0;1;38;5;75mnote[0;1m Swept 6 finished agents · chief · 10m[0m                [0m
-[0;2m  [0;1;38;5;75mnote[0;2m Nightly report is ready · chief · 5h[0m                 [0m
-[0;2mFailed deliveries, one thread per task (prod first) holding[0m [0m
-[0;2mits asks and notes, notes without a task, then held answers,[0m
-[0;2mmost urgent first. S opens every agent session, including[0m   [0m
-[0;2mroles without an open ask. enter opens the row under the[0m    [0m
-[0;2mcursor (a thread opens its timeline), z or →← folds a[0m       [0m
-[0;2mthread, a answers a session's asks (on a header offering it,[0m
-[0;2mthat thread's), f replies to a note, m marks a note read or[0m [0m
-[0;2munread (a thread: all its notes read), M marks them all[0m     [0m
-[0;2mread, T moves a note to another task, r retries a failed[0m    [0m
-[0;2mdelivery, c writes to chief (about the thread under the[0m     [0m
-[0;2mcursor). R on an answer or reply that failed or waits sends[0m [0m
-[0;2mit to chief instead; on the messages waiting for chief it[0m   [0m
-[0;2msends them now. When chief has stopped and something waits[0m  [0m
-[0;2mfor it, B brings chief back (so does enter on its waiting[0m   [0m
-[0;2mmessages) and what waits is then sent.[0m                      [0m
-[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit           [0m
+[0m                                                            [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit       [0m
 === ?
 [0;1mcockpit · 2 prod[0m                                   [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · 7 decisions · 2 notes[0m                             [0m

@@ -1,11 +1,10 @@
 //! Fits a screen to the pane: what scrolls, what stays pinned, the menus, the
-//! key footers and the ? help.
+//! key footers.
 
 use nanduti_vim::Mode;
 use ratatui::text::{Line, Span};
 use zen_inbox::ask::force_warnings;
 use zen_inbox::store::Decision;
-use zen_inbox::text::blank;
 
 use super::Screen;
 use crate::line::{
@@ -27,7 +26,7 @@ pub(super) struct Frame {
     pub cur: Option<usize>,
     /// How far under `cur` to show as well, when `cur` can stay in view.
     pub tail: usize,
-    /// Whether ? puts its help at the end of the body.
+    /// Whether ? opens the help box.
     pub help: bool,
 }
 
@@ -134,9 +133,6 @@ impl super::App {
         }
         for part in [&mut top, &mut body, &mut menu] {
             self.md.number(part, &mut blocks);
-        }
-        if f.help && self.show_help {
-            body.extend(lines(self.help_for(s), FAINT));
         }
         let cut = |v: Vec<L>| {
             v.into_iter()
@@ -288,7 +284,6 @@ pub(super) struct WalkFit {
     pub top: Vec<L>,
     pub body: Vec<L>,
     pub menu: usize,
-    pub help: bool,
 }
 
 pub(super) struct WalkRoom {
@@ -296,11 +291,10 @@ pub(super) struct WalkRoom {
     pub height: usize,
     pub items: usize,
     pub footer: usize,
-    pub help: usize,
 }
 
-/// Gives up the brief, then clips the context, then the asked-by line, the
-/// help, menu rows and the brief's title until the question and its options
+/// Gives up the brief, then clips the context, then the asked-by line,
+/// menu rows and the brief's title until the question and its options
 /// fit; when those alone overflow, all of it scrolls, so no option is clipped.
 /// The banner's later rows go before that; its first row only on a pane too
 /// short to pin it.
@@ -346,29 +340,18 @@ pub(super) fn fit_walk(
         (
             [&head[..], &text, &asked, &gap].concat(),
             false,
-            true,
             all.clone(),
         ),
-        ([&head[..], &asked, &gap].concat(), false, true, all.clone()),
-        ([&head[..], &asked].concat(), true, true, all.clone()),
-        (head.clone(), true, true, all.clone()),
-        (head.clone(), true, false, all),
-        (head.clone(), true, false, paged.clone()),
-        (kept.clone(), true, false, paged.clone()),
-        (lead, true, false, paged),
+        ([&head[..], &asked, &gap].concat(), false, all.clone()),
+        ([&head[..], &asked].concat(), true, all.clone()),
+        (head.clone(), true, all),
+        (head.clone(), true, paged.clone()),
+        (kept.clone(), true, paged.clone()),
+        (lead, true, paged),
     ];
-    for (top, clips, help, heights) in stages {
-        // Help that was asked for is shown, by scrolling when it has to.
-        if !help && r.help > 0 {
-            continue;
-        }
+    for (top, clips, heights) in stages {
         for h in heights.rev() {
-            let used = r.footer
-                + if help { r.help } else { 0 }
-                + h
-                + top.len()
-                + question.len()
-                + opts.len();
+            let used = r.footer + h + top.len() + question.len() + opts.len();
             let need = if clips {
                 ctx.len().min(least)
             } else {
@@ -386,7 +369,6 @@ pub(super) fn fit_walk(
                 top,
                 body: [question, shown, opts].concat(),
                 menu: h,
-                help,
             };
         }
     }
@@ -397,7 +379,6 @@ pub(super) fn fit_walk(
         menu: r.items.min(left(top.len()).saturating_sub(5)).max(1),
         top,
         body: [question, ctx, opts].concat(),
-        help: true,
     }
 }
 
@@ -726,130 +707,11 @@ fn fit_keys(mut keys: Vec<(Key, u8)>, width: usize) -> Vec<Key> {
     }
 }
 
-/// What the help of a screen that opens a text box adds with vim keys.
-pub(super) const BOX_HELP: &str = "Text boxes take vim keys: esc to normal mode, esc again to leave, ctrl+d sends, ctrl+g opens the text in your editor. In the refile and model fields enter saves, and dropping a change takes one more esc.";
-
-fn help_text(s: Screen) -> &'static str {
-    match s {
-        Screen::List => {
-            "Failed deliveries, one thread per task (prod first) holding its asks and notes, notes without a task, then held answers, most urgent first. S opens every agent session, including roles without an open ask. enter opens the row under the cursor (a thread opens its timeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that thread's), f replies to a note, m marks a note read or unread (a thread: all its notes read), M marks them all read, T moves a note to another task, r retries a failed delivery, c writes to chief (about the thread under the cursor). R on an answer or reply that failed or waits sends it to chief instead; on the messages waiting for chief it sends them now. When chief has stopped and something waits for it, B brings chief back (so does enter on its waiting messages) and what waits is then sent."
-        }
-        Screen::Thread => {
-            "Everything about this task, oldest first: notes with their replies, decisions with their answers, your messages to chief. tab and shift+tab move the › mark; enter opens the marked note or open ask; f replies to the marked note (else the newest), m marks the thread's notes read, a answers its open asks, c writes to chief about it, T moves the marked note to another task. J/K scroll 3 lines; g and G jump to the top and end; y then a number copies that code block."
-        }
-        Screen::Yolo => {
-            "Choose Cancel or the YOLO change. Enabling asks for a typed y; disabling needs only enter. The restart resumes the same conversation once the session is idle."
-        }
-        Screen::Effort => {
-            "Choose an effort level. The restart resumes the same conversation once the session is idle."
-        }
-        Screen::Agents => {
-            "y changes YOLO, m the model, e the effort: the session restarts on the same conversation once it is idle, and a change waiting for idle shows on its row (x cancels it; it is lost if this panel exits). All active and stopped agent sessions, chief and orchestrator first. Enter or a picks another account profile for the same CLI and resumes the conversation; p changes provider and starts a fresh conversation with an automatic handoff."
-        }
-        Screen::SwitchTools => {
-            "Choose a different provider. Nanduti starts a fresh provider conversation and passes the original task and latest request as handoff context."
-        }
-        Screen::SwitchProfiles => {
-            "Choose another account profile. Nanduti restarts the same CLI and resumes the current conversation."
-        }
-        Screen::Session => {
-            "Answer walks the questions one by one; Review all shows every open decision on one screen; Talk opens the agent in a popup. S changes account profile; p changes provider. y then a number copies that code block."
-        }
-        Screen::All => {
-            "Every open decision of this session. ↑↓ moves the › mark, pgup/pgdn or J/K scroll; enter walks from the marked one, t talks to the agent about picked ones; y then a number copies that code block."
-        }
-        Screen::Walk => {
-            "a-d picks, f writes free text (never an approval), s skips, t talks to the agent, v shows everything, y then a number copies that code block. ← or shift+tab goes back a question, → forward, esc or l lists them all. Answers are recorded only at Send and kept as drafts across restarts, a confirmed Approve or Done only while this panel runs. J/K scroll the question. Approve on a prod ask asks y/N first, and Done on a manual ask asks whether you ran it."
-        }
-        Screen::Jump => {
-            "Every decision of this round: ○ open, ● drafted, – skipped; changed: review means it was amended after you drafted it, so it is asked again before Send. Dimmed ones closed meanwhile. enter opens one on its draft; esc goes back."
-        }
-        Screen::Review => {
-            "Send records the staged answers; n or Send with note adds one note to every answer, delivered once; Cancel keeps them, unsent, an Approve or Done only while the panel runs; Change one or l lists the questions to jump to one; ← goes back to the last."
-        }
-        Screen::Locked => {
-            "This panel runs inside an agent session, so it cannot answer a prod ask; answer it from the cockpit terminal. y then a number copies that code block."
-        }
-        Screen::Note => {
-            "enter marks this note read and goes back; m toggles read or unread; opening it does not mark it. f writes a reply to the sender (as many as you like) and marks it read. T moves it to another task. J/K scroll the text. y then a number copies that code block."
-        }
-        Screen::Delivery => {
-            "Messages between you and the agents that did not arrive, newest first: lost (it never reached the agent), held (still waiting after 5 minutes), refused (turned away when it was sent), unverified (nobody can tell whether it arrived), waits for chief (sent when chief is back). enter shows one in full; r resends it to its recipient, else to the one live session with its name; R sends it to chief instead, at once: one still queued is taken back first, and when that fails it is sent anyway and may arrive twice; when chief has stopped, the message waits for it and B brings chief back; x dismisses it; a shows the closed ones, false drops included. An agent's message to a closed session is forwarded by itself; yours stays, and f forwards it to the receiver the screen names. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
-        }
-        Screen::DeliveryEntry => {
-            "r resends this message to its recipient, else to the one live session with its name; R sends it to chief instead, at once: a message still queued is taken back first and its sender is told; when that fails it is sent anyway and may arrive twice. When chief has stopped, the message waits for it and B brings chief back. r leaves a queued one alone. When the recipient is closed, f forwards it to the receiver the screen names. x dismisses it. J/K scroll."
-        }
-        // ? is a character in the text boxes and "no" on the confirm screens.
-        _ => "",
-    }
-}
-
-/// The last words of a screen's help, unwrapped.
-#[cfg(test)]
-pub(super) fn help_tail(s: Screen) -> &'static str {
-    let t = help_text(s);
-    t.rmatch_indices(' ').nth(2).map_or(t, |(i, _)| &t[i + 1..])
-}
-
-/// The help of a Delivery screen with no open entry to act on.
-pub(super) fn closed_help(s: Screen) -> &'static str {
-    if s == Screen::Delivery {
-        "Messages between you and the agents that did not arrive, newest first. enter shows one in full; a shows or hides the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
-    } else {
-        "This entry is closed: nothing is left to do. J/K scroll."
-    }
-}
-
-/// The help of a Delivery screen whose entry cannot be resent.
-pub(super) fn no_resend_help(s: Screen) -> &'static str {
-    if s == Screen::Delivery {
-        "Messages between you and the agents that did not arrive, newest first. enter shows one in full; x dismisses it; a shows the closed ones, false drops included. A message its sender withdrew or replaced, or that was returned to its sender, closes by itself and is never resent."
-    } else {
-        "x dismisses this message. J/K scroll."
-    }
-}
-
-pub(super) fn help_lines(s: Screen, width: usize) -> Vec<String> {
-    match help_text(s) {
-        t if blank(t) => Vec::new(),
-        t => wrap(t, width, ""),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::line::text_of;
     use crate::md::Md;
-
-    #[test]
-    fn no_help_names_the_command_line_program() {
-        use Screen::*;
-        for s in [
-            List,
-            Agents,
-            Yolo,
-            Model,
-            Effort,
-            SwitchTools,
-            SwitchProfiles,
-            Session,
-            Full,
-            All,
-            Walk,
-            Jump,
-            Review,
-            Locked,
-            Note,
-            Thread,
-            Delivery,
-            DeliveryEntry,
-        ] {
-            for help in [help_text(s), closed_help(s), no_resend_help(s)] {
-                assert!(!help.contains("agent-manager"), "{s:?}: {help}");
-            }
-        }
-    }
 
     #[test]
     fn a_tight_walk_gives_up_the_banners_later_rows_not_its_first() {
@@ -868,7 +730,6 @@ mod tests {
                 height,
                 items: 7,
                 footer: 1,
-                help: 0,
             };
             let f = fit_walk(&d, &Brief::default(), &banner, "", &room, &md);
             let top: Vec<String> = f.top.iter().map(text_of).collect();
@@ -964,7 +825,6 @@ mod tests {
                 height,
                 items: 7,
                 footer: 2,
-                help: 0,
             };
             let f = fit_walk(&d, &b, &[], "", &room, &md);
             let texts = |ls: &[L]| ls.iter().map(text_of).collect::<Vec<String>>();

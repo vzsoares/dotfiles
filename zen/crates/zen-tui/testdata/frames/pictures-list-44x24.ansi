@@ -50,29 +50,29 @@
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit[0m
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
-[0;2m↑ 12 more[0m                                   [0m
-[0;1;38;5;5m› [0;1;38;5;75mnote[0;1;38;5;5m Nightly report is ready · chief · 5h[0m [0m
-[0;2mFailed deliveries, one thread per task (prod[0m
-[0;2mfirst) holding its asks and notes, notes[0m    [0m
-[0;2mwithout a task, then held answers, most[0m     [0m
-[0;2murgent first. S opens every agent session,[0m  [0m
-[0;2mincluding roles without an open ask. enter[0m  [0m
-[0;2mopens the row under the cursor (a thread[0m    [0m
-[0;2mopens its timeline), z or →← folds a thread,[0m
-[0;2ma answers a session's asks (on a header[0m     [0m
-[0;2moffering it, that thread's), f replies to a[0m [0m
-[0;2mnote, m marks a note read or unread (a[0m      [0m
-[0;2mthread: all its notes read), M marks them[0m   [0m
-[0;2mall read, T moves a note to another task, r[0m [0m
-[0;2mretries a failed delivery, c writes to chief[0m
-[0;2m(about the thread under the cursor). R on an[0m
-[0;2manswer or reply that failed or waits sends[0m  [0m
-[0;2mit to chief instead; on the messages waiting[0m
-[0;2mfor chief it sends them now. When chief has[0m [0m
-[0;2mstopped and something waits for it, B brings[0m
-[0;2mchief back (so does enter on its waiting[0m    [0m
-[0;2mmessages) and what waits is then sent.[0m      [0m
-[0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq[0m quit    [0m
+[0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
+[0;38;5;1m [0m┌─[0;1m keys [0m─────────────────────────────────┐ [0m
+[0m │ What waits for you, most urgent first. │ [0m
+[0;38;5;3mT[0m│                                        │ [0m
+[0;38;5;1m [0m│ [0;38;5;3mMove and open[0m                          │[0;38;5;1m…[0m
+[0m │ [0;1m↑↓ j k[0m   move the › mark               │…[0m
+[0m │ [0;1mg G[0m      top and bottom                │…[0m
+[0m │ [0;1mJ K[0m      scroll                        │2[0m
+[0;1m [0m│ [0;1menter[0m    open the row under the cursor │[0;1m1[0m
+[0m │          (a thread opens its           │ [0m
+[0;38;5;3mN[0m│          timeline); on the messages    │ [0m
+[0;1m [0m│          waiting for a stopped chief,  │[0;1m2[0m
+[0;1;38;5;5m›[0m│          bring chief back              │ [0m
+[0m │ [0;1mz → ←[0m    fold a thread                 │ [0m
+[0m │ [0;1mo[0m        on a thread's row, open its   │ [0m
+[0m │          timeline                      │ [0m
+[0m │ [0;1mpgup ^u[0m  half a page up                │ [0m
+[0m │ [0;1mpgdn ^d[0m  half a page down              │ [0m
+[0m │ [0;1mq esc[0m    back, or quit                 │ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 34 more [0m─┘ [0m
+[0m                                            [0m
+[0m                                            [0m
+[0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit[0m
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m  Inbox · 7 decisions · 2 notes[0m             [0m
@@ -126,25 +126,25 @@
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1;38;5;75mnote[0m [0;38;5;3mchief · 5h[0m [0;2m✓ read[0m                      [0m
-[0mNightly report is ready                     [0m
-[0m                                            [0m
-[0mAll green.                                  [0m
-[0;2menter marks this note read and goes back; m[0m [0m
-[0;2mtoggles read or unread; opening it does not[0m [0m
-[0;2mmark it. f writes a reply to the sender (as[0m [0m
-[0;2mmany as you like) and marks it read. T moves[0m
-[0;2mit to another task. J/K scroll the text. y[0m  [0m
-[0;2mthen a number copies that code block.[0m       [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
-[0m                                            [0m
+[0mN┌─[0;1m keys [0m─────────────────────────────────┐ [0m
+[0m │ One note from an agent.                │ [0m
+[0mA│                                        │ [0m
+[0m │ [0;1menter[0m       mark it read and go back   │ [0m
+[0m │ [0;1mm[0m           toggle read or unread;     │ [0m
+[0m │             opening it does not mark   │ [0m
+[0m │             it                         │ [0m
+[0m │ [0;1mf[0m           reply to the sender (as    │ [0m
+[0m │             many as you like) and mark │ [0m
+[0m │             it read                    │ [0m
+[0m │ [0;1mT[0m           move it to another task    │ [0m
+[0m │ [0;1m↑↓ j k J K[0m  scroll the text            │ [0m
+[0m │ [0;1my[0m           then a number copies that  │ [0m
+[0m │             code block                 │ [0m
+[0m │ [0;1mpgup ^u[0m     half a page up             │ [0m
+[0m │ [0;1mpgdn ^d[0m     half a page down           │ [0m
+[0m │ [0;1mg G[0m         top and bottom             │ [0m
+[0m │ [0;1mesc q[0m       back                       │ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m─────[0;2m ↓ 2 more [0m─┘ [0m
 [0m                                            [0m
 [0;1m↑↓[0;2m · [0;1menter[0m read · back[0;2m · [0;1mm[0m mark[0;2m · [0;1mf[0m reply   [0m
 [0;1mT[0m refile[0;2m · [0;1my[0m copy[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m

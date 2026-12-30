@@ -828,12 +828,10 @@ impl App {
         }
         keys.push((("S", "agents"), 4));
         keys.push((("?", "help"), 5));
-        // With the help up, esc closes it.
-        keys.push(match (self.inbox_open, self.show_help) {
-            (true, false) => (("q/esc", "back"), 3),
-            (false, false) => (("q/esc", "quit"), 3),
-            (true, true) => (("q", "back"), 3),
-            (false, true) => (("q", "quit"), 3),
+        keys.push(if self.inbox_open {
+            (("q/esc", "back"), 3)
+        } else {
+            (("q/esc", "quit"), 3)
         });
         keys
     }

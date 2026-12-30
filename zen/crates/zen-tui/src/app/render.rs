@@ -123,6 +123,10 @@ impl App {
             out.extend(lines(wrap_rest(&text, self.w, "", "  "), CURSOR));
         }
         out.truncate(self.h);
+        if self.busy.is_empty() {
+            self.draw_help(&mut out);
+        }
+        out.truncate(self.h);
         out.into_iter()
             .map(|l| crate::line::clip_line(l, self.w))
             .collect()
@@ -555,12 +559,7 @@ impl App {
             let ago = age(&self.snap.last_closed, self.now());
             msg.push(line(format!("last item closed {ago} ago"), FAINT));
         }
-        let help = if self.show_help {
-            self.help_for(Screen::List).len()
-        } else {
-            0
-        };
-        let taken = used + self.foot_rows(Screen::List) + help + msg.len();
+        let taken = used + self.foot_rows(Screen::List) + msg.len();
         let mut out = vec![L::default(); self.rows().saturating_sub(taken) / 2];
         out.extend(msg.into_iter().map(|l| {
             let pad = self.w.saturating_sub(l.width()) / 2;
@@ -644,15 +643,10 @@ impl App {
             &self.md,
             |d| self.tag_lines(d, self.w),
         ));
-        let help = if self.show_help {
-            self.help_for(Screen::Session).len()
-        } else {
-            0
-        };
         let taken = self.foot_rows(Screen::Session) + top.len();
         let n = menu_rows(
             SESSION_MENU.len(),
-            body.len() + help,
+            body.len(),
             self.rows().saturating_sub(taken),
         );
         Frame {
@@ -764,11 +758,6 @@ impl App {
             height: self.rows(),
             items: options.len(),
             footer: self.foot_rows(s),
-            help: if self.show_help {
-                self.help_for(s).len()
-            } else {
-                0
-            },
         };
         let banner = [self.tag_lines(d, self.w), self.round_banner()].concat();
         let f = fit_walk(d, &self.brief(d), &banner, &self.notice(d), &room, &self.md);
@@ -785,7 +774,7 @@ impl App {
                 menu(&options, at, f.menu, self.w)
             },
             cur: None,
-            help: f.help,
+            help: true,
             ..Frame::default()
         }
     }
@@ -859,10 +848,7 @@ impl App {
             short.extend(lines(wrap_rest(&text, self.w, "", "    "), PLAIN));
         }
         let mut body = self.banner();
-        let mut taken = self.foot_rows(Screen::Review) + body.len();
-        if self.show_help {
-            taken += self.help_for(Screen::Review).len();
-        }
+        let taken = self.foot_rows(Screen::Review) + body.len();
         let room = self.rows().saturating_sub(taken);
         // Each question whole when a menu row fits under them, else one row each.
         let text = if full.len() < room { full } else { short };

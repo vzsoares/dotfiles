@@ -31,33 +31,33 @@
 === ?
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m
-[0;2mFailed deliveries, one thread per task (prod first) holding its asks and notes, notes[0m       [0m
-[0;2mwithout a task, then held answers, most urgent first. S opens every agent session, including[0m
-[0;2mroles without an open ask. enter opens the row under the cursor (a thread opens its[0m         [0m
-[0;2mtimeline), z or →← folds a thread, a answers a session's asks (on a header offering it, that[0m
-[0;2mthread's), f replies to a note, m marks a note read or unread (a thread: all its notes[0m      [0m
-[0;2mread), M marks them all read, T moves a note to another task, r retries a failed delivery, c[0m
-[0;2mwrites to chief (about the thread under the cursor). R on an answer or reply that failed or[0m [0m
-[0;2mwaits sends it to chief instead; on the messages waiting for chief it sends them now. When[0m  [0m
-[0;2mchief has stopped and something waits for it, B brings chief back (so does enter on its[0m     [0m
-[0;2mwaiting messages) and what waits is then sent.[0m                                              [0m
+[0m                                                                                            [0m
+[0m         ┌─[0;1m keys [0m────────────────────────────────────────────────────────────────┐          [0m
+[0m         │ What waits for you, most urgent first.                                │          [0m
+[0m         │                                                                       │          [0m
+[0m         │ [0;38;5;3mMove and open[0m                                                         │          [0m
+[0m         │ [0;1m↑↓ j k[0m   move the › mark                                              │          [0m
+[0m         │ [0;1mg G[0m      top and bottom                                               │          [0m
+[0m         │ [0;1mJ K[0m      scroll                                                       │          [0m
+[0m         │ [0;1menter[0m    open the row under the cursor (a thread opens its timeline); │          [0m
+[0m         │          on the messages waiting for a stopped chief, bring chief     │          [0m
+[0m         │          back                                                         │          [0m
+[0m         │ [0;1mz → ←[0m    fold a thread                                                │          [0m
+[0m         │ [0;1mo[0m        on a thread's row, open its timeline                         │          [0m
+[0m         │ [0;1mpgup ^u[0m  half a page up                                               │          [0m
+[0m         │ [0;1mpgdn ^d[0m  half a page down                                             │          [0m
+[0m         │ [0;1mq esc[0m    back, or quit                                                │          [0m
+[0m         │                                                                       │          [0m
+[0m         │ [0;38;5;3mAnswer and write[0m                                                      │          [0m
+[0m         │ [0;1ma[0m        answer a session's asks (on a header offering it, that       │          [0m
+[0m         │          thread's)                                                    │          [0m
+[0m         │ [0;1mf[0m        reply to a note                                              │          [0m
+[0m         │ [0;1mc[0m        write to chief (about the thread under the cursor)           │          [0m
+[0m         │ [0;1mm[0m        mark a note read or unread (a thread: all its notes read)    │          [0m
+[0m         └─[0;1m esc close · ↑↓ scroll [0m───────────────────────────────────[0;2m ↓ 16 more [0m─┘          [0m
 [0m                                                                                            [0m
 [0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0m                                                                                            [0m
-[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq[0m quit                                           [0m
+[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mS[0m agents[0;2m · [0;1m?[0m help[0;2m · [0;1mq/esc[0m quit                                       [0m
 === ?
 [0;1mcockpit · all clear[0m                                                                [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m                                                                         [0m

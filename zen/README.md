@@ -213,8 +213,7 @@ terminals. Model and effort need no guard.
   out. With vim keys these are escs from normal mode. A box whose question closed or note was deleted stays and says so. q and
   ctrl+c ask once while something typed is unsent; q and esc on the list also
   ask once while confirmed picks are not sent.
-- **Review all and help.** `o` there opens only the marked question's pictures.
-  `?` on a question too tall for the pane scrolls to the help.
+- **Review all.** `o` there opens only the marked question's pictures.
 - **Changed while open.** A question amended under the cursor marks no row until
   an arrow or a letter picks, so Enter cannot take a text nobody saw.
 - **Unasked screens.** A question or review that a refresh puts on screen (not a
@@ -252,11 +251,13 @@ terminals. Model and effort need no guard.
   not break at hyphens.
 
 - **Picks and replies.** The cursor starts on the recommended option, else the first; review
-  warns before an answer is held; `esc` closes the help first; leaving a reply
+  warns before an answer is held; leaving a reply
   opened with `f` returns to its row; after a send the `sent` line stays, and the
   panel moves on only once that session has nothing open; note ids, agents' tmux
-  names and environment variable names are not shown; `?` on any screen scrolls
-  to its help; "drafted" leaves out skips; the send-with-note prompt counts held
+  names and environment variable names are not shown; `?` opens a box of the
+  screen's keys over it, 80% of the pane each way (wider on a narrow pane), which
+  only `q`, `esc`, `?` (close) and arrows, `j` `k`, space, pgup, pgdn (scroll)
+  act on; "drafted" leaves out skips; the send-with-note prompt counts held
   answers; a locked Approve or Done says why.
 
 ### Writing for the cockpit
@@ -515,7 +516,7 @@ A message for a session that is down is kept and sent when the session is back:
   `(written 3h ago, queued while chief was down) …` when chief being down kept
   the chat waiting, `(written 3h ago) …` when it only queued behind another chat
   (a reply: `…: (written 3h ago)`).
-- The list shows a `Waiting` group and the header `◷ <name> is down · n queued`;
+- The list shows a `Waiting` group and the header `◷ <name> has stopped · n queued`;
   after 15 minutes the header turns red and one banner is posted per outage.
 
 ### Delivery

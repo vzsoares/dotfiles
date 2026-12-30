@@ -19,6 +19,7 @@ mod closing;
 mod editor;
 mod faults;
 mod gaps;
+mod help;
 mod late;
 mod leads;
 mod lost;

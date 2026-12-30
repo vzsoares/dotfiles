@@ -76,25 +76,25 @@
 === ?
 [0;1mcockpit · 2 prod[0m                   [0;2mquota n/a[0m
 [0;1m#843 Phone cockpit se…[0m  [0;1m1 unread · 4 entries[0m
-[0;2m  Reach the cockpit from the phone over SSH.[0m
-[0;2m↑ 20 more[0m                                   [0m
-[0m  log in.                                   [0m
-[0m                                            [0m
-[0m  [0;2m✉ you → chief · 2h · delivered[0m            [0m
-[0m  How far is it?                            [0m
-[0;2mEverything about this task, oldest first:[0m   [0m
-[0;2mnotes with their replies, decisions with[0m    [0m
-[0;2mtheir answers, your messages to chief. tab[0m  [0m
-[0;2mand shift+tab move the › mark; enter opens[0m  [0m
-[0;2mthe marked note or open ask; f replies to[0m   [0m
-[0;2mthe marked note (else the newest), m marks[0m  [0m
-[0;2mthe thread's notes read, a answers its open[0m [0m
-[0;2masks, c writes to chief about it, T moves[0m   [0m
-[0;2mthe marked note to another task. J/K scroll[0m [0m
-[0;2m3 lines; g and G jump to the top and end; y[0m [0m
-[0;2mthen a number copies that code block.[0m       [0m
-[0;2mo opens this item's pictures in the browser.[0m
-[0;1m↑↓[0;2m · [0;1mtab[0m next[0;2m · [0;1menter[0m open[0;2m · [0;1mf[0m reply        [0m
+[0;2m [0m┌─[0;1m keys [0m─────────────────────────────────┐[0;2m.[0m
+[0;2m↑[0m│ Everything about this task, oldest     │ [0m
+[0m │ first: notes with their replies,       │ [0m
+[0m │ decisions with their answers, your     │ [0m
+[0m │ messages to chief.                     │ [0m
+[0;1;38;5;5m›[0m│                                        │ [0m
+[0;1m [0m│ [0;38;5;3mMove and open[0m                          │ [0m
+[0m │ [0;1mtab shift+tab[0m  move the › mark         │ [0m
+[0m │ [0;1m↑↓ j k[0m         scroll                  │ [0m
+[0m │ [0;1mJ K[0m            scroll 3 lines          │ [0m
+[0m │ [0;1mg G[0m            jump to the top and end │ [0m
+[0m │ [0;1menter[0m          open the marked note or │ [0m
+[0m │                open ask                │ [0m
+[0m │ [0;1mpgup ^u[0m        half a page up          │ [0m
+[0m │ [0;1mpgdn ^d[0m        half a page down        │ [0m
+[0m │ [0;1mesc q[0m          back                    │ [0m
+[0m │ [0;1mo[0m              open this item's        │ [0m
+[0m │                pictures in the browser │ [0m
+[0;1m↑[0m└─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 14 more [0m─┘ [0m
 [0;1ma[0m answer[0;2m · [0;1mm[0m read[0;2m · [0;1mesc[0m back[0;2m · [0;1m?[0m help       [0m
 [0;1mo[0m pictures[0;2m · [0;1m^u/^d J/K[0m scroll               [0m
 [0;1mg/G[0m top/bottom                              [0m

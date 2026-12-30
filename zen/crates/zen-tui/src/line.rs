@@ -101,6 +101,37 @@ pub fn under(mut l: L, st: Style) -> L {
     l
 }
 
+/// `over`, `w` cells wide, in place of the cells of `under` from `x` on.
+pub fn overlay(under: L, over: L, x: usize, w: usize) -> L {
+    let mut out: Vec<Span<'static>> = Vec::new();
+    let mut after: Vec<Span<'static>> = Vec::new();
+    let (mut at, mut left) = (0, 0);
+    for s in under.spans {
+        let st = under.style.patch(s.style);
+        let (mut before, mut rest) = (String::new(), String::new());
+        for g in s.content.graphemes(true) {
+            let end = at + cells(g);
+            if end <= x {
+                before += g;
+                left = end;
+            } else if at >= x + w {
+                rest += g;
+            } else if end > x + w {
+                // A wide character cut by the right edge leaves blanks.
+                rest += &" ".repeat(end - (x + w));
+            }
+            at = end;
+        }
+        out.push(Span::styled(before, st));
+        after.push(Span::styled(rest, st));
+    }
+    out.push(Span::raw(" ".repeat(x.saturating_sub(left))));
+    out.extend(over.spans);
+    out.extend(after);
+    out.retain(|s| !s.content.is_empty());
+    Line::from(out)
+}
+
 /// `pre` before `l`.
 pub fn prefixed(pre: impl Into<String>, st: Style, mut l: L) -> L {
     let pre = pre.into();

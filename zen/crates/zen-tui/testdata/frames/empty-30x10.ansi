@@ -10,16 +10,16 @@
 [0m                              [0m
 [0;1menter[0m open[0;2m · [0;1mc[0m chief          [0m
 === ?
-[0;1mcockpit · all clear[0m  [0;2mquota n/a[0m
-[0;2m↑ 1 more[0m                      [0m
-[0;2mFailed deliveries, one thread[0m [0m
-[0;2mper task (prod first) holding[0m [0m
-[0;2mits asks and notes, notes[0m     [0m
-[0;2mwithout a task, then held[0m     [0m
-[0;2manswers, most urgent first. S[0m [0m
-[0;2mopens every agent session,[0m    [0m
-[0;2m↓ 24 more[0m                     [0m
-[0;1menter[0m open[0;2m · [0;1mc[0m chief[0;2m · [0;1mq[0m quit [0m
+[0;1mc[0m┌─[0;1m keys [0m───────────────────┐[0;2ma[0m
+[0;1;38;5;5m›[0m│ What waits for you, most │ [0m
+[0m │ urgent first.            │ [0m
+[0m │                          │ [0m
+[0m │ [0;38;5;3mMove and open[0m            │ [0m
+[0m │ [0;1m↑↓ j k[0m                   │ [0m
+[0m │   move the › mark        │ [0m
+[0m │ [0;1mg G[0m                      │ [0m
+[0m │   top and bottom         │ [0m
+[0;1me[0m└─[0;1m esc close · ↑↓ scroll [0m──┘ [0m
 === ?
 [0;1mcockpit · all clear[0m  [0;2mquota n/a[0m
 [0;1;38;5;5m› Inbox · all clear[0m           [0m

@@ -69,7 +69,7 @@ delivery.
    then the questions in ID order.
 4. **answer** — Answer walks the open questions one screen each: `a`-`d` pick, `f`
    free text (a textarea, `ctrl+d` sends, `esc` keeps the text as a draft), `s` skip, `t` talk, `v` view full, `esc`
-   the session's decision list; `?` toggles help and the footer always lists the screen's keys. Answers are
+   the session's decision list; `?` opens the screen's keys in a centred box (`q`, `esc` or `?` close it; arrows, `j` `k`, space, pgup and pgdn scroll it; the screen under it does not move) and the footer lists the screen's keys. Answers are
    staged with the decision's `rev` and kept as drafts (see Drafts under Panel); a
    review screen offers Send / Send with note (`n`: one note for the batch, stored on every answer, printed once after the answers in the delivered message; empty = plain send, esc back) / Change one / Cancel. A non-empty note sends now, ahead of open asks in the task, and closes the asks skipped in that walk as `answer_kind note` (held, stored and retried like an answer, rendered `closed by your note (no option picked)`); answers and closures go out in one message, and `Left open: <ids>` lists only the open non-prod asks that remain (skipped `--manual` asks, asks never staged). `--prod` and `--manual` asks never close by a note, and a skipped ask amended since staging stays open and is asked again (#1109, #1132). The open session updates live: an amended question shows
    its new text, a staged answer to it goes stale and is asked again before the
@@ -139,7 +139,7 @@ delivery.
 - **Cockpit layout (#785).** Every screen has a header row on top and its key footer
   pinned to the last rows. The header is `cockpit · » <busy text> ⠋` while busy,
   `cockpit · ✕ delivery failed · name · r retry` on a failed delivery,
-  `cockpit · ◷ name is down · n queued · sends when back` while something waits, the chief
+  `cockpit · ◷ name has stopped · n queued · sends when back` while something waits, the chief
   message status, else counts: `cockpit · n open · k prod · ✉ u unread · h held`
   (`all clear` when none). The list shows labelled groups, most urgent first:
   `Failed delivery` (retry rows with the reason), `Waiting · sent when the session is
@@ -554,7 +554,7 @@ the target is back, instead of failing for a manual retry.
   and an agent-manager that cannot list sessions.
 - **An exited agent (#1444)** is down too: its window is open and the list says running,
   but nanduti refuses the send (`is not running (its agent has exited)`, `is not running;
-  revive it with`). The item waits as `<name>'s agent has exited`. Every pass asks again
+  revive it with`). The item waits as `<name>'s agent has exited`, which the panel reads out as `<name> has stopped`. Every pass asks again
   without a Delivery entry, a flash, a pace slot, a backoff or a give-up. `whether … is
   running is not known` is a transient refusal, retried as before.
 - **`B` brings chief back.** It runs `agent-manager revive` for the one session named
@@ -587,10 +587,10 @@ the target is back, instead of failing for a manual retry.
 - **Panel.** The `Waiting` group has one row per target and kind: `waiting <name>: n
   answer(s) · <reason> · <age>`, `waiting reply n12 to <name> · …`, `waiting chief: n
   message(s) · …` (age of the oldest); `enter` or `r` retries it now. The header shows
-  `◷ <name> is down · n queued · sends when back` (`B brings chief back` for a chief that
+  `◷ <name> has stopped · n queued · sends when back` (`B brings chief back` for a chief that
   stopped; `<name> +k` for more targets) below
   a failed delivery; once the oldest item is 15 minutes old it turns red, `✕ <name>
-  down <age> · n queued · r retry`, and one banner per target per outage is posted
+  stopped <age> · n queued · r retry`, and one banner per target per outage is posted
   (`zen-inbox · <name> still down`), none from an SSH panel. Queueing never rings. A
   pass that delivers flashes `sent to <name>: n answers`.
 - **CLI.** `answer`/`resolve`/`withdraw`/`retry` print `waiting: <reason>; the panel

@@ -5,6 +5,7 @@ mod agents;
 mod chief;
 mod delivery;
 mod edit;
+mod help;
 mod kept;
 mod layout;
 mod list;
@@ -473,8 +474,8 @@ pub(crate) struct App {
     h: usize,
     scr: Screen,
     show_help: bool,
-    /// The offset to go back to when the help closes.
-    help_from: usize,
+    /// The first row the help box shows.
+    help_scroll: usize,
     busy: String,
     spin: usize,
 
@@ -759,7 +760,7 @@ impl App {
             h: 0,
             scr: Screen::List,
             show_help: false,
-            help_from: 0,
+            help_scroll: 0,
             busy: String::new(),
             spin: 0,
             snap: Snapshot::default(),
@@ -1532,6 +1533,8 @@ impl App {
         self.note_appeared(before);
         self.quit_once_done();
         if self.scr != scr {
+            // A box over another screen than it was asked on would be wrong.
+            self.show_help = false;
             self.paste_moved();
             self.open_box();
             self.scroll = match (scr, self.scr) {
@@ -1686,11 +1689,13 @@ impl App {
                 self.thread_resized();
             }
             Event::Mouse(m) if self.busy.is_empty() => match m.kind {
+                MouseEventKind::ScrollUp if self.show_help => self.scroll_help(-3),
+                MouseEventKind::ScrollDown if self.show_help => self.scroll_help(3),
                 MouseEventKind::ScrollUp => self.scroll_by(-3),
                 MouseEventKind::ScrollDown => self.scroll_by(3),
                 _ => {}
             },
-            Event::Paste(text) => self.on_paste(&text),
+            Event::Paste(text) if !self.show_help => self.on_paste(&text),
             Event::Key(k) if k.kind != KeyEventKind::Release => self.on_key(k),
             _ => {}
         }
@@ -1763,6 +1768,10 @@ impl App {
         if !self.busy.is_empty() {
             return;
         }
+        if self.show_help {
+            self.key_help(&name);
+            return;
+        }
         if early {
             self.copied = format!("press {name} again");
             return;
@@ -1771,6 +1780,16 @@ impl App {
             Screen::Confirm => return self.key_confirm(&name),
             Screen::YoloConfirm => return self.key_yolo_confirm(&name),
             _ => {}
+        }
+        // Opened before anything is cleared, so the screen under it stays put.
+        if name == "?"
+            && self.ran_ask.is_none()
+            && !self.yank
+            && self.text_box().is_none()
+            && self.has_help()
+        {
+            (self.show_help, self.help_scroll) = (true, 0);
+            return;
         }
         self.copied.clear();
         if self.key_yank(&name) {
@@ -1799,10 +1818,6 @@ impl App {
             }
             return;
         }
-        if name == "esc" && self.help_open() {
-            self.toggle_help();
-            return;
-        }
         if name == "o" && self.key_open() {
             return;
         }
@@ -1825,40 +1840,8 @@ impl App {
             "down" | "j" if self.wraps() && self.cursor >= last => self.cursor = 0,
             "up" | "k" => self.cursor = self.cursor.saturating_sub(1),
             "down" | "j" => self.cursor = (self.cursor + 1).min(last),
-            "?" => self.toggle_help(),
             k => self.key_screen(k),
         }
-    }
-
-    /// A thread and a session end their long body with the help: go to it.
-    /// Opening the help scrolls to it and closing it scrolls back, on every
-    /// screen that has one.
-    fn toggle_help(&mut self) {
-        let opening = !self.show_help;
-        self.show_help = true;
-        let f = self.frame();
-        let has = f.help && !self.help_for(f.s.unwrap_or(self.scr)).is_empty();
-        self.show_help = opening;
-        if !has {
-            return;
-        }
-        if opening {
-            self.help_from = self.scroll;
-            self.scroll = self.body_rows;
-        } else {
-            self.scroll = self.help_from;
-        }
-        self.thread.follow = false;
-        self.thread.moved = true;
-    }
-
-    /// Whether the ? help is on screen: the flag outlives screens without help.
-    fn help_open(&self) -> bool {
-        if !self.show_help {
-            return false;
-        }
-        let f = self.frame();
-        f.help && !self.help_for(f.s.unwrap_or(self.scr)).is_empty()
     }
 
     fn key_screen(&mut self, k: &str) {
