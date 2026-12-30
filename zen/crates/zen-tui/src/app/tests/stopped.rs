@@ -590,3 +590,63 @@ fn a_late_enter_after_send_does_not_bring_chief_back() {
     let w = d.fake.w();
     assert!(w.revives.is_empty() && w.chiefs.is_empty());
 }
+
+#[test]
+fn every_screen_says_what_to_press_to_bring_chief_back() {
+    if !pinned("stopped::every_screen_says_what_to_press_to_bring_chief_back") {
+        return;
+    }
+    const ESC: &str = "esc, then B brings chief back";
+    const LIST: &str = "B on the list brings chief back";
+    for w in [50, 80, 120] {
+        for (name, keys, says) in [
+            ("list", &[][..], "B brings chief back"),
+            ("session", &["@#7 ", "enter"][..], ESC),
+            ("walk", &["@#7 ", "enter", "enter"][..], LIST),
+            ("full", &["@#7 ", "enter", "enter", "v"][..], LIST),
+            ("agents", &["S"][..], ESC),
+            ("box", &["c"][..], ESC),
+        ] {
+            let mut d = waits_as(&format!("press-{name}-{w}"), "chat");
+            d.sql_all(&format!(
+                "INSERT INTO decisions (id, task, seq, gate, session_id, session_name, question, \
+                 status, created_at, updated_at, rev) VALUES ('7.1', '7', 1, 0, 's1', 'spec-s1', \
+                 'Go?', 'open', '{NOW}', '{NOW}', 1); \
+                 INSERT INTO decision_options (decision_id, letter, text) VALUES ('7.1', 'a', 'Yes')"
+            ));
+            d.resize(w, 24);
+            for k in keys {
+                match k.strip_prefix('@') {
+                    Some(row) => d.focus_on(row),
+                    None => d.key(k),
+                }
+            }
+            let top = d.view().lines().next().unwrap_or_default().to_owned();
+            assert!(top.contains(says), "{name} {w}: {top}");
+            // "leave the box" is too long to share 50 columns.
+            let word = if w == 50 {
+                "chief stopped"
+            } else {
+                "chief has stopped"
+            };
+            let short = top.contains(word) || (w == 50 && top.contains("chief has stopped"));
+            assert!(short, "{name} {w}: {top}");
+            d.hides("sends when back");
+            // No chief at all: nothing about B where B is not.
+            if name != "list" {
+                d.fake.w().sessions.retain(|s| field(s, "id") != "c1");
+                d.send(Msg::SessionsChanged);
+                d.hides("brings chief back");
+            }
+        }
+    }
+    let mut d = waits_as("starting", "chat");
+    // Taken as started, and the message still waits.
+    d.fake.w().revive_error = "session c1 is still running".into();
+    d.key("B");
+    d.pass(16);
+    d.shows("chief is starting · 1 queued");
+    d.hides("B brings chief back");
+    d.pass(120);
+    d.shows("B brings chief back");
+}

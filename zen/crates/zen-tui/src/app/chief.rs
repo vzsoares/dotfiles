@@ -20,6 +20,8 @@ use crate::view::{LOST, Now, plural};
 
 pub(super) const HINT: &str = "message to chief";
 pub(super) const BRING_BACK: &str = "B brings chief back";
+/// Seconds the header says chief is starting before it offers B again.
+const STARTING: i64 = 60;
 /// Shown when agent-manager cannot report the message.
 const UNKNOWN: &str = "sent";
 /// The statuses that end a message's life.
@@ -480,9 +482,16 @@ impl App {
         }
     }
 
+    /// Whether chief was started a moment ago and may still be coming up.
+    pub(super) fn chief_starting(&self) -> bool {
+        let at = self.chief_started;
+        at.is_some() && since(at, self.now()) < STARTING
+    }
+
     pub(super) fn on_chief_back(&mut self, done: Result<String, String>) {
         self.busy.clear();
         let ok = done.is_ok();
+        self.chief_started = ok.then(|| self.now());
         self.say_of_chief(done.unwrap_or_else(|why| why), ok);
         if ok {
             self.run_pass();

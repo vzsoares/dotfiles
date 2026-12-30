@@ -22,6 +22,7 @@ use crate::line::{
 };
 use crate::textbox::TextBox;
 use crate::view::{self, Brief, chat_status, heading, plural};
+use zen_inbox::am;
 
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const RESTART: &str =
@@ -179,8 +180,13 @@ impl App {
             }
             return (named(format!("✕ delivery failed · {who} · r retry")), FAIL);
         }
-        if let Some((text, st)) = self.waiting_header() {
-            return (named(text), st);
+        if let Some((mut forms, st)) = self.waiting_header() {
+            // The first that fits beside a limit warning; the last says what to press.
+            let warn = self.quota.warn_width(self.now());
+            let room = self.w.saturating_sub(if warn > 0 { warn + 2 } else { 0 });
+            let at = forms.iter().position(|f| cells(f) <= room);
+            let text = forms.swap_remove(at.unwrap_or(forms.len() - 1));
+            return (clip(&text, self.w), st);
         }
         if let Some(c) = &self.chief {
             let text = format!("✉ chief · message {} {}", c.id, chat_status(&c.status));
@@ -207,12 +213,14 @@ impl App {
     }
 
     /// The first target that is down, how many more there are and how much is
-    /// queued; red once the oldest item waited long.
-    fn waiting_header(&self) -> Option<(String, Style)> {
+    /// queued, longest form first; red once the oldest item waited long.
+    fn waiting_header(&self) -> Option<(Vec<String>, Style)> {
         let rows = self.wait_rows();
         let first = rows.first()?;
+        let named = |s: String| vec![format!("cockpit · {s}")];
         if rows.iter().all(|r| r.behind) {
-            return Some((format!("◷ {} · {} held", first.reason, first.n), BOLD));
+            let text = format!("◷ {} · {} held", first.reason, first.n);
+            return Some((named(text), BOLD));
         }
         let mut names: Vec<&str> = rows.iter().map(|r| &*r.name).collect();
         let mut seen = std::collections::HashSet::new();
@@ -223,28 +231,61 @@ impl App {
         }
         let queued: usize = rows.iter().map(|r| r.n).sum();
         let oldest = rows.iter().map(|r| &*r.oldest).min().unwrap_or_default();
-        let here = matches!(
+        let long = self.waited_long(oldest);
+        let st = if long { FAIL } else { BANNER };
+        let what = if long {
+            let ago = age(oldest, self.now());
+            format!("✕ {who} stopped {ago}")
+        } else {
+            format!("◷ {who} has stopped")
+        };
+        let stopped = self.chief_stopped();
+        if stopped && self.chief_starting() {
+            let text = format!("◷ {} is starting · {queued} queued", am::CHIEF_NAME);
+            return Some((named(text), BANNER));
+        }
+        let Some(press) = stopped.then(|| self.how_to_bring_back()).flatten() else {
+            let tail = if long { "r retry" } else { "sends when back" };
+            return Some((named(format!("{what} · {queued} queued · {tail}")), st));
+        };
+        let forms = vec![
+            format!("cockpit · {what} · {queued} queued · {press}"),
+            format!("cockpit · {what} · {press}"),
+            format!("{} · {press}", what.trim_start_matches(['◷', '✕', ' '])),
+            format!("{who} stopped · {press}"),
+            press,
+        ];
+        Some((forms, st))
+    }
+
+    /// What to press from this screen so B starts chief; None where there is
+    /// no chief to start and B is not on the screen.
+    fn how_to_bring_back(&self) -> Option<String> {
+        if matches!(
             self.scr,
             Screen::List | Screen::Delivery | Screen::DeliveryEntry | Screen::Thread | Screen::Note
+        ) {
+            return Some(BRING_BACK.into());
+        }
+        let chief = |s: &zen_am::Session| {
+            zen_am::field(s, "name") == am::CHIEF_NAME && (am::live(Some(s)) || am::down(Some(s)))
+        };
+        if !self.sessions.iter().flatten().any(chief) {
+            return None;
+        }
+        // Where one esc leads to a screen with B.
+        let esc = matches!(
+            self.scr,
+            Screen::Session | Screen::Agents | Screen::Chief | Screen::Reply | Screen::Refile
         );
-        let back = here && self.chief_stopped();
-        Some(if self.waited_long(oldest) {
-            let ago = age(oldest, self.now());
-            (
-                format!(
-                    "✕ {who} stopped {ago} · {queued} queued · {}",
-                    if back { BRING_BACK } else { "r retry" }
-                ),
-                FAIL,
-            )
-        } else {
-            (
-                format!(
-                    "◷ {who} has stopped · {queued} queued · {}",
-                    if back { BRING_BACK } else { "sends when back" }
-                ),
-                BANNER,
-            )
+        let typing = self
+            .shown_box()
+            .and_then(TextBox::mode)
+            .is_some_and(|m| m != nanduti_vim::Mode::Normal);
+        Some(match (esc, typing) {
+            (true, true) => format!("leave the box, then {BRING_BACK}"),
+            (true, false) => format!("esc, then {BRING_BACK}"),
+            (false, _) => format!("B on the list brings {} back", am::CHIEF_NAME),
         })
     }
 

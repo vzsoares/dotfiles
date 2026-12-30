@@ -515,6 +515,8 @@ pub(crate) struct App {
     /// The key that closed the help box ("" when the screen under it did), and
     /// when.
     help_shut: Option<(String, std::time::Instant)>,
+    /// When B last started chief.
+    chief_started: Option<view::Now>,
     /// No row is selected until a key picks: what is on screen came unasked.
     unmarked: Option<Unmarked>,
     /// The round changed under the review note box: a submit would miss it.
@@ -802,6 +804,7 @@ impl App {
             last_press: None,
             appeared: None,
             help_shut: None,
+            chief_started: None,
             unmarked: None,
             changed_under_note: false,
             lost: Vec::new(),
