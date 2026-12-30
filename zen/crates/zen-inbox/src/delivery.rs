@@ -805,7 +805,7 @@ fn pick_target(ib: &Inbox, e: &Entry, to_chief: bool) -> Result<(String, String,
                         if closed {
                             format!("{} is closed: nothing resent; {FORWARD_WAY}", e.recipient())
                         } else {
-                            format!("{} has stopped: nothing resent", e.recipient())
+                            format!("{} is down: nothing resent", e.recipient())
                         },
                     );
                 }

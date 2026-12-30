@@ -102,6 +102,7 @@ fn every_screen_with_help_opens_a_box_that_leaves_it_as_it_was() {
             let (under, cells) = (d.view(), d.cells());
             let at = (d.app.scr, d.app.cursor, d.app.scroll);
             for close in ["q", "esc", "?"] {
+                d.wait(300);
                 d.key("?");
                 assert!(d.app.show_help, "{s:?} {w}x{h}");
                 d.fits(&format!("{s:?} help"));
@@ -232,6 +233,7 @@ fn the_box_scrolls_when_its_keys_do_not_fit() {
     assert_eq!(d.app.scroll, 0);
     d.key("esc");
     assert_eq!(d.view(), under);
+    d.wait(300);
     // It opens at the top again.
     d.key("?");
     assert_eq!(d.view(), top);
@@ -303,4 +305,56 @@ fn the_box_keeps_what_the_screen_adds() {
         assert!(!keys.iter().any(|x| x == "r" || x == "R"), "{keys:?}");
         d.key("enter");
     }
+}
+
+#[test]
+fn a_key_for_a_box_that_is_gone_does_not_act_on_the_screen() {
+    if !pinned("help::a_key_for_a_box_that_is_gone_does_not_act_on_the_screen") {
+        return;
+    }
+    // A held key closes the box and its repeats stop there.
+    let mut d = on(Screen::List, &[], 80, 24);
+    d.keys(&["?", "esc", "esc", "esc"]);
+    assert!(!d.app.quit && !d.app.quitting && !d.app.show_help);
+    d.wait(300);
+    d.key("q");
+    assert!(d.app.quit);
+
+    // The question is answered elsewhere while the box covers it.
+    let mut d = on(Screen::Walk, &["@#570 ", "enter", "enter"], 80, 24);
+    let was = d.app.on_screen();
+    d.key("?");
+    d.sql("UPDATE decisions SET status = 'answered', delivery = 'sent' WHERE id = '570.1'");
+    d.pass(16);
+    assert_ne!(d.app.on_screen(), was, "{}", d.view());
+    assert!(!d.app.show_help, "{}", d.view());
+    let now = (d.app.on_screen(), d.app.cursor);
+    for k in ["q", "esc", "down", "space"] {
+        d.key(k);
+        assert_eq!((d.app.on_screen(), d.app.cursor), now, "{k}");
+    }
+    // Nor does a pick typed for the question that was under the box.
+    d.letter_after(0, 'a');
+    assert!(d.app.drafts.is_empty() && d.app.picks.is_empty());
+    d.wait(1500);
+    d.key("esc");
+    assert_eq!(d.app.scr, Screen::Jump, "{}", d.view());
+
+    // A quit warning is not left under the box.
+    let mut d = on(Screen::List, &[], 80, 24);
+    d.keys(&["c", "type:later", "esc"]);
+    d.wait(300);
+    d.keys(&["?", "ctrl+c"]);
+    assert!(!d.app.quit && !d.app.show_help);
+    d.shows("ctrl+c again");
+
+    // ? after y drops the copy and opens the box.
+    let mut d = on(Screen::Walk, &["@#926", "enter", "enter"], 80, 24);
+    d.keys(&["y", "?"]);
+    assert!(d.app.show_help, "{}", d.view());
+
+    // A pane with no room for a box opens none, so its keys still work.
+    let mut d = on(Screen::List, &[], 6, 24);
+    d.key("?");
+    assert!(!d.app.show_help);
 }

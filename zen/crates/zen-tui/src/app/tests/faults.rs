@@ -200,6 +200,7 @@ fn esc_closes_the_help_and_nothing_else() {
             "esc quit with the help open"
         );
         d.hides("keys ─");
+        d.wait(300);
         d.keys(&["esc"]);
         assert!(d.app.quit);
     }
@@ -208,6 +209,7 @@ fn esc_closes_the_help_and_nothing_else() {
     d.focus_on("#570 ");
     d.keys(&["enter", "enter", "?", "esc"]);
     assert_eq!(d.app.scr, Screen::Walk);
+    d.wait(300);
     d.keys(&["esc"]);
     assert_eq!(d.app.scr, Screen::Jump);
 }

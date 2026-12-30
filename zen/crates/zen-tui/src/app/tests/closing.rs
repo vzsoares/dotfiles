@@ -838,8 +838,6 @@ fn a_chief_that_stops_after_a_send_timed_out_is_said_and_b_works() {
         d.shows("waiting chief: 1 message(s) · retrying (attempt 1");
         for text in [
             "chief has stopped",
-            "chief has stopped",
-            "chief has stopped",
             "B brings chief back",
             "B bring chief back",
         ] {

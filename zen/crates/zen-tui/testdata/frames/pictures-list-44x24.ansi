@@ -58,18 +58,18 @@
 [0m │ [0;1m↑↓ j k[0m   move the › mark               │…[0m
 [0m │ [0;1mg G[0m      top and bottom                │…[0m
 [0m │ [0;1mJ K[0m      scroll                        │2[0m
-[0;1m [0m│ [0;1menter[0m    open the row under the cursor │[0;1m1[0m
-[0m │          (a thread opens its           │ [0m
-[0;38;5;3mN[0m│          timeline); on the messages    │ [0m
-[0;1m [0m│          waiting for a stopped chief,  │[0;1m2[0m
-[0;1;38;5;5m›[0m│          bring chief back              │ [0m
+[0;1m [0m│ [0;1menter[0m    open the row under the        │[0;1m1[0m
+[0m │          cursor; on a thread, fold or  │ [0m
+[0;38;5;3mN[0m│          unfold it; on a failed or     │ [0m
+[0;1m [0m│          waiting delivery, retry it;   │[0;1m2[0m
+[0;1;38;5;5m›[0m│          on the messages waiting for a │ [0m
+[0m │          stopped chief, bring chief    │ [0m
+[0m │          back                          │ [0m
 [0m │ [0;1mz → ←[0m    fold a thread                 │ [0m
 [0m │ [0;1mo[0m        on a thread's row, open its   │ [0m
 [0m │          timeline                      │ [0m
 [0m │ [0;1mpgup ^u[0m  half a page up                │ [0m
-[0m │ [0;1mpgdn ^d[0m  half a page down              │ [0m
-[0m │ [0;1mq esc[0m    back, or quit                 │ [0m
-[0m └─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 34 more [0m─┘ [0m
+[0m └─[0;1m esc close · ↑↓ scroll [0m────[0;2m ↓ 36 more [0m─┘ [0m
 [0m                                            [0m
 [0m                                            [0m
 [0;1menter[0m open[0;2m · [0;1mm[0m unread[0;2m · [0;1mc[0m chief[0;2m · [0;1mq/esc[0m quit[0m

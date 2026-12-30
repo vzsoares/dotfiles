@@ -8,7 +8,7 @@
 [0;38;5;1m  retry reply to report-s8 · send refused[0m                                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m                                                     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is down · 5m[0m                                       [0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 has stopped · 5m[0m                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 1[0m                                                                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [working]                                          [0m
@@ -38,7 +38,7 @@
 [0;38;5;1m  retry reply to report-s8 · send refused[0m                                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m                                                     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is down · 5m[0m                                       [0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 has stopped · 5m[0m                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 1[0m                                                                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [working]                                          [0m
@@ -68,7 +68,7 @@
 [0;1;38;5;5m› retry reply to report-s8 · send refused[0m                                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m                                                     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is down · 5m[0m                                       [0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 has stopped · 5m[0m                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 1[0m                                                                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [working]                                          [0m
@@ -98,7 +98,7 @@
 [0;38;5;1m  retry reply to report-s8 · send refused[0m                                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m                                                     [0m
-[0;1;38;5;5m› waiting spec-s9: 1 answer(s) · spec-s9 is down · 5m[0m                                       [0m
+[0;1;38;5;5m› waiting spec-s9: 1 answer(s) · spec-s9 has stopped · 5m[0m                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 1[0m                                                                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [working]                                          [0m
@@ -128,7 +128,7 @@
 [0;38;5;1m  retry reply to report-s8 · send refused[0m                                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m                                                     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is down · 5m[0m                                       [0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 has stopped · 5m[0m                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 1[0m                                                                                 [0m
 [0;1;38;5;5m› [0;1;38;5;120mdecision[0;1;38;5;5m spec-s1 · #14 · 1 open · 1h · [working][0m                                          [0m
@@ -158,7 +158,7 @@
 [0;38;5;1m  retry reply to report-s8 · send refused[0m                                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mWaiting · sent when the session is back[0m                                                     [0m
-[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 is down · 5m[0m                                       [0m
+[0;38;5;3m  waiting spec-s9: 1 answer(s) · spec-s9 has stopped · 5m[0m                                   [0m
 [0m                                                                                            [0m
 [0;38;5;3mThreads · 1[0m                                                                                 [0m
 [0m  [0;1;38;5;120mdecision[0m spec-s1 · #14 · 1 open · 1h · [working]                                          [0m

@@ -188,3 +188,22 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod overlay_tests {
+    use super::*;
+
+    #[test]
+    fn wide_and_combining_characters_at_an_edge_keep_the_row_in_place() {
+        let over = || raw("[--]");
+        let cut = |under: &str| text_of(&overlay(raw(under), over(), 3, 4));
+        assert_eq!(cut("abcdefghij"), "abc[--]hij");
+        // A wide character across either edge turns into blanks.
+        assert_eq!(cut("ab界defghij"), "ab [--]ghij");
+        assert_eq!(cut("abcdef界ij"), "abc[--] ij");
+        // A mark stays with its letter.
+        assert_eq!(cut("abe\u{301}defgh\u{301}i"), "abe\u{301}[--]h\u{301}i");
+        // A short row is padded up to the box.
+        assert_eq!(cut("a"), "a  [--]");
+    }
+}

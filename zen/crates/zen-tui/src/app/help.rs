@@ -1,5 +1,7 @@
 //! The ? help: a box of key rows over the screen, which stays as it was.
 
+use std::time::Duration;
+
 use super::Screen;
 use super::pictures::named;
 use crate::line::{BANNER, BOLD, FAINT, L, PLAIN, cells, clip, line, overlay, wrap_rest};
@@ -9,6 +11,8 @@ const TITLE: &str = " keys ";
 /// The box is never narrower than this while the pane allows it.
 const WIDE: usize = 60;
 const TALL: usize = 10;
+/// How long a box closed from under the user still takes its keys.
+const UNSEEN: Duration = Duration::from_secs(1);
 
 type Row = (&'static str, String);
 
@@ -62,8 +66,9 @@ fn base(s: Screen) -> Option<Card> {
                         SCROLL,
                         (
                             "enter",
-                            "open the row under the cursor (a thread opens its timeline); on the \
-                             messages waiting for a stopped chief, bring chief back",
+                            "open the row under the cursor; on a thread, fold or unfold it; on a \
+                             failed or waiting delivery, retry it; on the messages waiting for a \
+                             stopped chief, bring chief back",
                         ),
                         ("z → ←", "fold a thread"),
                         ("o", "on a thread's row, open its timeline"),
@@ -506,7 +511,33 @@ impl super::App {
     /// Whether ? opens a box on the screen.
     pub(super) fn has_help(&self) -> bool {
         let f = self.frame();
-        f.help && base(f.s.unwrap_or(self.scr)).is_some()
+        let (w, h) = self.help_size();
+        w >= 8 && h >= 3 && f.help && base(f.s.unwrap_or(self.scr)).is_some()
+    }
+
+    /// Whether a key was for a box that has just gone: it must not act on the
+    /// screen under it.
+    pub(super) fn meant_for_help(&mut self, k: &str) -> bool {
+        let Some((by, at)) = &self.help_shut else {
+            return false;
+        };
+        let now = (self.mono)();
+        let since = now.duration_since(*at);
+        if by.is_empty() {
+            let boxed = matches!(
+                k,
+                "q" | "esc" | "?" | "up" | "down" | "j" | "k" | "space" | "pgup" | "pgdown"
+            );
+            if since < UNSEEN {
+                return boxed;
+            }
+        } else if by == k && since < super::REPEAT {
+            // Held down: each repeat starts the wait again.
+            self.help_shut = Some((k.to_owned(), now));
+            return true;
+        }
+        self.help_shut = None;
+        false
     }
 
     /// The box's width and height in a pane.
@@ -556,7 +587,7 @@ impl super::App {
     /// Draws the box over the pane's rows.
     pub(super) fn draw_help(&self, out: &mut Vec<L>) {
         let (w, h) = self.help_size();
-        if !self.show_help || w < 8 || h < 3 || !self.has_help() {
+        if !self.show_help || !self.has_help() {
             return;
         }
         let inner = w - 4;

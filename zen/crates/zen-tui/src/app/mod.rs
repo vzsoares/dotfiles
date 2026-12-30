@@ -512,6 +512,9 @@ pub(crate) struct App {
     /// The last key pressed, and when the question or review on screen came.
     last_press: Option<(String, std::time::Instant)>,
     appeared: Option<std::time::Instant>,
+    /// The key that closed the help box ("" when the screen under it did), and
+    /// when.
+    help_shut: Option<(String, std::time::Instant)>,
     /// No row is selected until a key picks: what is on screen came unasked.
     unmarked: Option<Unmarked>,
     /// The round changed under the review note box: a submit would miss it.
@@ -707,6 +710,17 @@ fn in_words(text: &str, sessions: &Sessions) -> String {
     out = out
         .replace("is not running (its agent has exited)", "has stopped")
         .replace("'s agent has exited", " has stopped");
+    let resend = ": nothing resent";
+    let (said, tail) = match out.strip_suffix(resend) {
+        Some(said) => (said, resend),
+        None => (&*out, ""),
+    };
+    // Only a whole reason: "is down" inside an error is another matter.
+    if let Some(name) = said.strip_suffix(" is down")
+        && !name.contains(' ')
+    {
+        out = format!("{name} has stopped{tail}");
+    }
     // A session no longer listed has no name to give.
     let words: Vec<&str> = out.split(' ').collect();
     let id = |w: &str| {
@@ -787,6 +801,7 @@ impl App {
             mono: Box::new(std::time::Instant::now),
             last_press: None,
             appeared: None,
+            help_shut: None,
             unmarked: None,
             changed_under_note: false,
             lost: Vec::new(),
@@ -1525,6 +1540,7 @@ impl App {
         let was = [self.flash.text.clone(), self.copied.clone(), self.event()];
         let glance = self.glance.line.clone();
         let before = (self.on_screen(), self.shown_rev());
+        let before_help = before.clone();
         self.handle(msg);
         // Read before once_idle, which may move the cursor itself.
         let moved = key && scr == Screen::Delivery && self.cursor != cursor;
@@ -1532,9 +1548,12 @@ impl App {
         self.sync_delivery(moved);
         self.note_appeared(before);
         self.quit_once_done();
-        if self.scr != scr {
-            // A box over another screen than it was asked on would be wrong.
+        // Another screen or question than the box was asked on.
+        if self.show_help && (self.on_screen(), self.shown_rev()) != before_help {
             self.show_help = false;
+            self.help_shut = Some((String::new(), (self.mono)()));
+        }
+        if self.scr != scr {
             self.paste_moved();
             self.open_box();
             self.scroll = match (scr, self.scr) {
@@ -1758,7 +1777,10 @@ impl App {
                 self.quit_asked = false;
                 self.copied.clear();
                 self.box_key(&name);
-            } else if !self.ask_quit("ctrl+c") {
+            } else if self.ask_quit("ctrl+c") {
+                // The warning would be under the box.
+                self.show_help = false;
+            } else {
                 self.leave();
             }
             return;
@@ -1770,6 +1792,12 @@ impl App {
         }
         if self.show_help {
             self.key_help(&name);
+            if !self.show_help {
+                self.help_shut = Some((name, (self.mono)()));
+            }
+            return;
+        }
+        if self.meant_for_help(&name) {
             return;
         }
         if early {
@@ -1782,12 +1810,10 @@ impl App {
             _ => {}
         }
         // Opened before anything is cleared, so the screen under it stays put.
-        if name == "?"
-            && self.ran_ask.is_none()
-            && !self.yank
-            && self.text_box().is_none()
-            && self.has_help()
-        {
+        if name == "?" && self.ran_ask.is_none() && self.text_box().is_none() && self.has_help() {
+            if std::mem::take(&mut self.yank) {
+                self.copied.clear();
+            }
             (self.show_help, self.help_scroll) = (true, 0);
             return;
         }
